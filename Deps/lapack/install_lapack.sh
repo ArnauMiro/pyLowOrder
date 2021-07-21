@@ -36,8 +36,8 @@ else
 	cd ..
 
 	# Configure CMAKE build
-	mkdir build
-	cd build
+	mkdir -p build_deps
+	cd build_deps
 	cmake ../lapack-src \
 		-DCMAKE_BUILD_TYPE=Release \
 		-DCMAKE_INSTALL_PREFIX=$INSTALL_PREFIX \
@@ -52,5 +52,5 @@ else
 
 	# Cleanup
 	cd ..
-	rm -rf lapack-src build
+	rm -rf lapack-src build_deps
 fi
