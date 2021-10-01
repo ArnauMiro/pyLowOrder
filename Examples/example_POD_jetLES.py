@@ -10,7 +10,7 @@ import numpy as np
 import pyLOM
 
 ## Parameters
-DATAFILE = 'DATA/jetLES.h5'
+DATAFILE = 'Examples/Data/jetLES.h5'
 mode     = 3
 
 
