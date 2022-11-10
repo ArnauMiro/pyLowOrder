@@ -9,13 +9,9 @@ from __future__ import print_function, division
 import numpy as np
 import pyLOM
 
-
 ## Define matrices to compare
-#A = np.array([[1,2],[3,4],[5,6],[7,8]],dtype=np.double,order='C')
-#B = np.array([[1,6],[3,4],[10,6],[7,8]],dtype=np.double,order='C')
-
-A = np.load('Xdmd.npy')
-B = np.load('X.npy')
+A  = np.array([[1,2],[3,4],[5,6],[7,8]],dtype=np.double,order='C')
+B  = np.array([[1,6],[3,4],[10,6],[7,8]],dtype=np.double,order='C')
 
 ## Compute RMSE
 r = pyLOM.math.RMSE(A, B)
