@@ -6,28 +6,25 @@ import matplotlib.pyplot as plt
 device = pyLOM.NN.select_device()
 
 ## Specify autoencoder parameters
-ptrain      = 0.8
-pvali       = 0.2
-batch_size  = 1
-nepochs     = 300
-nlayers     = 1
-channels    = 32
-lat_dim     = 10
+nlayers     = 5
+channels    = 64
+lat_dim     = 5
 beta        = 0
+beta_start  = 0
+beta_wmup   = 0
 kernel_size = 4
-nlinear     = 256
+nlinear     = 512
 padding     = 1
 activations = [pyLOM.NN.tanh(), pyLOM.NN.tanh(), pyLOM.NN.tanh(), pyLOM.NN.tanh(), pyLOM.NN.tanh(), pyLOM.NN.tanh(), pyLOM.NN.tanh()]
-batch_norm  = True
 
 ## Load pyLOM dataset and set up results output
-BASEDIR = 'Examples/Data/'
+BASEDIR = 'Testsuite'
 CASESTR = 'CYLINDER'
 DSETDIR = '%s/%s.h5' % (BASEDIR, CASESTR)
 RESUDIR = 'vae_beta_%.2e_ld_%i' % (beta, lat_dim)
 pyLOM.NN.create_results_folder(RESUDIR)
 
-## Mesh size (HARDCODED BUT MUST BE INCLUDED IN PYLOM DATASET)
+## Mesh size
 n0h = 449
 n0w = 199
 nh  = 448
@@ -35,26 +32,35 @@ nw  = 192
 
 ## Create a torch dataset
 pyldtset = pyLOM.Dataset.load(DSETDIR)
-u_x      = pyldtset['VELOX']
-time     = pyldtset.time
-tordtset = pyLOM.NN.Dataset((u_x,), n0h, n0w, time, transform=False)
-tordtset.data[0] = np.transpose(np.array([tordtset.data[0][:,0]]))
-tordtset._time   = np.array([tordtset.time[0]])
-tordtset.crop(nh, nw, n0h, n0w)
-trloader = tordtset.loader()
+u_x      = pyldtset['VELOX'][:nh*nw,0]
+tordtset = pyLOM.NN.Dataset((u_x[:,np.newaxis],), (nh, nw))
+time     = np.array([0])
+
+betasch = pyLOM.NN.betaLinearScheduler(0., beta, beta_start, beta_wmup)
 
 ## Set and train the variational autoencoder
-encarch    = pyLOM.NN.Encoder2D(nlayers, lat_dim, nh, nw, tordtset.n_channels, channels, kernel_size, padding, activations, nlinear, batch_norm=batch_norm)
-decarch    = pyLOM.NN.Decoder2D(nlayers, lat_dim, nh, nw, tordtset.n_channels, channels, kernel_size, padding, activations, nlinear, batch_norm=batch_norm)
-ae         = pyLOM.NN.Autoencoder(lat_dim, nh, nw, tordtset.n_channels, encarch, decarch, device=device)
+encoder    = pyLOM.NN.Encoder2D(nlayers, lat_dim, nh, nw, tordtset.num_channels, channels, kernel_size, padding, activations, nlinear, vae=True)
+decoder    = pyLOM.NN.Decoder2D(nlayers, lat_dim, nh, nw, tordtset.num_channels, channels, kernel_size, padding, activations, nlinear)
+model      = pyLOM.NN.VariationalAutoencoder(lat_dim, (nh, nw), tordtset.num_channels, encoder, decoder, device=device)
 early_stop = pyLOM.NN.EarlyStopper(patience=5, min_delta=0.02)
-ae.train_model(trloader, trloader, beta, nepochs, callback=early_stop, BASEDIR=RESUDIR)
+
+pipeline = pyLOM.NN.Pipeline(
+    train_dataset = tordtset,
+    test_dataset = tordtset,
+    model=model,
+    training_params={
+        "batch_size": 1,
+        "epochs": 10000,
+        "lr": 1e-4
+    },
+)
+pipeline.run()
+
     
 ## Reconstruct dataset and compute accuracy
-rec      = ae.reconstruct(tordtset)
-recdtset = pyLOM.NN.Dataset((rec), nh, nw, tordtset._time, transform=False)
-recdtset.pad(nh, nw, n0h, n0w)
-tordtset.pad(nh, nw, n0h, n0w)
-pyldtset.add_variable('urec', False, 1, recdtset.data[0][:,0].numpy())
-pyldtset.add_variable('utra', False, 1, tordtset.data[0][:,0])
-pyldtset.write('reco',basedir='.',instants=np.arange(time.shape[0],dtype=np.int32),times=time,vars=['urec', 'VELOX', 'utra'],fmt='vtkh5')
+rec = model.reconstruct(tordtset)
+recfile = np.zeros((n0h*n0w,1))
+recfile[:nh*nw,:] = rec[0,:]
+pyldtset.add_variable('VELOR', False, 1, recfile)
+pyldtset.add_variable('utra', False, 1, u_x)
+pyldtset.write('reco',basedir='.',instants=np.arange(time.shape[0],dtype=np.int32),times=time,vars=['VELOX', 'VELOR'],fmt='vtkh5')
