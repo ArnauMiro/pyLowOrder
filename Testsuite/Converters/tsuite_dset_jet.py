@@ -12,7 +12,7 @@ import pyLOM
 
 ## Parameters
 MATFILE = '../DATA/jetLES.mat'
-OUTFILE = './JET.h5'
+OUTFILE = './DATA/JET.h5'
 
 
 ## Load MAT file
@@ -31,25 +31,29 @@ mesh = pyLOM.Mesh.new_struct2D(nx,ny,x,y,None,None)
 print(mesh)
 
 
+## Create partition table
+ptable = pyLOM.PartitionTable.new(1,mesh.ncells,mesh.npoints)
+mesh.partition_table = ptable
+print(ptable)
+
+
 ## Obtain pressure array
 PRESS = np.ascontiguousarray(mat['p'].reshape((mesh.npoints, 5000)).astype(np.double))
 
 
-## Create partition table
-ptable = pyLOM.PartitionTable.new(1,mesh.ncells,mesh.npoints)
-print(ptable)
-
-
 ## Create dataset for pyLOM
 nsample = 20
-d = pyLOM.Dataset(ptable=ptable, mesh=mesh, time=time[::nsample],
+d = pyLOM.Dataset(xyz=mesh.xyz, ptable=ptable, order=mesh.pointOrder, point=True,
+	# Add the time as the only variable
+	vars  = {'time':{'idim':0,'value':time[::nsample]}},
 	# Now add all the arrays to be stored in the dataset
 	# It is important to convert them as C contiguous arrays
-	PRESS = {'point':True,'ndim':1,'value':PRESS[:,::nsample]},
+	PRESS = {'ndim':1,'value':PRESS[:,::nsample]},
 )
 print(d)
 
-# Store dataset
-d.save(OUTFILE)
+mesh.save(OUTFILE) # Store the mesh
+d.save(OUTFILE)    # Store dataset
+
 
 pyLOM.cr_info()
