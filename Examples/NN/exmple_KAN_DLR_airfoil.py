@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 #
-# Example of MLP.
+# Example of Kan.
 #
-# Last revision: 09/10/2024
+# Last revision: 24/10/2024
 
 import os, numpy as np, matplotlib.pyplot as plt
 import pyLOM
@@ -73,7 +73,7 @@ device = pyLOM.NN.select_device("cpu") # Force CPU for this example, if left in 
 
 
 ## Load datasets and set up the results output
-BASEDIR = '/home/d.ramos/Datos_DLR_pylom' #'./DATA'
+BASEDIR = './DATA'
 CASESTR = 'NRL7301'
 RESUDIR = 'KAN_DLR_airfoil'
 pyLOM.NN.create_results_folder(RESUDIR)
