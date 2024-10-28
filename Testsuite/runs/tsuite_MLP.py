@@ -91,10 +91,5 @@ pyLOM.pprint(0,'TSUITE y            =',y.min(),y.max(),y.mean())
 #pyLOM.pprint(0,'TSUITE scaled_y     =',scaled_y.min(),scaled_y.max(),scaled_y.mean())
 #pyLOM.pprint(0,'TSUITE scaled_preds =',scaled_preds.min(),scaled_preds.max(),scaled_preds.mean())
 
-#pyLOM.pprint(0,f"TSUITE MAE = {np.abs(scaled_preds - np.array(scaled_y)).mean()}")
-#pyLOM.pprint(0,f"TSUITE MRE = {np.abs(scaled_preds - np.array(scaled_y)).mean() / abs(np.array(scaled_y).mean() + 1e-6)}")
-#pyLOM.pprint(0,f"TSUITE MSE = {((scaled_preds - np.array(scaled_y)) ** 2).mean()}")
-
-
 pyLOM.cr_info()
 pyLOM.pprint(0,'End of output')
