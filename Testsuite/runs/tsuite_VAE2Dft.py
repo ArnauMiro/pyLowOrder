@@ -99,9 +99,16 @@ z = model.latent_space(td_ft).cpu().numpy()
 z = z + 100*np.random.rand(z.shape[0], z.shape[1])
 td_rs = np.reshape(td_ft, (td_ft.shape[0]*td_ft.shape[1], td_ft.shape[2]*td_ft.shape[3]))
 dataset_train = np.column_stack((z, td_rs))
+dataloader_params = {
+            "batch_size": 32,
+            "shuffle": True,
+            "num_workers": 0,
+            "pin_memory": True,
+        }
 
 RESUDIR_FT = f"{RESUDIR}/ft_vae_beta_{beta}_{lat_dim}"
-model.fine_tune(train_dataset=dataset_train, eval_dataset=dataset_train, epochs=PARAMS["epochs_ft"], shape_=td_ft.shape, BASEDIR=RESUDIR_FT)
+pyLOM.NN.create_results_folder(RESUDIR_FT,echo=False)
+model.fine_tune(train_dataset=dataset_train, eval_dataset=dataset_train, epochs=PARAMS["epochs_ft"], shape_=td_ft.shape, BASEDIR=RESUDIR_FT, **dataloader_params)
 rec_ft = model.reconstruct(td_ft)
 rd_ft  = pyLOM.NN.Dataset((rec_ft,), (nh, nw))
 rd_ft.pad(n0h, n0w)
