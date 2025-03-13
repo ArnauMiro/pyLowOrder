@@ -1,11 +1,11 @@
-pyLOM.vmmath
-============
+pyLOM.vmmath package
+====================
 
 Submodules
 ----------
 
-pyLOM.vmmath.wrapper
---------------------
+pyLOM.vmmath.wrapper module
+---------------------------
 
 .. automodule:: pyLOM.vmmath.wrapper
    :members:
