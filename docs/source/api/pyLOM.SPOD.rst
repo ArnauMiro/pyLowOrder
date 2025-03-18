@@ -1,27 +1,27 @@
-pyLOM.SPOD package
-==================
+pyLOM.SPOD
+==========
 
 Submodules
 ----------
 
-pyLOM.SPOD.plots module
------------------------
+pyLOM.SPOD.plots
+----------------
 
 .. automodule:: pyLOM.SPOD.plots
    :members:
    :undoc-members:
    :show-inheritance:
 
-pyLOM.SPOD.utils module
------------------------
+pyLOM.SPOD.utils
+----------------
 
 .. automodule:: pyLOM.SPOD.utils
    :members:
    :undoc-members:
    :show-inheritance:
 
-pyLOM.SPOD.wrapper module
--------------------------
+pyLOM.SPOD.wrapper
+------------------
 
 .. automodule:: pyLOM.SPOD.wrapper
    :members:
