@@ -1,201 +1,249 @@
 #!/usr/bin/env python
 """
-Example: Training a GNS model on DLR/NLR airfoil data using pyLOM.
+Example of GNS for DLR/NLR-style airfoil datasets.
 
-Modernized for DTO-based configs:
-  - Dataclass-based GNS instantiation via GNSModelConfig / GNSTrainingConfig
-  - Optuna workflow using pure dict search spaces
-  - Provenance via graph_path (outside the model DTO)
-  - Fingerprint checked internally by GNS
+Parallel to example_MLP_DLR_airfoil.py and example_KAN_DLR_airfoil.py,
+but using the config-driven GNS interface.
 
-Author: Pablo Yeste
-Date: 2025-08-01
+Dataset prerequisite
+--------------------
+This example expects the DLR/NLR HDF5 files already preprocessed with:
+`Converters/DLR2h5.py`
+
+Expected files:
+  - /home/p.yeste/CETACEO_DATA/nlr7301/TRAIN_converter.h5
+  - /home/p.yeste/CETACEO_DATA/nlr7301/TEST_converter.h5
+  - /home/p.yeste/CETACEO_DATA/nlr7301/VAL_converter.h5
+
+The converter stores a `GRAPH` group in each file. This script reads the graph
+from `TRAIN_converter.h5`.
 """
 
-# ─────────────────────────────────────────────────────
-# IMPORTS
-# ─────────────────────────────────────────────────────
+from __future__ import annotations
+
+from dataclasses import asdict
 from pathlib import Path
+
+import matplotlib.pyplot as plt
 import numpy as np
-import torch
+import h5py
+from dacite import Config as DaciteConfig, from_dict
 
-from dacite import from_dict, Config as DaciteConfig
-
-from pyLOM.NN import Dataset, GNS, Pipeline, MinMaxScaler
-from pyLOM.NN.optimizer import OptunaOptimizer
-from pyLOM.NN.utils import RegressionEvaluator
-from pyLOM.NN.utils.config_schema import (
-    GNSModelConfig,
-    GNSTrainingConfig,
+import pyLOM
+from pyLOM.NN import (
+    Dataset,
+    GNS,
+    Pipeline,
+    RegressionEvaluator,
+    MinMaxScaler,
+    StandardScaler,
+    RobustScaler,
 )
+from pyLOM.NN.utils.config_schema import GNSModelConfig, GNSTrainingConfig
 from pyLOM.NN.utils.experiment import (
-    save_experiment_artifacts,
-    plot_training_and_validation_loss,
+    plot_train_test_loss,
     plot_true_vs_pred,
+    save_experiment_artifacts,
 )
-from pyLOM.utils.config_resolvers import load_yaml, instantiate_from_config
 from pyLOM.utils import pprint, raiseError
-from pyLOM import cr_info
+from pyLOM.utils.config_resolvers import load_yaml
 
-# ─────────────────────────────────────────────────────
-# CONFIG LOAD, DTOs, OUTPUT PATH
-# ─────────────────────────────────────────────────────
 
-config_path = Path("../pyLowOrder/Examples/NN/configs/gns_config.yaml").absolute()
-cfg = load_yaml(config_path)
+def _resolve(path_like: str, cfg_path: Path) -> Path:
+    p = Path(path_like)
+    return p if p.is_absolute() else (cfg_path.parent / p).resolve()
 
-# Experiment section
-exp_cfg = cfg["experiment"]
-results_path = Path(exp_cfg["results_path"]).absolute()
-mode = exp_cfg.get("mode", "train")
 
-# Datasets section
-dataset_paths = cfg["datasets"]
+def _build_scaler(enabled: bool, scaler_type: str):
+    if not enabled:
+        return None
+    st = str(scaler_type).strip().lower()
+    if st in {"none", ""}:
+        return None
+    if st == "minmax":
+        return MinMaxScaler()
+    if st == "standard":
+        return StandardScaler()
+    if st == "robust":
+        return RobustScaler()
+    raiseError(f"Unsupported scaler_type='{scaler_type}'. Use: none|minmax|standard|robust")
 
-# Model DTO + provenance (graph_path outside the DTO)
-graph_path = cfg["model"]["graph_path"]
-model_cfg_dict = cfg["model"]["config"]
-dacite_cfg = DaciteConfig(strict=True)
-model_cfg = from_dict(GNSModelConfig, model_cfg_dict, config=dacite_cfg)
 
-# Training DTO
-training_cfg_dict = cfg["training"]
-training_cfg = from_dict(GNSTrainingConfig, training_cfg_dict, config=dacite_cfg)
+def _infer_mesh_shape_from_h5(train_ds_path: Path) -> tuple[int]:
+    with h5py.File(str(train_ds_path), "r") as f:
+        if "/DATASET/npoints" in f:
+            npoints = int(f["/DATASET/npoints"][0])
+        else:
+            npoints = int(f["/DATASET/xyz"].shape[0])
+    return (npoints,)
 
-# Optional Optuna section (search space is not DTO; it’s a free-form dict)
-optuna_cfg = cfg.get("optuna", {})
-optuna_study_cfg = optuna_cfg.get("study", {}) or {}
-optimization_params = optuna_cfg.get("optimization_params", {}) or {}
 
-# ─────────────────────────────────────────────────────
-# DATASET LOADING AND SCALERS
-# ─────────────────────────────────────────────────────
+def _load_converter_dataset(
+    fname: Path,
+    *,
+    field_names: list[str],
+    variables_names: list[str],
+    mesh_shape: tuple[int],
+    inputs_scaler,
+    outputs_scaler,
+) -> Dataset:
+    with h5py.File(str(fname), "r") as f:
+        fields_group = f["/DATASET/FIELDS"]
+        vars_group = f["/DATASET/VARIABLES"]
 
-inputs_scaler = MinMaxScaler()
-outputs_scaler = None  # add an output scaler if required
+        missing_fields = [name for name in field_names if name not in fields_group]
+        if missing_fields:
+            raiseError(f"Missing field(s) {missing_fields} in {fname}")
 
-ds_kwargs = dict(
-    field_names=["CP"],
-    add_variables=True,
-    add_mesh_coordinates=False,
-    variables_names=["AoA", "Mach"],
-    inputs_scaler=inputs_scaler,
-    outputs_scaler=outputs_scaler,
-    squeeze_last_dim=False,
-)
+        missing_vars = [name for name in variables_names if name not in vars_group]
+        if missing_vars:
+            raiseError(f"Missing variable(s) {missing_vars} in {fname}")
 
-ds_train = Dataset.load(dataset_paths["train_ds"], **ds_kwargs)
-ds_val   = Dataset.load(dataset_paths["val_ds"],   **ds_kwargs)
-ds_test  = Dataset.load(dataset_paths["test_ds"],  **ds_kwargs)
+        variables_out = tuple(
+            np.asarray(fields_group[name]["value"][:], dtype=np.float32) for name in field_names
+        )
+        variables_in = None
+        if len(variables_names) > 0:
+            variables_in = np.stack(
+                [np.asarray(vars_group[name]["value"][:], dtype=np.float32) for name in variables_names],
+                axis=1,
+            )
 
-# ─────────────────────────────────────────────────────
-# TRAINING OR OPTIMIZATION
-# ─────────────────────────────────────────────────────
-
-if mode == "optuna":
-    # Instantiate Optuna components from strings in YAML (if present)
-    pruner  = instantiate_from_config(optuna_study_cfg.get("pruner"))
-    sampler = instantiate_from_config(optuna_study_cfg.get("sampler"))
-
-    optimizer = OptunaOptimizer(
-        optimization_params=optimization_params["optimization_params"] if "optimization_params" in optimization_params else optimization_params,  # tolerate nesting
-        n_trials=optuna_study_cfg.get("n_trials", 50),
-        direction=optuna_study_cfg.get("direction", "minimize"),
-        pruner=pruner,
-        sampler=sampler,
-        seed=optuna_study_cfg.get("seed", 42),
-        save_dir=str(results_path),
+    return Dataset(
+        variables_out=variables_out,
+        variables_in=variables_in,
+        mesh_shape=mesh_shape,
+        inputs_scaler=inputs_scaler,
+        outputs_scaler=outputs_scaler,
+        snapshots_by_column=True,
+        squeeze_last_dim=False,
     )
 
-    # Pipeline expected to drive GNS.create_optimized_model under the hood
-    pipeline = Pipeline(
-        train_dataset=ds_train,
-        valid_dataset=ds_val,
-        test_dataset=ds_test,
-        optimizer=optimizer,
-        model_class=GNS,
+
+def main() -> None:
+    cfg_path = (Path(__file__).resolve().parent / "configs" / "example_GNS_DLR_airfoil_config.yaml").resolve()
+    cfg = load_yaml(cfg_path)
+
+    exp_cfg = cfg["experiment"]
+    dset_cfg = cfg["datasets"]
+    data_cfg = cfg["dataset_config"]
+    model_section = cfg["model"]
+    train_section = cfg["training"]
+
+    train_ds_path = _resolve(dset_cfg["train_ds"], cfg_path)
+    test_ds_path = _resolve(dset_cfg["test_ds"], cfg_path)
+    val_ds_raw = dset_cfg.get("val_ds")
+    val_ds_path = None if val_ds_raw in (None, "") else _resolve(val_ds_raw, cfg_path)
+
+    graph_path = _resolve(model_section["graph_path"], cfg_path)
+    results_path = _resolve(exp_cfg["results_path"], cfg_path)
+
+    required_paths = [train_ds_path, test_ds_path, graph_path]
+    if val_ds_path is not None:
+        required_paths.append(val_ds_path)
+    for p in required_paths:
+        if not p.exists():
+            raiseError(f"Required input file not found: {p}")
+
+    mesh_shape = tuple(data_cfg["mesh_shape"]) if data_cfg.get("mesh_shape") is not None else _infer_mesh_shape_from_h5(train_ds_path)
+
+    inputs_scaler = _build_scaler(bool(data_cfg.get("scale_inputs", False)), data_cfg.get("input_scaler_type", "none"))
+    outputs_scaler = _build_scaler(bool(data_cfg.get("scale_outputs", False)), data_cfg.get("output_scaler_type", "none"))
+
+    field_names = list(data_cfg["field_names"])
+    variables_names = list(data_cfg.get("variables_names", []))
+
+    td_train = _load_converter_dataset(
+        train_ds_path,
+        field_names=field_names,
+        variables_names=variables_names,
+        mesh_shape=mesh_shape,
+        inputs_scaler=inputs_scaler,
+        outputs_scaler=outputs_scaler,
+    )
+    td_test = _load_converter_dataset(
+        test_ds_path,
+        field_names=field_names,
+        variables_names=variables_names,
+        mesh_shape=mesh_shape,
+        inputs_scaler=inputs_scaler,
+        outputs_scaler=outputs_scaler,
+    )
+    td_val = (
+        _load_converter_dataset(
+            val_ds_path,
+            field_names=field_names,
+            variables_names=variables_names,
+            mesh_shape=mesh_shape,
+            inputs_scaler=inputs_scaler,
+            outputs_scaler=outputs_scaler,
+        )
+        if val_ds_path is not None
+        else None
     )
 
-elif mode == "train":
+    dcfg = DaciteConfig(strict=True)
+    model_cfg = from_dict(GNSModelConfig, model_section["config"], config=dcfg)
+    train_cfg = from_dict(GNSTrainingConfig, train_section, config=dcfg)
+
     model = GNS.from_graph_path(config=model_cfg, graph_path=graph_path)
 
     pipeline = Pipeline(
-        train_dataset=ds_train,
-        valid_dataset=ds_val,
-        test_dataset=ds_test,
+        train_dataset=td_train,
+        valid_dataset=td_val if td_val is not None else td_test,
+        test_dataset=td_test,
         model=model,
-        training_params={"config": training_cfg},  # <- clave correcta
+        training_params={"config": train_cfg},
+    )
+    logs = pipeline.run()
+
+    y_pred = pipeline.model.predict(td_test)
+    y_true = td_test[:][1]
+    y_true = td_test.inverse_scale_outputs(y_true)
+    y_pred = td_test.inverse_scale_outputs(y_pred)
+
+    y_true_np = np.asarray(y_true, dtype=np.float64)
+    y_pred_np = np.asarray(y_pred, dtype=np.float64)
+    y_true_flat = y_true_np.reshape(-1, y_true_np.shape[-1])
+    y_pred_flat = y_pred_np.reshape(-1, y_pred_np.shape[-1])
+
+    evaluator = RegressionEvaluator()
+    metrics = evaluator(y_true_flat, y_pred_flat)
+    evaluator.print_metrics()
+
+    def _save_loss_plot(path: Path) -> None:
+        fig, _, _ = plot_train_test_loss(
+            {"GNS": {"train": logs.get("train_loss", []), "val": logs.get("test_loss", [])}},
+            save=True,
+            save_path=str(path),
+            show=False,
+            yscale="log",
+        )
+        plt.close(fig)
+
+    out_dir = save_experiment_artifacts(
+        base_path=results_path,
+        model=pipeline.model,
+        metrics_dict={k: float(v) for k, v in metrics.items()},
+        inputs_scaler=inputs_scaler,
+        outputs_scaler=outputs_scaler,
+        full_run_config={
+            "experiment": exp_cfg,
+            "datasets": dset_cfg,
+            "dataset_config": data_cfg,
+            "model": {"graph_path": str(graph_path), "config": asdict(model_cfg)},
+            "training": asdict(train_cfg),
+        },
+        extra_files={
+            "train_test_loss.png": _save_loss_plot,
+            "true_vs_pred.png": lambda p: plot_true_vs_pred(y_true_flat, y_pred_flat, p),
+        },
+        return_path=True,
     )
 
-else:
-    raiseError(f"Unknown mode: {mode}. Use 'train' or 'optuna'.")
+    pprint(0, f"Artifacts saved in: {out_dir}")
+    pyLOM.cr_info()
 
-logs = pipeline.run()
 
-# ─────────────────────────────────────────────────────
-# EVALUATION
-# ─────────────────────────────────────────────────────
-
-y_pred = pipeline.model.predict(ds_test).detach().cpu().numpy()
-y_true = ds_test[:][1].detach().cpu().numpy()
-
-pprint(0, f"\n>>> Predictions shape: {y_pred.shape}")
-pprint(0, f">>> True values shape: {y_true.shape}")
-
-evaluator = RegressionEvaluator()
-metrics = evaluator(y_true, y_pred)
-evaluator.print_metrics()
-logs["metrics"] = metrics
-
-# ─────────────────────────────────────────────────────
-# EXPERIMENT SAVING
-# ─────────────────────────────────────────────────────
-save_path = save_experiment_artifacts(
-    base_path=results_path,
-    model=pipeline.model,
-    metrics_dict=metrics,
-    inputs_scaler=inputs_scaler,
-    outputs_scaler=outputs_scaler,
-    extra_files={
-        "train_val_loss.png": lambda p: plot_training_and_validation_loss(
-            logs.get("train_loss", []), logs.get("test_loss", []), p
-        ),
-        "true_vs_pred.png": lambda p: plot_true_vs_pred(y_true, y_pred, p),
-    },
-    return_path=True,
-)
-
-# ─────────────────────────────────────────────────────
-# INFERENCE TEST
-# ─────────────────────────────────────────────────────
-
-# Reload model and input scaler
-model_reloaded = GNS.from_graph_path(config=model_cfg, graph_path=graph_path)
-inputs_scaler_reloaded = MinMaxScaler.load(str(save_path / "inputs_scaler.json"))
-
-model_reloaded.eval()
-
-# Manual input
-sample_input = np.array([[4.0, 0.7]], dtype=np.float32)  # AoA, Mach
-scaled_input = inputs_scaler_reloaded.transform(sample_input)
-input_tensor = torch.tensor(scaled_input, dtype=torch.float32, device=model_reloaded.device)
-
-with torch.no_grad():
-    prediction = model_reloaded.predict(input_tensor)
-
-pprint(0, f">>> Prediction shape: {prediction.shape}")
-pprint(0, f">>> First 5 values: {prediction[0, :5].detach().cpu().numpy()}")
-
-# Compare with nearest test sample
-X_test, Y_test = ds_test[:]
-nearest_idx = np.argmin(np.linalg.norm(np.array(X_test) - np.array(sample_input), axis=1))
-reference = Y_test[nearest_idx]
-
-pprint(0, f">>> Comparing with test sample at index {nearest_idx}")
-plot_true_vs_pred(reference, prediction[0].cpu().numpy())
-
-# ─────────────────────────────────────────────────────
-# DONE
-# ─────────────────────────────────────────────────────
-
-cr_info()
+if __name__ == "__main__":
+    main()
