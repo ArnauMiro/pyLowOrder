@@ -70,7 +70,7 @@ cdef _srun_core(float *Y, float *Z, int m, int n, int m_aux, float r):
 	## Truncate
 	cr_start('DMD.truncate',0)
 	cdef int nr
-	if r > 1:
+	if r >= 1:
 		nr = int(r)
 	else:
 		nr = c_scompute_truncation_residual(S_all, r, (n-1))
@@ -399,7 +399,7 @@ cdef _drun_core(double *Y, double *Z, int m, int n, int m_aux, double r):
 	## Truncate
 	cr_start('DMD.truncate',0)
 	cdef int nr
-	if r > 1:
+	if r >= 1:
 		nr = int(r)
 	else:
 		nr = c_dcompute_truncation_residual(S_all, r, (n-1))
