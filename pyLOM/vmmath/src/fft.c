@@ -7,22 +7,19 @@
 #include <math.h>
 typedef float  _Complex fcomplex_t;
 typedef double _Complex dcomplex_t;
+#include "fft.h"
 
 // External FFT dependences
 #undef USE_MKL
 #ifdef USE_MKL
-	#define MKL_Complex8  scomplex_t
-	#define MKL_Complex16 dcomplex_t
 	#include "mkl_dfti.h"
 #elif USE_FFTW3
 	#include "fftw3.h"
 	#include "nfft3.h"
 #else
 	#define kiss_fft_scalar double
-	#include "kiss_fftr.h"
+	#include "kiss_fft.h"
 #endif
-
-#include "fft.h"
 
 
 void shammwin(float *out, const int N) {
@@ -53,7 +50,7 @@ void sfft1D(fcomplex_t *out, float *y, const int n) {
 	#ifdef USE_MKL
 		// Copy y to out and store the frequency on y
 		#ifdef USE_OMP
-		#pragma omp parallel for private(ii) shared(out,y) firstprivate(n)
+		#pragma omp parallel for shared(out,y) firstprivate(n)
 		#endif
 		for (int ii=0; ii<n; ++ii)
 			out[ii] = y[ii] + 0.*I;
@@ -75,19 +72,29 @@ void sfft1D(fcomplex_t *out, float *y, const int n) {
 		fftwf_execute(p);
 		// Clean-up
 		fftwf_destroy_plan(p);
+		// The real to complex transform only returns the first n/2+1 terms, the rest
+		// follow from the symmetry of the FFT of a real signal: out[n-k] = conj(out[k])
+		for (int ii=n/2+1; ii<n; ++ii)
+			out[ii] = conjf(out[n-ii]);
 	#else
 		// Use KISSFFT libraries
-		// KISSFFT does not support single precision, we operate in double precision
-		// and convert back to single
-		dcomplex_t *aux; aux = (dcomplex_t *)malloc(n*sizeof(dcomplex_t));
-		kiss_fftr_cfg cfg = kiss_fftr_alloc(n,0,NULL,NULL);
-		kiss_fftr(cfg,(double*)y,(kiss_fft_cpx*)aux);
-		kiss_fftr_free(cfg);
+		// KISSFFT is built in double precision, so we operate in double precision
+		// and convert back to single. The complex transform is used because the real
+		// one (kiss_fftr) only accepts an even n.
+		dcomplex_t *in  = (dcomplex_t*)malloc(n*sizeof(dcomplex_t));
+		dcomplex_t *aux = (dcomplex_t*)malloc(n*sizeof(dcomplex_t));
+		for (int ii=0; ii<n; ++ii)
+			in[ii] = (double)(y[ii]) + 0.*I;
+		kiss_fft_cfg cfg = kiss_fft_alloc(n,0,NULL,NULL);
+		kiss_fft(cfg,(kiss_fft_cpx*)in,(kiss_fft_cpx*)aux);
+		kiss_fft_free(cfg);
 		#ifdef USE_OMP
-		#pragma omp parallel for private(ii) shared(out,aux) firstprivate(n)
+		#pragma omp parallel for shared(out,aux) firstprivate(n)
 		#endif
 		for (int ii=0; ii<n; ++ii)
 			out[ii] = (float)creal(aux[ii]) + (float)cimag(aux[ii])*I;
+		free(in);
+		free(aux);
 	#endif
 }
 
@@ -103,7 +110,7 @@ void dfft1D(double complex *out, double *y, const int n) {
 	#ifdef USE_MKL
 		// Copy y to out and store the frequency on y
 		#ifdef USE_OMP
-		#pragma omp parallel for private(ii) shared(out,y) firstprivate(n)
+		#pragma omp parallel for shared(out,y) firstprivate(n)
 		#endif
 		for (int ii=0; ii<n; ++ii)
 			out[ii] = y[ii] + 0.*I;
@@ -125,11 +132,20 @@ void dfft1D(double complex *out, double *y, const int n) {
 		fftw_execute(p);
 		// Clean-up
 		fftw_destroy_plan(p);
+		// The real to complex transform only returns the first n/2+1 terms, the rest
+		// follow from the symmetry of the FFT of a real signal: out[n-k] = conj(out[k])
+		for (int ii=n/2+1; ii<n; ++ii)
+			out[ii] = conj(out[n-ii]);
 	#else
 		// Use KISSFFT libraries
-		kiss_fftr_cfg cfg = kiss_fftr_alloc(n,0,NULL,NULL);
-		kiss_fftr(cfg,y,(kiss_fft_cpx*)out);
-		kiss_fftr_free(cfg);
+		// The complex transform is used because the real one (kiss_fftr) only accepts an even n
+		dcomplex_t *in = (dcomplex_t*)malloc(n*sizeof(dcomplex_t));
+		for (int ii=0; ii<n; ++ii)
+			in[ii] = y[ii] + 0.*I;
+		kiss_fft_cfg cfg = kiss_fft_alloc(n,0,NULL,NULL);
+		kiss_fft(cfg,(kiss_fft_cpx*)in,(kiss_fft_cpx*)out);
+		kiss_fft_free(cfg);
+		free(in);
 	#endif
 }
 
@@ -163,7 +179,7 @@ void sfft(float *psd, float *y, const float dt, const int n) {
 		y[ii]   = 1./dt/n*(float)(ii);
 	}
 	#ifdef USE_FFTW3
-		fftw_free(out);
+		fftwf_free(out);
 	#else
 		free(out);
 	#endif
@@ -204,80 +220,102 @@ void dfft(double *psd, double *y, const double dt, const int n) {
 	#endif
 }
 
-void snfft(float *psd, float *y, float* t, const int n) {
+void snfft(float *psd, float *freq, float *y, float *t, const int n) {
 	/*
-		Compute FFT and power spectral density (PSD) of an array y of size n.
-		Uses NFFT libraries.
+		Compute FFT and power spectral density (PSD) of an array y of size n
+		sampled at non equispaced times t. Uses NFFT libraries.
 
-		t(n)    is the vector containing the time indices.
-		y(n)    is the vector where to compute the PSD (a mode).
+		t(n)       is the vector containing the sample times (sorted).
+		y(n)       is the vector where to compute the PSD (a mode).
 
-		PSD(n)  is the power spectrum of y and must come preallocated.
+		psd(ne)    is the power spectrum of y and must come preallocated.
+		freq(ne)   is the frequency of each PSD value and must come preallocated.
+
+		NFFT needs an even size, so an odd signal is padded with one zero sample:
+		ne = n + n%2.
 	*/
 	#ifdef USE_FFTW3
-	int ii;
-	float k_left = ((float)(n)-1.)/2.;
+	int ii, ne = n + n%2;
+	// The sample times are mapped to the nodes x in [-1/2,1/2) with a period T of ne
+	// mean time steps, so equispaced samples give the nodes of the FFT, -1/2 + j/ne
+	float T = (t[n-1] - t[0])/(float)(n-1)*(float)(ne);
 	// Create the FFT plan
 	nfftf_plan p;
-	nfftf_init_1d(&p,n,n);
+	nfftf_init_1d(&p,ne,ne);
 	// Copy input arrays
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii) hared(out,psd) firstprivate(n)
+	#pragma omp parallel for private(ii) shared(p,y,t) firstprivate(n,T)
 	#endif
 	for (ii=0; ii<n; ++ii) {
-		p.x[ii] = -0.5 + (float)(ii)/n;
+		p.x[ii] = -0.5 + (t[ii] - t[0])/T;
 		p.f[ii] = y[ii] + 0.*I;
+	}
+	// Zero padding for an odd n, placed one mean time step after the last sample
+	if (ne > n) {
+		p.x[n] = -0.5 + (float)(n)/(float)(ne);
+		p.f[n] = 0.;
 	}
 	// Run NFFT
 	if (p.flags & PRE_ONE_PSI) nfftf_precompute_one_psi(&p);
 	nfftf_adjoint(&p);
-	// Compute PSD and frequency
+	// Compute PSD and frequency, from -ne/2/T to (ne/2-1)/T
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii) shared(out,psd) firstprivate(n)
+	#pragma omp parallel for private(ii) shared(p,psd,freq) firstprivate(ne,T)
 	#endif
-	for (ii=0; ii<n; ++ii) {
-		psd[ii] = (creal(p.f_hat[ii])*creal(p.f_hat[ii]) + cimag(p.f_hat[ii])*cimag(p.f_hat[ii]))/n; // out*conj(out)/n
-		y[ii]   = ((float)(ii)-k_left)/t[n-1];
+	for (ii=0; ii<ne; ++ii) {
+		psd[ii]  = (creal(p.f_hat[ii])*creal(p.f_hat[ii]) + cimag(p.f_hat[ii])*cimag(p.f_hat[ii]))/ne; // out*conj(out)/ne
+		freq[ii] = ((float)(ii) - (float)(ne/2))/T;
 	}
 	// Deallocate and finish
 	nfftf_finalize(&p);
 	#endif
 }
 
-void dnfft(double *psd, double *y, double* t, const int n) {
+void dnfft(double *psd, double *freq, double *y, double *t, const int n) {
 	/*
-		Compute FFT and power spectral density (PSD) of an array y of size n.
-		Uses NFFT libraries.
+		Compute FFT and power spectral density (PSD) of an array y of size n
+		sampled at non equispaced times t. Uses NFFT libraries.
 
-		t(n)    is the vector containing the time indices.
-		y(n)    is the vector where to compute the PSD (a mode).
+		t(n)       is the vector containing the sample times (sorted).
+		y(n)       is the vector where to compute the PSD (a mode).
 
-		PSD(n)  is the power spectrum of y and must come preallocated.
+		psd(ne)    is the power spectrum of y and must come preallocated.
+		freq(ne)   is the frequency of each PSD value and must come preallocated.
+
+		NFFT needs an even size, so an odd signal is padded with one zero sample:
+		ne = n + n%2.
 	*/
 	#ifdef USE_FFTW3
-	int ii;
-	double k_left = ((double)(n)-1.)/2.;
+	int ii, ne = n + n%2;
+	// The sample times are mapped to the nodes x in [-1/2,1/2) with a period T of ne
+	// mean time steps, so equispaced samples give the nodes of the FFT, -1/2 + j/ne
+	double T = (t[n-1] - t[0])/(double)(n-1)*(double)(ne);
 	// Create the FFT plan
 	nfft_plan p;
-	nfft_init_1d(&p,n,n);
+	nfft_init_1d(&p,ne,ne);
 	// Copy input arrays
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii) hared(out,psd) firstprivate(n)
+	#pragma omp parallel for private(ii) shared(p,y,t) firstprivate(n,T)
 	#endif
 	for (ii=0; ii<n; ++ii) {
-		p.x[ii] = -0.5 + (double)(ii)/n;
+		p.x[ii] = -0.5 + (t[ii] - t[0])/T;
 		p.f[ii] = y[ii] + 0.*I;
+	}
+	// Zero padding for an odd n, placed one mean time step after the last sample
+	if (ne > n) {
+		p.x[n] = -0.5 + (double)(n)/(double)(ne);
+		p.f[n] = 0.;
 	}
 	// Run NFFT
 	if (p.flags & PRE_ONE_PSI) nfft_precompute_one_psi(&p);
 	nfft_adjoint(&p);
-	// Compute PSD and frequency
+	// Compute PSD and frequency, from -ne/2/T to (ne/2-1)/T
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii) shared(out,psd) firstprivate(n)
+	#pragma omp parallel for private(ii) shared(p,psd,freq) firstprivate(ne,T)
 	#endif
-	for (ii=0; ii<n; ++ii) {
-		psd[ii] = (creal(p.f_hat[ii])*creal(p.f_hat[ii]) + cimag(p.f_hat[ii])*cimag(p.f_hat[ii]))/n; // out*conj(out)/n
-		y[ii]   = ((double)(ii)-k_left)/t[n-1];
+	for (ii=0; ii<ne; ++ii) {
+		psd[ii]  = (creal(p.f_hat[ii])*creal(p.f_hat[ii]) + cimag(p.f_hat[ii])*cimag(p.f_hat[ii]))/ne; // out*conj(out)/ne
+		freq[ii] = ((double)(ii) - (double)(ne/2))/T;
 	}
 	// Deallocate and finish
 	nfft_finalize(&p);
