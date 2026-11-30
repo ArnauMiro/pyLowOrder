@@ -10,7 +10,7 @@ from __future__ import print_function, division
 import numpy as np
 
 from ..utils.gpu import cp
-from ..vmmath    import vecmat, matmul, tsqr_svd, transpose, matmulp, remove_rows, temporal_mean, subtract_mean, svd, dagger
+from ..vmmath    import vecmat, matmul, tsqr_svd, transpose, matmulp, remove_rows, temporal_mean, subtract_mean
 # NOTE: truncation is taken from vmmath's own truncation module; reaching up to
 # ..POD for it created a circular import (vmmath -> POD -> pyLOM) when the
 # pure-Python mirrors are used (compiled vmmath calls the C routine directly)
@@ -147,42 +147,3 @@ def separate(X, remove_mean=False):
 		Z[:,:] = X[:,1:].copy()
 
 	return Y, Z
-
-def resolvent(A, w):
-	r'''
-	Resolvent of a matrix A at a given frequency w
-
-	Args:
-		A (ndarray): the matrix for which to compute the resolvent
-		w (int or float): the frequency at which to compute the resolvent
-
-	Returns:
-		U (ndarray): response modes
-		S (ndarray): energy gains
-		V (ndarray): forcing modes
-	'''
-	# H_inv = (w * I - A)
-	p = cp if type(A) is cp.ndarray else np
-	H_inv = p.eye(A.shape[0]) * w - A 
-	V_flip, S_inv, UT_flip = svd(H_inv)
-	U_flip = dagger(UT_flip)
-	S  = 1 / S_inv[::-1]
-	# Reversed columns are a strided view: return contiguous arrays, as the compiled version does
-	U  = p.ascontiguousarray(U_flip[:, ::-1])
-	V  = p.ascontiguousarray(V_flip[:, ::-1])
-	return U, S, V
-
-def flip_columns(A):
-	r'''
-	Flips the columns of a matrix A in a reverse order
-
-	Args:
-		A (ndarray): the matrix whose columns to flip
-
-	Returns:
-		B (ndarray): the matrix with flipped columns
-	'''
-	p = cp if type(A) is cp.ndarray else np
-	B = p.fliplr(A)
-
-	return B

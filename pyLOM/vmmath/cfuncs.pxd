@@ -180,19 +180,11 @@ cdef extern from "regression.h" nogil:
 	cdef void c_dridge_regression "dridge_regression"(double *out, double *A, double *b, double lam, const int m, const int n)
 cdef extern from "linear.h" nogil:
 	# Single precision
-	cdef void c_sflip_columns      "sflip_columns"(float *A, float *B, int m, int n) 
 	cdef void c_sconcatenate       "sconcatenate"(float *Y, float *Z, float **X, int *n_list, const int n_matrix, const int m, const int n_total, int remove_mean)
 	cdef void c_sseparate          "sseparate"(float *Y, float *Z, float *X, const int m, const int n, int remove_mean)
 	# Double precision
-	cdef void c_dflip_columns      "dflip_columns"(double *A, double *B, int m, int n)
 	cdef void c_dconcatenate       "dconcatenate"(double *Y, double *Z, double **X, int *n_list, const int n_matrix, const int m, const int n_total, int remove_mean)
 	cdef void c_dseparate          "dseparate"(double *Y, double *Z, double *X, const int m, const int n, int remove_mean)
-	# Single complex precision
-	cdef void c_cflip_columns      "cflip_columns"(np.complex64_t *A, np.complex64_t *B, int m, int n)
-	cdef void c_cresolvent         "cresolvent"(np.complex64_t *U, float *S, np.complex64_t *V, float *A, np.complex64_t w, const int n)
-	# Double complex precision
-	cdef void c_zflip_columns      "zflip_columns"(np.complex128_t *A, np.complex128_t *B, int m, int n)
-	cdef void c_zresolvent         "zresolvent"(np.complex128_t *U, double *S, np.complex128_t *V, double *A, np.complex128_t w, const int n)
 
 ## Fused type between double and complex
 ctypedef fused real:
