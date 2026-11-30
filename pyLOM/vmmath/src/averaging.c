@@ -132,7 +132,7 @@ void snorm_variance(float *out, float *Xnomean, float *X_var, const int m, const
 	*/
 	int ii, jj;
 	#ifdef USE_OMP
-	#pragma omp parallel for collapse(2) private(ii,jj) shared(out,X,X_mean) firstprivate(m,n)
+	#pragma omp parallel for collapse(2) private(ii,jj) shared(out,Xnomean,X_var) firstprivate(m,n)
 	#endif
 	for(ii=0; ii<m; ++ii) {
 		for(jj=0; jj<n; ++jj)
@@ -149,7 +149,7 @@ void dnorm_variance(double *out, double *Xnomean, double *X_var, const int m, co
 	*/
 	int ii, jj;
 	#ifdef USE_OMP
-	#pragma omp parallel for collapse(2) private(ii,jj) shared(out,X,X_mean) firstprivate(m,n)
+	#pragma omp parallel for collapse(2) private(ii,jj) shared(out,Xnomean,X_var) firstprivate(m,n)
 	#endif
 	for(ii=0; ii<m; ++ii) {
 		for(jj=0; jj<n; ++jj)
