@@ -66,7 +66,7 @@ cdef tuple _slinear_operator(float[:,::1] Y, float[:,::1] Z, float r):
 	cr_start('DMD.truncate',0)
 	cdef int nr
 
-	nr = int(r) if r > 1 else c_scompute_truncation_residual(S,r,nn)
+	nr = int(r) if r >= 1 else c_scompute_truncation_residual(S,r,nn)
 	cdef np.ndarray[np.float32_t,ndim=2] Ur   = np.zeros((mz, nr),dtype=np.float32)
 	cdef np.ndarray[np.float32_t,ndim=1] Sr   = np.zeros((nr),dtype=np.float32)
 	cdef np.ndarray[np.float32_t,ndim=2] Vr   = np.zeros((nr, nn),dtype=np.float32)
@@ -134,7 +134,7 @@ cdef tuple _dlinear_operator(double[:,::1] Y, double[:,::1] Z, double r):
 	cr_start('DMD.truncate',0)
 	cdef int nr
 
-	nr = int(r) if r > 1 else c_dcompute_truncation_residual(S,r,nn)
+	nr = int(r) if r >= 1 else c_dcompute_truncation_residual(S,r,nn)
 	cdef np.ndarray[np.double_t,ndim=2] Ur   = np.zeros((mz, nr),dtype=np.double)
 	cdef np.ndarray[np.double_t,ndim=1] Sr   = np.zeros((nr),dtype=np.double)
 	cdef np.ndarray[np.double_t,ndim=2] Vr   = np.zeros((nr, nn),dtype=np.double)

@@ -13,7 +13,7 @@ import numpy as np
 
 from libc.string   cimport memcpy
 from libc.math  cimport fabs
-from .cfuncs    cimport real, c_svector_norm, c_dvector_norm, c_senergy, c_denergy, c_slocal_energy, c_dlocal_energy
+from .cfuncs    cimport real, c_svector_norm, c_dvector_norm, c_svector_sum, c_dvector_sum, c_senergy, c_denergy, c_slocal_energy, c_dlocal_energy
 from ..utils.cr  import cr
 
 
@@ -39,7 +39,7 @@ cdef int _scompute_truncation_residual(float[::1] S, float r):
 			N += 1
 	else:
 		r = fabs(r)
-		normS = c_svector_norm(&S[0],0,nS)
+		normS = c_svector_sum(&S[0],0,nS)
 		accumulative = 0
 		for ii in range(nS):
 			accumulative += S[ii]/normS
@@ -69,7 +69,7 @@ cdef int _dcompute_truncation_residual(double[::1] S, double r):
 			N += 1
 	else:
 		r = fabs(r)
-		normS = c_dvector_norm(&S[0],0,nS)
+		normS = c_dvector_sum(&S[0],0,nS)
 		accumulative = 0
 		for ii in range(nS):
 			accumulative += S[ii]/normS
