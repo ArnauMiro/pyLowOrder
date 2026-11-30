@@ -15,7 +15,7 @@ from ..vmmath    import vecmat, matmul, tsqr_svd, transpose, matmulp, remove_row
 # ..POD for it created a circular import (vmmath -> POD -> pyLOM) when the
 # pure-Python mirrors are used (compiled vmmath calls the C routine directly)
 from .truncation  import compute_truncation_residual
-from ..utils     import cr_nvtx as cr, cr_start, cr_stop
+from ..utils     import cr_nvtx as cr, cr_start, cr_stop, raiseError
 
 def linear_operator(Y, Z, r):
 	r'''
@@ -77,6 +77,14 @@ def concatenate(X=[], remove_mean=False):
 		Y (ndarray): snapshot matrix at time t
 		Z (ndarray): snapshot matrix at time t + dt
 	'''
+	# The datasets are joined column by column into one snapshot matrix, so they must
+	# share the mesh (same number of rows) and the precision (same dtype)
+	for ii, M in enumerate(X):
+		if M.shape[0] != X[0].shape[0]:
+			raiseError(f'Dataset <{ii}> has {M.shape[0]} rows but dataset <0> has {X[0].shape[0]}')
+		if M.dtype != X[0].dtype:
+			raiseError(f'Dataset <{ii}> is {M.dtype} but dataset <0> is {X[0].dtype}')
+
 	# Create the matrices Y, Z
 	p = cp if type(X[0]) is cp.ndarray else np
 	dtype = X[0].dtype

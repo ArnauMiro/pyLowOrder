@@ -715,6 +715,13 @@ def run(object X, object r, int remove_mean=True):
 		- bJov:        Amplitude of the DMD modes
 	'''
 	if isinstance(X, list):
+		# The datasets are joined column by column into one snapshot matrix, so they must
+		# share the mesh (same number of rows) and the precision (same dtype)
+		for ii, M in enumerate(X):
+			if M.shape[0] != X[0].shape[0]:
+				raiseError(f'Dataset <{ii}> has {M.shape[0]} rows but dataset <0> has {X[0].shape[0]}')
+			if M.dtype != X[0].dtype:
+				raiseError(f'Dataset <{ii}> is {M.dtype} but dataset <0> is {X[0].dtype}')
 		dtype = X[0].dtype
 	else:
 		dtype = X.dtype

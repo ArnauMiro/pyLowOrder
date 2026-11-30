@@ -284,6 +284,14 @@ def concatenate(list X, remove_mean=False):
 		Y (ndarray): snapshot matrix at time t
 		Z (ndarray): snapshot matrix at time t + dt
 	'''
+	# The datasets are joined column by column into one snapshot matrix, so they must
+	# share the mesh (same number of rows) and the precision (same dtype)
+	for ii, M in enumerate(X):
+		if M.shape[0] != X[0].shape[0]:
+			raiseError(f'Dataset <{ii}> has {M.shape[0]} rows but dataset <0> has {X[0].shape[0]}')
+		if M.dtype != X[0].dtype:
+			raiseError(f'Dataset <{ii}> is {M.dtype} but dataset <0> is {X[0].dtype}')
+
 	if X[0].dtype == np.double:
 		return _dconcatenate(X,remove_mean)
 	else:
