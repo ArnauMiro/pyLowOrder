@@ -49,10 +49,11 @@ def linear_operator(Y, Z, r):
 
 	# Truncate according to residual
 	# NOTE: inlined POD.truncate (which we cannot import from here); follows the
-	# compiled convention: r > 1 -> number of modes, 0 < r < 1 -> residual
+	# same convention as POD.truncate: r >= 1 -> number of modes, r < 1 -> residual
 	cr_start('DMD.truncate', 0)
-	nr = int(r) if r > 1 else compute_truncation_residual(S, r)
-	U, S, VT = U[:,:nr], S[:nr], VT[:nr,:]
+	nr = int(r) if r >= 1 else compute_truncation_residual(S, r)
+	# A column slice is not contiguous, and U goes to compiled routines
+	U, S, VT = p.ascontiguousarray(U[:,:nr]), S[:nr], VT[:nr,:]
 	cr_stop('DMD.truncate', 0)
 
 	# Project A (Jacobian of the snapshots) into POD basis
@@ -166,8 +167,9 @@ def resolvent(A, w):
 	V_flip, S_inv, UT_flip = svd(H_inv)
 	U_flip = dagger(UT_flip)
 	S  = 1 / S_inv[::-1]
-	U  = U_flip[:, ::-1]
-	V  = V_flip[:, ::-1]
+	# Reversed columns are a strided view: return contiguous arrays, as the compiled version does
+	U  = p.ascontiguousarray(U_flip[:, ::-1])
+	V  = p.ascontiguousarray(V_flip[:, ::-1])
 	return U, S, V
 
 def flip_columns(A):

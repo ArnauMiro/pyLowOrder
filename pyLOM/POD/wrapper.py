@@ -75,7 +75,8 @@ def truncate(U:np.ndarray,S:np.ndarray,V:np.ndarray,r:float=1e-8):
 	N = int(r) if r >= 1 else compute_truncation_residual(S, r)
 	
  	# Truncate
-	Ur = U[:,:N]
+	# A column slice is not contiguous: return a copy, as the compiled version does
+	Ur = U[:,:N].copy()
 	Sr = S[:N]
 	Vr = V[:N,:]
 	# Return
