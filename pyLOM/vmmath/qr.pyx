@@ -353,12 +353,11 @@ def _sinit_qr_streaming(float[:,::1] A, int r, int q, int seed):
 	cdef int retval
 	cdef int m = A.shape[0], n = A.shape[1]
 	cdef np.ndarray[np.float32_t,ndim=2] Q = np.zeros((m,r),dtype=np.float32)
-	cdef np.ndarray[np.float32_t,ndim=2] Y = np.zeros((m,r),dtype=np.float32)
 	cdef np.ndarray[np.float32_t,ndim=2] B = np.zeros((r,n),dtype=np.float32)
 	# Compute SVD using randomized algorithm
-	retval = c_sinit_randomized_qr(&Q[0,0],&B[0,0],&Y[0,0],&A[0,0],m,n,r,q,seed)
+	retval = c_sinit_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
-	return Q,B,Y
+	return Q,B
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
@@ -374,12 +373,11 @@ def _dinit_qr_streaming(double[:,::1] A, int r, int q, int seed):
 	cdef int retval
 	cdef int m = A.shape[0], n = A.shape[1]
 	cdef np.ndarray[np.double_t,ndim=2] Q = np.zeros((m,r),dtype=np.double)
-	cdef np.ndarray[np.double_t,ndim=2] Y = np.zeros((m,r),dtype=np.double)
 	cdef np.ndarray[np.double_t,ndim=2] B = np.zeros((r,n),dtype=np.double)
 	# Compute SVD using randomized algorithm
-	retval = c_dinit_randomized_qr(&Q[0,0],&B[0,0],&Y[0,0],&A[0,0],m,n,r,q,seed)
+	retval = c_dinit_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
-	return Q,B,Y
+	return Q,B
 
 @cr('math.init_qr_streaming')
 @cython.initializedcheck(False)
@@ -407,7 +405,7 @@ def init_qr_streaming(real[:,::1] A, const int r, const int q, const int seed=-1
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _supdate_qr_streaming(float[:,::1] Q1, float[:,::1] B1, float[:,::1] Yo, float[:,::1] A, int r, int q, int seed):
+def _supdate_qr_streaming(float[:,::1] Q1, float[:,::1] B1, float[:,::1] A, int r, int q, int seed):
 	'''
 	Parallel Randomized QR factorization using Lapack.
 		Q(m,r)   
@@ -418,18 +416,17 @@ def _supdate_qr_streaming(float[:,::1] Q1, float[:,::1] B1, float[:,::1] Yo, flo
 	cdef int n2 = n1+n
 	cdef np.ndarray[np.float32_t,ndim=2] Q2 = np.zeros((m,r), dtype=np.float32)
 	cdef np.ndarray[np.float32_t,ndim=2] B2 = np.zeros((r,n2),dtype=np.float32)
-	cdef np.ndarray[np.float32_t,ndim=2] Yn = np.zeros((m,r), dtype=np.float32)
 	# Compute SVD using randomized algorithm
-	retval = c_supdate_randomized_qr(&Q2[0,0],&B2[0,0],&Yn[0,0],&Q1[0,0],&B1[0,0],&Yo[0,0],&A[0,0],m,n,n1,n2,r,q,seed)
+	retval = c_supdate_randomized_qr(&Q2[0,0],&B2[0,0],&Q1[0,0],&B1[0,0],&A[0,0],m,n,n1,n2,r,q,seed)
 	if not retval == 0: raiseError('Problems updating randomized QR!')
-	return Q2,B2,Yn
+	return Q2,B2
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _dupdate_qr_streaming(double[:,::1] Q1, double[:,::1] B1, double[:,::1] Yo, double[:,::1] A, int r, int q, int seed):
+def _dupdate_qr_streaming(double[:,::1] Q1, double[:,::1] B1, double[:,::1] A, int r, int q, int seed):
 	'''
 	Parallel Randomized QR factorization using Lapack.
 		Q(m,r)   
@@ -440,11 +437,10 @@ def _dupdate_qr_streaming(double[:,::1] Q1, double[:,::1] B1, double[:,::1] Yo, 
 	cdef int n2 = n1+n
 	cdef np.ndarray[np.double_t,ndim=2] Q2 = np.zeros((m,r), dtype=np.double)
 	cdef np.ndarray[np.double_t,ndim=2] B2 = np.zeros((r,n2),dtype=np.double)
-	cdef np.ndarray[np.double_t,ndim=2] Yn = np.zeros((m,r), dtype=np.double)
 	# Compute SVD using randomized algorithm
-	retval = c_dupdate_randomized_qr(&Q2[0,0],&B2[0,0],&Yn[0,0],&Q1[0,0],&B1[0,0],&Yo[0,0],&A[0,0],m,n,n1,n2,r,q,seed)
+	retval = c_dupdate_randomized_qr(&Q2[0,0],&B2[0,0],&Q1[0,0],&B1[0,0],&A[0,0],m,n,n1,n2,r,q,seed)
 	if not retval == 0: raiseError('Problems updating randomized QR!')
-	return Q2,B2,Yn
+	return Q2,B2
 
 @cr('math.qr_iteration')
 @cython.initializedcheck(False)
@@ -452,7 +448,7 @@ def _dupdate_qr_streaming(double[:,::1] Q1, double[:,::1] B1, double[:,::1] Yo, 
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def update_qr_streaming(real[:,::1] A, real[:,::1] Q1, real[:,::1] B1, real[:,::1] Yo, const int r, const int q, const int seed=-1):
+def update_qr_streaming(real[:,::1] A, real[:,::1] Q1, real[:,::1] B1, const int r, const int q, const int seed=-1):
 	'''
 	Parallel Single value decomposition (SVD) using Lapack.
 		Q(m,r)   
@@ -462,8 +458,9 @@ def update_qr_streaming(real[:,::1] A, real[:,::1] Q1, real[:,::1] B1, real[:,::
 	# sum of the blocks. A fixed seed is offset by the number of columns already processed, so the
 	# same seed and blocks give the same result. seed=-1 picks a random seed on rank 0 and
 	# broadcasts it, because every rank must draw the same Omega (see randomized_qr).
+	# The power iterations use the old data through Q1*B1 (see update_randomized_qr in qr.c).
 	cdef int bseed = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed + B1.shape[1]
 	if real is double:
-		return _dupdate_qr_streaming(Q1,B1,Yo,A,r,q,bseed)
+		return _dupdate_qr_streaming(Q1,B1,A,r,q,bseed)
 	else:
-		return _supdate_qr_streaming(Q1,B1,Yo,A,r,q,bseed)
+		return _supdate_qr_streaming(Q1,B1,A,r,q,bseed)
