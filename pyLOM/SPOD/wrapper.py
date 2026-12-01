@@ -12,7 +12,7 @@ import scipy
 
 from ..utils.gpu import cp, gpu_to_cpu, cpu_to_gpu
 from ..vmmath    import temporal_mean, subtract_mean, tsqr_svd, hammwin
-from ..utils     import cr_nvtx as cr, cr_start, cr_stop
+from ..utils     import cr_nvtx as cr, cr_nvtx_block
 
 
 def _fft(Xf, winWeight, nDFT, nf):
@@ -52,10 +52,9 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 
 	# Remove temporal mean
 	if remove_mean:
-		cr_start('SPOD.temporal_mean',0)
-		X_mean = temporal_mean(X)
-		Y      = subtract_mean(X, X_mean)
-		cr_stop('SPOD.temporal_mean',0)
+		with cr_nvtx_block('SPOD.temporal_mean'):
+			X_mean = temporal_mean(X)
+			Y      = subtract_mean(X, X_mean)
 	else:
 		Y = X.copy()
 
@@ -64,32 +63,29 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 	nf = f.shape[0]
 	qk = cnp.zeros((M,nf),cdtype)
 	Q  = cnp.zeros((M*nf,nBlks),cdtype)
-	cr_start('SPOD.fft',0)
-	for iblk in range(nBlks):
-		# Get time index for present block
-		i0 = iblk*(nDFT - nolap)
-		ix = np.arange(nDFT) + i0
-		Xf = Y[:,ix].copy()*window
-		qk[:, :]    = _fft(Xf, winWeight, nDFT, nf)
-		qk[:,1:-1] *= 2
-		Q[:, iblk]  = qk.reshape((M*nf), order='F')
-	cr_stop('SPOD.fft',0)
+	with cr_nvtx_block('SPOD.fft'):
+		for iblk in range(nBlks):
+			# Get time index for present block
+			i0 = iblk*(nDFT - nolap)
+			ix = np.arange(nDFT) + i0
+			Xf = Y[:,ix].copy()*window
+			qk[:, :]    = _fft(Xf, winWeight, nDFT, nf)
+			qk[:,1:-1] *= 2
+			Q[:, iblk]  = qk.reshape((M*nf), order='F')
 
 	L  = cnp.zeros((nf,nBlks),X.dtype)
 	P  = cnp.zeros((M*nBlks,nf),X.dtype)
-	cr_start('SPOD.SVD',0)
-	for ifreq, freq in enumerate(f):
-		qf         = Q[ifreq*M:(ifreq+1)*M, :].copy()/cnp.sqrt(nBlks)
-		U, S, V    = tsqr_svd(qf)
-		P[:,ifreq] = cnp.real(U.reshape((M*nBlks), order='F'))
-		L[ifreq,:] = cnp.abs(S*S)
-	cr_stop('SPOD.SVD',0)
+	with cr_nvtx_block('SPOD.SVD'):
+		for ifreq, freq in enumerate(f):
+			qf         = Q[ifreq*M:(ifreq+1)*M, :].copy()/cnp.sqrt(nBlks)
+			U, S, V    = tsqr_svd(qf)
+			P[:,ifreq] = cnp.real(U.reshape((M*nBlks), order='F'))
+			L[ifreq,:] = cnp.abs(S*S)
 
-	cr_start('SPOD.sort',0)
-	order = cnp.argsort(L[:,0])[::-1]
-	P = P[:, order]
-	f = f[order]
-	L = L[order,:]
-	cr_stop('SPOD.sort',0)
+	with cr_nvtx_block('SPOD.sort'):
+		order = cnp.argsort(L[:,0])[::-1]
+		P = P[:, order]
+		f = f[order]
+		L = L[order,:]
 	  
 	return L, P, f

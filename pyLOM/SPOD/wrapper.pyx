@@ -28,7 +28,7 @@ from ..vmmath.cfuncs cimport real, real_complex
 from ..vmmath.cfuncs cimport c_ssort, c_svector_mean, c_stemporal_mean, c_ssubtract_mean, c_shammwin, c_sfft1D, c_ctsqr_svd
 from ..vmmath.cfuncs cimport c_dsort, c_dvector_mean, c_dtemporal_mean, c_dsubtract_mean, c_dhammwin, c_dfft1D, c_ztsqr_svd
 
-from ..utils.cr       import cr, cr_start, cr_stop
+from ..utils.cr       import cr, cr_block
 
 
 @cython.boundscheck(False) # turn off bounds-checking for entire function
@@ -198,14 +198,13 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 	# Remove temporal mean
 	Y = <float*>malloc(M*N*sizeof(float))
 	if remove_mean:
-		cr_start('SPOD.temporal_mean',0)
-		X_mean = <float*>malloc(M*sizeof(float))
-		# Compute temporal mean
-		c_stemporal_mean(X_mean,&X[0,0],M,N)
-		# Compute substract temporal mean
-		c_ssubtract_mean(Y,&X[0,0],X_mean,M,N)
-		free(X_mean)
-		cr_stop('SPOD.temporal_mean',0)
+		with cr_block('SPOD.temporal_mean'):
+			X_mean = <float*>malloc(M*sizeof(float))
+			# Compute temporal mean
+			c_stemporal_mean(X_mean,&X[0,0],M,N)
+			# Compute substract temporal mean
+			c_ssubtract_mean(Y,&X[0,0],X_mean,M,N)
+			free(X_mean)
 	else:
 		memcpy(Y,&X[0,0],M*N*sizeof(float))
 
@@ -224,23 +223,22 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 	Xf = <float*>malloc(nDFT*sizeof(float))
 	qk = <np.complex64_t*>malloc(M*nf*sizeof(np.complex64_t))
 	Q  = <np.complex64_t*>malloc(M*nf*nBlks*sizeof(np.complex64_t))
-	cr_start('SPOD.fft',0)
-	for iblk in range(nBlks):
-		i0 = iblk*(nDFT - nolap)
-		for ip in range(M):
-			# Populate Xf
-			for i in range(nDFT):
-				Xf[i] = Y[N*ip + (i + i0)] * window[i]
-			# FFT on Xf
-			_sfft(&qk[nf*ip],Xf,winWeight,nDFT,nf)
-			# Multiply qk
-			for i in range(1,nf-1):
-				qk[nf*ip + i] *= <float>(2.0)
-		# Populate Q
-		for ip in range(M):
-			for i in range(nf):
-				Q[nf*nBlks*ip + nBlks*i + iblk] = qk[nf*ip + i]
-	cr_stop('SPOD.fft',0)
+	with cr_block('SPOD.fft'):
+		for iblk in range(nBlks):
+			i0 = iblk*(nDFT - nolap)
+			for ip in range(M):
+				# Populate Xf
+				for i in range(nDFT):
+					Xf[i] = Y[N*ip + (i + i0)] * window[i]
+				# FFT on Xf
+				_sfft(&qk[nf*ip],Xf,winWeight,nDFT,nf)
+				# Multiply qk
+				for i in range(1,nf-1):
+					qk[nf*ip + i] *= <float>(2.0)
+			# Populate Q
+			for ip in range(M):
+				for i in range(nf):
+					Q[nf*nBlks*ip + nBlks*i + iblk] = qk[nf*ip + i]
 
 	free(qk)
 	free(window)
@@ -252,23 +250,22 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 	S  = <float*>malloc(M*nBlks*sizeof(float))
 	V  = <np.complex64_t*>malloc(M*nBlks*sizeof(np.complex64_t))
 
-	cr_start('SPOD.SVD',0)
-	for ifreq in range(nf):
-		# Load block in qf
-		for i in range(M):
+	with cr_block('SPOD.SVD'):
+		for ifreq in range(nf):
+			# Load block in qf
+			for i in range(M):
+				for iblk in range(nBlks):
+					winWeight = sqrt(nBlks) # reused variable
+					qf[nBlks*i + iblk] = crealf(Q[nf*nBlks*i + nBlks*ifreq + iblk])/winWeight + cimagf(Q[nf*nBlks*i + nBlks*ifreq + iblk])/winWeight
+			# Run SVD
+			c_ctsqr_svd(U,S,V,qf,M,nBlks)
+			# Store P
+			for i in range(M):
+				for iblk in range(nBlks):
+					P[i + M*iblk,ifreq] = crealf(U[nBlks*i + iblk])
+			# Store L
 			for iblk in range(nBlks):
-				winWeight = sqrt(nBlks) # reused variable
-				qf[nBlks*i + iblk] = crealf(Q[nf*nBlks*i + nBlks*ifreq + iblk])/winWeight + cimagf(Q[nf*nBlks*i + nBlks*ifreq + iblk])/winWeight
-		# Run SVD
-		c_ctsqr_svd(U,S,V,qf,M,nBlks)
-		# Store P
-		for i in range(M):
-			for iblk in range(nBlks):
-				P[i + M*iblk,ifreq] = crealf(U[nBlks*i + iblk])
-		# Store L
-		for iblk in range(nBlks):
-			L[ifreq,iblk] = S[iblk]*S[iblk]
-	cr_stop('SPOD.SVD',0)
+				L[ifreq,iblk] = S[iblk]*S[iblk]
 
 	free(qf)
 	free(Q)
@@ -277,9 +274,8 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 	free(V)
 
 	# Sort
-	cr_start('SPOD.sort',0)
-	_ssort(&L[0,0],&P[0,0],&f[0],M,nBlks,nf)
-	cr_stop('SPOD.sort',0)
+	with cr_block('SPOD.sort'):
+		_ssort(&L[0,0],&P[0,0],&f[0],M,nBlks,nf)
 
 	return L, P, f
 
@@ -340,14 +336,13 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 	# Remove temporal mean
 	Y = <double*>malloc(M*N*sizeof(double))
 	if remove_mean:
-		cr_start('SPOD.temporal_mean',0)
-		X_mean = <double*>malloc(M*sizeof(double))
-		# Compute temporal mean
-		c_dtemporal_mean(X_mean,&X[0,0],M,N)
-		# Compute substract temporal mean
-		c_dsubtract_mean(Y,&X[0,0],X_mean,M,N)
-		free(X_mean)
-		cr_stop('SPOD.temporal_mean',0)
+		with cr_block('SPOD.temporal_mean'):
+			X_mean = <double*>malloc(M*sizeof(double))
+			# Compute temporal mean
+			c_dtemporal_mean(X_mean,&X[0,0],M,N)
+			# Compute substract temporal mean
+			c_dsubtract_mean(Y,&X[0,0],X_mean,M,N)
+			free(X_mean)
 	else:
 		memcpy(Y,&X[0,0],M*N*sizeof(double))
 
@@ -366,23 +361,22 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 	Xf = <double*>malloc(nDFT*sizeof(double))
 	qk = <np.complex128_t*>malloc(M*nf*sizeof(np.complex128_t))
 	Q  = <np.complex128_t*>malloc(M*nf*nBlks*sizeof(np.complex128_t))
-	cr_start('SPOD.fft',0)
-	for iblk in range(nBlks):
-		i0 = iblk*(nDFT - nolap)
-		for ip in range(M):
-			# Populate Xf
-			for i in range(nDFT):
-				Xf[i] = Y[N*ip + (i + i0)] * window[i]
-			# FFT on Xf
-			_dfft(&qk[nf*ip],Xf,winWeight,nDFT,nf)
-			# Multiply qk
-			for i in range(1,nf-1):
-				qk[nf*ip + i] *= 2.0
-		# Populate Q
-		for ip in range(M):
-			for i in range(nf):
-				Q[nf*nBlks*ip + nBlks*i + iblk] = qk[nf*ip + i]
-	cr_stop('SPOD.fft',0)
+	with cr_block('SPOD.fft'):
+		for iblk in range(nBlks):
+			i0 = iblk*(nDFT - nolap)
+			for ip in range(M):
+				# Populate Xf
+				for i in range(nDFT):
+					Xf[i] = Y[N*ip + (i + i0)] * window[i]
+				# FFT on Xf
+				_dfft(&qk[nf*ip],Xf,winWeight,nDFT,nf)
+				# Multiply qk
+				for i in range(1,nf-1):
+					qk[nf*ip + i] *= 2.0
+			# Populate Q
+			for ip in range(M):
+				for i in range(nf):
+					Q[nf*nBlks*ip + nBlks*i + iblk] = qk[nf*ip + i]
 
 	free(qk)
 	free(window)
@@ -394,22 +388,21 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 	S  = <double*>malloc(M*nBlks*sizeof(double))
 	V  = <np.complex128_t*>malloc(M*nBlks*sizeof(np.complex128_t))
 
-	cr_start('SPOD.SVD',0)
-	for ifreq in range(nf):
-		# Load block in qf
-		for i in range(M):
+	with cr_block('SPOD.SVD'):
+		for ifreq in range(nf):
+			# Load block in qf
+			for i in range(M):
+				for iblk in range(nBlks):
+					qf[nBlks*i + iblk] = Q[nf*nBlks*i + nBlks*ifreq + iblk]/sqrt(nBlks)
+			# Run SVD
+			c_ztsqr_svd(U,S,V,qf,M,nBlks)
+			# Store P
+			for i in range(M):
+				for iblk in range(nBlks):
+					P[i + M*iblk,ifreq] = creal(U[nBlks*i + iblk])
+			# Store L
 			for iblk in range(nBlks):
-				qf[nBlks*i + iblk] = Q[nf*nBlks*i + nBlks*ifreq + iblk]/sqrt(nBlks)
-		# Run SVD
-		c_ztsqr_svd(U,S,V,qf,M,nBlks)
-		# Store P
-		for i in range(M):
-			for iblk in range(nBlks):
-				P[i + M*iblk,ifreq] = creal(U[nBlks*i + iblk])
-		# Store L
-		for iblk in range(nBlks):
-			L[ifreq,iblk] = S[iblk]*S[iblk]
-	cr_stop('SPOD.SVD',0)
+				L[ifreq,iblk] = S[iblk]*S[iblk]
 
 	free(qf)
 	free(Q)
@@ -418,9 +411,8 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 	free(V)
 
 	# Sort
-	cr_start('SPOD.sort',0)
-	_dsort(&L[0,0],&P[0,0],&f[0],M,nBlks,nf)
-	cr_stop('SPOD.sort',0)
+	with cr_block('SPOD.sort'):
+		_dsort(&L[0,0],&P[0,0],&f[0],M,nBlks,nf)
 
 	return L, P, f
 
