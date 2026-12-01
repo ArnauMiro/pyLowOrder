@@ -201,36 +201,47 @@ def init_qr_streaming(Ai, r, q, seed=-1, local=False, hybrid=False):
 	Qi(m,r)  
 	B (r,n) 
 	'''
-	return qr_streaming2(Ai,r,q,seed,local) if hybrid else qr_streaming(Ai,r,q,seed,local)
+	Qi,B,_ = qr_streaming2(Ai,r,q,seed,local) if hybrid else qr_streaming(Ai,r,q,seed,local)
+	return Qi, B
 
 @cr('math.qr_iteration')
-def update_qr_streaming(Ai, Q1, B1, Yo, r, q, seed=-1):
+def update_qr_streaming(Ai, Q1, B1, r, q, seed=-1):
 	'''
-	Ai(m,n)  data matrix dispersed on each processor.
+	Ai(m,n)  new block of the data matrix dispersed on each processor.
+	Q1(m,r)  current base dispersed on each processor.
+	B1(r,n1) current projection of the old data.
 	r        target number of modes
 	seed     seed of the random matrix; -1 picks a random one
 
-	Qi(m,r)  
-	B (r,n) 
+	Q2(m,r)  
+	B2(r,n1+n) 
 	'''
 	p = cp if type(Ai) is cp.ndarray else np
 	_, n  = Ai.shape
+	n1    = B1.shape[1]
 	# Each block needs its own Omega: with the same Omega, the accumulated sketch only sees the
 	# sum of the blocks. A fixed seed is offset by the number of columns already processed, so the
 	# same seed and blocks give the same result. seed=-1 picks a random seed on rank 0 and
 	# broadcasts it, because every rank must draw the same Omega (see qr_streaming).
-	seed  = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed + B1.shape[1]
-	omega = p.asarray(np.random.default_rng(seed).random((n, r)), dtype=Ai.dtype)
-	Yn    = matmul(Ai,omega)
+	seed  = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed + n1
+	omega = p.asarray(np.random.default_rng(seed).random((n1+n, r)), dtype=Ai.dtype)
+	# The old data is only known through its projection Q1*B1, so the sketch and the power
+	# iterations use A = [Q1*B1 | Ai], which stands for all the data so far:
+	#   Y = A*Omega = Q1*(B1*Omega_1) + Ai*Omega_2
+	#   Y <- A*A^T*Y = Q1*(B1*B1^T)*(Q1^T*Y) + Ai*(Ai^T*Y)
+	# Iterating with Ai alone would converge to the modes of the new block, not of all the data.
+	Y     = matmul(Q1,matmul(B1,p.ascontiguousarray(omega[:n1]))) + matmul(Ai,p.ascontiguousarray(omega[n1:]))
+	if q > 0:
+		BBt = matmul(B1,transpose(B1))
+		Q1t = transpose(Q1)
+		At  = transpose(Ai)
 	for jj in range(q):
-		Qpi,_ = tsqr(Yn)
-		O2    = matmulp(transpose(Ai), Qpi)
-		Yn    = matmul(Ai,O2)
-	Yo   += Yn
-	Q2,_  = tsqr(Yo)
+		Qy,_ = tsqr(Y)
+		Y    = matmul(Q1,matmul(BBt,matmulp(Q1t,Qy))) + matmul(Ai,matmulp(At,Qy))
+	Q2,_  = tsqr(Y)
 	Q2Q1  = matmulp(transpose(Q2), Q1)
 	B2o   = matmul(Q2Q1, B1)
 	B2n   = matmulp (transpose(Q2), Ai)
 	B2    = p.hstack((B2o, B2n))
 
-	return Q2, B2, Yo
+	return Q2, B2
