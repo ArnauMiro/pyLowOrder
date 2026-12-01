@@ -60,15 +60,13 @@ class PartitionTable(object):
 		self.update_points(self._inods.shape[0])
 
 	@cr('PartTable.ppoints')
-	def partition_points(self,npoints,ndim=1):
+	def partition_points(self,ndim=1):
 		'''
-		Compute the points to be read for this partition
+		Compute the rows to be read for this partition. A field with ndim
+		components stores them point by point: the rows of point p are
+		ndim*p, ..., ndim*p + ndim-1 (the layout of Dataset and of the files).
 		'''
-		mynods  = np.array([],np.int32)
-		# Deal with multiple dimensions
-		for idim in range(ndim):
-			mynods = np.hstack((mynods,self._inods+idim*npoints))
-		return mynods		
+		return (ndim*self._inods[:,None] + np.arange(ndim,dtype=self._inods.dtype)).ravel()
 
 	@cr('PartTable.reorder')
 	def reorder_points(self,xyz,conectivity):
