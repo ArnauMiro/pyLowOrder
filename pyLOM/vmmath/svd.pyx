@@ -11,7 +11,6 @@ cimport numpy as np
 
 import numpy as np
 
-from libc.time     cimport time
 from libc.stdlib   cimport malloc, free
 from libc.string   cimport memcpy, memset
 from .cfuncs       cimport real, real_complex, real_full
@@ -21,6 +20,7 @@ from .cfuncs       cimport c_csvd, c_ctsqr_svd
 from .cfuncs       cimport c_zsvd, c_ztsqr_svd
 from ..utils.cr     import cr
 from ..utils.errors import raiseError
+from ..utils.mpi    import mpi_bcast
 
 
 @cython.initializedcheck(False)
@@ -328,7 +328,10 @@ def randomized_svd(real[:,::1] A, const int r, const int q, const int seed=-1):
 		S(n)     are the singular values.
 		V(n,n)   are the right singular vectors.
 	'''
-	seed = <int>time(NULL) if seed < 0 else seed
+	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
+	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
+	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
+	seed = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed
 	if real is double:
 		return _drandomized_svd(A,r,q,seed)
 	else:

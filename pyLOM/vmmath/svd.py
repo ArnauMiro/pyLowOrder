@@ -7,7 +7,7 @@
 # Last rev: 27/10/2021
 from __future__ import print_function, division
 
-import time, numpy as np
+import numpy as np
 
 from ..utils.gpu import cp
 from .maths      import matmul
@@ -63,9 +63,6 @@ def randomized_svd(Ai, r, q, seed=-1):
 	S(n)     singular values.
 	VT(n,n)  right singular vectors (transposed).
 	'''
-	seed = int(time.time()) if seed < 0 else seed
-	np.random.seed(seed=seed)
-
 	Qi, B    = randomized_qr(Ai,r,q,seed=seed)
 	Ur, S, V = svd(B)
 	
