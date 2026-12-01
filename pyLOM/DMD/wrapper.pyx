@@ -21,18 +21,18 @@ cdef extern from "<complex.h>" nogil:
 	double cimag(double complex z)
 	double creal(double complex z)
 cdef double complex J = 1j
-from libc.stdlib     cimport malloc, calloc, free
-from libc.string     cimport memcpy
+from libc.stdlib     cimport malloc, free
+from libc.string     cimport memcpy, memset
 from libc.math       cimport sqrt, log, atan2
 from ..vmmath.cfuncs cimport real, real_complex
-from ..vmmath.cfuncs cimport c_stranspose, c_smatmul, c_smatmulp, c_stsqr_svd, c_scompute_truncation_residual, c_scompute_truncation, c_sremove_rows, c_sseparate, c_sconcatenate
-from ..vmmath.cfuncs cimport c_dtranspose, c_dmatmul, c_dmatmulp, c_dtsqr_svd, c_dcompute_truncation_residual, c_dcompute_truncation, c_dremove_rows, c_dseparate, c_dconcatenate
+from ..vmmath.cfuncs cimport c_stranspose, c_smatmul, c_smatmulp, c_svecmat, c_stemporal_mean, c_ssubtract_mean, c_stsqr_svd, c_srandomized_svd, c_ssvd, c_scompute_truncation_residual, c_scompute_truncation
+from ..vmmath.cfuncs cimport c_dtranspose, c_dmatmul, c_dmatmulp, c_dvecmat, c_dtemporal_mean, c_dsubtract_mean, c_dtsqr_svd, c_drandomized_svd, c_dsvd, c_dcompute_truncation_residual, c_dcompute_truncation
 from ..vmmath.cfuncs cimport c_cmatmult, c_cvecmat, c_cinverse, c_ccholesky, c_ceigen, c_cvandermonde, c_cvandermonde_time, c_csort
 from ..vmmath.cfuncs cimport c_zmatmult, c_zvecmat, c_zinverse, c_zcholesky, c_zeigen, c_zvandermonde, c_zvandermonde_time, c_zsort
 
-
 from ..utils.cr       import cr, cr_start, cr_stop
 from ..utils.errors   import raiseError
+from ..utils.mpi      import mpi_bcast
 
 
 ## DMD run method
@@ -40,74 +40,118 @@ from ..utils.errors   import raiseError
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef _srun_core(float *Y, float *Z, int m, int n, int m_aux, float r):
+def _srun(float[:,::1] X, float r, int remove_mean, bint randomized, int qpow, int seed):
 	'''
-	Computes muReal, muImag, Phi and bJov from the shifted snapshot matrices Y and Z
+	Run DMD analysis of a matrix X.
+
+	Inputs:
+		- X[ndims*nmesh,n_temp_snapshots]: data matrix
+		- remove_mean:                     whether or not to remove the mean flow
+		- r:                               maximum truncation residual
+
+	Returns:
+		- Phi:      DMD Modes
+		- muReal:   Real part of the eigenvalues
+		- muImag:   Imaginary part of the eigenvalues
+		- b:        Amplitude of the DMD modes
+		- Variables needed to reconstruct flow
 	'''
-	cdef int irow, icol, iaux, retval
+	# Variables
+	cdef int m = X.shape[0], n = X.shape[1], retval
+	cdef float *X_mean
+	cdef float *Y
+	cdef int iaux, icol, irow
+	# Output arrays:
+	# Allocate memory
+	Y  = <float*>malloc(m*n*sizeof(float))
 
-	# Compute the linear operator in lower dimension
-	cr_start('DMD.linear_operator', 0)
-	## Compute SVD
-	cr_start('DMD.SVD',0)
-	cdef float *U_aux
-	cdef float *S_all
-	cdef float *VT_all
-	U_aux  = <float*>malloc(m_aux*(n-1)*sizeof(float))
-	S_all  = <float*>malloc((n-1)*sizeof(float))
-	VT_all = <float*>malloc((n-1)*(n-1)*sizeof(float))
-	retval = c_stsqr_svd(U_aux, S_all, VT_all, Y, m_aux, (n-1))
-	if not retval == 0: raiseError('Problems computing SVD!')
-	free(Y)
-	cr_stop('DMD.SVD',0)
-
-	## Remove artificial 0 rows
-	cdef float *U_all
-	U_all = <float*>malloc(m*(n-1)*sizeof(float))
-	c_sremove_rows(U_aux, U_all, m, (n-1))
-	free(U_aux)
-
-	## Truncate
-	cr_start('DMD.truncate',0)
-	cdef int nr
-	if r >= 1:
-		nr = int(r)
+	# Remove mean if required
+	if remove_mean:
+		cr_start('DMD.temporal_mean',0)
+		X_mean = <float*>malloc(m*sizeof(float))
+		# Compute temporal mean
+		c_stemporal_mean(X_mean,&X[0,0],m,n)
+		# Compute substract temporal mean
+		c_ssubtract_mean(Y,&X[0,0],X_mean,m,n)
+		free(X_mean)
+		cr_stop('DMD.temporal_mean',0)
 	else:
-		nr = c_scompute_truncation_residual(S_all, r, (n-1))
+		memcpy(Y,&X[0,0],m*n*sizeof(float))
 
+	# Get the first N-1 snapshots: Y1 = Y[:,:-1]
+	cr_start('DMD.split_snapshots', 0)
+	cdef float *Y1
+	cdef float *Y2
+	Y1 = <float*>malloc(m*(n-1)*sizeof(float))
+	Y2 = <float*>malloc(m*(n-1)*sizeof(float))
+	for irow in range(m):
+		for icol in range(n-1):
+			Y1[irow*(n-1) + icol] = Y[irow*n + icol]
+			Y2[irow*(n-1) + icol] = Y[irow*n + icol + 1]
+	free(Y)
+	cr_stop('DMD.split_snapshots', 0)
+
+	# Compute SVD: randomized, with r the number of modes as in POD, or TSQR and truncation
+	cdef int nr
+	cdef float *U
+	cdef float *S
+	cdef float *V
 	cdef float *Ur
 	cdef float *Sr
-	cdef float *VTr
-	Ur  = <float*>malloc(m*nr*sizeof(float))
-	Sr  = <float*>malloc(nr*sizeof(float))
-	VTr = <float*>malloc(nr*(n-1)*sizeof(float))
-	c_scompute_truncation(Ur, Sr, VTr, U_all, S_all, VT_all, m, (n-1), (n-1), nr)
-	free(U_all)
-	free(S_all)
-	free(VT_all)
-	cr_stop('DMD.truncate',0)
+	cdef float *Vr
+	if randomized:
+		cr_start('DMD.SVD',0)
+		nr = int(r)
+		Ur = <float*>malloc(m*nr*sizeof(float))
+		Sr = <float*>malloc(nr*sizeof(float))
+		Vr = <float*>malloc(nr*(n-1)*sizeof(float))
+		retval = c_srandomized_svd(Ur, Sr, Vr, Y1, m, n-1, nr, qpow, seed)
+		cr_stop('DMD.SVD',0)
+		if not retval == 0: raiseError('Problems computing SVD!')
+		free(Y1)
+	else:
+		cr_start('DMD.SVD',0)
+		U  = <float*>malloc(m*(n-1)*sizeof(float))
+		S  = <float*>malloc((n-1)*sizeof(float))
+		V  = <float*>malloc((n-1)*(n-1)*sizeof(float))
+		retval = c_stsqr_svd(U, S, V, Y1, m, n-1)
+		cr_stop('DMD.SVD',0)
+		if not retval == 0: raiseError('Problems computing SVD!')
+		free(Y1)
+		# Truncate
+		cr_start('DMD.truncate',0)
+		nr = int(r) if r >= 1 else c_scompute_truncation_residual(S,r,n-1)
+		Ur = <float*>malloc(m*nr*sizeof(float))
+		Sr = <float*>malloc(nr*sizeof(float))
+		Vr = <float*>malloc(nr*(n-1)*sizeof(float))
+		c_scompute_truncation(Ur,Sr,Vr,U,S,V,m,n-1,n-1,nr)
+		free(U)
+		free(V)
+		free(S)
+		cr_stop('DMD.truncate',0)
 
 	# Project Jacobian of the snapshots into the POD basis
 	cr_start('DMD.linear_mapping',0)
 	cdef float *aux1
 	cdef float *aux2
+	cdef float *aux3
 	cdef float *Atilde
 	cdef float *Urt
 	aux1   = <float*>malloc(nr*(n-1)*sizeof(float))
 	aux2   = <float*>malloc(nr*(n-1)*sizeof(float))
+	aux3   = <float*>malloc(nr*sizeof(float))
 	Atilde = <float*>malloc(nr*nr*sizeof(float))
 	Urt    = <float*>malloc(nr*m*sizeof(float))
 	c_stranspose(Ur, Urt, m, nr)
-	c_smatmulp(aux1, Urt, Z, nr, (n-1), m)
-	free(Urt)
-	free(Ur)
+	c_smatmulp(aux1, Urt, Y2, nr, n-1, m)
 	for icol in range(n-1):
 		for irow in range(nr):
-			aux2[icol*nr + irow] = VTr[irow*(n-1) + icol]/Sr[irow]
-	c_smatmul(Atilde, aux1, aux2, nr, nr, (n-1))
+			aux2[icol*nr + irow] = Vr[irow*(n-1) + icol]/Sr[irow]
+	c_smatmul(Atilde, aux1, aux2, nr, nr, n-1)
 	free(aux1)
+	free(aux3)
+	free(Urt)
 	cr_stop('DMD.linear_mapping',0)
-	cr_stop('DMD.linear_operator', 0)
 
 	# Compute eigenmodes
 	cdef float *auxmuReal
@@ -118,8 +162,8 @@ cdef _srun_core(float *Y, float *Z, int m, int n, int m_aux, float r):
 	w         = <np.complex64_t*>malloc(nr*nr*sizeof(np.complex64_t))
 	cr_start('DMD.eigendecomposition',0)
 	retval = c_ceigen(auxmuReal,auxmuImag,w,Atilde,nr,nr)
-	if not retval == 0: raiseError('Problems computing the eigendecomposition!')
 	cr_stop('DMD.eigendecomposition',0)
+	if not retval == 0: raiseError('Problems computing the eigendecomposition!')
 	free(Atilde)
 
 	# Computation of DMD modes
@@ -134,11 +178,11 @@ cdef _srun_core(float *Y, float *Z, int m, int n, int m_aux, float r):
 		for icol in range(nr):
 			aux1C[icol] = 0 + 0*I
 			for irow in range(n-1):
-				aux1C[icol] += Z[iaux*(n-1) + irow]*aux2[irow*nr + icol]
+				aux1C[icol] += Y2[iaux*(n-1) + irow]*aux2[irow*nr + icol]
 		c_cmatmult(aux2C, aux1C, w, 1, nr, nr, 'N', 'N')
 		memcpy(&auxPhi[iaux*nr], aux2C, nr*sizeof(np.complex64_t))
 	free(aux2)
-	free(Z)
+	free(Y2)
 	cdef float a
 	cdef float b
 	cdef float c
@@ -189,7 +233,7 @@ cdef _srun_core(float *Y, float *Z, int m, int n, int m_aux, float r):
 		for irow in range(nr):
 			aux1C[irow] = 0 + 0*I
 			for icol in range(n-1):# casting Vr to a complex, at the same time, it is multipilied per S and Vand
-				aux1C[irow] += Sr[irow]*VTr[irow*(n-1) + icol]*(crealf(Vand[iaux*(n-1) + icol])+cimagf(Vand[iaux*(n-1) + icol])*I)
+				aux1C[irow] += Sr[irow]*Vr[irow*(n-1) + icol]*(crealf(Vand[iaux*(n-1) + icol])+cimagf(Vand[iaux*(n-1) + icol])*I)
 			aux2C[irow] = w[irow*nr + iaux]
 		c_cmatmult(&q[iaux], aux1C, aux2C, 1, 1, nr, 'N', 'N')
 
@@ -214,8 +258,9 @@ cdef _srun_core(float *Y, float *Z, int m, int n, int m_aux, float r):
 	cr_stop('DMD.amplitudes',0)
 
 	# Free allocated arrays before reordering
+	free(Ur)
 	free(Sr)
-	free(VTr)
+	free(Vr)
 	free(aux1C)
 	free(aux2C)
 	free(aux3C)
@@ -276,7 +321,7 @@ cdef _srun_core(float *Y, float *Z, int m, int n, int m_aux, float r):
 			p = 1
 			continue
 	cr_stop('DMD.conjugate', 0)
-
+	
 	# Return
 	return muReal, muImag, Phi, bJov
 
@@ -284,159 +329,118 @@ cdef _srun_core(float *Y, float *Z, int m, int n, int m_aux, float r):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _srun_matrix(float[:,::1] X, float r, int remove_mean):
+def _drun(double[:,::1] X, double r, int remove_mean, bint randomized, int qpow, int seed):
 	'''
-	DMD of a single data matrix X
-	'''
-	cdef int m, n, m_aux
-	m = X.shape[0]
-	n = X.shape[1]
+	Run DMD analysis of a matrix X.
 
-	if m > (n-1):
-		m_aux = m
+	Inputs:
+		- X[ndims*nmesh,n_temp_snapshots]: data matrix
+		- remove_mean:                     whether or not to remove the mean flow
+		- r:                               maximum truncation residual
+
+	Returns:
+		- Phi:      DMD Modes
+		- muReal:   Real part of the eigenvalues
+		- muImag:   Imaginary part of the eigenvalues
+		- b:        Amplitude of the DMD modes
+		- Variables needed to reconstruct flow
+	'''
+	# Variables
+	cdef int m = X.shape[0], n = X.shape[1], retval
+	cdef double *X_mean
+	cdef double *Y
+	cdef int iaux, icol, irow
+	# Output arrays:
+	# Allocate memory
+	Y  = <double*>malloc(m*n*sizeof(double))
+
+	# Remove mean if required
+	if remove_mean:
+		cr_start('DMD.temporal_mean',0)
+		X_mean = <double*>malloc(m*sizeof(double))
+		# Compute temporal mean
+		c_dtemporal_mean(X_mean,&X[0,0],m,n)
+		# Compute substract temporal mean
+		c_dsubtract_mean(Y,&X[0,0],X_mean,m,n)
+		free(X_mean)
+		cr_stop('DMD.temporal_mean',0)
 	else:
-		m_aux = n-1
+		memcpy(Y,&X[0,0],m*n*sizeof(double))
 
-	cdef float *Y
-	cdef float *Z
-	Y = <float*>calloc(m_aux*(n-1), sizeof(float))
-	Z = <float*>malloc(m*(n-1)*sizeof(float))
-
-	# Create the shifted snapshot matrices Y, Z
-	cr_start('DMD.separate', 0)
-	cdef float *X_c = <float*>malloc(m*n*sizeof(float))
-	memcpy(X_c, &X[0,0], m*n*sizeof(float))
-	if remove_mean: cr_start('DMD.temporal_mean',0)
-	c_sseparate(Y, Z, X_c, m, n, remove_mean)
-	if remove_mean: cr_stop('DMD.temporal_mean',0)
-	free(X_c)
-	cr_stop('DMD.separate', 0)
-
-	return _srun_core(Y, Z, m, n, m_aux, r)
-
-@cython.boundscheck(False) # turn off bounds-checking for entire function
-@cython.wraparound(False)  # turn off negative index wrapping for entire function
-@cython.nonecheck(False)
-@cython.cdivision(True)    # turn off zero division check
-def _srun_list(list X, float r, int remove_mean):
-	'''
-	DMD of a list of data matrices with same spatial dimension m
-	'''
-	cdef int m, iaux
-	cdef int n_matrix, n_local, n_total, m_aux
-	m = X[0].shape[0]
-	n_matrix = len(X)
-
-	cr_start('DMD.separate', 0)
-	cdef float **X_pointer
-	cdef int *n_list
-	X_pointer = <float**>malloc(n_matrix*sizeof(float*))
-	n_list    = <int*>malloc(n_matrix*sizeof(int))
-
-	cdef float[:, ::1] M
-	n_total = 0
-	for iaux in range(n_matrix):
-		M = X[iaux]
-		n_local = M.shape[1]
-		n_total += n_local - 1
-		X_pointer[iaux] = <float*>malloc(m*n_local*sizeof(float))
-		memcpy(X_pointer[iaux], &M[0,0], m*n_local*sizeof(float))
-		n_list[iaux] = n_local
-
-	if m > n_total:
-		m_aux = m
-	else:
-		m_aux = n_total
-
-	cdef float *Y
-	cdef float *Z
-	Y = <float*>calloc(m_aux*n_total, sizeof(float))
-	Z = <float*>malloc(m*n_total*sizeof(float))
-
-	# Create the shifted snapshot matrices Y, Z
-	if remove_mean: cr_start('DMD.temporal_mean',0)
-	c_sconcatenate(Y, Z, X_pointer, n_list, n_matrix, m, n_total, remove_mean)
-	if remove_mean: cr_stop('DMD.temporal_mean',0)
-	for iaux in range(n_matrix):
-		free(X_pointer[iaux])
-	free(X_pointer)
-	free(n_list)
-	cr_stop('DMD.separate', 0)
-
-	return _srun_core(Y, Z, m, n_total+1, m_aux, r)
-
-@cython.boundscheck(False) # turn off bounds-checking for entire function
-@cython.wraparound(False)  # turn off negative index wrapping for entire function
-@cython.nonecheck(False)
-@cython.cdivision(True)    # turn off zero division check
-cdef _drun_core(double *Y, double *Z, int m, int n, int m_aux, double r):
-	'''
-	Computes muReal, muImag, Phi and bJov from the shifted snapshot matrices Y and Z
-	'''
-	cdef int irow, icol, iaux, retval
-
-	# Compute the linear operator in lower dimension
-	cr_start('DMD.linear_operator', 0)
-	## Compute SVD
-	cr_start('DMD.SVD',0)
-	cdef double *U_aux
-	cdef double *S_all
-	cdef double *VT_all
-	U_aux  = <double*>malloc(m_aux*(n-1)*sizeof(double))
-	S_all  = <double*>malloc((n-1)*sizeof(double))
-	VT_all = <double*>malloc((n-1)*(n-1)*sizeof(double))
-	retval = c_dtsqr_svd(U_aux, S_all, VT_all, Y, m_aux, (n-1))
-	if not retval == 0: raiseError('Problems computing SVD!')
+	#Get the first N-1 snapshots: Y1 = Y[:,:-1]
+	cr_start('DMD.split_snapshots', 0)
+	cdef double *Y1
+	cdef double *Y2
+	Y1 = <double*>malloc(m*(n-1)*sizeof(double))
+	Y2 = <double*>malloc(m*(n-1)*sizeof(double))
+	for irow in range(m):
+		for icol in range(n-1):
+			Y1[irow*(n-1) + icol] = Y[irow*n + icol]
+			Y2[irow*(n-1) + icol] = Y[irow*n + icol + 1]
 	free(Y)
-	cr_stop('DMD.SVD',0)
+	cr_stop('DMD.split_snapshots', 0)
 
-	## Remove artificial 0 rows
-	cdef double *U_all
-	U_all = <double*>malloc(m*(n-1)*sizeof(double))
-	c_dremove_rows(U_aux, U_all, m, (n-1))
-	free(U_aux)
-
-	## Truncate
-	cr_start('DMD.truncate',0)
+	# Compute SVD: randomized, with r the number of modes as in POD, or TSQR and truncation
 	cdef int nr
-	if r >= 1:
-		nr = int(r)
-	else:
-		nr = c_dcompute_truncation_residual(S_all, r, (n-1))
-
+	cdef double *U
+	cdef double *S
+	cdef double *V
 	cdef double *Ur
 	cdef double *Sr
-	cdef double *VTr
-	Ur  = <double*>malloc(m*nr*sizeof(double))
-	Sr  = <double*>malloc(nr*sizeof(double))
-	VTr = <double*>malloc(nr*(n-1)*sizeof(double))
-	c_dcompute_truncation(Ur, Sr, VTr, U_all, S_all, VT_all, m, (n-1), (n-1), nr)
-	free(U_all)
-	free(S_all)
-	free(VT_all)
-	cr_stop('DMD.truncate',0)
+	cdef double *Vr
+	if randomized:
+		cr_start('DMD.SVD',0)
+		nr = int(r)
+		Ur = <double*>malloc(m*nr*sizeof(double))
+		Sr = <double*>malloc(nr*sizeof(double))
+		Vr = <double*>malloc(nr*(n-1)*sizeof(double))
+		retval = c_drandomized_svd(Ur, Sr, Vr, Y1, m, n-1, nr, qpow, seed)
+		cr_stop('DMD.SVD',0)
+		if not retval == 0: raiseError('Problems computing SVD!')
+		free(Y1)
+	else:
+		cr_start('DMD.SVD',0)
+		U  = <double*>malloc(m*(n-1)*sizeof(double))
+		S  = <double*>malloc((n-1)*sizeof(double))
+		V  = <double*>malloc((n-1)*(n-1)*sizeof(double))
+		retval = c_dtsqr_svd(U, S, V, Y1, m, n-1)
+		cr_stop('DMD.SVD',0)
+		if not retval == 0: raiseError('Problems computing SVD!')
+		free(Y1)
+		# Truncate
+		cr_start('DMD.truncate',0)
+		nr = int(r) if r >= 1 else c_dcompute_truncation_residual(S,r,n-1)
+		Ur = <double*>malloc(m*nr*sizeof(double))
+		Sr = <double*>malloc(nr*sizeof(double))
+		Vr = <double*>malloc(nr*(n-1)*sizeof(double))
+		c_dcompute_truncation(Ur,Sr,Vr,U,S,V,m,n-1,n-1,nr)
+		free(U)
+		free(V)
+		free(S)
+		cr_stop('DMD.truncate',0)
 
 	# Project Jacobian of the snapshots into the POD basis
 	cr_start('DMD.linear_mapping',0)
 	cdef double *aux1
 	cdef double *aux2
+	cdef double *aux3
 	cdef double *Atilde
 	cdef double *Urt
 	aux1   = <double*>malloc(nr*(n-1)*sizeof(double))
 	aux2   = <double*>malloc(nr*(n-1)*sizeof(double))
+	aux3   = <double*>malloc(nr*sizeof(double))
 	Atilde = <double*>malloc(nr*nr*sizeof(double))
 	Urt    = <double*>malloc(nr*m*sizeof(double))
 	c_dtranspose(Ur, Urt, m, nr)
-	c_dmatmulp(aux1, Urt, Z, nr, (n-1), m)
-	free(Urt)
-	free(Ur)
+	c_dmatmulp(aux1, Urt, Y2, nr, n-1, m)
 	for icol in range(n-1):
 		for irow in range(nr):
-			aux2[icol*nr + irow] = VTr[irow*(n-1) + icol]/Sr[irow]
-	c_dmatmul(Atilde, aux1, aux2, nr, nr, (n-1))
+			aux2[icol*nr + irow] = Vr[irow*(n-1) + icol]/Sr[irow]
+	c_dmatmul(Atilde, aux1, aux2, nr, nr, n-1)
 	free(aux1)
+	free(aux3)
+	free(Urt)
 	cr_stop('DMD.linear_mapping',0)
-	cr_stop('DMD.linear_operator', 0)
 
 	# Compute eigenmodes
 	cdef double *auxmuReal
@@ -447,8 +451,8 @@ cdef _drun_core(double *Y, double *Z, int m, int n, int m_aux, double r):
 	w         = <np.complex128_t*>malloc(nr*nr*sizeof(np.complex128_t))
 	cr_start('DMD.eigendecomposition',0)
 	retval = c_zeigen(auxmuReal,auxmuImag,w,Atilde,nr,nr)
-	if not retval == 0: raiseError('Problems computing the eigendecomposition!')
 	cr_stop('DMD.eigendecomposition',0)
+	if not retval == 0: raiseError('Problems computing the eigendecomposition!')
 	free(Atilde)
 
 	# Computation of DMD modes
@@ -463,11 +467,11 @@ cdef _drun_core(double *Y, double *Z, int m, int n, int m_aux, double r):
 		for icol in range(nr):
 			aux1C[icol] = 0 + 0*J
 			for irow in range(n-1):
-				aux1C[icol] += Z[iaux*(n-1) + irow]*aux2[irow*nr + icol]
+				aux1C[icol] += Y2[iaux*(n-1) + irow]*aux2[irow*nr + icol]
 		c_zmatmult(aux2C, aux1C, w, 1, nr, nr, 'N', 'N')
 		memcpy(&auxPhi[iaux*nr], aux2C, nr*sizeof(np.complex128_t))
 	free(aux2)
-	free(Z)
+	free(Y2)
 	cdef double a
 	cdef double b
 	cdef double c
@@ -506,7 +510,7 @@ cdef _drun_core(double *Y, double *Z, int m, int n, int m_aux, double r):
 	c_zmatmult(aux4C, Vand, Vand, nr, nr, n-1, 'N', 'C')
 
 	for irow in range(nr):
-		for icol in range(nr): # Loop on the columns of the Vandermonde matrix
+		for icol in range(nr): #Loop on the columns of the Vandermonde matrix
 			P[irow*nr + icol]  = creal(aux3C[irow*nr + icol])*creal(aux4C[irow*nr + icol])
 			P[irow*nr + icol] += -creal(aux3C[irow*nr + icol])*cimag(aux4C[irow*nr + icol])*J
 			P[irow*nr + icol] += cimag(aux3C[irow*nr + icol])*creal(aux4C[irow*nr + icol])*J
@@ -517,8 +521,8 @@ cdef _drun_core(double *Y, double *Z, int m, int n, int m_aux, double r):
 	for iaux in range(nr):
 		for irow in range(nr):
 			aux1C[irow] = 0 + 0*J
-			for icol in range(n-1):# casting Vr to a complex, at the same time, it is multipilied per S and Vand
-				aux1C[irow] += Sr[irow]*VTr[irow*(n-1) + icol]*(creal(Vand[iaux*(n-1) + icol])+cimag(Vand[iaux*(n-1) + icol])*J)
+			for icol in range(n-1):#casting Vr to a complex, at the same time, it is multipilied per S and Vand
+				aux1C[irow] += Sr[irow]*Vr[irow*(n-1) + icol]*(creal(Vand[iaux*(n-1) + icol])+cimag(Vand[iaux*(n-1) + icol])*J)
 			aux2C[irow] = w[irow*nr + iaux]
 		c_zmatmult(&q[iaux], aux1C, aux2C, 1, 1, nr, 'N', 'N')
 
@@ -543,8 +547,9 @@ cdef _drun_core(double *Y, double *Z, int m, int n, int m_aux, double r):
 	cr_stop('DMD.amplitudes',0)
 
 	# Free allocated arrays before reordering
+	free(Ur)
 	free(Sr)
-	free(VTr)
+	free(Vr)
 	free(aux1C)
 	free(aux2C)
 	free(aux3C)
@@ -605,137 +610,41 @@ cdef _drun_core(double *Y, double *Z, int m, int n, int m_aux, double r):
 			p = 1
 			continue
 	cr_stop('DMD.conjugate', 0)
-
+	
 	# Return
 	return muReal, muImag, Phi, bJov
-
-@cython.boundscheck(False) # turn off bounds-checking for entire function
-@cython.wraparound(False)  # turn off negative index wrapping for entire function
-@cython.nonecheck(False)
-@cython.cdivision(True)    # turn off zero division check
-def _drun_matrix(double[:,::1] X, double r, int remove_mean):
-	'''
-	DMD of a single data matrix X
-	'''
-	cdef int m, n, m_aux
-	m = X.shape[0]
-	n = X.shape[1]
-
-	if m > (n-1):
-		m_aux = m
-	else:
-		m_aux = n-1
-
-	cdef double *Y
-	cdef double *Z
-	Y = <double*>calloc(m_aux*(n-1), sizeof(double))
-	Z = <double*>malloc(m*(n-1)*sizeof(double))
-
-	# Create the shifted snapshot matrices Y, Z
-	cr_start('DMD.separate', 0)
-	cdef double *X_c = <double*>malloc(m*n*sizeof(double))
-	memcpy(X_c, &X[0,0], m*n*sizeof(double))
-	if remove_mean: cr_start('DMD.temporal_mean',0)
-	c_dseparate(Y, Z, X_c, m, n, remove_mean)
-	if remove_mean: cr_stop('DMD.temporal_mean',0)
-	free(X_c)
-	cr_stop('DMD.separate', 0)
-
-	return _drun_core(Y, Z, m, n, m_aux, r)
-
-@cython.boundscheck(False) # turn off bounds-checking for entire function
-@cython.wraparound(False)  # turn off negative index wrapping for entire function
-@cython.nonecheck(False)
-@cython.cdivision(True)    # turn off zero division check
-def _drun_list(list X, double r, int remove_mean):
-	'''
-	DMD of a list of data matrices with same spatial dimension m
-	'''
-	cdef int m, iaux
-	cdef int n_matrix, n_local, n_total, m_aux
-	m = X[0].shape[0]
-	n_matrix = len(X)
-
-	cr_start('DMD.separate', 0)
-	cdef double **X_pointer
-	cdef int *n_list
-	X_pointer = <double**>malloc(n_matrix*sizeof(double*))
-	n_list    = <int*>malloc(n_matrix*sizeof(int))
-
-	cdef double[:, ::1] M
-	n_total = 0
-	for iaux in range(n_matrix):
-		M = X[iaux]
-		n_local = M.shape[1]
-		n_total += n_local - 1
-		X_pointer[iaux] = <double*>malloc(m*n_local*sizeof(double))
-		memcpy(X_pointer[iaux], &M[0,0], m*n_local*sizeof(double))
-		n_list[iaux] = n_local
-
-	if m > n_total:
-		m_aux = m
-	else:
-		m_aux = n_total
-
-	cdef double *Y
-	cdef double *Z
-	Y = <double*>calloc(m_aux*n_total, sizeof(double))
-	Z = <double*>malloc(m*n_total*sizeof(double))
-
-	# Create the shifted snapshot matrices Y, Z
-	if remove_mean: cr_start('DMD.temporal_mean',0)
-	c_dconcatenate(Y, Z, X_pointer, n_list, n_matrix, m, n_total, remove_mean)
-	if remove_mean: cr_stop('DMD.temporal_mean',0)
-	for iaux in range(n_matrix):
-		free(X_pointer[iaux])
-	free(X_pointer)
-	free(n_list)
-	cr_stop('DMD.separate', 0)
-
-	return _drun_core(Y, Z, m, n_total+1, m_aux, r)
 
 @cr('DMD.run')
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def run(object X, object r, int remove_mean=True):
+def run(real[:,::1] X, real r, int remove_mean=True, bint randomized=False, int q=3, int seed=-1):
 	'''
-	Run DMD analysis of a matrix X or a list of matrices.
+	Run DMD analysis of a matrix X.
 
-	Inputs:
-		- X[ndims*nmesh,n_temp_snapshots]: data matrix or list of data matrices
-		- remove_mean:                     whether or not to remove the mean flow
-		- r:                               maximum truncation residual
+	Args:
+		X (np.ndarray): data matrix (ndims*nmesh, n_temp_snapshots).
+		r (float): truncation of the POD basis: number of modes if r >= 1, target residual if 0 < r < 1, energy fraction if r < 0. With randomized=True, r is the number of modes, as in POD.
+		remove_mean (bool, optional): whether or not to remove the mean flow (default: ``True``).
+		randomized (bool, optional): compute the POD basis with a randomized SVD (default: ``False``).
+		q (int, optional): number of power iterations of the randomized SVD. This option has no effect when randomized=False (default: ``3``).
+		seed (int, optional): seed for reproducibility of randomized operations. This option has no effect when randomized=False (default: ``-1``).
 
 	Returns:
 		- muReal:   Real part of the eigenvalues
 		- muImag:   Imaginary part of the eigenvalues
 		- Phi:      DMD Modes
-		- bJov:        Amplitude of the DMD modes
+		- bJov:     Amplitude of the DMD modes
 	'''
-	if isinstance(X, list):
-		# The datasets are joined column by column into one snapshot matrix, so they must
-		# share the mesh (same number of rows) and the precision (same dtype)
-		for ii, M in enumerate(X):
-			if M.shape[0] != X[0].shape[0]:
-				raiseError(f'Dataset <{ii}> has {M.shape[0]} rows but dataset <0> has {X[0].shape[0]}')
-			if M.dtype != X[0].dtype:
-				raiseError(f'Dataset <{ii}> is {M.dtype} but dataset <0> is {X[0].dtype}')
-		dtype = X[0].dtype
+	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
+	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
+	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
+	seed = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed
+	if real is double:
+		return _drun(X,r,remove_mean,randomized,q,seed)
 	else:
-		dtype = X.dtype
-
-	if dtype == np.double:
-		if isinstance(X, list):
-			return _drun_list(X, <double>r, remove_mean)
-		else:
-			return _drun_matrix(X, <double>r, remove_mean)
-	else:
-		if isinstance(X, list):
-			return _srun_list(X, <float>r, remove_mean)
-		else:
-			return _srun_matrix(X, <float>r, remove_mean)
+		return _srun(X,r,remove_mean,randomized,q,seed)
 
 
 ## DMD frequency damping
