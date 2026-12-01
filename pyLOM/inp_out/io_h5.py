@@ -219,7 +219,7 @@ def h5_load_meshes(file,ptable,repart):
 		# Warning! Repartition will only work if the input file is serial
 		# i.e., it does not have any repeated nodes, otherwise it wont work
 		ptable.create_partition_points(conec)
-		inods  = ptable.partition_points(1)
+		inods  = ptable.partition_points()
 		if not nopartition: raiseWarning(f'Repartition of mesh will only work if the input file is serial!')
 	else:
 		istart, iend = ptable.partition_bounds(MPI_RANK,points=True)
@@ -389,10 +389,10 @@ def h5_create_field_datasets(file,fieldDict,ptable,ipart=-1):
 	dsetDict = {}
 	for var in fieldDict.keys():
 		vargroup = group.create_group(var)
-		n     = mpi_reduce(fieldDict[var]['value'].shape[0] if not np.any(np.isnan(fieldDict[var]['value'])) else 0,op='sum',all=True) if ptable.n_partitions > 1 else fieldDict[var]['value'].shape[0]
-		if ptable.has_master: n -= 1
+		# Every point stores ndim rows. ndim comes from the field: the rows summed over the
+		# partitions would count twice the points that several partitions share
 		npoin = int(file['xyz'].shape[0])
-		ndim  = n//npoin
+		ndim  = fieldDict[var]['ndim']
 		dims  = tuple([ndim*npoin] + [fieldDict[var]['value'].shape[ivar+1] for ivar in range(len(fieldDict[var]['value'].shape) - 1)])
 		dsetDict[var] = {
 			'ndim'  : vargroup.create_dataset('ndim' ,(1,),dtype='i4'),
@@ -418,8 +418,11 @@ def h5_fill_field_datasets(dsetDict,fieldDict,ptable,point,inods,idx):
 			istart, iend = ptable.partition_bounds(MPI_RANK,ndim=fieldDict[var]['ndim'],points=point)
 			dsetDict[var]['value'][istart:iend,:] = fieldDict[var]['value']
 		else:
-			if fieldDict[var]['ndim'] > 1: raiseError('Cannot deal with multi-dimensional arrays when inods are provided!')
-			dsetDict[var]['value'][inods,:] = fieldDict[var]['value'][idx,:]
+			# Rows of each point in the file (global) and in the field (local): with ndim
+			# components, point p stores them in rows ndim*p, ..., ndim*p + ndim-1
+			ndim = fieldDict[var]['ndim']
+			rows = np.arange(ndim,dtype=np.int64)
+			dsetDict[var]['value'][(ndim*np.asarray(inods,np.int64)[:,None]+rows).ravel(),:] = fieldDict[var]['value'][(ndim*np.asarray(idx,np.int64)[:,None]+rows).ravel(),:]
 
 def h5_load_fields_single(file,npoints,ptable,varDict,point):
 	'''
@@ -436,7 +439,7 @@ def h5_load_fields_single(file,npoints,ptable,varDict,point):
 		value = np.zeros(dims,fieldgroup['value'])
 		# Select which points to load
 		if point:
-			inods = ptable.partition_points(npoints,ndim=ndim)
+			inods = ptable.partition_points(ndim=ndim)
 		else:
 			# Use the partition bounds to recover the array
 			istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=False)
@@ -479,7 +482,7 @@ def h5_load_fields_multi(file,npoints,ptable,varDict,point,npart):
 			sliced = tuple([np.s_[:]] + [np.s_[i:j] for (i,j) in zip(pstart,pend)])
 			# Select which points to load
 			if point:
-				inods = ptable.partition_points(npoints,ndim=ndim)
+				inods = ptable.partition_points(ndim=ndim)
 			else:
 				# Use the partition bounds to recover the array
 				istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=False)
