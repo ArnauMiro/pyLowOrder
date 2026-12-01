@@ -28,6 +28,8 @@ from .regression     import least_squares, ridge_regresion
 from .dataprocessing import data_splitting, time_delay_embedding, find_random_sensors
 # Linear matrix module
 from .linear         import linear_operator, concatenate, separate
+# Multi-dataset QR and SVD
+from .multi          import multi_qr, multi_svd
 
 
-del maths, averaging, truncation, stats, geometric, regression, dataprocessing, linear
+del maths, averaging, truncation, stats, geometric, regression, dataprocessing, linear, multi
