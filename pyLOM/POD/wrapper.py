@@ -9,7 +9,7 @@ from __future__ import print_function
 import numpy as np ## Only for documentation
 
 from ..vmmath       import vecmat, matmul, temporal_mean, subtract_mean, temporal_variance, norm_variance, tsqr_svd, randomized_svd, compute_truncation_residual
-from ..utils.cr     import cr_nvtx as cr, cr_start, cr_stop
+from ..utils.cr     import cr_nvtx as cr, cr_nvtx_block
 
 
 ## POD run method
@@ -31,22 +31,20 @@ def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, randomi
 		[(np.ndarray), (np.ndarray), (np.ndarray)]: POD spatial modes (left singular vectors), singular values and temporal coefficients (right singular vectors).
 	'''
 	if remove_mean:
-		cr_start('POD.temporal_mean',0)
-		# Compute temporal mean
-		X_mean = temporal_mean(X)
-		# Compute substract temporal mean
-		if divide_variance:
-			X_var = temporal_variance(X, X_mean)
-			Y     = norm_variance(X, X_mean, X_var)
-		else:
-			Y = subtract_mean(X,X_mean)
-		cr_stop('POD.temporal_mean',0)
+		with cr_nvtx_block('POD.temporal_mean'):
+			# Compute temporal mean
+			X_mean = temporal_mean(X)
+			# Compute substract temporal mean
+			if divide_variance:
+				X_var = temporal_variance(X, X_mean)
+				Y     = norm_variance(X, X_mean, X_var)
+			else:
+				Y = subtract_mean(X,X_mean)
 	else:
 		Y = X.copy()
 	# Compute SVD
-	cr_start('POD.SVD',0)
-	U,S,V = tsqr_svd(Y) if not randomized else randomized_svd(Y,r,q,seed=seed)
-	cr_stop('POD.SVD',0)
+	with cr_nvtx_block('POD.SVD'):
+		U,S,V = tsqr_svd(Y) if not randomized else randomized_svd(Y,r,q,seed=seed)
 	# Return
 	return U,S,V
 
