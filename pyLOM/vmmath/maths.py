@@ -220,7 +220,7 @@ def vandermonde(real:np.ndarray, imag:np.ndarray, m:int, n:int) -> np.ndarray:
 		np.ndarray: the Vandermonde matrix
 	'''
 	p = cp if type(real) is cp.ndarray else np
-	dtype = p.complex128 if real.dtype is p.double else p.complex64
+	dtype = p.complex128 if real.dtype == p.double else p.complex64
 	Vand  = p.zeros((m, n), dtype=dtype)
 	for icol in range(n):
 		Vand[:, icol] = (real + imag*1j)**icol
@@ -243,7 +243,7 @@ def vandermondeTime(real:np.ndarray, imag:np.ndarray, m:int, time:np.ndarray) ->
 		np.ndarray: the Vandermonde matrix
 	'''
 	p = cp if type(real) is cp.ndarray else np
-	dtype = p.complex128 if real.dtype is p.double else p.complex64
+	dtype = p.complex128 if real.dtype == p.double else p.complex64
 	n = time.shape[0]
 	Vand  = p.zeros((m, n), dtype=dtype)
 	for it, t in enumerate(time):
