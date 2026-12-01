@@ -41,8 +41,9 @@ def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True
 
     # Step 0: Initialization and Parameters
     N = D.shape[0]
+    # The neighborhood graph needs the distance between every pair of samples: a square matrix
     if D.shape[1] != N:
-        raise ValueError("D must be a square matrix")
+        raiseError(f'Distance matrix <D> is {N}x{D.shape[1]} but must be square')
 
     K = n_size
     if not isinstance(K, int) or K <= 0:
