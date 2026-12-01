@@ -49,13 +49,12 @@ def QR(vardict:dict, nmodes:int, ptable:PartitionTable, iiload:int, iisave:int, 
 		QR.iisave = iisave
 	for var in vardict:
 		if QR.load_QBY:
-			Qvars = h5_load_QR(os.path.join(basedir,FMT_QR_FILE % (var,iiload)), ['Q','B','Y'], ptable=ptable)
-			Q,B,Y = update_qr_streaming(vardict[var], Qvars[0], Qvars[2], Qvars[1], nmodes, 1)
-			del Qvars
+			Q,B = h5_load_QR(os.path.join(basedir,FMT_QR_FILE % (var,iiload)), ['Q','B'], ptable=ptable)
+			Q,B = update_qr_streaming(vardict[var], Q, B, nmodes, 1)
 		else:
-			Q, B, Y = init_qr_streaming(vardict[var], nmodes, 1)			
-		h5_save_QR(os.path.join(basedir,FMT_QR_FILE % (var,iisave)), Q, Y, B, ptable)
-		del Q, B, Y
+			Q,B = init_qr_streaming(vardict[var], nmodes, 1)
+		h5_save_QR(os.path.join(basedir,FMT_QR_FILE % (var,iisave)), Q, None, B, ptable)
+		del Q, B
 
 	QR.load_QBY = True
 	QR.iiload  = 2 if QR.iiload == 1 else 1
