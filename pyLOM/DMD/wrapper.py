@@ -10,7 +10,8 @@ from __future__ import print_function
 import numpy as np
 
 from ..utils.gpu import cp
-from ..vmmath    import matmul, temporal_mean, subtract_mean, transpose, eigen, cholesky, diag, polar, vandermonde, conj, inv, vandermondeTime, linear_operator, concatenate, separate
+from ..vmmath    import vecmat, matmul, matmulp, temporal_mean, subtract_mean, tsqr_svd, randomized_svd, transpose, eigen, cholesky, diag, polar, vandermonde, conj, inv, vandermondeTime
+from ..POD       import truncate
 from ..utils     import cr_nvtx as cr, cr_start, cr_stop
 
 
@@ -46,26 +47,57 @@ def _order_modes(muReal, muImag, Phi, bJov):
 	return muReal, muImag, Phi, bJov
 
 @cr('DMD.run')
-def run(X, r, remove_mean = True):
+def run(X, r, remove_mean=True, randomized=False, q=3, seed=-1):
 	'''
-	DMD analysis of snapshot matrix X or list of snapshot matrices X
-	Inputs:
-		- X[ndims*nmesh,n_temp_snapshots]: data matrix or list of data matrices
-		- remove_mean:                     whether or not to remove the mean flow
-		- r:                               maximum truncation residual
+	DMD analysis of snapshot matrix X
+
+	Args:
+		X (np.ndarray): data matrix (ndims*nmesh, n_temp_snapshots).
+		r (float): truncation of the POD basis: number of modes if r >= 1, target residual if 0 < r < 1, energy fraction if r < 0. With randomized=True, r is the number of modes, as in POD.
+		remove_mean (bool, optional): whether or not to remove the mean flow (default: ``True``).
+		randomized (bool, optional): compute the POD basis with a randomized SVD (default: ``False``).
+		q (int, optional): number of power iterations of the randomized SVD. This option has no effect when randomized=False (default: ``3``).
+		seed (int, optional): seed for reproducibility of randomized operations. This option has no effect when randomized=False (default: ``-1``).
 
 	Returns:
 		- muReal:   Real part of the eigenvalues
 		- muImag:   Imaginary part of the eigenvalues
 		- Phi:      DMD Modes
-		- bJov:        Amplitude of the DMD modes
+		- bJov:     Amplitude of the DMD modes
 	'''
-	# Prepare matrices and calculate the linear operator
-	if isinstance(X, list):
-		Y, Z = concatenate(X, remove_mean=remove_mean)
+	p = cp if type(X) is cp.ndarray else np
+	# Remove temporal mean or not, depending on the user choice
+	if remove_mean:
+		cr_start('DMD.temporal_mean',0)
+		#Compute temporal mean
+		X_mean = temporal_mean(X)
+		#Subtract temporal mean
+		Y = subtract_mean(X, X_mean)
+		cr_stop('DMD.temporal_mean',0)
 	else:
-		Y, Z = separate(X, remove_mean=remove_mean)
-	U, S, VT, Atilde = linear_operator(Y, Z, r)
+		Y = X
+
+	# Snapshot pairs: a column slice is not contiguous, and the compiled routines need it
+	cr_start('DMD.split_snapshots',0)
+	Y1 = p.ascontiguousarray(Y[:, :-1])
+	Y2 = p.ascontiguousarray(Y[:, 1:])
+	cr_stop('DMD.split_snapshots',0)
+
+	# Compute SVD: randomized, with r the number of modes as in POD, or TSQR and truncation
+	cr_start('DMD.SVD',0)
+	U, S, VT = randomized_svd(Y1, int(r), q, seed=seed) if randomized else tsqr_svd(Y1)
+	cr_stop('DMD.SVD',0)
+	if not randomized:
+		cr_start('DMD.truncate', 0)
+		U, S, VT = truncate(U, S, VT, r)
+		cr_stop('DMD.truncate', 0)
+
+	# Project A (Jacobian of the snapshots) into POD basis
+	cr_start('DMD.linear_mapping',0)
+	aux1   = matmulp(transpose(U), Y2)
+	aux2   = transpose(vecmat(1./S, VT))
+	Atilde = matmul(aux1, aux2)
+	cr_stop('DMD.linear_mapping',0)
 
 	# Eigendecomposition of Atilde: Eigenvectors given as complex matrix
 	# NOTE: there is no implementation of eig in cupy yet
@@ -75,19 +107,20 @@ def run(X, r, remove_mean = True):
 	muImag = cp.asarray(muImag) if type(Atilde) is cp.ndarray else muImag
 	w      = cp.asarray(w)      if type(Atilde) is cp.ndarray else w
 
-	# Mode computation
-	Vr   = matmul(matmul(Z, transpose(VT)), diag(1/S))
-	Phi  = matmul(Vr.astype(np.result_type(Vr.dtype, w.dtype)), w)/(muReal + muImag*1J)
+	# Mode computation: matmul needs both matrices in the same dtype
+	ZVS = matmul(matmul(Y2, transpose(VT)), diag(1/S))
+	Phi = matmul(ZVS.astype(np.result_type(ZVS.dtype, w.dtype)), w)/(muReal + muImag*1J)
 	cr_stop('DMD.modes',0)
 
 	# Amplitudes according to: Jovanovic et. al. 2014 DOI: 10.1063
+	# matmul works on matrices, so the vector of amplitudes goes through it as one column
 	cr_start('DMD.amplitudes',0)
-	Vand = vandermonde(muReal, muImag, muReal.shape[0], Y.shape[1])
+	Vand = vandermonde(muReal, muImag, muReal.shape[0], Y1.shape[1])
 	P    = matmul(transpose(conj(w)), w)*conj(matmul(Vand, transpose(conj(Vand))))
 	Pl   = cholesky(P)
 	G    = matmul(diag(S), VT).astype(w.dtype)
-	q    = np.conj(diag(matmul(matmul(Vand, transpose(conj(G))), w)))
-	bJov = matmul(inv(transpose(conj(Pl))), matmul(inv(Pl), q.reshape(-1,1))).ravel() #Amplitudes according to Jovanovic 2014
+	qa   = conj(diag(matmul(matmul(Vand, transpose(conj(G))), w)))
+	bJov = matmul(inv(transpose(conj(Pl))), matmul(inv(Pl), qa.reshape(-1,1))).ravel() #Amplitudes according to Jovanovic 2014
 	cr_stop('DMD.amplitudes',0)
 
 	# Order modes and eigenvalues according to its amplitude
