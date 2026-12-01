@@ -18,7 +18,7 @@ from ..vmmath.cfuncs cimport real
 from ..vmmath.cfuncs cimport c_svector_norm, c_smatmul, c_svecmat, c_stemporal_mean, c_ssubtract_mean, c_stemporal_variance, c_snorm_variance, c_stsqr_svd, c_srandomized_svd, c_scompute_truncation_residual, c_scompute_truncation
 from ..vmmath.cfuncs cimport c_dvector_norm, c_dmatmul, c_dvecmat, c_dtemporal_mean, c_dsubtract_mean, c_dtemporal_variance, c_dnorm_variance, c_dtsqr_svd, c_drandomized_svd, c_dcompute_truncation_residual, c_dcompute_truncation
 
-from ..utils.cr       import cr, cr_start, cr_stop
+from ..utils.cr       import cr, cr_block
 from ..utils.errors   import raiseError
 from ..utils.mpi      import mpi_bcast
 
@@ -56,32 +56,30 @@ def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, bint randomize
 	# Allocate memory
 	Y = <float*>malloc(m*n*sizeof(float))
 	if remove_mean:
-		cr_start('POD.temporal_mean',0)
-		Z      = <float*>malloc(m*n*sizeof(float))
-		X_mean = <float*>malloc(m*sizeof(float))
-		# Compute temporal mean
-		c_stemporal_mean(X_mean,&X[0,0],m,n)
-		# Compute substract temporal mean
-		c_ssubtract_mean(Z,&X[0,0],X_mean,m,n)
-		if divide_variance:
-			X_var = <float*>malloc(m*sizeof(float))
-			c_stemporal_variance(X_var,&X[0,0],X_mean,m,n)
-			c_snorm_variance(Y,Z,X_var,m,n)
-			free(X_var)
-		else:
-			memcpy(Y,Z,m*n*sizeof(float))
-		free(X_mean)
-		free(Z)
-		cr_stop('POD.temporal_mean',0)
+		with cr_block('POD.temporal_mean'):
+			Z      = <float*>malloc(m*n*sizeof(float))
+			X_mean = <float*>malloc(m*sizeof(float))
+			# Compute temporal mean
+			c_stemporal_mean(X_mean,&X[0,0],m,n)
+			# Compute substract temporal mean
+			c_ssubtract_mean(Z,&X[0,0],X_mean,m,n)
+			if divide_variance:
+				X_var = <float*>malloc(m*sizeof(float))
+				c_stemporal_variance(X_var,&X[0,0],X_mean,m,n)
+				c_snorm_variance(Y,Z,X_var,m,n)
+				free(X_var)
+			else:
+				memcpy(Y,Z,m*n*sizeof(float))
+			free(X_mean)
+			free(Z)
 	else:
 		memcpy(Y,&X[0,0],m*n*sizeof(float))
 	# Compute SVD
-	cr_start('POD.SVD',0)
-	if randomized:
-		retval = c_srandomized_svd(&U[0,0],&S[0],&V[0,0],Y,m,n,r,q,seed)
-	else:
-		retval = c_stsqr_svd(&U[0,0],&S[0],&V[0,0],Y,m,n)
-	cr_stop('POD.SVD',0)
+	with cr_block('POD.SVD'):
+		if randomized:
+			retval = c_srandomized_svd(&U[0,0],&S[0],&V[0,0],Y,m,n,r,q,seed)
+		else:
+			retval = c_stsqr_svd(&U[0,0],&S[0],&V[0,0],Y,m,n)
 	free(Y)
 	# Return
 	if not retval == 0: raiseError('Problems computing SVD!')
@@ -119,32 +117,30 @@ def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, bint randomiz
 	# Allocate memory
 	Y = <double*>malloc(m*n*sizeof(double))
 	if remove_mean:
-		cr_start('POD.temporal_mean',0)
-		Z      = <double*>malloc(m*n*sizeof(double))
-		X_mean = <double*>malloc(m*sizeof(double))
-		# Compute temporal mean
-		c_dtemporal_mean(X_mean,&X[0,0],m,n)
-		# Compute substract temporal mean
-		c_dsubtract_mean(Z,&X[0,0],X_mean,m,n)
-		if divide_variance:
-			X_var = <double*>malloc(m*sizeof(double))
-			c_dtemporal_variance(X_var,&X[0,0],X_mean,m,n)
-			c_dnorm_variance(Y,Z,X_var,m,n)
-			free(X_var)
-		else:
-			memcpy(Y,Z,m*n*sizeof(double))
-		free(X_mean)
-		free(Z)
-		cr_stop('POD.temporal_mean',0)
+		with cr_block('POD.temporal_mean'):
+			Z      = <double*>malloc(m*n*sizeof(double))
+			X_mean = <double*>malloc(m*sizeof(double))
+			# Compute temporal mean
+			c_dtemporal_mean(X_mean,&X[0,0],m,n)
+			# Compute substract temporal mean
+			c_dsubtract_mean(Z,&X[0,0],X_mean,m,n)
+			if divide_variance:
+				X_var = <double*>malloc(m*sizeof(double))
+				c_dtemporal_variance(X_var,&X[0,0],X_mean,m,n)
+				c_dnorm_variance(Y,Z,X_var,m,n)
+				free(X_var)
+			else:
+				memcpy(Y,Z,m*n*sizeof(double))
+			free(X_mean)
+			free(Z)
 	else:
 		memcpy(Y,&X[0,0],m*n*sizeof(double))
 	# Compute SVD
-	cr_start('POD.SVD',0)
-	if randomized:
-		retval = c_drandomized_svd(&U[0,0],&S[0],&V[0,0],Y,m,n,r,q,seed)
-	else:
-		retval = c_dtsqr_svd(&U[0,0],&S[0],&V[0,0],Y,m,n)
-	cr_stop('POD.SVD',0)
+	with cr_block('POD.SVD'):
+		if randomized:
+			retval = c_drandomized_svd(&U[0,0],&S[0],&V[0,0],Y,m,n,r,q,seed)
+		else:
+			retval = c_dtsqr_svd(&U[0,0],&S[0],&V[0,0],Y,m,n)
 	free(Y)
 	# Return
 	if not retval == 0: raiseError('Problems computing SVD!')

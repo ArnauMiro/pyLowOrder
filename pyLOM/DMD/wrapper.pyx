@@ -30,7 +30,7 @@ from ..vmmath.cfuncs cimport c_dtranspose, c_dmatmul, c_dmatmulp, c_dvecmat, c_d
 from ..vmmath.cfuncs cimport c_cmatmult, c_cvecmat, c_cinverse, c_ccholesky, c_ceigen, c_cvandermonde, c_cvandermonde_time, c_csort
 from ..vmmath.cfuncs cimport c_zmatmult, c_zvecmat, c_zinverse, c_zcholesky, c_zeigen, c_zvandermonde, c_zvandermonde_time, c_zsort
 
-from ..utils.cr       import cr, cr_start, cr_stop
+from ..utils.cr       import cr, cr_block
 from ..utils.errors   import raiseError
 from ..utils.mpi      import mpi_bcast
 
@@ -67,29 +67,27 @@ def _srun(float[:,::1] X, float r, int remove_mean, bint randomized, int qpow, i
 
 	# Remove mean if required
 	if remove_mean:
-		cr_start('DMD.temporal_mean',0)
-		X_mean = <float*>malloc(m*sizeof(float))
-		# Compute temporal mean
-		c_stemporal_mean(X_mean,&X[0,0],m,n)
-		# Compute substract temporal mean
-		c_ssubtract_mean(Y,&X[0,0],X_mean,m,n)
-		free(X_mean)
-		cr_stop('DMD.temporal_mean',0)
+		with cr_block('DMD.temporal_mean'):
+			X_mean = <float*>malloc(m*sizeof(float))
+			# Compute temporal mean
+			c_stemporal_mean(X_mean,&X[0,0],m,n)
+			# Compute substract temporal mean
+			c_ssubtract_mean(Y,&X[0,0],X_mean,m,n)
+			free(X_mean)
 	else:
 		memcpy(Y,&X[0,0],m*n*sizeof(float))
 
 	# Get the first N-1 snapshots: Y1 = Y[:,:-1]
-	cr_start('DMD.split_snapshots', 0)
 	cdef float *Y1
 	cdef float *Y2
-	Y1 = <float*>malloc(m*(n-1)*sizeof(float))
-	Y2 = <float*>malloc(m*(n-1)*sizeof(float))
-	for irow in range(m):
-		for icol in range(n-1):
-			Y1[irow*(n-1) + icol] = Y[irow*n + icol]
-			Y2[irow*(n-1) + icol] = Y[irow*n + icol + 1]
-	free(Y)
-	cr_stop('DMD.split_snapshots', 0)
+	with cr_block('DMD.split_snapshots'):
+		Y1 = <float*>malloc(m*(n-1)*sizeof(float))
+		Y2 = <float*>malloc(m*(n-1)*sizeof(float))
+		for irow in range(m):
+			for icol in range(n-1):
+				Y1[irow*(n-1) + icol] = Y[irow*n + icol]
+				Y2[irow*(n-1) + icol] = Y[irow*n + icol + 1]
+		free(Y)
 
 	# Compute SVD: randomized, with r the number of modes as in POD, or TSQR and truncation
 	cdef int nr
@@ -100,58 +98,54 @@ def _srun(float[:,::1] X, float r, int remove_mean, bint randomized, int qpow, i
 	cdef float *Sr
 	cdef float *Vr
 	if randomized:
-		cr_start('DMD.SVD',0)
-		nr = int(r)
-		Ur = <float*>malloc(m*nr*sizeof(float))
-		Sr = <float*>malloc(nr*sizeof(float))
-		Vr = <float*>malloc(nr*(n-1)*sizeof(float))
-		retval = c_srandomized_svd(Ur, Sr, Vr, Y1, m, n-1, nr, qpow, seed)
-		cr_stop('DMD.SVD',0)
+		with cr_block('DMD.SVD'):
+			nr = int(r)
+			Ur = <float*>malloc(m*nr*sizeof(float))
+			Sr = <float*>malloc(nr*sizeof(float))
+			Vr = <float*>malloc(nr*(n-1)*sizeof(float))
+			retval = c_srandomized_svd(Ur, Sr, Vr, Y1, m, n-1, nr, qpow, seed)
 		if not retval == 0: raiseError('Problems computing SVD!')
 		free(Y1)
 	else:
-		cr_start('DMD.SVD',0)
-		U  = <float*>malloc(m*(n-1)*sizeof(float))
-		S  = <float*>malloc((n-1)*sizeof(float))
-		V  = <float*>malloc((n-1)*(n-1)*sizeof(float))
-		retval = c_stsqr_svd(U, S, V, Y1, m, n-1)
-		cr_stop('DMD.SVD',0)
+		with cr_block('DMD.SVD'):
+			U  = <float*>malloc(m*(n-1)*sizeof(float))
+			S  = <float*>malloc((n-1)*sizeof(float))
+			V  = <float*>malloc((n-1)*(n-1)*sizeof(float))
+			retval = c_stsqr_svd(U, S, V, Y1, m, n-1)
 		if not retval == 0: raiseError('Problems computing SVD!')
 		free(Y1)
 		# Truncate
-		cr_start('DMD.truncate',0)
-		nr = int(r) if r >= 1 else c_scompute_truncation_residual(S,r,n-1)
-		Ur = <float*>malloc(m*nr*sizeof(float))
-		Sr = <float*>malloc(nr*sizeof(float))
-		Vr = <float*>malloc(nr*(n-1)*sizeof(float))
-		c_scompute_truncation(Ur,Sr,Vr,U,S,V,m,n-1,n-1,nr)
-		free(U)
-		free(V)
-		free(S)
-		cr_stop('DMD.truncate',0)
+		with cr_block('DMD.truncate'):
+			nr = int(r) if r >= 1 else c_scompute_truncation_residual(S,r,n-1)
+			Ur = <float*>malloc(m*nr*sizeof(float))
+			Sr = <float*>malloc(nr*sizeof(float))
+			Vr = <float*>malloc(nr*(n-1)*sizeof(float))
+			c_scompute_truncation(Ur,Sr,Vr,U,S,V,m,n-1,n-1,nr)
+			free(U)
+			free(V)
+			free(S)
 
 	# Project Jacobian of the snapshots into the POD basis
-	cr_start('DMD.linear_mapping',0)
 	cdef float *aux1
 	cdef float *aux2
 	cdef float *aux3
 	cdef float *Atilde
 	cdef float *Urt
-	aux1   = <float*>malloc(nr*(n-1)*sizeof(float))
-	aux2   = <float*>malloc(nr*(n-1)*sizeof(float))
-	aux3   = <float*>malloc(nr*sizeof(float))
-	Atilde = <float*>malloc(nr*nr*sizeof(float))
-	Urt    = <float*>malloc(nr*m*sizeof(float))
-	c_stranspose(Ur, Urt, m, nr)
-	c_smatmulp(aux1, Urt, Y2, nr, n-1, m)
-	for icol in range(n-1):
-		for irow in range(nr):
-			aux2[icol*nr + irow] = Vr[irow*(n-1) + icol]/Sr[irow]
-	c_smatmul(Atilde, aux1, aux2, nr, nr, n-1)
-	free(aux1)
-	free(aux3)
-	free(Urt)
-	cr_stop('DMD.linear_mapping',0)
+	with cr_block('DMD.linear_mapping'):
+		aux1   = <float*>malloc(nr*(n-1)*sizeof(float))
+		aux2   = <float*>malloc(nr*(n-1)*sizeof(float))
+		aux3   = <float*>malloc(nr*sizeof(float))
+		Atilde = <float*>malloc(nr*nr*sizeof(float))
+		Urt    = <float*>malloc(nr*m*sizeof(float))
+		c_stranspose(Ur, Urt, m, nr)
+		c_smatmulp(aux1, Urt, Y2, nr, n-1, m)
+		for icol in range(n-1):
+			for irow in range(nr):
+				aux2[icol*nr + irow] = Vr[irow*(n-1) + icol]/Sr[irow]
+		c_smatmul(Atilde, aux1, aux2, nr, nr, n-1)
+		free(aux1)
+		free(aux3)
+		free(Urt)
 
 	# Compute eigenmodes
 	cdef float *auxmuReal
@@ -160,43 +154,41 @@ def _srun(float[:,::1] X, float r, int remove_mean, bint randomized, int qpow, i
 	auxmuReal = <float*>malloc(nr*sizeof(float))
 	auxmuImag = <float*>malloc(nr*sizeof(float))
 	w         = <np.complex64_t*>malloc(nr*nr*sizeof(np.complex64_t))
-	cr_start('DMD.eigendecomposition',0)
-	retval = c_ceigen(auxmuReal,auxmuImag,w,Atilde,nr,nr)
-	cr_stop('DMD.eigendecomposition',0)
+	with cr_block('DMD.eigendecomposition'):
+		retval = c_ceigen(auxmuReal,auxmuImag,w,Atilde,nr,nr)
 	if not retval == 0: raiseError('Problems computing the eigendecomposition!')
 	free(Atilde)
 
 	# Computation of DMD modes
-	cr_start('DMD.modes',0)
 	cdef np.complex64_t *auxPhi
 	cdef np.complex64_t *aux1C
 	cdef np.complex64_t *aux2C
-	auxPhi = <np.complex64_t*>malloc(m*nr*sizeof(np.complex64_t))
-	aux1C  = <np.complex64_t*>malloc(nr*sizeof(np.complex64_t))
-	aux2C  = <np.complex64_t*>malloc(nr*sizeof(np.complex64_t))
-	for iaux in range(m):
-		for icol in range(nr):
-			aux1C[icol] = 0 + 0*I
-			for irow in range(n-1):
-				aux1C[icol] += Y2[iaux*(n-1) + irow]*aux2[irow*nr + icol]
-		c_cmatmult(aux2C, aux1C, w, 1, nr, nr, 'N', 'N')
-		memcpy(&auxPhi[iaux*nr], aux2C, nr*sizeof(np.complex64_t))
-	free(aux2)
-	free(Y2)
 	cdef float a
 	cdef float b
 	cdef float c
 	cdef float d
 	cdef float div
-	for icol in range(nr):
-		c = auxmuReal[icol]
-		d = auxmuImag[icol]
-		div = c*c + d*d
+	with cr_block('DMD.modes'):
+		auxPhi = <np.complex64_t*>malloc(m*nr*sizeof(np.complex64_t))
+		aux1C  = <np.complex64_t*>malloc(nr*sizeof(np.complex64_t))
+		aux2C  = <np.complex64_t*>malloc(nr*sizeof(np.complex64_t))
 		for iaux in range(m):
-			a = crealf(auxPhi[iaux*nr + icol])
-			b = cimagf(auxPhi[iaux*nr + icol])
-			auxPhi[iaux*nr + icol] = (a*c + b*d)/div + (b*c - a*d)/div*I
-	cr_stop('DMD.modes',0)
+			for icol in range(nr):
+				aux1C[icol] = 0 + 0*I
+				for irow in range(n-1):
+					aux1C[icol] += Y2[iaux*(n-1) + irow]*aux2[irow*nr + icol]
+			c_cmatmult(aux2C, aux1C, w, 1, nr, nr, 'N', 'N')
+			memcpy(&auxPhi[iaux*nr], aux2C, nr*sizeof(np.complex64_t))
+		free(aux2)
+		free(Y2)
+		for icol in range(nr):
+			c = auxmuReal[icol]
+			d = auxmuImag[icol]
+			div = c*c + d*d
+			for iaux in range(m):
+				a = crealf(auxPhi[iaux*nr + icol])
+				b = cimagf(auxPhi[iaux*nr + icol])
+				auxPhi[iaux*nr + icol] = (a*c + b*d)/div + (b*c - a*d)/div*I
 
 	# Amplitudes according to: Jovanovic et. al. 2014 DOI: 10.1063
 	cdef np.complex64_t *auxbJov
@@ -215,47 +207,46 @@ def _srun(float[:,::1] X, float r, int remove_mean, bint randomized, int qpow, i
 	Pinv    = <np.complex64_t*>malloc(nr*nr*sizeof(np.complex64_t))
 	q       = <np.complex64_t*>malloc(nr*sizeof(np.complex64_t))
 
-	cr_start('DMD.amplitudes', 0)
-	c_cvandermonde(Vand, auxmuReal, auxmuImag, nr, n-1)
-	c_cmatmult(aux3C, w, w, nr, nr, nr, 'C', 'N')
-	c_cmatmult(aux4C, Vand, Vand, nr, nr, n-1, 'N', 'C')
-
-	for irow in range(nr):
-		for icol in range(nr): # Loop on the columns of the Vandermonde matrix
-			P[irow*nr + icol]  = crealf(aux3C[irow*nr + icol])*crealf(aux4C[irow*nr + icol])
-			P[irow*nr + icol] += -crealf(aux3C[irow*nr + icol])*cimagf(aux4C[irow*nr + icol])*I 
-			P[irow*nr + icol] += cimagf(aux3C[irow*nr + icol])*crealf(aux4C[irow*nr + icol])*I
-			P[irow*nr + icol] += cimagf(aux3C[irow*nr + icol])*cimagf(aux4C[irow*nr + icol])
-	retval = c_ccholesky(P, nr)
-	if not retval == 0: raiseError('Problems computing Cholesky factorization!')
-
-	for iaux in range(nr):
-		for irow in range(nr):
-			aux1C[irow] = 0 + 0*I
-			for icol in range(n-1):# casting Vr to a complex, at the same time, it is multipilied per S and Vand
-				aux1C[irow] += Sr[irow]*Vr[irow*(n-1) + icol]*(crealf(Vand[iaux*(n-1) + icol])+cimagf(Vand[iaux*(n-1) + icol])*I)
-			aux2C[irow] = w[irow*nr + iaux]
-		c_cmatmult(&q[iaux], aux1C, aux2C, 1, 1, nr, 'N', 'N')
-
-	memcpy(Pinv, P, nr*nr*sizeof(np.complex64_t))
 	cdef int ii
 	cdef int jj
-	for ii in range(nr):
-		q[ii] = crealf(q[ii]) - cimagf(q[ii])*I
-		for jj in range(nr - ii):
-			P[ii*nr + ii+jj]   = crealf(P[(ii+jj)*nr + ii])  - cimagf(P[(ii+jj)*nr + ii])*I
-			P[(ii+jj)*nr + ii] = crealf(Pinv[ii*nr + ii+jj]) - cimagf(Pinv[ii*nr + ii+jj])*I
+	with cr_block('DMD.amplitudes'):
+		c_cvandermonde(Vand, auxmuReal, auxmuImag, nr, n-1)
+		c_cmatmult(aux3C, w, w, nr, nr, nr, 'C', 'N')
+		c_cmatmult(aux4C, Vand, Vand, nr, nr, n-1, 'N', 'C')
 
-	retval = c_cinverse(Pinv, nr, 'L')
-	if not retval == 0: raiseError('Problems computing the Inverse!')
+		for irow in range(nr):
+			for icol in range(nr): # Loop on the columns of the Vandermonde matrix
+				P[irow*nr + icol]  = crealf(aux3C[irow*nr + icol])*crealf(aux4C[irow*nr + icol])
+				P[irow*nr + icol] += -crealf(aux3C[irow*nr + icol])*cimagf(aux4C[irow*nr + icol])*I 
+				P[irow*nr + icol] += cimagf(aux3C[irow*nr + icol])*crealf(aux4C[irow*nr + icol])*I
+				P[irow*nr + icol] += cimagf(aux3C[irow*nr + icol])*cimagf(aux4C[irow*nr + icol])
+		retval = c_ccholesky(P, nr)
+		if not retval == 0: raiseError('Problems computing Cholesky factorization!')
 
-	c_cmatmult(aux1C, Pinv, q, nr, 1, nr, 'N', 'N')
+		for iaux in range(nr):
+			for irow in range(nr):
+				aux1C[irow] = 0 + 0*I
+				for icol in range(n-1):# casting Vr to a complex, at the same time, it is multipilied per S and Vand
+					aux1C[irow] += Sr[irow]*Vr[irow*(n-1) + icol]*(crealf(Vand[iaux*(n-1) + icol])+cimagf(Vand[iaux*(n-1) + icol])*I)
+				aux2C[irow] = w[irow*nr + iaux]
+			c_cmatmult(&q[iaux], aux1C, aux2C, 1, 1, nr, 'N', 'N')
 
-	retval = c_cinverse(P, nr, 'U')
-	if not retval == 0: raiseError('Problems computing the Inverse!')
+		memcpy(Pinv, P, nr*nr*sizeof(np.complex64_t))
+		for ii in range(nr):
+			q[ii] = crealf(q[ii]) - cimagf(q[ii])*I
+			for jj in range(nr - ii):
+				P[ii*nr + ii+jj]   = crealf(P[(ii+jj)*nr + ii])  - cimagf(P[(ii+jj)*nr + ii])*I
+				P[(ii+jj)*nr + ii] = crealf(Pinv[ii*nr + ii+jj]) - cimagf(Pinv[ii*nr + ii+jj])*I
 
-	c_cmatmult(auxbJov, P, aux1C, nr, 1, nr, 'N', 'N')
-	cr_stop('DMD.amplitudes',0)
+		retval = c_cinverse(Pinv, nr, 'L')
+		if not retval == 0: raiseError('Problems computing the Inverse!')
+
+		c_cmatmult(aux1C, Pinv, q, nr, 1, nr, 'N', 'N')
+
+		retval = c_cinverse(P, nr, 'U')
+		if not retval == 0: raiseError('Problems computing the Inverse!')
+
+		c_cmatmult(auxbJov, P, aux1C, nr, 1, nr, 'N', 'N')
 
 	# Free allocated arrays before reordering
 	free(Ur)
@@ -279,17 +270,15 @@ def _srun(float[:,::1] X, float r, int remove_mean, bint randomized, int qpow, i
 	cdef np.ndarray[np.complex64_t,ndim=2] Phi  = np.zeros((m,nr),order='C',dtype=np.complex64)
 	cdef np.ndarray[np.complex64_t,ndim=1] bJov = np.zeros((nr,),dtype=np.complex64)
 
-	cr_start('DMD.qsort', 0)
-	c_csort(auxbJov, auxOrd, nr)
-	cr_stop('DMD.qsort', 0)
-	cr_start('DMD.sort', 0)
-	for ii in range(nr):
-		muReal[nr-(auxOrd[ii]+1)] = auxmuReal[ii]
-		muImag[nr-(auxOrd[ii]+1)] = auxmuImag[ii]
-		bJov[nr-(auxOrd[ii]+1)]   = auxbJov[ii]
-		for jj in range(m):
-			Phi[jj,nr-(auxOrd[ii]+1)]  = auxPhi[jj*nr + ii]
-	cr_stop('DMD.sort', 0)
+	with cr_block('DMD.qsort'):
+		c_csort(auxbJov, auxOrd, nr)
+	with cr_block('DMD.sort'):
+		for ii in range(nr):
+			muReal[nr-(auxOrd[ii]+1)] = auxmuReal[ii]
+			muImag[nr-(auxOrd[ii]+1)] = auxmuImag[ii]
+			bJov[nr-(auxOrd[ii]+1)]   = auxbJov[ii]
+			for jj in range(m):
+				Phi[jj,nr-(auxOrd[ii]+1)]  = auxPhi[jj*nr + ii]
 
 	# Free the variables that had to be ordered
 	free(auxmuReal)
@@ -299,28 +288,27 @@ def _srun(float[:,::1] X, float r, int remove_mean, bint randomized, int qpow, i
 	free(auxOrd)
 
 	# Ensure that all conjugate modes are in the same order
-	cr_start('DMD.conjugate', 0)
 	cdef bint p = 0
 	cdef float iimag
-	for ii in range(nr):
-		if p == 1:
-			p = 0
-			continue
-		iimag = muImag[ii]
-		if iimag < 0:
-			muImag[ii]   =  muImag[ii+1]
-			muImag[ii+1] = -muImag[ii]
-			bJov[ii]     = crealf(bJov[ii])   + cimagf(bJov[ii+1])*I
-			bJov[ii+1]   = crealf(bJov[ii+1]) - cimagf(bJov[ii])*I
-			for jj in range(m):
-				Phi[jj,ii]   = crealf(Phi[jj,ii])   + cimagf(Phi[jj,ii+1])*I
-				Phi[jj,ii+1] = crealf(Phi[jj,ii+1]) - cimagf(Phi[jj,ii+1])*I
-			p = 1
-			continue
-		if iimag > 0:
-			p = 1
-			continue
-	cr_stop('DMD.conjugate', 0)
+	with cr_block('DMD.conjugate'):
+		for ii in range(nr):
+			if p == 1:
+				p = 0
+				continue
+			iimag = muImag[ii]
+			if iimag < 0:
+				muImag[ii]   =  muImag[ii+1]
+				muImag[ii+1] = -muImag[ii]
+				bJov[ii]     = crealf(bJov[ii])   + cimagf(bJov[ii+1])*I
+				bJov[ii+1]   = crealf(bJov[ii+1]) - cimagf(bJov[ii])*I
+				for jj in range(m):
+					Phi[jj,ii]   = crealf(Phi[jj,ii])   + cimagf(Phi[jj,ii+1])*I
+					Phi[jj,ii+1] = crealf(Phi[jj,ii+1]) - cimagf(Phi[jj,ii+1])*I
+				p = 1
+				continue
+			if iimag > 0:
+				p = 1
+				continue
 	
 	# Return
 	return muReal, muImag, Phi, bJov
@@ -356,29 +344,27 @@ def _drun(double[:,::1] X, double r, int remove_mean, bint randomized, int qpow,
 
 	# Remove mean if required
 	if remove_mean:
-		cr_start('DMD.temporal_mean',0)
-		X_mean = <double*>malloc(m*sizeof(double))
-		# Compute temporal mean
-		c_dtemporal_mean(X_mean,&X[0,0],m,n)
-		# Compute substract temporal mean
-		c_dsubtract_mean(Y,&X[0,0],X_mean,m,n)
-		free(X_mean)
-		cr_stop('DMD.temporal_mean',0)
+		with cr_block('DMD.temporal_mean'):
+			X_mean = <double*>malloc(m*sizeof(double))
+			# Compute temporal mean
+			c_dtemporal_mean(X_mean,&X[0,0],m,n)
+			# Compute substract temporal mean
+			c_dsubtract_mean(Y,&X[0,0],X_mean,m,n)
+			free(X_mean)
 	else:
 		memcpy(Y,&X[0,0],m*n*sizeof(double))
 
 	#Get the first N-1 snapshots: Y1 = Y[:,:-1]
-	cr_start('DMD.split_snapshots', 0)
 	cdef double *Y1
 	cdef double *Y2
-	Y1 = <double*>malloc(m*(n-1)*sizeof(double))
-	Y2 = <double*>malloc(m*(n-1)*sizeof(double))
-	for irow in range(m):
-		for icol in range(n-1):
-			Y1[irow*(n-1) + icol] = Y[irow*n + icol]
-			Y2[irow*(n-1) + icol] = Y[irow*n + icol + 1]
-	free(Y)
-	cr_stop('DMD.split_snapshots', 0)
+	with cr_block('DMD.split_snapshots'):
+		Y1 = <double*>malloc(m*(n-1)*sizeof(double))
+		Y2 = <double*>malloc(m*(n-1)*sizeof(double))
+		for irow in range(m):
+			for icol in range(n-1):
+				Y1[irow*(n-1) + icol] = Y[irow*n + icol]
+				Y2[irow*(n-1) + icol] = Y[irow*n + icol + 1]
+		free(Y)
 
 	# Compute SVD: randomized, with r the number of modes as in POD, or TSQR and truncation
 	cdef int nr
@@ -389,58 +375,54 @@ def _drun(double[:,::1] X, double r, int remove_mean, bint randomized, int qpow,
 	cdef double *Sr
 	cdef double *Vr
 	if randomized:
-		cr_start('DMD.SVD',0)
-		nr = int(r)
-		Ur = <double*>malloc(m*nr*sizeof(double))
-		Sr = <double*>malloc(nr*sizeof(double))
-		Vr = <double*>malloc(nr*(n-1)*sizeof(double))
-		retval = c_drandomized_svd(Ur, Sr, Vr, Y1, m, n-1, nr, qpow, seed)
-		cr_stop('DMD.SVD',0)
+		with cr_block('DMD.SVD'):
+			nr = int(r)
+			Ur = <double*>malloc(m*nr*sizeof(double))
+			Sr = <double*>malloc(nr*sizeof(double))
+			Vr = <double*>malloc(nr*(n-1)*sizeof(double))
+			retval = c_drandomized_svd(Ur, Sr, Vr, Y1, m, n-1, nr, qpow, seed)
 		if not retval == 0: raiseError('Problems computing SVD!')
 		free(Y1)
 	else:
-		cr_start('DMD.SVD',0)
-		U  = <double*>malloc(m*(n-1)*sizeof(double))
-		S  = <double*>malloc((n-1)*sizeof(double))
-		V  = <double*>malloc((n-1)*(n-1)*sizeof(double))
-		retval = c_dtsqr_svd(U, S, V, Y1, m, n-1)
-		cr_stop('DMD.SVD',0)
+		with cr_block('DMD.SVD'):
+			U  = <double*>malloc(m*(n-1)*sizeof(double))
+			S  = <double*>malloc((n-1)*sizeof(double))
+			V  = <double*>malloc((n-1)*(n-1)*sizeof(double))
+			retval = c_dtsqr_svd(U, S, V, Y1, m, n-1)
 		if not retval == 0: raiseError('Problems computing SVD!')
 		free(Y1)
 		# Truncate
-		cr_start('DMD.truncate',0)
-		nr = int(r) if r >= 1 else c_dcompute_truncation_residual(S,r,n-1)
-		Ur = <double*>malloc(m*nr*sizeof(double))
-		Sr = <double*>malloc(nr*sizeof(double))
-		Vr = <double*>malloc(nr*(n-1)*sizeof(double))
-		c_dcompute_truncation(Ur,Sr,Vr,U,S,V,m,n-1,n-1,nr)
-		free(U)
-		free(V)
-		free(S)
-		cr_stop('DMD.truncate',0)
+		with cr_block('DMD.truncate'):
+			nr = int(r) if r >= 1 else c_dcompute_truncation_residual(S,r,n-1)
+			Ur = <double*>malloc(m*nr*sizeof(double))
+			Sr = <double*>malloc(nr*sizeof(double))
+			Vr = <double*>malloc(nr*(n-1)*sizeof(double))
+			c_dcompute_truncation(Ur,Sr,Vr,U,S,V,m,n-1,n-1,nr)
+			free(U)
+			free(V)
+			free(S)
 
 	# Project Jacobian of the snapshots into the POD basis
-	cr_start('DMD.linear_mapping',0)
 	cdef double *aux1
 	cdef double *aux2
 	cdef double *aux3
 	cdef double *Atilde
 	cdef double *Urt
-	aux1   = <double*>malloc(nr*(n-1)*sizeof(double))
-	aux2   = <double*>malloc(nr*(n-1)*sizeof(double))
-	aux3   = <double*>malloc(nr*sizeof(double))
-	Atilde = <double*>malloc(nr*nr*sizeof(double))
-	Urt    = <double*>malloc(nr*m*sizeof(double))
-	c_dtranspose(Ur, Urt, m, nr)
-	c_dmatmulp(aux1, Urt, Y2, nr, n-1, m)
-	for icol in range(n-1):
-		for irow in range(nr):
-			aux2[icol*nr + irow] = Vr[irow*(n-1) + icol]/Sr[irow]
-	c_dmatmul(Atilde, aux1, aux2, nr, nr, n-1)
-	free(aux1)
-	free(aux3)
-	free(Urt)
-	cr_stop('DMD.linear_mapping',0)
+	with cr_block('DMD.linear_mapping'):
+		aux1   = <double*>malloc(nr*(n-1)*sizeof(double))
+		aux2   = <double*>malloc(nr*(n-1)*sizeof(double))
+		aux3   = <double*>malloc(nr*sizeof(double))
+		Atilde = <double*>malloc(nr*nr*sizeof(double))
+		Urt    = <double*>malloc(nr*m*sizeof(double))
+		c_dtranspose(Ur, Urt, m, nr)
+		c_dmatmulp(aux1, Urt, Y2, nr, n-1, m)
+		for icol in range(n-1):
+			for irow in range(nr):
+				aux2[icol*nr + irow] = Vr[irow*(n-1) + icol]/Sr[irow]
+		c_dmatmul(Atilde, aux1, aux2, nr, nr, n-1)
+		free(aux1)
+		free(aux3)
+		free(Urt)
 
 	# Compute eigenmodes
 	cdef double *auxmuReal
@@ -449,43 +431,41 @@ def _drun(double[:,::1] X, double r, int remove_mean, bint randomized, int qpow,
 	auxmuReal = <double*>malloc(nr*sizeof(double))
 	auxmuImag = <double*>malloc(nr*sizeof(double))
 	w         = <np.complex128_t*>malloc(nr*nr*sizeof(np.complex128_t))
-	cr_start('DMD.eigendecomposition',0)
-	retval = c_zeigen(auxmuReal,auxmuImag,w,Atilde,nr,nr)
-	cr_stop('DMD.eigendecomposition',0)
+	with cr_block('DMD.eigendecomposition'):
+		retval = c_zeigen(auxmuReal,auxmuImag,w,Atilde,nr,nr)
 	if not retval == 0: raiseError('Problems computing the eigendecomposition!')
 	free(Atilde)
 
 	# Computation of DMD modes
-	cr_start('DMD.modes',0)
 	cdef np.complex128_t *auxPhi
 	cdef np.complex128_t *aux1C
 	cdef np.complex128_t *aux2C
-	auxPhi = <np.complex128_t*>malloc(m*nr*sizeof(np.complex128_t))
-	aux1C  = <np.complex128_t*>malloc(nr*sizeof(np.complex128_t))
-	aux2C  = <np.complex128_t*>malloc(nr*sizeof(np.complex128_t))
-	for iaux in range(m):
-		for icol in range(nr):
-			aux1C[icol] = 0 + 0*J
-			for irow in range(n-1):
-				aux1C[icol] += Y2[iaux*(n-1) + irow]*aux2[irow*nr + icol]
-		c_zmatmult(aux2C, aux1C, w, 1, nr, nr, 'N', 'N')
-		memcpy(&auxPhi[iaux*nr], aux2C, nr*sizeof(np.complex128_t))
-	free(aux2)
-	free(Y2)
 	cdef double a
 	cdef double b
 	cdef double c
 	cdef double d
 	cdef double div
-	for icol in range(nr):
-		c = auxmuReal[icol]
-		d = auxmuImag[icol]
-		div = c*c + d*d
+	with cr_block('DMD.modes'):
+		auxPhi = <np.complex128_t*>malloc(m*nr*sizeof(np.complex128_t))
+		aux1C  = <np.complex128_t*>malloc(nr*sizeof(np.complex128_t))
+		aux2C  = <np.complex128_t*>malloc(nr*sizeof(np.complex128_t))
 		for iaux in range(m):
-			a = creal(auxPhi[iaux*nr + icol])
-			b = cimag(auxPhi[iaux*nr + icol])
-			auxPhi[iaux*nr + icol] = (a*c + b*d)/div + (b*c - a*d)/div*J
-	cr_stop('DMD.modes',0)
+			for icol in range(nr):
+				aux1C[icol] = 0 + 0*J
+				for irow in range(n-1):
+					aux1C[icol] += Y2[iaux*(n-1) + irow]*aux2[irow*nr + icol]
+			c_zmatmult(aux2C, aux1C, w, 1, nr, nr, 'N', 'N')
+			memcpy(&auxPhi[iaux*nr], aux2C, nr*sizeof(np.complex128_t))
+		free(aux2)
+		free(Y2)
+		for icol in range(nr):
+			c = auxmuReal[icol]
+			d = auxmuImag[icol]
+			div = c*c + d*d
+			for iaux in range(m):
+				a = creal(auxPhi[iaux*nr + icol])
+				b = cimag(auxPhi[iaux*nr + icol])
+				auxPhi[iaux*nr + icol] = (a*c + b*d)/div + (b*c - a*d)/div*J
 
 	# Amplitudes according to: Jovanovic et. al. 2014 DOI: 10.1063
 	cdef np.complex128_t *auxbJov
@@ -504,47 +484,46 @@ def _drun(double[:,::1] X, double r, int remove_mean, bint randomized, int qpow,
 	Pinv    = <np.complex128_t*>malloc(nr*nr*sizeof(np.complex128_t))
 	q       = <np.complex128_t*>malloc(nr*sizeof(np.complex128_t))
 
-	cr_start('DMD.amplitudes', 0)
-	c_zvandermonde(Vand, auxmuReal, auxmuImag, nr, n-1)
-	c_zmatmult(aux3C, w, w, nr, nr, nr, 'C', 'N')
-	c_zmatmult(aux4C, Vand, Vand, nr, nr, n-1, 'N', 'C')
-
-	for irow in range(nr):
-		for icol in range(nr): #Loop on the columns of the Vandermonde matrix
-			P[irow*nr + icol]  = creal(aux3C[irow*nr + icol])*creal(aux4C[irow*nr + icol])
-			P[irow*nr + icol] += -creal(aux3C[irow*nr + icol])*cimag(aux4C[irow*nr + icol])*J
-			P[irow*nr + icol] += cimag(aux3C[irow*nr + icol])*creal(aux4C[irow*nr + icol])*J
-			P[irow*nr + icol] += cimag(aux3C[irow*nr + icol])*cimag(aux4C[irow*nr + icol])
-	retval = c_zcholesky(P, nr)
-	if not retval == 0: raiseError('Problems computing Cholesky factorization!')
-
-	for iaux in range(nr):
-		for irow in range(nr):
-			aux1C[irow] = 0 + 0*J
-			for icol in range(n-1):#casting Vr to a complex, at the same time, it is multipilied per S and Vand
-				aux1C[irow] += Sr[irow]*Vr[irow*(n-1) + icol]*(creal(Vand[iaux*(n-1) + icol])+cimag(Vand[iaux*(n-1) + icol])*J)
-			aux2C[irow] = w[irow*nr + iaux]
-		c_zmatmult(&q[iaux], aux1C, aux2C, 1, 1, nr, 'N', 'N')
-
-	memcpy(Pinv, P, nr*nr*sizeof(np.complex128_t))
 	cdef int ii
 	cdef int jj
-	for ii in range(nr):
-		q[ii] = creal(q[ii]) - cimag(q[ii])*J
-		for jj in range(nr - ii):
-			P[ii*nr + ii+jj]   = creal(P[(ii+jj)*nr + ii])  - cimag(P[(ii+jj)*nr + ii])*J
-			P[(ii+jj)*nr + ii] = creal(Pinv[ii*nr + ii+jj]) - cimag(Pinv[ii*nr + ii+jj])*J
+	with cr_block('DMD.amplitudes'):
+		c_zvandermonde(Vand, auxmuReal, auxmuImag, nr, n-1)
+		c_zmatmult(aux3C, w, w, nr, nr, nr, 'C', 'N')
+		c_zmatmult(aux4C, Vand, Vand, nr, nr, n-1, 'N', 'C')
 
-	retval = c_zinverse(Pinv, nr, 'L')
-	if not retval == 0: raiseError('Problems computing the Inverse!')
+		for irow in range(nr):
+			for icol in range(nr): #Loop on the columns of the Vandermonde matrix
+				P[irow*nr + icol]  = creal(aux3C[irow*nr + icol])*creal(aux4C[irow*nr + icol])
+				P[irow*nr + icol] += -creal(aux3C[irow*nr + icol])*cimag(aux4C[irow*nr + icol])*J
+				P[irow*nr + icol] += cimag(aux3C[irow*nr + icol])*creal(aux4C[irow*nr + icol])*J
+				P[irow*nr + icol] += cimag(aux3C[irow*nr + icol])*cimag(aux4C[irow*nr + icol])
+		retval = c_zcholesky(P, nr)
+		if not retval == 0: raiseError('Problems computing Cholesky factorization!')
 
-	c_zmatmult(aux1C, Pinv, q, nr, 1, nr, 'N', 'N')
+		for iaux in range(nr):
+			for irow in range(nr):
+				aux1C[irow] = 0 + 0*J
+				for icol in range(n-1):#casting Vr to a complex, at the same time, it is multipilied per S and Vand
+					aux1C[irow] += Sr[irow]*Vr[irow*(n-1) + icol]*(creal(Vand[iaux*(n-1) + icol])+cimag(Vand[iaux*(n-1) + icol])*J)
+				aux2C[irow] = w[irow*nr + iaux]
+			c_zmatmult(&q[iaux], aux1C, aux2C, 1, 1, nr, 'N', 'N')
 
-	retval = c_zinverse(P, nr, 'U')
-	if not retval == 0: raiseError('Problems computing the Inverse!')
+		memcpy(Pinv, P, nr*nr*sizeof(np.complex128_t))
+		for ii in range(nr):
+			q[ii] = creal(q[ii]) - cimag(q[ii])*J
+			for jj in range(nr - ii):
+				P[ii*nr + ii+jj]   = creal(P[(ii+jj)*nr + ii])  - cimag(P[(ii+jj)*nr + ii])*J
+				P[(ii+jj)*nr + ii] = creal(Pinv[ii*nr + ii+jj]) - cimag(Pinv[ii*nr + ii+jj])*J
 
-	c_zmatmult(auxbJov, P, aux1C, nr, 1, nr, 'N', 'N')
-	cr_stop('DMD.amplitudes',0)
+		retval = c_zinverse(Pinv, nr, 'L')
+		if not retval == 0: raiseError('Problems computing the Inverse!')
+
+		c_zmatmult(aux1C, Pinv, q, nr, 1, nr, 'N', 'N')
+
+		retval = c_zinverse(P, nr, 'U')
+		if not retval == 0: raiseError('Problems computing the Inverse!')
+
+		c_zmatmult(auxbJov, P, aux1C, nr, 1, nr, 'N', 'N')
 
 	# Free allocated arrays before reordering
 	free(Ur)
@@ -568,17 +547,15 @@ def _drun(double[:,::1] X, double r, int remove_mean, bint randomized, int qpow,
 	cdef np.ndarray[np.complex128_t,ndim=2] Phi  = np.zeros((m,nr),order='C',dtype=np.complex128)
 	cdef np.ndarray[np.complex128_t,ndim=1] bJov = np.zeros((nr,),dtype=np.complex128)
 
-	cr_start('DMD.qsort', 0)
-	c_zsort(auxbJov, auxOrd, nr)
-	cr_stop('DMD.qsort', 0)
-	cr_start('DMD.sort', 0)
-	for ii in range(nr):
-		muReal[nr-(auxOrd[ii]+1)] = auxmuReal[ii]
-		muImag[nr-(auxOrd[ii]+1)] = auxmuImag[ii]
-		bJov[nr-(auxOrd[ii]+1)]   = auxbJov[ii]
-		for jj in range(m):
-			Phi[jj,nr-(auxOrd[ii]+1)]  = auxPhi[jj*nr + ii]
-	cr_stop('DMD.sort', 0)
+	with cr_block('DMD.qsort'):
+		c_zsort(auxbJov, auxOrd, nr)
+	with cr_block('DMD.sort'):
+		for ii in range(nr):
+			muReal[nr-(auxOrd[ii]+1)] = auxmuReal[ii]
+			muImag[nr-(auxOrd[ii]+1)] = auxmuImag[ii]
+			bJov[nr-(auxOrd[ii]+1)]   = auxbJov[ii]
+			for jj in range(m):
+				Phi[jj,nr-(auxOrd[ii]+1)]  = auxPhi[jj*nr + ii]
 
 	# Free the variables that had to be ordered
 	free(auxmuReal)
@@ -588,28 +565,27 @@ def _drun(double[:,::1] X, double r, int remove_mean, bint randomized, int qpow,
 	free(auxOrd)
 
 	# Ensure that all conjugate modes are in the same order
-	cr_start('DMD.conjugate', 0)
 	cdef bint p = 0
 	cdef double iimag
-	for ii in range(nr):
-		if p == 1:
-			p = 0
-			continue
-		iimag = muImag[ii]
-		if iimag < 0:
-			muImag[ii]   =  muImag[ii+1]
-			muImag[ii+1] = -muImag[ii]
-			bJov[ii]     = creal(bJov[ii])   + cimag(bJov[ii+1])*J
-			bJov[ii+1]   = creal(bJov[ii+1]) - cimag(bJov[ii])*J
-			for jj in range(m):
-				Phi[jj,ii]   = creal(Phi[jj,ii])   + cimag(Phi[jj,ii+1])*J
-				Phi[jj,ii+1] = creal(Phi[jj,ii+1]) - cimag(Phi[jj,ii+1])*J
-			p = 1
-			continue
-		if iimag > 0:
-			p = 1
-			continue
-	cr_stop('DMD.conjugate', 0)
+	with cr_block('DMD.conjugate'):
+		for ii in range(nr):
+			if p == 1:
+				p = 0
+				continue
+			iimag = muImag[ii]
+			if iimag < 0:
+				muImag[ii]   =  muImag[ii+1]
+				muImag[ii+1] = -muImag[ii]
+				bJov[ii]     = creal(bJov[ii])   + cimag(bJov[ii+1])*J
+				bJov[ii+1]   = creal(bJov[ii+1]) - cimag(bJov[ii])*J
+				for jj in range(m):
+					Phi[jj,ii]   = creal(Phi[jj,ii])   + cimag(Phi[jj,ii+1])*J
+					Phi[jj,ii+1] = creal(Phi[jj,ii+1]) - cimag(Phi[jj,ii+1])*J
+				p = 1
+				continue
+			if iimag > 0:
+				p = 1
+				continue
 	
 	# Return
 	return muReal, muImag, Phi, bJov

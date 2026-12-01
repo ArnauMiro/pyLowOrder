@@ -12,7 +12,7 @@ import numpy as np
 from ..utils.gpu import cp
 from ..vmmath    import vecmat, matmul, matmulp, temporal_mean, subtract_mean, tsqr_svd, randomized_svd, transpose, eigen, cholesky, diag, polar, vandermonde, conj, inv, vandermondeTime
 from ..POD       import truncate
-from ..utils     import cr_nvtx as cr, cr_start, cr_stop
+from ..utils     import cr_nvtx as cr, cr_nvtx_block
 
 
 def _order_modes(muReal, muImag, Phi, bJov):
@@ -68,65 +68,57 @@ def run(X, r, remove_mean=True, randomized=False, q=3, seed=-1):
 	p = cp if type(X) is cp.ndarray else np
 	# Remove temporal mean or not, depending on the user choice
 	if remove_mean:
-		cr_start('DMD.temporal_mean',0)
-		#Compute temporal mean
-		X_mean = temporal_mean(X)
-		#Subtract temporal mean
-		Y = subtract_mean(X, X_mean)
-		cr_stop('DMD.temporal_mean',0)
+		with cr_nvtx_block('DMD.temporal_mean'):
+			#Compute temporal mean
+			X_mean = temporal_mean(X)
+			#Subtract temporal mean
+			Y = subtract_mean(X, X_mean)
 	else:
 		Y = X
 
 	# Snapshot pairs: a column slice is not contiguous, and the compiled routines need it
-	cr_start('DMD.split_snapshots',0)
-	Y1 = p.ascontiguousarray(Y[:, :-1])
-	Y2 = p.ascontiguousarray(Y[:, 1:])
-	cr_stop('DMD.split_snapshots',0)
+	with cr_nvtx_block('DMD.split_snapshots'):
+		Y1 = p.ascontiguousarray(Y[:, :-1])
+		Y2 = p.ascontiguousarray(Y[:, 1:])
 
 	# Compute SVD: randomized, with r the number of modes as in POD, or TSQR and truncation
-	cr_start('DMD.SVD',0)
-	U, S, VT = randomized_svd(Y1, int(r), q, seed=seed) if randomized else tsqr_svd(Y1)
-	cr_stop('DMD.SVD',0)
+	with cr_nvtx_block('DMD.SVD'):
+		U, S, VT = randomized_svd(Y1, int(r), q, seed=seed) if randomized else tsqr_svd(Y1)
 	if not randomized:
-		cr_start('DMD.truncate', 0)
-		U, S, VT = truncate(U, S, VT, r)
-		cr_stop('DMD.truncate', 0)
+		with cr_nvtx_block('DMD.truncate'):
+			U, S, VT = truncate(U, S, VT, r)
 
 	# Project A (Jacobian of the snapshots) into POD basis
-	cr_start('DMD.linear_mapping',0)
-	aux1   = matmulp(transpose(U), Y2)
-	aux2   = transpose(vecmat(1./S, VT))
-	Atilde = matmul(aux1, aux2)
-	cr_stop('DMD.linear_mapping',0)
+	with cr_nvtx_block('DMD.linear_mapping'):
+		aux1   = matmulp(transpose(U), Y2)
+		aux2   = transpose(vecmat(1./S, VT))
+		Atilde = matmul(aux1, aux2)
 
 	# Eigendecomposition of Atilde: Eigenvectors given as complex matrix
 	# NOTE: there is no implementation of eig in cupy yet
-	cr_start('DMD.modes',0)
-	muReal, muImag, w = eigen(Atilde)
-	muReal = cp.asarray(muReal) if type(Atilde) is cp.ndarray else muReal
-	muImag = cp.asarray(muImag) if type(Atilde) is cp.ndarray else muImag
-	w      = cp.asarray(w)      if type(Atilde) is cp.ndarray else w
+	with cr_nvtx_block('DMD.modes'):
+		muReal, muImag, w = eigen(Atilde)
+		muReal = cp.asarray(muReal) if type(Atilde) is cp.ndarray else muReal
+		muImag = cp.asarray(muImag) if type(Atilde) is cp.ndarray else muImag
+		w      = cp.asarray(w)      if type(Atilde) is cp.ndarray else w
 
-	# Mode computation: matmul needs both matrices in the same dtype
-	ZVS = matmul(matmul(Y2, transpose(VT)), diag(1/S))
-	Phi = matmul(ZVS.astype(np.result_type(ZVS.dtype, w.dtype)), w)/(muReal + muImag*1J)
-	cr_stop('DMD.modes',0)
+		# Mode computation: matmul needs both matrices in the same dtype
+		ZVS = matmul(matmul(Y2, transpose(VT)), diag(1/S))
+		Phi = matmul(ZVS.astype(np.result_type(ZVS.dtype, w.dtype)), w)/(muReal + muImag*1J)
 
 	# Amplitudes according to: Jovanovic et. al. 2014 DOI: 10.1063
 	# matmul works on matrices, so the vector of amplitudes goes through it as one column
-	cr_start('DMD.amplitudes',0)
-	Vand = vandermonde(muReal, muImag, muReal.shape[0], Y1.shape[1])
-	P    = matmul(transpose(conj(w)), w)*conj(matmul(Vand, transpose(conj(Vand))))
-	Pl   = cholesky(P)
-	G    = matmul(diag(S), VT).astype(w.dtype)
-	qa   = conj(diag(matmul(matmul(Vand, transpose(conj(G))), w)))
-	bJov = matmul(inv(transpose(conj(Pl))), matmul(inv(Pl), qa.reshape(-1,1))).ravel() #Amplitudes according to Jovanovic 2014
-	cr_stop('DMD.amplitudes',0)
+	with cr_nvtx_block('DMD.amplitudes'):
+		Vand = vandermonde(muReal, muImag, muReal.shape[0], Y1.shape[1])
+		P    = matmul(transpose(conj(w)), w)*conj(matmul(Vand, transpose(conj(Vand))))
+		Pl   = cholesky(P)
+		G    = matmul(diag(S), VT).astype(w.dtype)
+		qa   = conj(diag(matmul(matmul(Vand, transpose(conj(G))), w)))
+		bJov = matmul(inv(transpose(conj(Pl))), matmul(inv(Pl), qa.reshape(-1,1))).ravel() #Amplitudes according to Jovanovic 2014
 
 	# Order modes and eigenvalues according to its amplitude
-	cr_start('DMD.order',0)
-	muReal, muImag, Phi, bJov = _order_modes(muReal, muImag, Phi, bJov)
-	cr_stop('DMD.order',0)
+	with cr_nvtx_block('DMD.order'):
+		muReal, muImag, Phi, bJov = _order_modes(muReal, muImag, Phi, bJov)
 
 	return muReal, muImag, Phi, bJov
 
