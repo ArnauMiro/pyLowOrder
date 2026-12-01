@@ -7,11 +7,11 @@
 # Last rev: 27/10/2021
 from __future__ import print_function, division
 
-import time, numpy as np
+import numpy as np
 
 from ..utils.gpu import cp, gpu_to_cpu, cpu_to_gpu
 from .maths      import matmul, matmulp, vecmat, transpose
-from ..utils     import cr_nvtx as cr, MPI_RANK, MPI_SIZE, mpi_send, mpi_recv
+from ..utils     import cr_nvtx as cr, MPI_RANK, MPI_SIZE, mpi_send, mpi_recv, mpi_bcast
 
 
 def next_power_of_2(n):
@@ -129,9 +129,13 @@ def qr_streaming(Ai, r, q, seed, local):
 	qrfun = qr if local else tsqr
 	p = cp if type(Ai) is cp.ndarray else np
 	_, n  = Ai.shape
-	seed = int(time.time()) if seed < 0 else seed
-	p.random.seed(seed=seed)
-	omega = p.random.rand(n, r).astype(Ai.dtype)
+	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
+	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
+	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
+	# A local QR is independent on each rank, so it picks its own seed without a broadcast.
+	if seed < 0:
+		seed = np.random.default_rng().integers(2**30) if local else mpi_bcast(np.random.default_rng().integers(2**30))
+	omega = p.asarray(np.random.default_rng(seed).random((n, r)), dtype=Ai.dtype)
 	Yi = matmul(Ai,omega)
 	# QR factorization on A
 	for j in range(q):
@@ -160,9 +164,10 @@ def qr_streaming2(Ai, r, q, seed, local):
 	qrfun = qr if local else tsqr
 	Ai = gpu_to_cpu(Ai) # Ensure Ai is on CPU
 	_, n = Ai.shape
-	seed = int(time.time()) if seed < 0 else seed
-	np.random.seed(seed=seed)
-	omega = np.random.rand(n, r).astype(Ai.dtype) # on CPU
+	# Random seed and Omega as in qr_streaming
+	if seed < 0:
+		seed = np.random.default_rng().integers(2**30) if local else mpi_bcast(np.random.default_rng().integers(2**30))
+	omega = np.random.default_rng(seed).random((n, r)).astype(Ai.dtype) # on CPU
 	Yi = cpu_to_gpu(matmul(Ai,omega)) # on CPU to GPU
 	# QR factorization on A
 	for j in range(q):
@@ -199,17 +204,23 @@ def init_qr_streaming(Ai, r, q, seed=-1, local=False, hybrid=False):
 	return qr_streaming2(Ai,r,q,seed,local) if hybrid else qr_streaming(Ai,r,q,seed,local)
 
 @cr('math.qr_iteration')
-def update_qr_streaming(Ai, Q1, B1, Yo, r, q):
+def update_qr_streaming(Ai, Q1, B1, Yo, r, q, seed=-1):
 	'''
 	Ai(m,n)  data matrix dispersed on each processor.
 	r        target number of modes
+	seed     seed of the random matrix; -1 picks a random one
 
 	Qi(m,r)  
 	B (r,n) 
 	'''
 	p = cp if type(Ai) is cp.ndarray else np
 	_, n  = Ai.shape
-	omega = np.random.rand(n, r).astype(Ai.dtype)
+	# Each block needs its own Omega: with the same Omega, the accumulated sketch only sees the
+	# sum of the blocks. A fixed seed is offset by the number of columns already processed, so the
+	# same seed and blocks give the same result. seed=-1 picks a random seed on rank 0 and
+	# broadcasts it, because every rank must draw the same Omega (see qr_streaming).
+	seed  = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed + B1.shape[1]
+	omega = p.asarray(np.random.default_rng(seed).random((n, r)), dtype=Ai.dtype)
 	Yn    = matmul(Ai,omega)
 	for jj in range(q):
 		Qpi,_ = tsqr(Yn)

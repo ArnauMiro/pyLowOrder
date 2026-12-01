@@ -11,7 +11,6 @@ cimport numpy as np
 
 import numpy as np
 
-from libc.time     cimport time
 from libc.stdlib   cimport malloc, free
 from libc.string   cimport memcpy, memset
 from .cfuncs       cimport real, real_complex, real_full
@@ -21,6 +20,7 @@ from .cfuncs       cimport c_cqr, c_ctsqr
 from .cfuncs       cimport c_zqr, c_ztsqr 
 from ..utils.cr     import cr
 from ..utils.errors import raiseError
+from ..utils.mpi    import mpi_bcast
 
 
 @cython.initializedcheck(False)
@@ -269,7 +269,8 @@ def local_randomized_qr(real[:,::1] A, const int r, const int q, const int seed=
 		Q(m,r)   
 		B(n,r)   
 	'''
-	seed = <int>time(NULL) if seed < 0 else seed
+	# A local QR is independent on each rank, so it picks its own seed without a broadcast.
+	seed = np.random.default_rng().integers(2**30) if seed < 0 else seed
 	if real is double:
 		return _dlocal_randomized_qr(A,r,q,seed)
 	else:
@@ -327,7 +328,12 @@ def randomized_qr(real[:,::1] A, const int r, const int q, const int seed=-1, co
 		Q(m,r)   
 		B(n,r)   
 	'''
-	seed = <int>time(NULL) if seed < 0 else seed
+	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
+	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
+	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
+	# A local QR is independent on each rank, so it picks its own seed without a broadcast.
+	if seed < 0:
+		seed = np.random.default_rng().integers(2**30) if local else mpi_bcast(np.random.default_rng().integers(2**30))
 	if real is double:
 		return _drandomized_qr(A,r,q,seed,local)
 	else:
@@ -381,17 +387,20 @@ def _dinit_qr_streaming(double[:,::1] A, int r, int q, int seed):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def init_qr_streaming(real[:,::1] A, const int r, const int q, seed=None):
+def init_qr_streaming(real[:,::1] A, const int r, const int q, const int seed=-1):
 	'''
 	Parallel Single value decomposition (SVD) using Lapack.
 		Q(m,r)   
 		B(n,r)   
 	'''
-	cdef unsigned int seed2 = <int>time(NULL) if seed == None else int(seed)
+	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
+	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
+	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
+	seed = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed
 	if real is double:
-		return _dinit_qr_streaming(A,r,q,seed2)
+		return _dinit_qr_streaming(A,r,q,seed)
 	else:
-		return _sinit_qr_streaming(A,r,q,seed2)
+		return _sinit_qr_streaming(A,r,q,seed)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
@@ -443,14 +452,18 @@ def _dupdate_qr_streaming(double[:,::1] Q1, double[:,::1] B1, double[:,::1] Yo, 
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def update_qr_streaming(real[:,::1] A, real[:,::1] Q1, real[:,::1] B1, real[:,::1] Yo, const int r, const int q):
+def update_qr_streaming(real[:,::1] A, real[:,::1] Q1, real[:,::1] B1, real[:,::1] Yo, const int r, const int q, const int seed=-1):
 	'''
 	Parallel Single value decomposition (SVD) using Lapack.
 		Q(m,r)   
 		B(n,r)   
 	'''
-	cdef unsigned int seed = <int>time(NULL)
+	# Each block needs its own Omega: with the same Omega, the accumulated sketch only sees the
+	# sum of the blocks. A fixed seed is offset by the number of columns already processed, so the
+	# same seed and blocks give the same result. seed=-1 picks a random seed on rank 0 and
+	# broadcasts it, because every rank must draw the same Omega (see randomized_qr).
+	cdef int bseed = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed + B1.shape[1]
 	if real is double:
-		return _dupdate_qr_streaming(Q1,B1,Yo,A,r,q,seed)
+		return _dupdate_qr_streaming(Q1,B1,Yo,A,r,q,bseed)
 	else:
-		return _supdate_qr_streaming(Q1,B1,Yo,A,r,q,seed)
+		return _supdate_qr_streaming(Q1,B1,Yo,A,r,q,bseed)
