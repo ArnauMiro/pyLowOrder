@@ -39,7 +39,7 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 	cnp = cp if type(X) is cp.ndarray else np
 	M,N = X.shape
 	dt  = t[1] - t[0]
-	cdtype = np.complex128 if X.dtype is np.double else np.complex64
+	cdtype = np.complex128 if X.dtype == np.double else np.complex64
 	
 	if nDFT == 0:
 		nDFT = int(np.power(2,np.floor(np.log2(N/10))))
