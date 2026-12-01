@@ -8,7 +8,8 @@
 
 # Functions coming from DMD
 from .wrapper import run, frequency_damping, reconstruction_jovanovic
+from .multi   import runMulti
 from .utils   import extract_modes, save, load
 from .plots   import plotMode, ritzSpectrum, amplitudeFrequency, dampingFrequency, plotResidual, plotSnapshot
 
-del wrapper
+del wrapper, multi
