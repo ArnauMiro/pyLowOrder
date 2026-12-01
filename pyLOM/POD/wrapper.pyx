@@ -14,13 +14,13 @@ import numpy as np
 
 from libc.stdlib     cimport malloc, free
 from libc.string     cimport memcpy
-from libc.time       cimport time
 from ..vmmath.cfuncs cimport real
 from ..vmmath.cfuncs cimport c_svector_norm, c_smatmul, c_svecmat, c_stemporal_mean, c_ssubtract_mean, c_stemporal_variance, c_snorm_variance, c_stsqr_svd, c_srandomized_svd, c_scompute_truncation_residual, c_scompute_truncation
 from ..vmmath.cfuncs cimport c_dvector_norm, c_dmatmul, c_dvecmat, c_dtemporal_mean, c_dsubtract_mean, c_dtemporal_variance, c_dnorm_variance, c_dtsqr_svd, c_drandomized_svd, c_dcompute_truncation_residual, c_dcompute_truncation
 
 from ..utils.cr       import cr, cr_start, cr_stop
 from ..utils.errors   import raiseError
+from ..utils.mpi      import mpi_bcast
 
 
 ## POD run method
@@ -171,7 +171,10 @@ def run(real[:,::1] X, bint remove_mean=True, bint divide_variance=False, bint r
 	Returns:
 		[(np.ndarray), (np.ndarray), (np.ndarray)]: POD spatial modes (left singular vectors), singular values and temporal coefficients (right singular vectors).
 	'''
-	seed = <int>time(NULL) if seed < 0 else seed
+	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
+	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
+	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
+	seed = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed
 	if real is double:
 		return _drun(X,remove_mean, divide_variance, randomized, r, q, seed)
 	else:
