@@ -164,13 +164,11 @@ cdef extern from "truncation.h" nogil:
 	cdef void   c_scompute_truncation          "scompute_truncation"(float *Ur, float *Sr, float *VTr, float *U, float *S, float *VT, const int m, const int n, const int nmod, const int N)
 	cdef float  c_senergy                      "senergy"(float *A, float *B, const int m, const int n)
 	cdef float  c_slocal_energy                "slocal_energy"(float *A, float *B, const int m, const int n)
-	cdef void   c_sremove_rows                 "sremove_rows"(float *A, float *B, int rows, int n)
 	# Double precision
 	cdef int    c_dcompute_truncation_residual "dcompute_truncation_residual"(double *S, double res, const int n)
 	cdef void   c_dcompute_truncation          "dcompute_truncation"(double *Ur, double *Sr, double *VTr, double *U, double *S, double *VT, const int m, const int n, const int nmod, const int N)
 	cdef double c_denergy                      "denergy"(double *A, double *B, const int m, const int n)
 	cdef double c_dlocal_energy                "dlocal_energy"(double *A, double *B, const int m, const int n)
-	cdef void   c_dremove_rows                 "dremove_rows"(double *A, double *B, int rows, int n)
 cdef extern from "regression.h" nogil:
 	# Float version
 	cdef void c_sleast_squares    "sleast_squares"(float *out, float *A, float *b, const int m, const int n)
@@ -178,13 +176,6 @@ cdef extern from "regression.h" nogil:
 	# Double version
 	cdef void c_dleast_squares    "dleast_squares"(double *out, double *A, double *b, const int m, const int n)
 	cdef void c_dridge_regression "dridge_regression"(double *out, double *A, double *b, double lam, const int m, const int n)
-cdef extern from "linear.h" nogil:
-	# Single precision
-	cdef void c_sconcatenate       "sconcatenate"(float *Y, float *Z, float **X, int *n_list, const int n_matrix, const int m, const int n_total, int remove_mean)
-	cdef void c_sseparate          "sseparate"(float *Y, float *Z, float *X, const int m, const int n, int remove_mean)
-	# Double precision
-	cdef void c_dconcatenate       "dconcatenate"(double *Y, double *Z, double **X, int *n_list, const int n_matrix, const int m, const int n_total, int remove_mean)
-	cdef void c_dseparate          "dseparate"(double *Y, double *Z, double *X, const int m, const int n, int remove_mean)
 
 ## Fused type between double and complex
 ctypedef fused real:

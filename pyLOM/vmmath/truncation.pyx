@@ -11,7 +11,6 @@ cimport numpy as np
 
 import numpy as np
 
-from libc.string   cimport memcpy
 from libc.math  cimport fabs
 from .cfuncs    cimport real, c_svector_norm, c_dvector_norm, c_svector_sum, c_dvector_sum, c_senergy, c_denergy, c_slocal_energy, c_dlocal_energy
 from ..utils.cr  import cr
@@ -179,45 +178,3 @@ def local_energy(real[:,::1] A, real[:,::1] B):
 		return _dlocal_energy(A,B)
 	else:
 		return _slocal_energy(A,B)
-
-@cython.initializedcheck(False)
-@cython.boundscheck(False) # turn off bounds-checking for entire function
-@cython.wraparound(False)  # turn off negative index wrapping for entire function
-@cython.nonecheck(False)
-@cython.cdivision(True)    # turn off zero division check
-cdef float _sremove_rows(float[:,::1] A, int rows):
-	'''
-	Get A with the disired number of rows
-	'''
-	cdef int n = A.shape[1]
-	cdef np.ndarray[np.float32_t,ndim=2] B = np.zeros((rows,n),dtype=np.float32)
-	memcpy(&B[0,0],&A[0,0],rows*n*sizeof(float))
-	return B
-
-@cython.initializedcheck(False)
-@cython.boundscheck(False) # turn off bounds-checking for entire function
-@cython.wraparound(False)  # turn off negative index wrapping for entire function
-@cython.nonecheck(False)
-@cython.cdivision(True)    # turn off zero division check
-cdef float _dremove_rows(double[:,::1] A, int rows):
-	'''
-	Get A with the disired number of rows
-	'''
-	cdef int n = A.shape[1]
-	cdef np.ndarray[np.double_t,ndim=2] B = np.zeros((rows,n),dtype=np.double)
-	memcpy(&B[0,0],&A[0,0],rows*n*sizeof(double))
-	return B
-
-@cython.initializedcheck(False)
-@cython.boundscheck(False) # turn off bounds-checking for entire function
-@cython.wraparound(False)  # turn off negative index wrapping for entire function
-@cython.nonecheck(False)
-@cython.cdivision(True)    # turn off zero division check
-def remove_rows(real[:,::1] A, int rows):
-	'''
-	Get A with the disired number of rows
-	'''
-	if real is double:
-		return _dremove_rows(A, rows)
-	else:
-		return _sremove_rows(A, rows)
