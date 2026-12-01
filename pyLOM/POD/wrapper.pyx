@@ -204,7 +204,9 @@ def _struncate(float[:,::1] U, float[::1] S, float[:,::1] V, float r):
 	'''
 	cdef int m = U.shape[0], n = V.shape[1], nmod = U.shape[1], N
 	# Compute N using S
-	N  = int(r) if r >=1 else c_scompute_truncation_residual(&S[0],r,n)
+	# The residual runs over all the singular values: S can be shorter than the columns of V
+	# (randomized POD, or one dataset of runMulti)
+	N  = int(r) if r >=1 else c_scompute_truncation_residual(&S[0],r,S.shape[0])
 	# Allocate output arrays
 	cdef np.ndarray[np.float32_t,ndim=2] Ur = np.zeros((m,N),dtype=np.float32)
 	cdef np.ndarray[np.float32_t,ndim=1] Sr = np.zeros((N,), dtype=np.float32)
@@ -240,7 +242,9 @@ def _dtruncate(double[:,::1] U, double[::1] S, double[:,::1] V, double r):
 	'''
 	cdef int m = U.shape[0], n = V.shape[1], N, nmod = U.shape[1]
 	# Compute N using S
-	N  = int(r) if r >=1 else c_dcompute_truncation_residual(&S[0],r,n)
+	# The residual runs over all the singular values: S can be shorter than the columns of V
+	# (randomized POD, or one dataset of runMulti)
+	N  = int(r) if r >=1 else c_dcompute_truncation_residual(&S[0],r,S.shape[0])
 	# Allocate output arrays
 	cdef np.ndarray[np.double_t,ndim=2] Ur = np.zeros((m,N),dtype=np.double)
 	cdef np.ndarray[np.double_t,ndim=1] Sr = np.zeros((N,), dtype=np.double)
