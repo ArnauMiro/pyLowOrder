@@ -1,0 +1,178 @@
+#!/usr/bin/env python
+#
+# PYLOM Testsuite
+# Fast checks of the core standards: dataset and partition table, truncation,
+# energy, FFT, complex helpers, randomized and streaming QR, multi-dataset
+# QR and runMulti, coherent modes and LAMINE.
+# Every check runs on small synthetic data split by rows over the ranks,
+# so the whole case takes a few seconds. All the outputs are independent
+# of the sign or phase of the modes.
+#
+# Last revision: 01/12/2026
+from __future__ import print_function, division
+
+import sys, os, numpy as np
+import pyLOM
+from pyLOM.utils import MPI_RANK, MPI_SIZE, mpi_reduce
+
+DATAFILE  = sys.argv[1]
+VARIABLES = eval(sys.argv[2])
+OUTDIR    = sys.argv[3]
+SEED      = 42
+os.makedirs(OUTDIR,exist_ok=True)
+
+
+## Synthetic data: every rank builds the same global matrices and keeps its rows
+rng = np.random.default_rng(SEED)
+npoints, nt = 800, 40 # the exact common base needs, on every rank, more rows than the 4*nt stacked columns
+ptable = pyLOM.PartitionTable.new(MPI_SIZE,npoints,npoints)
+i0, i1 = ptable.partition_bounds(MPI_RANK)
+rows   = slice(i0,i1)
+
+def lowrank(m, n, rank, decay):
+	'''Global m x n matrix with singular values decay**k, k < rank'''
+	Ul,_ = np.linalg.qr(rng.standard_normal((m,rank)))
+	Vl,_ = np.linalg.qr(rng.standard_normal((n,rank)))
+	return (Ul*decay**np.arange(rank))@Vl.T
+
+def local(A):
+	'''Rows of a global matrix that belong to this rank'''
+	return np.ascontiguousarray(A[rows])
+
+def angle(A, B):
+	'''Largest principal angle between the column spaces of two global matrices'''
+	Qa,_ = np.linalg.qr(A); Qb,_ = np.linalg.qr(B)
+	return float(np.arccos(np.clip(np.linalg.svd(Qa.T@Qb,compute_uv=False).min(),-1,1)))
+
+def gather(A):
+	'''Global matrix from the rows on each rank'''
+	return np.vstack(pyLOM.utils.mpi_gather(A,all=True)) if MPI_SIZE > 1 else A
+
+
+## Partition table: the points are split as evenly as possible
+pt3 = pyLOM.PartitionTable.new(3,10,10)
+pyLOM.pprint(0,'TSUITE ptable_points =',pt3.n_partitions,*pt3.Points)
+pyLOM.pprint(0,'TSUITE ptable_total  =',mpi_reduce(i1-i0,op='sum',all=True))
+
+
+## Dataset: X stacks the fields point by point, [U_x, U_y, P] for every point
+xyz  = rng.random((npoints,2))
+time = np.arange(nt,dtype=np.double)
+Ug   = rng.random((2*npoints,nt))
+Pg   = rng.random((npoints,nt))
+d    = pyLOM.Dataset(xyz=local(xyz),ptable=ptable,order=np.arange(i0,i1),point=True,
+	vars = {'time':{'idim':0,'value':time}},
+	U    = {'ndim':2,'value':np.ascontiguousarray(Ug[2*i0:2*i1])},
+	P    = {'ndim':1,'value':local(Pg)},
+)
+Xg = np.empty((3*npoints,nt)); Xg[0::3] = Ug[0::2]; Xg[1::3] = Ug[1::2]; Xg[2::3] = Pg
+X  = d.X('U','P')
+pyLOM.pprint(0,'TSUITE dataset_X     =',mpi_reduce(len(d),op='sum',all=True),X.shape[1],mpi_reduce(np.abs(X-Xg[3*i0:3*i1]).max(),op='max',all=True))
+pyLOM.pprint(0,'TSUITE dataset_getdim=',mpi_reduce(np.abs(d.get_dim('U',1)-Ug[2*i0+1:2*i1:2]).max(),op='max',all=True))
+# Fields can be added, renamed and deleted
+d.add_field('Q',1,local(Pg)*2)
+d.rename('R','Q')
+names = sorted(d.fieldnames)
+d.delete('R')
+pyLOM.pprint(0,'TSUITE dataset_fields=',len(names),int('R' in names),int('Q' in names),len(d.fieldnames))
+# Save and load keep the data
+d.save(os.path.join(OUTDIR,'dataset.h5'),mode='w')
+d2 = pyLOM.Dataset.load(os.path.join(OUTDIR,'dataset.h5'),ptable=ptable)
+pyLOM.pprint(0,'TSUITE dataset_io    =',mpi_reduce(np.abs(d2.X('U','P')-X).max(),op='max',all=True),float(np.abs(d2.get_variable('time')-time).max()))
+
+
+## Truncation: r >= 1 modes, 0 < r < 1 residual, r < 0 cumulative energy of S
+S = np.array([4.,3.,2.,1.,0.5,0.25])
+pyLOM.pprint(0,'TSUITE truncation    =',pyLOM.POD.truncate(np.eye(6),S,np.eye(6),r=3)[1].shape[0],
+	pyLOM.math.compute_truncation_residual(S,0.2),pyLOM.math.compute_truncation_residual(S,-0.9))
+
+
+## Truncation with a residual counts all the singular values, also when V has more
+## columns than S (randomized POD) or fewer (one dataset of runMulti)
+Jt     = local(lowrank(npoints,nt,30,0.8))
+Ut,St,Vt = pyLOM.POD.run(Jt,remove_mean=False,randomized=True,r=20,seed=SEED)
+Nr     = pyLOM.math.compute_truncation_residual(St,1e-3)
+Um,Sm,Vm = pyLOM.POD.runMulti([np.ascontiguousarray(Jt[:,:10]),np.ascontiguousarray(Jt[:,10:])],1,remove_mean=False,method='gram')
+Nm     = pyLOM.math.compute_truncation_residual(Sm,1e-3)
+pyLOM.pprint(0,'TSUITE truncation_V  =',int(pyLOM.POD.truncate(Ut,St,Vt,r=1e-3)[1].shape[0] == Nr),int(pyLOM.POD.truncate(Um,Sm,Vm[0],r=1e-3)[1].shape[0] == Nm),int(Nm > 10))
+
+
+## Energy: a reconstruction at 90% of the data recovers 1 - 0.1**2
+A = local(rng.random((npoints,nt)))
+pyLOM.pprint(0,'TSUITE energy        =',pyLOM.math.energy(A,np.ascontiguousarray(0.9*A)))
+
+
+## FFT of a 2 Hz sine with an odd number of samples: two sided spectrum, symmetric,
+## and the non equispaced version pads one zero sample (n+1 values)
+n  = 101
+t  = np.arange(n)*0.1
+y  = np.sin(2*np.pi*2.*t)
+f, P = pyLOM.math.fft(t,y)
+half = f <= f[-1]/2
+pyLOM.pprint(0,'TSUITE fft           =',f.shape[0],f[half][np.argmax(P[half])],np.abs(P[1:]-P[1:][::-1]).max()/P.max())
+f, P = pyLOM.math.fft(t,y,equispaced=False)
+pyLOM.pprint(0,'TSUITE nfft          =',f.shape[0],abs(f[np.argmax(P)]))
+
+
+## Complex helpers: conj takes 1D arrays, vandermonde keeps the double precision
+z = (rng.random(5)+1j*rng.random(5)).astype(np.complex128)
+V = pyLOM.math.vandermonde(np.array([0.5,0.9]),np.array([0.1,-0.1]),2,4)
+pyLOM.pprint(0,'TSUITE complex       =',np.abs(pyLOM.math.conj(z)-np.conj(z)).max(),V.dtype.itemsize*8)
+
+
+## Randomized QR: the same seed gives the same base, and seed=-1 draws the same
+## random matrix on every rank, so an exactly low rank matrix is recovered
+A = local(lowrank(npoints,nt,8,0.8))
+Q1,B1 = pyLOM.math.randomized_qr(A,12,1,seed=7)
+Q2,B2 = pyLOM.math.randomized_qr(A,12,1,seed=7)
+Q3,B3 = pyLOM.math.randomized_qr(A,12,1,seed=-1)
+pyLOM.pprint(0,'TSUITE randomized_qr =',mpi_reduce(np.abs(Q1-Q2).max(),op='max',all=True),pyLOM.math.RMSE(pyLOM.math.matmul(Q3,B3),A))
+
+
+## Streaming QR: blocks of columns, one after another, with power iterations on
+## all the data so far; compared with the modes of the joined matrix
+Jg = lowrank(npoints,4*nt,60,0.85)
+Q, B = pyLOM.math.init_qr_streaming(local(Jg[:,:nt]),30,3,SEED)
+for ib in range(1,4):
+	Q, B = pyLOM.math.update_qr_streaming(local(Jg[:,ib*nt:(ib+1)*nt]),Q,B,30,3,SEED)
+U0 = np.linalg.svd(Jg,full_matrices=False)[0][:,:10]
+Qg = gather(Q)
+pyLOM.pprint(0,'TSUITE streaming_qr  =',B.shape[0],B.shape[1],int(angle(U0,Qg@(Qg.T@U0)) < 1e-2))
+
+
+## Multi-dataset QR: orthonormal base and X_i = Q B_i for every dataset (exact common base)
+Xs    = [local(Jg[:,ib*nt:(ib+1)*nt]) for ib in range(4)]
+Q, Bs = pyLOM.math.multi_qr(Xs,10,method='common')
+orth  = np.abs(pyLOM.math.matmulp(pyLOM.math.transpose(Q),Q)-np.eye(Q.shape[1])).max()
+pyLOM.pprint(0,'TSUITE multi_qr      =',len(Bs),orth,max(pyLOM.math.RMSE(pyLOM.math.matmul(Q,Bi),Xi) for Bi,Xi in zip(Bs,Xs)))
+
+
+## runMulti with one dataset gives the same result as run (exact methods)
+U1,S1,V1 = pyLOM.POD.run(Xs[0])
+U2,S2,V2 = pyLOM.POD.runMulti(Xs[:1],1,method='padding')
+pyLOM.pprint(0,'TSUITE pod_runmulti  =',np.abs(S1-S2).max()/S1[0],np.abs(np.abs(V1)-np.abs(V2[0])).max())
+Dg = lowrank(npoints,nt,6,0.95)
+a  = pyLOM.DMD.run(local(Dg),6,remove_mean=False)
+c  = pyLOM.DMD.runMulti([local(Dg)],6,remove_mean=False,method='padding')
+pa, pc = a[2]*a[3], c[2]*c[3][0] # Phi b does not depend on the phase of the eigenvectors
+pyLOM.pprint(0,'TSUITE dmd_runmulti  =',np.abs((a[0]+1j*a[1])-(c[0]+1j*c[1])).max(),mpi_reduce(np.abs(pa-pc).max(),op='max',all=True)/mpi_reduce(np.abs(pa).max(),op='max',all=True))
+
+
+## Coherent modes: one T2 score per POD mode
+_,_,V = pyLOM.POD.run(Xs[0])
+T2, T2lim, coh, ncoh = pyLOM.POD.coherent_modes(V[:8],time)
+pyLOM.pprint(0,'TSUITE coherent      =',T2.shape[0],coh.shape[0]+ncoh.shape[0])
+
+
+## LAMINE: the QR is updated block by block, alternating two files, and QR2POD
+## recovers the POD of all the blocks so far
+iiload = (2,1) # load file 2 (unused on the first call), save file 1
+for ib in range(4):
+	iiload = pyLOM.LAMINE.QR({'U':Xs[ib]},20,ptable,*iiload,basedir=OUTDIR)
+Ul,Sl,Vl = pyLOM.LAMINE.QR2POD('U',ptable,iiload[0],basedir=OUTDIR)
+S0 = np.linalg.svd(Jg,compute_uv=False)
+pyLOM.pprint(0,'TSUITE lamine        =',Vl.shape[1],int(np.abs(Sl[:5]-S0[:5]).max()/S0[0] < 1e-2))
+
+
+pyLOM.cr_info()
+pyLOM.pprint(0,'End of output')
