@@ -136,7 +136,7 @@ float svector_mean(float *v, int start, int n) {
 		Compute the mean of the n-dim vector v from the position start
 	*/
 	float sum = svector_sum(v,start,n);
-	return sum/(float)(n);
+	return sum/(float)(n-start); // mean of the n-start entries summed
 }
 
 double dvector_mean(double *v, int start, int n) {
@@ -144,7 +144,7 @@ double dvector_mean(double *v, int start, int n) {
 		Compute the mean of the n-dim vector v from the position start
 	*/
 	double sum = dvector_sum(v,start,n);
-	return sum/(double)(n);
+	return sum/(double)(n-start); // mean of the n-start entries summed
 }
 
 void sreorder(float *A, int m, int n, int N) {
