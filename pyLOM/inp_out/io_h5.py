@@ -373,10 +373,11 @@ def h5_load_variables_multi(file,npart):
 		varDict[v] = {'idim':idim,'value':value}
 	# Read variables per partition
 	for ipart in range(1,npart):
-		# Compute start and end of my partition in time
-		vargroup = file['VARIABLES_%d'%ipart][v]
-		value    =  np.array(vargroup['value'])
-		varDict[v]['value'] = np.concatenate((varDict[v]['value'],value))
+		# Append the values of every variable, not only the last one scanned
+		for v in varDict.keys():
+			vargroup = file['VARIABLES_%d'%ipart][v]
+			value    =  np.array(vargroup['value'])
+			varDict[v]['value'] = np.concatenate((varDict[v]['value'],value))
 	# Return
 	return varDict
 
@@ -466,14 +467,13 @@ def h5_load_fields_multi(file,npoints,ptable,varDict,point,npart):
 		value = np.zeros(dims,fieldgroup['value'].dtype)	
 		# Generate dictionary
 		fieldDict[v] = {'ndim':ndim,'value':value}
-	# Generate the partition size
-	psize = [len(varDict[vv]['value'])//npart for vv in varDict.keys()]
-	# Read variables per partition
+	# Read variables per partition. The partitions may differ in size, so each
+	# one starts where the previous one ended and spans the sizes it stored
+	pstart = np.zeros((len(fieldDict[v]['value'].shape)-1,),np.int64)
 	for ipart in range(npart):
-		# Compute start and end of my partition in time
-		pname  = 'FIELDS_%d'%ipart
-		pstart = [ipart*p for p in psize]
-		pend   = [(ipart+1)*p for p in psize]
+		pname = 'FIELDS_%d'%ipart
+		psize = np.array(file[pname][v]['vars'],np.int64)
+		pend  = pstart + psize
 		# Read the partition
 		for v in file[pname].keys():
 			fieldgroup = file[pname][v]
@@ -489,6 +489,7 @@ def h5_load_fields_multi(file,npoints,ptable,varDict,point,npart):
 				inods = np.arange(istart,iend,dtype=np.int32)
 			# Read the values
 			fieldDict[v]['value'][sliced] = np.array(fieldgroup['value'][inods])
+		pstart = pend
 	# Return
 	return fieldDict
 
