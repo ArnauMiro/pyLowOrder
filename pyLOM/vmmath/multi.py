@@ -183,7 +183,10 @@ def _gram(X):
 	for Xi in X:
 		U   = U + matmul(Xi,p.ascontiguousarray(W[off:off+Xi.shape[1]]))
 		off += Xi.shape[1]
-	return U/S, S, p.ascontiguousarray(W.T)
+	U, VT = U/S, W.T
+	# Same sign convention as svd: the entry of largest magnitude of each row of VT is positive
+	sg = p.sign(VT[p.arange(VT.shape[0]),p.argmax(p.abs(VT),axis=1)])
+	return p.ascontiguousarray(U*sg[None,:]), S, p.ascontiguousarray(VT*sg[:,None])
 
 @cr('math.multi_svd')
 def multi_svd(X, r, method='randomized', seed=-1, **kwargs):

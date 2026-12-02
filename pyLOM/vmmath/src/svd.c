@@ -33,6 +33,62 @@ typedef double _Complex dcomplex_t;
 #define POW2(x)          ((x)*(x))
 
 
+/*
+	Sign convention of the SVD: the entry of largest magnitude of each row of VT is
+	made real and positive (a sign for real data, a phase for complex data), and the
+	matching column of U gets the inverse factor, so U S VT does not change.
+	Without it the signs depend on the LAPACK build, and VT is the same on every
+	processor, so all of them flip the same modes.
+	U(m,k), VT(k,n)
+*/
+static void ssvd_sign(float *U, float *VT, const int m, const int k, const int n) {
+	for (int i = 0; i < k; ++i) {
+		int jmax = 0;
+		for (int j = 1; j < n; ++j)
+			if (fabsf(AC_MAT(VT,n,i,j)) > fabsf(AC_MAT(VT,n,i,jmax))) jmax = j;
+		if (AC_MAT(VT,n,i,jmax) >= 0.) continue;
+		for (int j = 0; j < n; ++j)  AC_MAT(VT,n,i,j) = -AC_MAT(VT,n,i,j);
+		for (int ii = 0; ii < m; ++ii) AC_MAT(U,k,ii,i) = -AC_MAT(U,k,ii,i);
+	}
+}
+
+static void dsvd_sign(double *U, double *VT, const int m, const int k, const int n) {
+	for (int i = 0; i < k; ++i) {
+		int jmax = 0;
+		for (int j = 1; j < n; ++j)
+			if (fabs(AC_MAT(VT,n,i,j)) > fabs(AC_MAT(VT,n,i,jmax))) jmax = j;
+		if (AC_MAT(VT,n,i,jmax) >= 0.) continue;
+		for (int j = 0; j < n; ++j)  AC_MAT(VT,n,i,j) = -AC_MAT(VT,n,i,j);
+		for (int ii = 0; ii < m; ++ii) AC_MAT(U,k,ii,i) = -AC_MAT(U,k,ii,i);
+	}
+}
+
+static void csvd_sign(scomplex_t *U, scomplex_t *VT, const int m, const int k, const int n) {
+	for (int i = 0; i < k; ++i) {
+		int jmax = 0;
+		for (int j = 1; j < n; ++j)
+			if (cabsf(AC_MAT(VT,n,i,j)) > cabsf(AC_MAT(VT,n,i,jmax))) jmax = j;
+		float vabs = cabsf(AC_MAT(VT,n,i,jmax));
+		if (vabs == 0.) continue;
+		scomplex_t ph = AC_MAT(VT,n,i,jmax)/vabs;
+		for (int j = 0; j < n; ++j)  AC_MAT(VT,n,i,j) *= conjf(ph);
+		for (int ii = 0; ii < m; ++ii) AC_MAT(U,k,ii,i) *= ph;
+	}
+}
+
+static void zsvd_sign(dcomplex_t *U, dcomplex_t *VT, const int m, const int k, const int n) {
+	for (int i = 0; i < k; ++i) {
+		int jmax = 0;
+		for (int j = 1; j < n; ++j)
+			if (cabs(AC_MAT(VT,n,i,j)) > cabs(AC_MAT(VT,n,i,jmax))) jmax = j;
+		double vabs = cabs(AC_MAT(VT,n,i,jmax));
+		if (vabs == 0.) continue;
+		dcomplex_t ph = AC_MAT(VT,n,i,jmax)/vabs;
+		for (int j = 0; j < n; ++j)  AC_MAT(VT,n,i,j) *= conj(ph);
+		for (int ii = 0; ii < m; ++ii) AC_MAT(U,k,ii,i) *= ph;
+	}
+}
+
 int ssvd(float *U, float *S, float *VT, float *Y, const int m, const int n) {
 	/*
 		Single value decomposition (SVD) using Lapack.
@@ -78,6 +134,8 @@ int ssvd(float *U, float *S, float *VT, float *Y, const int m, const int n) {
 					   n  // int  		ldvt
 	);
 	#endif
+	// Sign convention (see ssvd_sign)
+	if (retval == 0) ssvd_sign(U,VT,m,mn,n);
 	return retval;
 }
 
@@ -136,6 +194,8 @@ int dsvd(double *U, double *S, double *VT, double *Y, const int m, const int n) 
 					   n  // int  		ldvt
 	);
 	#endif
+	// Sign convention (see dsvd_sign)
+	if (retval == 0) dsvd_sign(U,VT,m,mn,n);
 	return retval;
 }
 
@@ -184,6 +244,8 @@ int csvd(scomplex_t *U, float *S, scomplex_t *VT, scomplex_t *Y, const int m, co
 					   n  // int  		  ldvt
 	);
 	#endif
+	// Sign convention (see csvd_sign)
+	if (retval == 0) csvd_sign(U,VT,m,mn,n);
 	return retval;
 }
 
@@ -232,6 +294,8 @@ int zsvd(dcomplex_t *U, double *S, dcomplex_t *VT, dcomplex_t *Y, const int m, c
 					   n  // int  	      ldvt
 	);
 	#endif
+	// Sign convention (see zsvd_sign)
+	if (retval == 0) zsvd_sign(U,VT,m,mn,n);
 	return retval;
 }
 
