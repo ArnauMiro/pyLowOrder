@@ -1269,11 +1269,7 @@ def inv(real_full[:,::1] A):
 @cython.cdivision(True)    # turn off zero division check
 def flip(real[:,:] A):
 	r'''
-	Returns the pointwise conjugate of A
-
-	.. warning::
-	This function is not implemented in the
-	compiled layer and will raise an error if used
+	Returns A with the order of its entries reversed along every axis
 
 	Args:
 		A (np.ndarray): Matrix A (M,N)
@@ -1281,7 +1277,7 @@ def flip(real[:,:] A):
 	Result:
 		np.ndarray: Flipped version of A (M,N)
 	'''
-	raiseError('Function not implemented in Cython!')
+	return np.flip(np.asarray(A))
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
