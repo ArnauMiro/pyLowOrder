@@ -312,6 +312,9 @@ def _sreconstruct(float[:,::1] U, float[::1] S, float[:,::1] V):
 	cdef int m = U.shape[0], N = S.shape[0], n = V.shape[1]
 	cdef np.ndarray[np.float32_t,ndim=2] X = np.zeros((m,n),dtype=np.float32)
 	cdef float *Vtmp
+	# The C product reads U with N columns: other sizes fail in the Python version too
+	if U.shape[1] != N or V.shape[0] != N:
+		raiseError(f'U is {U.shape[0]}x{U.shape[1]}, S has {N} values and V is {V.shape[0]}x{n}: the mode counts differ')
 	# Copy V to Vtmp so V is not modified by the routine
 	Vtmp = <float*>malloc(N*n*sizeof(float))
 	memcpy(Vtmp,&V[0,0],N*n*sizeof(float))
@@ -346,6 +349,9 @@ def _dreconstruct(double[:,::1] U, double[::1] S, double[:,::1] V):
 	cdef int m = U.shape[0], N = S.shape[0], n = V.shape[1]
 	cdef np.ndarray[np.double_t,ndim=2] X = np.zeros((m,n),dtype=np.double)
 	cdef double *Vtmp
+	# The C product reads U with N columns: other sizes fail in the Python version too
+	if U.shape[1] != N or V.shape[0] != N:
+		raiseError(f'U is {U.shape[0]}x{U.shape[1]}, S has {N} values and V is {V.shape[0]}x{n}: the mode counts differ')
 	# Copy V to Vtmp so V is not modified by the routine
 	Vtmp = <double*>malloc(N*n*sizeof(double))
 	memcpy(Vtmp,&V[0,0],N*n*sizeof(double))
