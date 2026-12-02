@@ -3,12 +3,12 @@
 # PYLOM Testsuite
 # Fast checks of the core standards: dataset and partition table, truncation,
 # energy, FFT, complex helpers, randomized and streaming QR, multi-dataset
-# QR and runMulti, coherent modes and LAMINE.
+# QR and runMulti, coherent modes, LAMINE and the mesh geometry.
 # Every check runs on small synthetic data split by rows over the ranks,
 # so the whole case takes a few seconds. All the outputs are independent
 # of the sign or phase of the modes.
 #
-# Last revision: 01/12/2026
+# Last revision: 02/12/2026
 from __future__ import print_function, division
 
 import sys, os, numpy as np
@@ -194,6 +194,40 @@ for ib in range(4):
 Ul,Sl,Vl = pyLOM.LAMINE.QR2POD('U',ptable,iiload[0],basedir=OUTDIR)
 S0 = np.linalg.svd(Jg,compute_uv=False)
 pyLOM.pprint(0,'TSUITE lamine        =',Vl.shape[1],int(np.abs(Sl[:5]-S0[:5]).max()/S0[0] < 1e-2))
+
+
+
+## Geometry: a curved surface of triangles, the same on every rank
+ng  = 9
+xg  = np.linspace(0.,1.,ng)
+XX, YY = np.meshgrid(xg,2.*xg,indexing='ij')
+xyzg = np.ascontiguousarray(np.c_[XX.ravel(),YY.ravel(),0.3*np.sin(3.*XX.ravel())*YY.ravel()])
+I, J = np.meshgrid(np.arange(ng-1),np.arange(ng-1),indexing='ij')
+na   = (I*ng+J).ravel()
+cong = np.ascontiguousarray(np.r_[np.c_[na,na+ng,na+ng+1],np.c_[na,na+ng+1,na+1]],dtype=np.int32)
+ncg  = cong.shape[0]
+mesh = pyLOM.Mesh('UNSTRUCT',xyzg,cong,2*np.ones((ncg,),np.uint8),np.arange(ncg,dtype=np.int32),np.arange(ng*ng,dtype=np.int32),pyLOM.PartitionTable.new(1,ncg,ng*ng))
+Ng   = mesh.normal
+# Wall normals of the whole mesh: the same as cell by cell, unitary, in the cell plane and outwards
+Wg   = mesh.wall_normal
+Wc   = np.zeros_like(Wg)
+nedge_ok = 0
+for ic in range(ncg):
+	edges, wn = pyLOM.math.wall_normals(cong[ic],np.ascontiguousarray(xyzg[cong[ic]]),np.ascontiguousarray(Ng[ic]))
+	Wc[ic] = np.concatenate(wn)
+	nedge_ok += sum(int(int(e[0]) == cong[ic,k] and int(e[1]) == cong[ic,(k+1)%3]) for k,e in enumerate(edges))
+W3   = Wg.reshape(ncg,3,3)
+mid  = 0.5*(xyzg[cong] + xyzg[np.roll(cong,-1,axis=1)]) - mesh.xyzc[:,None,:]
+pyLOM.pprint(0,'TSUITE wall_normals  =',Wg.shape[0],Wg.shape[1],np.abs(Wg-Wc).max(),nedge_ok,
+	np.abs(np.linalg.norm(W3,axis=2)-1.).max(),np.abs(np.einsum('ijk,ik->ij',W3,Ng)).max()/np.abs(Ng).max(),int(np.all(np.einsum('ijk,ijk->ij',mid,W3) > 0)))
+# Edges, adjacency and coherence: flipped normals are turned back
+edict = pyLOM.math.edge_to_cells(cong)
+adj   = pyLOM.math.cell_adjacency(edict)
+Nf    = Ng.copy()
+Nf[np.random.default_rng(SEED).choice(ncg,ncg//4,replace=False)] *= -1
+Nfix  = np.asarray(pyLOM.math.fix_normals_coherence(Nf,edict,adj,ncg))
+side  = np.sign(np.einsum('ij,ij->i',Nfix,Ng))
+pyLOM.pprint(0,'TSUITE geometry      =',len(edict),sum(len(v) for v in adj.values()),int(np.all(side == side[0])))
 
 
 pyLOM.cr_info()
