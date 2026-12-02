@@ -64,6 +64,7 @@ def h5_save_partition_table(fname,ptable,*,mode='w'):
 	'''
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,mode)
 	h5_save_partition(file,ptable)
+	file.close()
 
 def h5_load_partition_table(fname):
 	r'''
@@ -75,8 +76,10 @@ def h5_load_partition_table(fname):
 	Returns:
 		PartitionTable
 	'''
-	file = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,'r')
-	return h5_load_partition(file)
+	file   = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,'r')
+	ptable = h5_load_partition(file)
+	file.close()
+	return ptable
 
 def h5_save_meshes(file,mtype,xyz,conec,eltype,cellO,pointO,ptable):
 	r'''
@@ -519,6 +522,8 @@ def h5_save_dset_serial(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable):
 	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict,ptable),varDict)
 	# Store the fields
 	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable),fieldDict,ptable,point,None,None)
+	# A serial file has no repeated points, so any number of ranks can read it
+	group.attrs['NOPARTITION'] = True
 	file.close()
 
 def h5_save_dset_mpio(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable,nopartition):
@@ -549,39 +554,50 @@ def h5_append_dset(fname,xyz,varDict,fieldDict,ordering,point,ptable,mode='a',mp
 	else:
 		h5_append_dset_serial(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable)
 
+def _h5_append_point_indices(xyz,order,ptable,point,nopartition):
+	'''
+	Rows of the file (inods) and of the local arrays (idx) of each point,
+	the same values that h5_save_points or h5_save_points_nopartition return
+	when the file is created
+	'''
+	if ptable.has_master and MPI_RANK == 0: return None, None
+	if order.shape[0] == 0: return None, None
+	if nopartition: return np.unique(order,return_index=True)
+	istart, iend = ptable.partition_bounds(MPI_RANK,points=point)
+	return np.arange(istart,iend,dtype=np.int32), np.arange(0,xyz.shape[0],dtype=np.int32)
+
+def _h5_append_dset(file,xyz,varDict,fieldDict,ordering,point,ptable,nopartition):
+	'''
+	Append a part to the dataset of an open file. Everything is read from the file,
+	so several files can be appended in the same run, and a file written by an
+	earlier run can be continued
+	'''
+	if not 'DATASET' in file.keys():
+		# The file has no dataset yet, we create it with the whole structure
+		file.attrs['Version'] = PYLOM_H5_VERSION
+		group = file.create_group('DATASET')
+		h5_save_points(group,xyz,ordering,ptable,point) if not nopartition else h5_save_points_nopartition(group,xyz,ordering,ptable,point)
+	# Check the file version
+	version = tuple(file.attrs['Version'])
+	if not version == PYLOM_H5_VERSION:
+		raiseError('File version <%s> not matching the tool version <%s>!'%(str(file.attrs['Version']),str(PYLOM_H5_VERSION)))
+	group = file['DATASET']
+	# The new part follows the ones already in the file
+	ipart = int(np.sum([key.startswith('VARIABLES_') for key in group.keys()]))
+	inods, idx = _h5_append_point_indices(xyz,ordering,ptable,point,nopartition)
+	# Store the variables
+	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict,ptable,ipart=ipart),varDict)
+	# Store the fields
+	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable,ipart=ipart),fieldDict,ptable,point,inods,idx)
+
 def h5_append_dset_serial(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable):
 	'''
 	Save a dataset in HDF5 in serial mode
 	'''
 	file = h5py.File(fname,mode)
-	if not hasattr(h5_append_dset_serial,'ipart'):
-		# Input file does not exist, we create it with the whole structure
-		file.attrs['Version'] = PYLOM_H5_VERSION
-		# Create dataset group
-		group = file.create_group('DATASET')
-		# Save points
-		inods,idx,npoints = h5_save_points(group,xyz,ordering,ptable,point)
-		# Start the partition counter
-		h5_append_dset_serial.ipart   = 0
-		h5_append_dset_serial.inods   = inods
-		h5_append_dset_serial.idx     = idx
-		h5_append_dset_serial.npoints = npoints
-	# Check the file version
-	version = tuple(file.attrs['Version'])
-	if not version == PYLOM_H5_VERSION:
-		raiseError('File version <%s> not matching the tool version <%s>!'%(str(file.attrs['Version']),str(PYLOM_H5_VERSION)))
-	# Obtain from function
-	group   = file['DATASET']
-	ipart   = h5_append_dset_serial.ipart
-	inods   = h5_append_dset_serial.inods
-	idx     = h5_append_dset_serial.idx
-	npoints = h5_append_dset_serial.npoints 
-	# Store the variables
-	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict,ptable,ipart=ipart),varDict)
-	# Store the fields
-	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable,ipart=ipart),fieldDict,ptable,point,inods,idx)
-	# Increase the partition counter
-	h5_append_dset_serial.ipart += 1
+	_h5_append_dset(file,xyz,varDict,fieldDict,ordering,point,ptable,False)
+	# A serial file has no repeated points, so any number of ranks can read it
+	file['DATASET'].attrs['NOPARTITION'] = True
 	file.close()
 
 def h5_append_dset_mpio(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable,nopartition):
@@ -589,34 +605,7 @@ def h5_append_dset_mpio(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable,n
 	Save a dataset in HDF5 in parallel mode
 	'''
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM)
-	if not hasattr(h5_append_dset_mpio,'ipart'):
-		# Input file does not exist, we create it with the whole structure
-		file.attrs['Version'] = PYLOM_H5_VERSION
-		# Create dataset group
-		group = file.create_group('DATASET')
-		# Save points
-		inods,idx,npoints = h5_save_points(group,xyz,ordering,ptable,point) if not nopartition else h5_save_points_nopartition(group,xyz,ordering,ptable,point)
-		# Start the partition counter
-		h5_append_dset_mpio.ipart   = 0
-		h5_append_dset_mpio.inods   = inods
-		h5_append_dset_mpio.idx     = idx
-		h5_append_dset_mpio.npoints = npoints
-	# Check the file version
-	version = tuple(file.attrs['Version'])
-	if not version == PYLOM_H5_VERSION:
-		raiseError('File version <%s> not matching the tool version <%s>!'%(str(file.attrs['Version']),str(PYLOM_H5_VERSION)))
-	# Obtain from function
-	group   = file['DATASET']
-	ipart   = h5_append_dset_mpio.ipart
-	inods   = h5_append_dset_mpio.inods
-	idx     = h5_append_dset_mpio.idx
-	npoints = h5_append_dset_mpio.npoints 
-	# Store the variables
-	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict,ptable,ipart=ipart),varDict)
-	# Store the fields
-	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable,ipart=ipart),fieldDict,ptable,point,inods,idx)
-	# Increase the partition counter
-	h5_append_dset_mpio.ipart += 1
+	_h5_append_dset(file,xyz,varDict,fieldDict,ordering,point,ptable,nopartition)
 	file.close()
 
 
@@ -709,10 +698,12 @@ def h5_save_mesh_serial(fname,mode,mtype,xyz,conec,eltype,cellO,pointO,ptable):
 	h5_save_partition(file,ptable)
 	# Create dataset group
 	group = file.create_group('MESH')
-	group.attrs['NOPARTITION'] = True 
-	group.attrs['PARTS']       = ptable.n_partitions
 	# Save mesh
 	h5_save_meshes(group,mtype,xyz,conec,eltype,cellO,pointO,ptable)
+	# A serial file has no repeated points, so any number of ranks can read it
+	# (set after h5_save_meshes, which marks the file as partitioned)
+	group.attrs['NOPARTITION'] = True
+	group.attrs['PARTS']       = ptable.n_partitions
 	file.close()
 
 def h5_save_mesh_mpio(fname,mode,mtype,xyz,conec,eltype,cellO,pointO,ptable,nopartition):
@@ -756,6 +747,7 @@ def h5_load_mesh_serial(fname):
 	# Read partition table
 	ptable = h5_load_partition(file)
 	repart = False
+	if not 'MESH' in file.keys(): raiseError('Mesh not present in dataset!')
 	# Are we reading for the same number of partitions?
 	group = file['MESH']
 	if not ptable.check_split():
@@ -766,7 +758,6 @@ def h5_load_mesh_serial(fname):
 		ptable = PartitionTable.new(MPI_SIZE,ncells,npoints)
 		repart = True
 	# Read the mesh
-	if not 'MESH' in file.keys(): raiseError('Mesh not present in dataset!')
 	mtype,xyz,conec,eltype,cellO,pointO = h5_load_meshes(group,ptable,repart)
 	# Close the file
 	file.close()
@@ -785,10 +776,13 @@ def h5_load_mesh_mpio(fname):
 	# Read partition table
 	ptable = h5_load_partition(file)
 	repart = False
+	if not 'MESH' in file.keys(): raiseError('Mesh not present in dataset!')
 	# Are we reading for the same number of partitions?
 	group = file['MESH']
 	nopartition = group.attrs.get('NOPARTITION',True)
-	if nopartition and not ptable.check_split():
+	# A file without repeated points does not follow the stored partition table (its
+	# point counts include the repeated points), so it is always repartitioned
+	if nopartition:
 		# Read the number of elements and points to compute
 		# the new partition table
 		npoints, ncells = h5_load_meshes_size(group)
@@ -796,7 +790,6 @@ def h5_load_mesh_mpio(fname):
 		ptable = PartitionTable.new(MPI_SIZE,ncells,npoints)
 		repart = True
 	# Read the mesh
-	if not 'MESH' in file.keys(): raiseError('Mesh not present in dataset!')
 	mtype,xyz,conec,eltype,cellO,pointO = h5_load_meshes(group,ptable,repart)
 	# Close the file
 	file.close()
@@ -995,11 +988,11 @@ def h5_load_DMD(fname,vars,nmod,ptable=None):
 		nvars = int(file['DMD']['n_variables'][0])
 		point = bool(file['DMD']['pointData'][0])
 		istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars,points=point)
-		varList.append( np.array(file['DMD']['Phi'][istart:iend,:]) )
+		varList.append( np.array(file['DMD']['Phi'][istart:iend,:]) if nmod < 0 else np.array(file['DMD']['Phi'][istart:iend,:nmod]) )
 	if 'mu' in vars: 
-		varList.append( np.array(file['DMD']['Mu'][:,0]) ) # Real
-		varList.append( np.array(file['DMD']['Mu'][:,1]) ) # Imag
-	if 'bJov' in vars: varList.append( np.array(file['DMD']['bJov'][:]) )
+		varList.append( np.array(file['DMD']['Mu'][:,0]) if nmod < 0 else np.array(file['DMD']['Mu'][:nmod,0]) ) # Real
+		varList.append( np.array(file['DMD']['Mu'][:,1]) if nmod < 0 else np.array(file['DMD']['Mu'][:nmod,1]) ) # Imag
+	if 'bJov' in vars: varList.append( np.array(file['DMD']['bJov'][:]) if nmod < 0 else np.array(file['DMD']['bJov'][:nmod]) )
 	# Return
 	file.close()
 	return varList
@@ -1009,16 +1002,15 @@ def h5_save_VAE(fname, kld, mse, val_loss, train_loss_avg, corrcoef, mode='w'):
 	'''
 	Store VAE results.
 	'''
-	file = h5py.File('%s.h5'%fname,mode,driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,mode)
+	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,mode)
 	# Now create a VAE group
 	group = file.create_group('VAE')
-	# Create the datasets for U, S and V
-	
-	group.create_dataset('kld',(kld.shape[0],),dtype='u1',data=kld)
-	group.create_dataset('mse',(mse.shape[0],),dtype='u1',data=mse)
-	group.create_dataset('val_loss',(val_loss.shape[0],),dtype='u1',data=val_loss)
-	group.create_dataset('train_loss_avg',(train_loss_avg.shape[0],),dtype='u1',data=train_loss_avg)
-	group.create_dataset('correlation',(corrcoef.shape[0],),dtype='u1',data=corrcoef)
+	# Store the losses in their own precision (an unsigned byte truncates them)
+	group.create_dataset('kld',data=np.asarray(kld))
+	group.create_dataset('mse',data=np.asarray(mse))
+	group.create_dataset('val_loss',data=np.asarray(val_loss))
+	group.create_dataset('train_loss_avg',data=np.asarray(train_loss_avg))
+	group.create_dataset('correlation',data=np.asarray(corrcoef))
 	file.close()
 
 def h5_save_SPOD(fname,L,P,f,ptable,nvars=1,pointData=True,mode='w'):
@@ -1040,7 +1032,7 @@ def h5_save_SPOD(fname,L,P,f,ptable,nvars=1,pointData=True,mode='w'):
 	# Create the datasets for U, S and V
 	group.create_dataset('pointData',(1,),dtype='u1',data=pointData)
 	group.create_dataset('n_variables',(1,),dtype='u1',data=nvars)
-	group.create_dataset('n_blocks',(1,),dtype='u1',data=nblocks)
+	group.create_dataset('n_blocks',(1,),dtype='i4',data=nblocks)
 	Psz = (mpi_reduce(P.shape[0],op='sum',all=True),P.shape[1])
 	dsP = group.create_dataset('P',Psz,dtype=P.dtype)
 	dsL = group.create_dataset('L',L.shape,dtype=L.dtype)
@@ -1073,8 +1065,8 @@ def h5_load_SPOD(fname,vars,nmod,ptable=None):
 		nvars   = int(file['SPOD']['n_variables'][0])
 		nblocks = int(file['SPOD']['n_blocks'][0])
 		point   = bool(file['SPOD']['pointData'][0])
-		istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars*nblocks,point=point)
-		varList.append( np.array(file['SPOD']['P'][istart:iend,:nmod]) )
+		istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars*nblocks,points=point)
+		varList.append( np.array(file['SPOD']['P'][istart:iend,:]) if nmod < 0 else np.array(file['SPOD']['P'][istart:iend,:nmod]) )
 	if 'L' in vars: 
 		varList.append( np.array(file['SPOD']['L'][:,:]) )
 	if 'f' in vars: 
@@ -1108,7 +1100,7 @@ def h5_create_compressed(fname:str,basedir:str,r:int,nmod:int,nvars:int,nlayers:
 		Note: The file must be closed at the end of the compression using file.close()
 
 	'''
-	file  = h5py.File('%s/%s.h5' % (basedir, fname), mode="w", driver='mpio', comm=MPI_COMM)
+	file  = h5py.File('%s/%s.h5' % (basedir, fname), mode="w", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File('%s/%s.h5' % (basedir, fname), mode="w")
 	stats = file.create_group("STATS")
 	stats.create_dataset("mean", shape=(nAEsG,nvars), dtype=dtype)
 	stats.create_dataset("std",  shape=(nAEsG,nvars), dtype=dtype)
@@ -1144,7 +1136,7 @@ def h5_flush_compressed(fname:str,basedir:str,ist:int,ien:int,means:np.ndarray,s
 	Returns;
 		h5py.File file in which the data has been saved. It must be closed when all cores finish compressing their data
 	'''
-	file  = h5py.File('%s/%s.h5' % (basedir, fname), mode="a", driver='mpio', comm=MPI_COMM)
+	file  = h5py.File('%s/%s.h5' % (basedir, fname), mode="a", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File('%s/%s.h5' % (basedir, fname), mode="a")
 	file['STATS/mean'][ist:ien,:] = means
 	file['STATS/std'][ist:ien,:]  = stds
 	file['DECODER/weights'][ist:ien,:,:,:] = weights
@@ -1173,7 +1165,7 @@ def h5_load_compressed(fname:str, basedir:str, ptable:PartitionTable, nelxAE:int
 	"""
 	ist,ien = ptable.partition_bounds(MPI_RANK,points=False)
 	ist,ien = int(ist/nelxAE), int(ien/nelxAE)
-	file    = h5py.File('%s/%s' % (basedir,fname), mode="r", driver='mpio', comm=MPI_COMM)
+	file    = h5py.File('%s/%s' % (basedir,fname), mode="r", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File('%s/%s' % (basedir,fname), mode="r")
 	Qmeans  = np.array(file['/STATS/mean'][ist:ien,:])
 	Qstds   = np.array(file['/STATS/std'][ist:ien,:])
 	weights = np.array(file['/DECODER/weights'][ist:ien,:,:,:])
