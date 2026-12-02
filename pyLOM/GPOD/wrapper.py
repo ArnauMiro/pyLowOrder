@@ -90,7 +90,7 @@ class GappyPOD:
 		"""
 		cnp = cp if type(snapshot_matrix) is cp.ndarray else np
 		# Center data if required
-		self.mean = temporal_mean(snapshot_matrix) if self.centered else cnp.zeros(snapshot_matrix.shape[0])
+		self.mean = temporal_mean(snapshot_matrix) if self.centered else cnp.zeros(snapshot_matrix.shape[0],dtype=snapshot_matrix.dtype)
 		X = subtract_mean(snapshot_matrix,self.mean)
 
 		# Compute SVD through POD this way we can reuse some nice features
