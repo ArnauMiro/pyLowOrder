@@ -72,18 +72,21 @@ class PartitionTable(object):
 	def reorder_points(self,xyz,conectivity):
 		'''
 		Reorder the points array so that in matches with
-		the partition table, in serial algorithm.
+		the partition table, in serial algorithm: the nodes of the
+		elements of each partition, partition after partition.
+		A node shared by several partitions appears once in each of them,
+		so the output can have more points than the input.
 		'''
-		xyz_new = np.zeros_like(xyz)
-		# Loop all the partitions
+		mynods = []
+		# Loop all the partitions, their elements are consecutive in the connectivity
 		for ipart in range(self.n_partitions):
-			mynods = self.partition_points(ipart,conectivity)
-			# Rearrange the node vector
-			nstart  = np.cumsum(self.Points[:ipart])
-			nend    = self.Points[ipart] + nstart
-			xyz_new[nstart:nend] = xyz[mynods]
+			istart = int(np.sum(self.Elements[:ipart]))
+			iend   = istart + int(self.Elements[ipart])
+			conec  = conectivity[istart:iend].flatten()
+			# Negative entries pad the elements with fewer nodes
+			mynods.append(np.unique(conec[conec >= 0]))
 		# Return
-		return xyz_new
+		return xyz[np.concatenate(mynods)]
 
 	def update_points(self,npoints_new):
 		'''

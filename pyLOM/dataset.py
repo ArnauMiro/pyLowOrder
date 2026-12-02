@@ -244,13 +244,12 @@ class Dataset(object):
 		for name in self.fieldnames:
 			# Skip field that is not in the list
 			if name not in VARLIST: continue
-			# Skip multi-dimensional fields
-			if self.fields[name]["ndim"] > 1:
-				raiseWarning("Multidimensional variables are skipped as sensor datasets must be saved in nopartition mode. Separate each dimension of your variable")
-				continue
-			# Add field
-			f = self[name][myidx] if len(myidx) > 0 else np.empty((0,self[name].shape[1]),self[name].dtype)
-			sd.add_field(name,1,f)
+			# Add field: a field with ndim components stores the rows of point p
+			# in ndim*p, ..., ndim*p + ndim-1
+			ndim = self.fields[name]['ndim']
+			rows = (ndim*np.asarray(myidx,dtype=np.int64)[:,None] + np.arange(ndim)).ravel()
+			f    = self[name][rows] if len(myidx) > 0 else np.empty((0,self[name].shape[1]),self[name].dtype)
+			sd.add_field(name,ndim,f)
 		return sd
 
 	@cr('Dataset.reshape')
