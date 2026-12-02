@@ -113,9 +113,8 @@ def edge_to_cells(conec:np.ndarray) -> dict:
 		for i in range(len(cell_nodes)):
 			# We are assuming the nodes are ciclically ordered.
 			v1, v2 = sorted([cell_nodes[i], cell_nodes[(i+1) % len(cell_nodes)]]) # Sort IDs
-			# Edges are undirected (v1, v2) == (v2, v1)
+			# Edges are undirected: the sorted pair is the only key, as the compiled version
 			edge_to_cells[(v1, v2)].add(cell_id)  # Associate the cell with the edge
-			edge_to_cells[(v2, v1)].add(cell_id)  # Associate the cell with the edge
 	return edge_to_cells
 
 
