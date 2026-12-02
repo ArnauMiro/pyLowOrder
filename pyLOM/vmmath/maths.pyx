@@ -24,10 +24,10 @@ from libc.stdlib   cimport malloc, free
 from libc.string   cimport memcpy, memset
 from libc.math     cimport sqrt, atan2
 from .cfuncs       cimport real, real_complex, real_full
-from .cfuncs       cimport c_stranspose, c_svector_sum, c_svector_norm, c_svector_mean, c_smatmul, c_smatmulp, c_svecmat, c_svecmatT, c_sinv, c_ssort, c_sdiag, c_sdiag2
-from .cfuncs       cimport c_dtranspose, c_dvector_sum, c_dvector_norm, c_dvector_mean, c_dmatmul, c_dmatmulp, c_dvecmat, c_dvecmatT, c_dinv, c_dsort, c_ddiag, c_ddiag2
-from .cfuncs       cimport c_ctranspose, c_cmatmul, c_cmatmulp, c_cvecmat, c_cvecmatT, c_cinv, c_ceigen, c_ccholesky, c_cvandermonde, c_cvandermonde_time, c_csort, c_cconj, c_cdagger, c_cdiag, c_cdiag2
-from .cfuncs       cimport c_ztranspose, c_zmatmul, c_zmatmulp, c_zvecmat, c_zvecmatT,c_zinv, c_zeigen, c_zcholesky, c_zvandermonde, c_zvandermonde_time, c_zsort, c_zconj, c_zdagger, c_zdiag, c_zdiag2
+from .cfuncs       cimport c_stranspose, c_svector_sum, c_svector_norm, c_svector_mean, c_smatmul, c_smatmulp, c_svecmat, c_svecmatT, c_sinv, c_ssort, c_sargsort, c_sflip, c_sdiag, c_sdiag2
+from .cfuncs       cimport c_dtranspose, c_dvector_sum, c_dvector_norm, c_dvector_mean, c_dmatmul, c_dmatmulp, c_dvecmat, c_dvecmatT, c_dinv, c_dsort, c_dargsort, c_dflip, c_ddiag, c_ddiag2
+from .cfuncs       cimport c_ctranspose, c_cmatmul, c_cmatmulp, c_cvecmat, c_cvecmatT, c_cinv, c_ceigen, c_ccholesky, c_cvandermonde, c_cvandermonde_time, c_csort, c_cargsort, c_cflip, c_cconj, c_cdagger, c_cdiag, c_cdiag2
+from .cfuncs       cimport c_ztranspose, c_zmatmul, c_zmatmulp, c_zvecmat, c_zvecmatT,c_zinv, c_zeigen, c_zcholesky, c_zvandermonde, c_zvandermonde_time, c_zsort, c_zargsort, c_zflip, c_zconj, c_zdagger, c_zdiag, c_zdiag2
 
 from ..utils.cr     import cr
 from ..utils.errors import raiseError
@@ -599,48 +599,48 @@ def vecmat(real_full[::1] v, real_full[:,::1] A, transposed=False):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef void _ssort(float[::1] v, int[::1] index):
+cdef void _sargsort(float[::1] v, int[::1] index):
 	'''
-	Sort a vector
+	Indices that sort a vector, ties in their original order
 	'''
 	cdef int n = v.shape[0]
-	c_ssort(&v[0],&index[0],n)
+	c_sargsort(&v[0],&index[0],n)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef void _dsort(double[::1] v, int[::1] index):
+cdef void _dargsort(double[::1] v, int[::1] index):
 	'''
-	Sort a vector
+	Indices that sort a vector, ties in their original order
 	'''
 	cdef int n = v.shape[0]
-	c_dsort(&v[0],&index[0],n)
+	c_dargsort(&v[0],&index[0],n)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef void _csort(np.complex64_t[::1] v, int[::1] index):
+cdef void _cargsort(np.complex64_t[::1] v, int[::1] index):
 	'''
-	Sort a vector
+	Indices that sort a vector, ties in their original order
 	'''
 	cdef int n = v.shape[0]
-	c_csort(&v[0],&index[0],n)
+	c_cargsort(&v[0],&index[0],n)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef void _zsort(np.complex128_t[::1] v, int[::1] index):
+cdef void _zargsort(np.complex128_t[::1] v, int[::1] index):
 	'''
-	Sort a vector
+	Indices that sort a vector, ties in their original order
 	'''
 	cdef int n = v.shape[0]
-	c_zsort(&v[0],&index[0],n)
+	c_zargsort(&v[0],&index[0],n)
 
 @cr('math.argsort')
 @cython.initializedcheck(False)
@@ -658,9 +658,17 @@ def argsort(real_full[::1] v):
 	Result:
 		np.ndarray: Indices that sort v (M,)
 	'''
-	# The C sort returns the rank of each element by absolute value, not the
-	# indices that sort the vector: use numpy, as the Python version does
-	return np.argsort(np.asarray(v))
+	cdef int n = v.shape[0]
+	cdef np.ndarray[np.int32_t,ndim=1] index = np.zeros((n,),dtype=np.int32)
+	if real_full is np.complex128_t:
+		_zargsort(v,index)
+	elif real_full is np.complex64_t:
+		_cargsort(v,index)
+	elif real_full is double:
+		_dargsort(v,index)
+	else:
+		_sargsort(v,index)
+	return index
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
@@ -1261,13 +1269,69 @@ def inv(real_full[:,::1] A):
 	else:
 		return _sinv(A)
 
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.float32_t,ndim=2] _sflip(float[:,::1] A):
+	'''
+	Returns A with the order of its entries reversed along both axes
+	'''
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.float32_t,ndim=2] B = np.zeros((m,n),dtype=np.float32)
+	c_sflip(&B[0,0],&A[0,0],m,n)
+	return B
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.double_t,ndim=2] _dflip(double[:,::1] A):
+	'''
+	Returns A with the order of its entries reversed along both axes
+	'''
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.double_t,ndim=2] B = np.zeros((m,n),dtype=np.double)
+	c_dflip(&B[0,0],&A[0,0],m,n)
+	return B
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.complex64_t,ndim=2] _cflip(np.complex64_t[:,::1] A):
+	'''
+	Returns A with the order of its entries reversed along both axes
+	'''
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.complex64_t,ndim=2] B = np.zeros((m,n),dtype=np.complex64)
+	c_cflip(&B[0,0],&A[0,0],m,n)
+	return B
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.complex128_t,ndim=2] _zflip(np.complex128_t[:,::1] A):
+	'''
+	Returns A with the order of its entries reversed along both axes
+	'''
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.complex128_t,ndim=2] B = np.zeros((m,n),dtype=np.complex128)
+	c_zflip(&B[0,0],&A[0,0],m,n)
+	return B
+
 @cr('math.flip')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def flip(real[:,:] A):
+def flip(real_full[:,::1] A):
 	r'''
 	Returns A with the order of its entries reversed along every axis
 
@@ -1277,7 +1341,14 @@ def flip(real[:,:] A):
 	Result:
 		np.ndarray: Flipped version of A (M,N)
 	'''
-	return np.flip(np.asarray(A))
+	if real_full is np.complex128_t:
+		return _zflip(A)
+	elif real_full is np.complex64_t:
+		return _cflip(A)
+	elif real_full is double:
+		return _dflip(A)
+	else:
+		return _sflip(A)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function

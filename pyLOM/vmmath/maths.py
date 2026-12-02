@@ -151,7 +151,8 @@ def argsort(v:np.ndarray) -> np.ndarray:
 		np.ndarray: Indices that sort v (M,)
 	'''
 	p = cp if type(v) is cp.ndarray else np
-	return p.argsort(v)
+	# Stable: equal values keep their order, as the compiled version
+	return p.argsort(v,kind='stable')
 
 @cr('math.diag')
 def diag(A:np.ndarray) -> np.ndarray:
