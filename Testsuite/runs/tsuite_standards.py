@@ -81,6 +81,27 @@ d2 = pyLOM.Dataset.load(os.path.join(OUTDIR,'dataset.h5'),ptable=ptable)
 pyLOM.pprint(0,'TSUITE dataset_io    =',mpi_reduce(np.abs(d2.X('U','P')-X).max(),op='max',all=True),float(np.abs(d2.get_variable('time')-time).max()))
 
 
+# Random sensors keep the fields with several components, and a sensor dataset
+# saved without partitions loads back with the same values
+sd   = d.select_random_sensors(12,np.array([0.,1.,0.,1.]),['U','P'],seed=SEED)
+ig   = np.array([np.flatnonzero(np.all(xyz == p,axis=1))[0] for p in sd.xyz],dtype=np.int64)
+errU = max([float(np.abs(sd.get_dim('U',c)-Ug[2*ig+c]).max()) for c in (0,1)]) if len(ig) > 0 else 0.
+errP = float(np.abs(sd['P']-Pg[ig]).max()) if len(ig) > 0 else 0.
+sd.save(os.path.join(OUTDIR,'sensors.h5'),nopartition=True,mode='w')
+sd2  = pyLOM.Dataset.load(os.path.join(OUTDIR,'sensors.h5'))
+pyLOM.pprint(0,'TSUITE sensors       =',mpi_reduce(len(sd),op='sum',all=True),sd.fields['U']['ndim'],mpi_reduce(errU,op='max',all=True),mpi_reduce(errP,op='max',all=True),
+	abs(mpi_reduce(float(np.sum(np.abs(sd2['U']))),op='sum',all=True)-mpi_reduce(float(np.sum(np.abs(sd['U']))),op='sum',all=True)))
+
+
+## Reorder the points by partition: 2 x 5 nodes, 4 quads, 2 partitions of 2 quads.
+## The 2 nodes on the shared edge appear in both partitions
+pt2  = pyLOM.PartitionTable.new(2,4,10)
+xq   = np.arange(10,dtype=np.double)[:,None]*np.ones((1,2))
+conq = np.array([[0,1,6,5],[1,2,7,6],[2,3,8,7],[3,4,9,8]],dtype=np.int32)
+xr   = pt2.reorder_points(xq,conq)
+pyLOM.pprint(0,'TSUITE reorder       =',xr.shape[0],int(np.array_equal(xr[:,0],[0,1,2,5,6,7,2,3,4,7,8,9])))
+
+
 ## Truncation: r >= 1 modes, 0 < r < 1 residual, r < 0 cumulative energy of S
 S = np.array([4.,3.,2.,1.,0.5,0.25])
 pyLOM.pprint(0,'TSUITE truncation    =',pyLOM.POD.truncate(np.eye(6),S,np.eye(6),r=3)[1].shape[0],
@@ -88,13 +109,14 @@ pyLOM.pprint(0,'TSUITE truncation    =',pyLOM.POD.truncate(np.eye(6),S,np.eye(6)
 
 
 ## Truncation with a residual counts all the singular values, also when V has more
-## columns than S (randomized POD) or fewer (one dataset of runMulti)
+## columns than S (randomized POD) or fewer (one dataset of runMulti). The residual keeps
+## fewer modes than both, so the check fails if the count stops at either
 Jt     = local(lowrank(npoints,nt,30,0.8))
 Ut,St,Vt = pyLOM.POD.run(Jt,remove_mean=False,randomized=True,r=20,seed=SEED)
-Nr     = pyLOM.math.compute_truncation_residual(St,1e-3)
+Nr     = pyLOM.math.compute_truncation_residual(St,5e-2)
 Um,Sm,Vm = pyLOM.POD.runMulti([np.ascontiguousarray(Jt[:,:10]),np.ascontiguousarray(Jt[:,10:])],1,remove_mean=False,method='gram')
-Nm     = pyLOM.math.compute_truncation_residual(Sm,1e-3)
-pyLOM.pprint(0,'TSUITE truncation_V  =',int(pyLOM.POD.truncate(Ut,St,Vt,r=1e-3)[1].shape[0] == Nr),int(pyLOM.POD.truncate(Um,Sm,Vm[0],r=1e-3)[1].shape[0] == Nm),int(Nm > 10))
+Nm     = pyLOM.math.compute_truncation_residual(Sm,5e-2)
+pyLOM.pprint(0,'TSUITE truncation_V  =',int(pyLOM.POD.truncate(Ut,St,Vt,r=5e-2)[1].shape[0] == Nr),int(pyLOM.POD.truncate(Um,Sm,Vm[0],r=5e-2)[1].shape[0] == Nm),int(10 < Nm < 20))
 
 
 ## Energy: a reconstruction at 90% of the data recovers 1 - 0.1**2
