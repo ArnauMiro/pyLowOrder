@@ -15,6 +15,20 @@ from .qr         import tsqr, randomized_qr
 from ..utils     import cr_nvtx as cr
 
 
+def svd_sign(U,VT):
+	'''
+	Sign convention of the SVD: the entry of largest magnitude of each row of VT is
+	made real and positive (a sign for real data, a phase for complex data), and the
+	matching column of U gets the inverse factor, so U S VT does not change.
+	Without it the signs depend on the LAPACK build, and VT is the same on every
+	processor, so all of them flip the same modes. Same rule as the compiled version.
+	'''
+	p   = cp if type(VT) is cp.ndarray else np
+	j   = p.argmax(p.abs(VT),axis=1)
+	ph  = VT[p.arange(VT.shape[0]),j]
+	ph  = ph/p.abs(ph)
+	return U*ph[None,:], VT*p.conj(ph)[:,None]
+
 @cr('math.svd')
 def svd(A,method='gesdd'):
 	'''
@@ -22,9 +36,12 @@ def svd(A,method='gesdd'):
 		U(m,n)   are the POD modes.
 		S(n)     are the singular values.
 		V(n,n)   are the right singular vectors.
+	The signs follow svd_sign.
 	'''
 	p = cp if type(A) is cp.ndarray else np
-	return p.linalg.svd(A,full_matrices=False)
+	U, S, VT = p.linalg.svd(A,full_matrices=False)
+	U, VT    = svd_sign(U,VT)
+	return U, S, VT
 
 @cr('math.tsqr_svd')
 def tsqr_svd(Ai):

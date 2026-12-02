@@ -576,6 +576,18 @@ int ceigen(float *real, float *imag, scomplex_t *w, float *A,
 			}
 		}
 	}
+	// Phase convention: the entry of largest magnitude of each eigenvector is made real
+	// and positive. LAPACK makes it real but its sign depends on the build. The two
+	// vectors of a conjugate pair take the same entry, so they stay conjugate.
+	for (imod = 0; imod < n; imod++) {
+		int jmax = 0;
+		for (ivec = 1; ivec < n; ivec++)
+			if (cabsf(AC_MAT(w,n,ivec,imod)) > cabsf(AC_MAT(w,n,jmax,imod))) jmax = ivec;
+		float wabs = cabsf(AC_MAT(w,n,jmax,imod));
+		if (wabs == 0.) continue;
+		scomplex_t ph = conjf(AC_MAT(w,n,jmax,imod))/wabs;
+		for (ivec = 0; ivec < n; ivec++) AC_MAT(w,n,ivec,imod) *= ph;
+	}
 	free(vecs);
 	free(vl);
 	return info;
@@ -629,6 +641,18 @@ int zeigen(double *real, double *imag, dcomplex_t *w, double *A,
 				AC_MAT(w,n,ivec,imod)   = AC_MAT(vecs,n,ivec,imod) + 0*I;
 			}
 		}
+	}
+	// Phase convention: the entry of largest magnitude of each eigenvector is made real
+	// and positive. LAPACK makes it real but its sign depends on the build. The two
+	// vectors of a conjugate pair take the same entry, so they stay conjugate.
+	for (imod = 0; imod < n; imod++) {
+		int jmax = 0;
+		for (ivec = 1; ivec < n; ivec++)
+			if (cabs(AC_MAT(w,n,ivec,imod)) > cabs(AC_MAT(w,n,jmax,imod))) jmax = ivec;
+		double wabs = cabs(AC_MAT(w,n,jmax,imod));
+		if (wabs == 0.) continue;
+		dcomplex_t ph = conj(AC_MAT(w,n,jmax,imod))/wabs;
+		for (ivec = 0; ivec < n; ivec++) AC_MAT(w,n,ivec,imod) *= ph;
 	}
 	free(vecs);
 	free(vl);

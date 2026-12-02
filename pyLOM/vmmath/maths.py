@@ -190,6 +190,13 @@ def eigen(A:np.ndarray) -> np.ndarray:
 	w,vecs = np.linalg.eig(A)
 	real   = np.real(w)
 	imag   = np.imag(w)
+	# Phase convention: the entry of largest magnitude of each eigenvector is made real
+	# and positive. LAPACK makes it real but its sign depends on the build. The two
+	# vectors of a conjugate pair take the same entry, so they stay conjugate.
+	# Same rule as the compiled version.
+	j    = np.argmax(np.abs(vecs),axis=0)
+	ph   = vecs[j,np.arange(vecs.shape[1])]
+	vecs = vecs*(np.conj(ph)/np.abs(ph))[None,:]
 	return real, imag, vecs
 
 @cr('math.polar')
