@@ -11,7 +11,7 @@ import os, numpy as np
 from collections import defaultdict
 
 from .       import inp_out as io
-from .vmmath import cellCenters, normals, cell_adjacency, edge_to_cells, wall_normals
+from .vmmath import cellCenters, normals, cell_adjacency, edge_to_cells, mesh_wall_normals
 from .utils  import cr_nvtx as cr, mem, raiseError, mpi_reduce
 
 
@@ -186,20 +186,8 @@ class Mesh(object):
 			Array with the edge normals of each cell concatenated along axis 1.
 		'''
 
-		# Array to store the edge normals of each cell. Assumes every cell has the same number of edges.
-		wall_normals_arr = np.zeros((self.ncells, 3*self.nnodcell))
-
-		# Iterate over each cell
-		for cell_id in range(self.ncells):
-			cell_normal = self.normal[cell_id]
-			cell_nodes = self.connectivity[cell_id]
-			nodes_xyz = self.xyz[cell_nodes]  # Get the nodes of the cell
-
-			_, cell_normals_list = wall_normals(cell_nodes, nodes_xyz, cell_normal)  # Compute the edge normals of the cell
-
-			wall_normals_arr[cell_id] = np.concatenate(cell_normals_list)  # Store the edge normals of the cell
-
-		return wall_normals_arr
+		# All the cells at once. Assumes every cell has the same number of edges.
+		return mesh_wall_normals(self._xyz,self._conec,self.normal)
 
 	@cr('Mesh.reshape')
 	def reshape_var(self,var:str,info:dict):

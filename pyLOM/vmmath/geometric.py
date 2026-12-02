@@ -229,3 +229,31 @@ def wall_normals(nodes_idx, nodes_xyz, surf_normal) -> list:
 		cell_edges.append(edge)
 
 	return cell_edges, wall_normals
+
+
+@cr('math.mesh_wall_normals')
+def mesh_wall_normals(xyz, conec, normals) -> np.ndarray:
+	r'''
+	Compute the unitary normals to the walls of every cell of a mesh (only for 2D cells
+	in 3D space). Same as wall_normals applied to each cell, in a single call.
+	As a convention, wall normals are always pointing outwards the cell.
+
+	Args:
+		xyz (np.ndarray):     node positions (npoints,3)
+		conec (np.ndarray):   connectivity array (ncells,nnodcell)
+		normals (np.ndarray): cell normals (ncells,3)
+
+	Returns:
+		np.ndarray: wall normals (ncells,3*nnodcell); wall i joins nodes i and i+1 of the cell
+		and its normal is in columns 3*i to 3*i+2
+	'''
+	p   = cp if type(xyz) is cp.ndarray else np
+	v1  = xyz[conec]                 # node i of each wall   (ncells,nnodcell,3)
+	v2  = p.roll(v1,-1,axis=1)       # node i+1
+	aux = p.roll(v1,-2,axis=1)       # node i+2
+	wn  = p.cross(v2 - v1, normals[:,None,:])
+	wn /= p.linalg.norm(wn,axis=2,keepdims=True)
+	# Outwards: invert when (midpoint of the wall - node i+2) . normal is negative
+	dot = p.sum(((v1 + v2)/2 - aux)*wn,axis=2)
+	wn  = p.where((dot < 0)[:,:,None],-wn,wn)
+	return wn.reshape(conec.shape[0],-1)

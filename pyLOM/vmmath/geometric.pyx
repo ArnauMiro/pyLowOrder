@@ -13,8 +13,8 @@ import numpy as np
 from collections import defaultdict, deque
 
 from .cfuncs       cimport real
-from .cfuncs       cimport c_scellCenters, c_snormals, c_seuclidean_d
-from .cfuncs       cimport c_dcellCenters, c_dnormals, c_deuclidean_d
+from .cfuncs       cimport c_scellCenters, c_snormals, c_swall_normals, c_seuclidean_d
+from .cfuncs       cimport c_dcellCenters, c_dnormals, c_dwall_normals, c_deuclidean_d
 
 from ..utils.cr     import cr
 from ..utils.errors import raiseError
@@ -477,3 +477,61 @@ def wall_normals(int[:] nodes_idx, real[:,:] nodes_xyz, real[:] surf_normal):
 		return _dwall_normals(nodes_idx, nodes_xyz, surf_normal)
 	else:
 		return _swall_normals(nodes_idx, nodes_xyz, surf_normal)
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.float32_t,ndim=2] _smesh_wall_normals(float[:,::1] xyz, int[:,::1] conec, float[:,::1] normals):
+	'''
+	Wall normals of every cell of the mesh (internal function).
+	'''
+	cdef int nel = conec.shape[0], ndim = xyz.shape[1], ncon = conec.shape[1]
+	cdef np.ndarray[np.float32_t,ndim=2] wnormals = np.zeros((nel,3*ncon),dtype=np.float32)
+	# Call C function
+	c_swall_normals(&wnormals[0,0],&xyz[0,0],&conec[0,0],&normals[0,0],nel,ndim,ncon)
+	# Return
+	return wnormals
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.double_t,ndim=2] _dmesh_wall_normals(double[:,::1] xyz, int[:,::1] conec, double[:,::1] normals):
+	'''
+	Wall normals of every cell of the mesh (internal function).
+	'''
+	cdef int nel = conec.shape[0], ndim = xyz.shape[1], ncon = conec.shape[1]
+	cdef np.ndarray[np.double_t,ndim=2] wnormals = np.zeros((nel,3*ncon),dtype=np.double)
+	# Call C function
+	c_dwall_normals(&wnormals[0,0],&xyz[0,0],&conec[0,0],&normals[0,0],nel,ndim,ncon)
+	# Return
+	return wnormals
+
+@cr('math.mesh_wall_normals')
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def mesh_wall_normals(real[:,::1] xyz, int[:,::1] conec, real[:,::1] normals):
+	r'''
+	Compute the unitary normals to the walls of every cell of a mesh (only for 2D cells
+	in 3D space). Same as wall_normals applied to each cell, in a single call.
+	As a convention, wall normals are always pointing outwards the cell.
+
+	Args:
+		xyz (np.ndarray):     node positions (npoints,3)
+		conec (np.ndarray):   connectivity array (ncells,nnodcell)
+		normals (np.ndarray): cell normals (ncells,3)
+
+	Returns:
+		np.ndarray: wall normals (ncells,3*nnodcell); wall i joins nodes i and i+1 of the cell
+		and its normal is in columns 3*i to 3*i+2
+	'''
+	if real is double:
+		return _dmesh_wall_normals(xyz,conec,normals)
+	else:
+		return _smesh_wall_normals(xyz,conec,normals)

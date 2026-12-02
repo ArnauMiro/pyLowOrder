@@ -247,3 +247,85 @@ void deuclidean_d(double *D, double *X, const int m, const int n){
 		}
 	}
 }
+
+void swall_normals(float *wnormals, float *xyz, int *conec, float *normals, const int nel, const int ndim, const int ncon) {
+	/*
+		Unitary normals to the walls of every cell (2D cells in 3D space, ndim = 3).
+		Wall i joins nodes i and i+1 of the cell. Its normal is the cross product of the
+		wall vector and the cell normal, normalized, and pointing outwards: it is inverted
+		when it points towards node i+2 (assumes convex cells). Same as wall_normals for
+		a single cell.
+
+		wnormals(nel,3*ncon) is the output matrix that must have been previously allocated:
+		the 3 components of the normal of wall i of cell e are wnormals[e,3*i:3*i+3].
+	*/
+	int ielem, icon, idim, c1, c2, c3;
+	float e[3], w[3], nrm, dot;
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ielem,icon,idim,c1,c2,c3,e,w,nrm,dot) shared(wnormals,xyz,conec,normals) firstprivate(nel,ndim,ncon)
+	#endif
+	for(ielem=0; ielem<nel; ++ielem) {
+		for(icon=0; icon<ncon; ++icon) {
+			c1 = AC_MAT(conec,ncon,ielem,icon);
+			c2 = AC_MAT(conec,ncon,ielem,(icon+1)%ncon);
+			c3 = AC_MAT(conec,ncon,ielem,(icon+2)%ncon);
+			// Wall vector
+			for(idim=0; idim<3; ++idim)
+				e[idim] = AC_MAT(xyz,ndim,c2,idim) - AC_MAT(xyz,ndim,c1,idim);
+			// Wall normal: wall vector x cell normal, normalized
+			w[0] = e[1]*AC_MAT(normals,3,ielem,2) - e[2]*AC_MAT(normals,3,ielem,1);
+			w[1] = e[2]*AC_MAT(normals,3,ielem,0) - e[0]*AC_MAT(normals,3,ielem,2);
+			w[2] = e[0]*AC_MAT(normals,3,ielem,1) - e[1]*AC_MAT(normals,3,ielem,0);
+			nrm  = sqrtf(w[0]*w[0] + w[1]*w[1] + w[2]*w[2]);
+			// Outwards: (midpoint of the wall - node i+2) . w must not be negative
+			dot = 0.;
+			for(idim=0; idim<3; ++idim) {
+				w[idim] /= nrm;
+				dot += (0.5*(AC_MAT(xyz,ndim,c1,idim) + AC_MAT(xyz,ndim,c2,idim)) - AC_MAT(xyz,ndim,c3,idim))*w[idim];
+			}
+			for(idim=0; idim<3; ++idim)
+				AC_MAT(wnormals,3*ncon,ielem,3*icon+idim) = (dot < 0) ? -w[idim] : w[idim];
+		}
+	}
+}
+
+void dwall_normals(double *wnormals, double *xyz, int *conec, double *normals, const int nel, const int ndim, const int ncon) {
+	/*
+		Unitary normals to the walls of every cell (2D cells in 3D space, ndim = 3).
+		Wall i joins nodes i and i+1 of the cell. Its normal is the cross product of the
+		wall vector and the cell normal, normalized, and pointing outwards: it is inverted
+		when it points towards node i+2 (assumes convex cells). Same as wall_normals for
+		a single cell.
+
+		wnormals(nel,3*ncon) is the output matrix that must have been previously allocated:
+		the 3 components of the normal of wall i of cell e are wnormals[e,3*i:3*i+3].
+	*/
+	int ielem, icon, idim, c1, c2, c3;
+	double e[3], w[3], nrm, dot;
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ielem,icon,idim,c1,c2,c3,e,w,nrm,dot) shared(wnormals,xyz,conec,normals) firstprivate(nel,ndim,ncon)
+	#endif
+	for(ielem=0; ielem<nel; ++ielem) {
+		for(icon=0; icon<ncon; ++icon) {
+			c1 = AC_MAT(conec,ncon,ielem,icon);
+			c2 = AC_MAT(conec,ncon,ielem,(icon+1)%ncon);
+			c3 = AC_MAT(conec,ncon,ielem,(icon+2)%ncon);
+			// Wall vector
+			for(idim=0; idim<3; ++idim)
+				e[idim] = AC_MAT(xyz,ndim,c2,idim) - AC_MAT(xyz,ndim,c1,idim);
+			// Wall normal: wall vector x cell normal, normalized
+			w[0] = e[1]*AC_MAT(normals,3,ielem,2) - e[2]*AC_MAT(normals,3,ielem,1);
+			w[1] = e[2]*AC_MAT(normals,3,ielem,0) - e[0]*AC_MAT(normals,3,ielem,2);
+			w[2] = e[0]*AC_MAT(normals,3,ielem,1) - e[1]*AC_MAT(normals,3,ielem,0);
+			nrm  = sqrt(w[0]*w[0] + w[1]*w[1] + w[2]*w[2]);
+			// Outwards: (midpoint of the wall - node i+2) . w must not be negative
+			dot = 0.;
+			for(idim=0; idim<3; ++idim) {
+				w[idim] /= nrm;
+				dot += (0.5*(AC_MAT(xyz,ndim,c1,idim) + AC_MAT(xyz,ndim,c2,idim)) - AC_MAT(xyz,ndim,c3,idim))*w[idim];
+			}
+			for(idim=0; idim<3; ++idim)
+				AC_MAT(wnormals,3*ncon,ielem,3*icon+idim) = (dot < 0) ? -w[idim] : w[idim];
+		}
+	}
+}
