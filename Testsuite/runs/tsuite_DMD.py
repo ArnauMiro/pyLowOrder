@@ -33,7 +33,8 @@ os.makedirs(OUTDIR,exist_ok=True)
 pyLOM.DMD.save(f'{OUTDIR}/results.h5',muReal,muImag,Phi,bJov,d.partition_table,nvars=len(VARIABLES),pointData=d.point)
 # Reconstruction according to Jovanovic 2014
 # Last 50 snapshots are predicted
-X_DMD = pyLOM.DMD.reconstruction_jovanovic(Phi,muReal,muImag,t,bJov)
+# The eigenvalues are raised to the power of the time, so the time goes in steps
+X_DMD = pyLOM.DMD.reconstruction_jovanovic(Phi,muReal,muImag,(t-t[0])/dt,bJov)
 rmse  = pyLOM.math.RMSE(X_DMD.copy(),X.copy())
 
 

@@ -146,7 +146,10 @@ def mode_computation(X, V, S, W):
 @cr('DMD.reconstruction_jovanovic')
 def reconstruction_jovanovic(Phi, real, imag, t, bJov):
 	'''
-    Reconstruction of the DMD modes according to the Jovanovic method
+	Reconstruction of the DMD modes according to the Jovanovic method.
+
+	The eigenvalues are raised to the power t, so t counts time steps from the
+	first snapshot passed to run: t = (time - time[0])/dt, not the physical time.
 	'''
 	Vand = vandermondeTime(real, imag, real.shape[0], t)
 	return matmul(Phi, matmul(diag(bJov), Vand)).real

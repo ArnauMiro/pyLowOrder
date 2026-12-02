@@ -735,7 +735,10 @@ def _dreconstruction_jovanovic(np.complex128_t[:,::1] Phi, double[::1] muReal, d
 @cython.cdivision(True)    # turn off zero division check
 def reconstruction_jovanovic(real_complex[:,::1] Phi, real[::1] muReal, real[::1] muImag, real[::1] t, real_complex[::1] bJov):
 	'''
-	Computation of the reconstructed flow from the DMD computations
+	Computation of the reconstructed flow from the DMD computations.
+
+	The eigenvalues are raised to the power t, so t counts time steps from the
+	first snapshot passed to run: t = (time - time[0])/dt, not the physical time.
 	'''
 	if real_complex is np.complex128_t:
 		return _dreconstruction_jovanovic(Phi,muReal,muImag,t,bJov)
