@@ -308,11 +308,7 @@ def inv(A:np.ndarray) -> np.ndarray:
 @cr('math.flip')
 def flip(A:np.ndarray) -> np.ndarray:
 	r'''
-	Returns the pointwise conjugate of A
-
-	.. warning::
-	This function is not implemented in the
-	compiled layer and will raise an error if used
+	Returns A with the order of its entries reversed along every axis
 
 	Args:
 		A (np.ndarray): Matrix A (M,N)
