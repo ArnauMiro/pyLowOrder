@@ -7,7 +7,7 @@ from __future__ import print_function, division
 
 import numpy as np, h5py
 
-from ..utils import cr, MPI_RANK, MPI_SIZE, MPI_COMM, mpi_reduce, mpi_bcast
+from ..utils import cr, MPI_RANK, MPI_SIZE, MPI_COMM, mpi_reduce, mpi_bcast, mpi_gather
 
 VTKTYPE = np.bytes_('UnstructuredGrid')
 VTKVERS = np.array([1,0],np.int32)
@@ -35,13 +35,13 @@ def _vtkh5_connectivity_and_offsets(lnods):
 	'''
 	# Compute the number of points per cell
 	ppcell = np.sum(lnods >= 0,axis=1)
-	# Compute the number of zeros per cell
-	zpcell = np.sum(lnods < 0,axis=1)
-	# Flatten the connectivity array
+	# Flatten the connectivity array, dropping the -1 that pad the cells
+	# with fewer nodes in a mixed mesh (they are not point ids)
 	lnodsf = lnods.flatten('c')
+	lnodsf = lnodsf[lnodsf >= 0]
 	# Now build the offsets vector
 	offset = np.zeros((ppcell.shape[0]+1,),np.int32)
-	offset[1:] = np.cumsum(ppcell) + np.cumsum(zpcell)
+	offset[1:] = np.cumsum(ppcell)
 	return lnodsf, offset
 
 def _vtkh5_write_mesh_serial(file,xyz,lnods,ltype):
@@ -75,9 +75,9 @@ def _vtkh5_write_mesh_mpio(file,xyz,lnods,ltype, ptable):
 	npoints_dset = file.create_dataset('NumberOfPoints',(nparts,),dtype=int)
 	points_dset  = file.create_dataset('Points',(npG,3),dtype=xyz.dtype)
 	# Create datasets for cell data
-	ncells, npcells = ltype.shape[0], lnods.shape[1]
+	ncells          = ltype.shape[0]
 	lnods, offsets  = _vtkh5_connectivity_and_offsets(lnods)
-	ncsize      = ncells*npcells
+	ncsize      = lnods.shape[0] # point ids of this partition, without the padding
 	ncG, nsG    = int(mpi_reduce(ncells,op='sum',all=True)), int(mpi_reduce(ncsize,op='sum',all=True))
 	ncells_dset = file.create_dataset('NumberOfCells',(nparts,),dtype=int)
 	nids_dset   = file.create_dataset('NumberOfConnectivityIds',(nparts,),dtype=int)
@@ -95,9 +95,11 @@ def _vtkh5_write_mesh_mpio(file,xyz,lnods,ltype, ptable):
 	nids_dset[myrank]   = ncsize
 	offst_dset[istart+myrank:iend+(myrank+1)] = offsets
 	types_dset[istart:iend] = ltype
-	# Connectivity
-	istart, iend = ptable.partition_bounds(myrank,ndim=npcells,points=False)
-	conec_dset[istart:iend] = lnods
+	# Connectivity: the cells may have different sizes, so each partition starts
+	# after the point ids of the partitions before it
+	sizes  = mpi_gather(ncsize,all=True)
+	istart = int(np.sum(sizes[:myrank]))
+	conec_dset[istart:istart+ncsize] = lnods
 	# Return some parameters
 	return npG, ncG
 
