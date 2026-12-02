@@ -36,4 +36,4 @@ def raiseWarning(warnmsg,allranks=False):
 	if allranks:
 		print('Warning! %d - %s' % (MPI_RANK,warnmsg),file=sys.stderr,flush=True)
 	else:
-		if MPI_RANK == 0: print(0,'Warning! %s' % (warnmsg),file=sys.stderr,flush=True)
+		if MPI_RANK == 0: print('Warning! %s' % (warnmsg),file=sys.stderr,flush=True)
