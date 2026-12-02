@@ -77,7 +77,7 @@ void sridge_regression(float *out, float *A, float *b, float lam, const int m, c
 	// Finish filling augmented matrices
 	lam = sqrt(lam);
 	for(ii=m;ii<(m+n);++ii) {
-		AC_MAT(augmented_A,n,ii,ii) = lam; // Fill diagonal of augmented_A 
+		AC_MAT(augmented_A,n,ii,ii-m) = lam; // Fill diagonal of augmented_A 
 		augmented_b[ii] = 0.; // Fill augmented b with zeros
 	}
 
