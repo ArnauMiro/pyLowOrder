@@ -56,7 +56,8 @@ def temporal_variance(X:np.ndarray, X_mean:np.ndarray) -> np.ndarray:
 		numpy.ndarray: Variance of the snapshot matrix (m,).
 	'''
 	p = cp if type(X) is cp.ndarray else np
-	return p.var(X,axis=1,keepdims=True)
+	# Use the given mean and return shape (m,), as the compiled version does
+	return p.mean((X - X_mean[:,None])**2,axis=1)
 
 @cr('math.temporal_variance')
 def norm_variance(X:np.ndarray,X_mean:np.ndarray,X_var:np.ndarray) -> np.ndarray:
@@ -72,4 +73,4 @@ def norm_variance(X:np.ndarray,X_mean:np.ndarray,X_var:np.ndarray) -> np.ndarray
 		numpy.ndarray: Snapshot matrix normalized by its variance(m,n).
 	'''
 	Xnm = subtract_mean(X, X_mean)
-	return Xnm/X_var
+	return Xnm/X_var[:,None]
