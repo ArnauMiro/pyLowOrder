@@ -350,6 +350,7 @@ class Dataset(object):
 	@property
 	def xyz(self):
 		return self._xyz
+	@property
 	def x(self):
 		return self._xyz[:,0]
 	@property
