@@ -10,7 +10,7 @@ from __future__ import print_function, division
 import numpy as np
 
 from ..utils.gpu import cp
-from ..utils     import cr_nvtx as cr, mpi_reduce, gpu_to_cpu
+from ..utils     import cr_nvtx as cr, mpi_reduce, gpu_to_cpu, raiseError
 
 
 ## Python functions
@@ -86,6 +86,9 @@ def matmul(A:np.ndarray,B:np.ndarray) -> np.ndarray:
 	Result:
 		np.ndarray: Resulting matrix C (M,N)
 	'''
+	# The inner sizes of two matrices must agree: same check as the compiled version
+	if A.ndim == 2 and B.ndim == 2 and A.shape[1] != B.shape[0]:
+		raiseError(f'Matrix <A> is {A.shape[0]}x{A.shape[1]} and <B> is {B.shape[0]}x{B.shape[1]}: the inner sizes differ')
 	p = cp if type(A) is cp.ndarray else np
 	return p.matmul(A,B)
 
@@ -105,6 +108,9 @@ def matmulp(A:np.ndarray,B:np.ndarray) -> np.ndarray:
 	Result:
 		np.ndarray: Resulting matrix C (M,N)
 	'''
+	# The inner sizes of two matrices must agree: same check as the compiled version
+	if A.ndim == 2 and B.ndim == 2 and A.shape[1] != B.shape[0]:
+		raiseError(f'Matrix <A> is {A.shape[0]}x{A.shape[1]} and <B> is {B.shape[0]}x{B.shape[1]}: the inner sizes differ')
 	p = cp if type(A) is cp.ndarray else np
 	aux = p.matmul(A,B)
 	return mpi_reduce(aux, root = 0, op = 'sum', all = True)
