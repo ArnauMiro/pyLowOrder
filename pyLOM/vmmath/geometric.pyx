@@ -329,7 +329,7 @@ def fix_normals_coherence(real[:,:] normals, object edge_dict, object adjacency,
 	for j in range(ndim):
 		dot += (avg_border_normal[j]/<double>n_border)*(avg_internal_normal[j]/<double>count)
 	if dot < 0:
-		for i in border_cells:
+		for i in range(num_cells):
 			for j in range(ndim):
 				normals[i,j] *= -1
 

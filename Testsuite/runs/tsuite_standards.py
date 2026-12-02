@@ -227,7 +227,17 @@ Nf    = Ng.copy()
 Nf[np.random.default_rng(SEED).choice(ncg,ncg//4,replace=False)] *= -1
 Nfix  = np.asarray(pyLOM.math.fix_normals_coherence(Nf,edict,adj,ncg))
 side  = np.sign(np.einsum('ij,ij->i',Nfix,Ng))
-pyLOM.pprint(0,'TSUITE geometry      =',len(edict),sum(len(v) for v in adj.values()),int(np.all(side == side[0])))
+# Two separate patches: the search from cell 0 only reaches the first one, which is already
+# coherent; in the second one the internal cells point against the border cells, so the
+# border and internal averages disagree and every normal is inverted
+x2   = np.ascontiguousarray(np.r_[xyzg,xyzg+[2.,0.,0.]])
+con2 = np.ascontiguousarray(np.r_[cong[:2],cong+ng*ng],dtype=np.int32)
+N2   = np.asarray(pyLOM.math.normals(x2,con2)).copy()
+ed2  = pyLOM.math.edge_to_cells(con2)
+bor2 = set(next(iter(c)) for c in ed2.values() if len(c) == 1)
+N2[[i for i in range(2,con2.shape[0]) if i not in bor2]] *= -1
+N2fx = np.asarray(pyLOM.math.fix_normals_coherence(N2.copy(),ed2,pyLOM.math.cell_adjacency(ed2),con2.shape[0]))
+pyLOM.pprint(0,'TSUITE geometry      =',len(edict),sum(len(v) for v in adj.values()),int(np.all(side == side[0])),int(np.array_equal(N2fx,-N2)))
 
 
 pyLOM.cr_info()
