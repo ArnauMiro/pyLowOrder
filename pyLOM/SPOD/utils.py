@@ -37,10 +37,11 @@ def extract_modes(L:np.ndarray,P:np.ndarray,ivar:int,npoints:int,iblock:int=1,mo
 	if len(modes) == 0: modes = p.arange(1,P.shape[1]+1,dtype=p.int32)
 	# Allocate output array
 	out = p.zeros((npoints,len(modes)),L.dtype)
-	for m in modes:
-		# Extract the block
-		Pb         = P[(iblock-1)*nvars*npoints:iblock*nvars*npoints]
-		out[:,m-1] = Pb[ivar-1:nvars*npoints:nvars,m-1]
+	# Extract the block
+	Pb = P[(iblock-1)*nvars*npoints:iblock*nvars*npoints]
+	# Column i holds the i-th requested mode, as in POD and DMD
+	for i,m in enumerate(modes):
+		out[:,i] = Pb[ivar-1:nvars*npoints:nvars,m-1]
 	# Return reshaped output
 	return out.reshape((len(modes)*npoints,),order='C') if reshape else out
 
