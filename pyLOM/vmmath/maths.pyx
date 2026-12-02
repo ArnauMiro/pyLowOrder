@@ -658,16 +658,9 @@ def argsort(real_full[::1] v):
 	Result:
 		np.ndarray: Indices that sort v (M,)
 	'''
-	cdef int n = v.shape[0]
-	cdef np.ndarray[np.int32_t,ndim=1] index = np.zeros((n,),dtype=np.int32)
-	if real_full is np.complex128_t:
-		return _zsort(v,index)
-	elif real_full is np.complex64_t:
-		return _csort(v,index)
-	elif real_full is double:
-		return _dsort(v,index)
-	else:
-		return _ssort(v,index)
+	# The C sort returns the rank of each element by absolute value, not the
+	# indices that sort the vector: use numpy, as the Python version does
+	return np.argsort(np.asarray(v))
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
