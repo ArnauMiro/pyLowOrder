@@ -26,7 +26,7 @@ from torch_geometric.data import Data
 from .. import DEVICE
 from ... import io, cr
 from ...mesh import Mesh
-from ...vmmath.geometric import wall_normals
+from ...vmmath.geometric import mesh_wall_normals
 from ...utils import raiseError
 
 
@@ -356,28 +356,23 @@ class Graph(Data):
         if n_interior == 0:
             raiseError("No interior edges found. Mesh likely not welded (cells do not share node IDs).")
 
-        # --- 2) geometry: per-cell wall normals (Cython expects intc/float64)
+        # --- 2) geometry: wall normals of all the cells in one call (float64, as before)
+        # Row c holds the normal of wall i (nodes i, i+1 of the cell) in columns 3*i:3*i+3
+        W = np.asarray(mesh_wall_normals(np.ascontiguousarray(mesh.xyz, dtype=np.float64),
+                                         np.ascontiguousarray(mesh.connectivity, dtype=np.intc),
+                                         np.ascontiguousarray(mesh.normal, dtype=np.float64)))
         wall_normal_map: dict[tuple[int, tuple[int, int]], np.ndarray] = {}
         for cell_id in range(mesh.ncells):
-            # dtypes and contiguity for Cython
-            cell_nodes_intc = np.ascontiguousarray(mesh.connectivity[cell_id], dtype=np.intc)     # GLOBAL ids, as intc
-            nodes_xyz_f64   = np.ascontiguousarray(mesh.xyz[cell_nodes_intc], dtype=np.float64)
-            cell_norm_f64   = np.asarray(mesh.normal[cell_id], dtype=np.float64)
-
-            # Geometric computation
-            # Returns lists aligned by index: i ↔ edge (i, i+1)
-            _, cell_wall_normals = wall_normals(cell_nodes_intc, nodes_xyz_f64, cell_norm_f64)
-
             # ALWAYS use the global pair taken from the connectivity by position (i, i+1)
             cell_nodes_global = np.asarray(mesh.connectivity[cell_id], dtype=np.int64)
             n = int(cell_nodes_global.size)
-            for i, wn in enumerate(cell_wall_normals):
+            for i in range(n):
                 u = int(cell_nodes_global[i])
                 v = int(cell_nodes_global[(i + 1) % n])
                 gk = _canon_pair(u, v)  # global canonical key
                 # Only store it if the edge is in the incidence map (interior or boundary)
                 if gk in incidence:
-                    wall_normal_map[(cell_id, gk)] = np.asarray(wn, dtype=float)
+                    wall_normal_map[(cell_id, gk)] = W[cell_id, 3*i:3*i+3]
 
 
         # --- 3) build directed dual edges + attach wall normals (source-view)
@@ -398,7 +393,7 @@ class Graph(Data):
             raiseError("No dual edges were constructed. Check wall_normals and edge mapping.")
 
         edge_index_np = np.asarray(pairs, dtype=np.int64).T  # [2, E]
-        # The graph keeps the mesh precision (wall_normals works in float64)
+        # The graph keeps the mesh precision (mesh_wall_normals works in float64 here)
         dtype = mesh.xyz.dtype
         wall_normals_tensor = torch.tensor(np.asarray(wn_list, dtype=dtype))
 

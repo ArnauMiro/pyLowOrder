@@ -181,8 +181,7 @@ def fix_normals_coherence(normals, edge_dict, adjacency, num_cells) -> np.ndarra
 
 	# If the average normal of the border cells is pointing inwards, invert all the normals
 	if np.dot(np.mean(border_normals, axis=0), avg_internal_normal) < 0:
-		for i in border_cells:
-			normals[i] *= -1
+		normals *= -1
 
 	return normals
 
