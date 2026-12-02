@@ -195,7 +195,7 @@ class Dataset(object):
 		'''
 		Mask a field over a defined variable
 		'''
-		mask = mask if mask is not str else self.get_variable(mask)
+		mask = self.get_variable(mask) if isinstance(mask,str) else mask
 		return self[key][:,mask].copy()
 
 	def append_variable(self,varname,var,**fieldict):
@@ -204,14 +204,14 @@ class Dataset(object):
 		'''
 		# Add to variable vector
 		self.vars[varname]['value'] = np.concatenate((self.vars[varname]['value'],var))
-		# Sort ascendingly and retrieve sorting index
-		idx = np.argsort(self.vars[varname]['value'])
+		# Sort ascendingly and retrieve sorting index (equal values keep their order)
+		idx = np.argsort(self.vars[varname]['value'],kind='stable')
 		self.vars[varname]['value'] = self.vars[varname]['value'][idx]
 		idim = self.vars[varname]['idim']
-		# Now concatenate and sort per variable
+		# Now concatenate and sort each field along the axis of the variable
+		# (axis 0 holds the points, so variable idim is axis idim+1)
 		for v in fieldict:
-			aux = np.concatenate((self[v][:,:,idim],fieldict[v]),axis=1)[:,idx]
-			self[v][:,:,idim] = aux
+			self[v] = np.take(np.concatenate((self[v],fieldict[v]),axis=idim+1),idx,axis=idim+1)
 
 	def select_random_sensors(self, nsensors, bounds, VARLIST, seed=-1):
 		'''
