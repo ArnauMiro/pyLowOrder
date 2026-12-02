@@ -345,6 +345,9 @@ def matmul(real_full[:,::1] A, real_full[:,::1] B):
 	Result:
 		np.ndarray: Resulting matrix C (M,N)
 	'''
+	# The inner sizes must agree: the C routine reads B with the columns of A
+	if A.shape[1] != B.shape[0]:
+		raiseError(f'Matrix <A> is {A.shape[0]}x{A.shape[1]} and <B> is {B.shape[0]}x{B.shape[1]}: the inner sizes differ')
 	# Select type
 	if real_full is np.complex128_t:
 		return _zmatmul(A,B)
@@ -432,6 +435,9 @@ def matmulp(real_full[:,::1] A, real_full[:,::1] B):
 	Result:
 		np.ndarray: Resulting matrix C (M,N)
 	'''
+	# The inner sizes must agree: the C routine reads B with the columns of A
+	if A.shape[1] != B.shape[0]:
+		raiseError(f'Matrix <A> is {A.shape[0]}x{A.shape[1]} and <B> is {B.shape[0]}x{B.shape[1]}: the inner sizes differ')
 	if real_full is np.complex128_t:
 		return _zmatmulp(A,B)
 	elif real_full is np.complex64_t:
@@ -680,6 +686,8 @@ def _ceigen(float[:,::1] A):
 	cdef np.ndarray[np.float32_t,ndim=1]   imag = np.zeros((n,),dtype=np.float32)
 	cdef np.ndarray[np.complex64_t,ndim=2] vecs = np.zeros((n,n),dtype=np.complex64)
 	# Compute eigenvalues and eigenvectors
+	# LAPACK overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_ceigen(&real[0],&imag[0],&vecs[0,0],&A[0,0],m,n)
 	if not retval == 0: raiseError('Problems computing eigenvalues!')
 	return real,imag,vecs
@@ -701,6 +709,8 @@ def _zeigen(double[:,::1] A):
 	cdef np.ndarray[np.double_t,ndim=1] imag = np.zeros((n,),dtype=np.double)
 	cdef np.ndarray[np.complex128_t,ndim=2] vecs = np.zeros((n,n),dtype=np.complex128)
 	# Compute eigenvalues and eigenvectors
+	# LAPACK overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_zeigen(&real[0],&imag[0],&vecs[0,0],&A[0,0],m,n)
 	if not retval == 0: raiseError('Problems computing eigenvalues!')
 	return real,imag,vecs
@@ -797,9 +807,11 @@ def polar(real[:] rreal, real[:] iimag):
 @cython.cdivision(True)    # turn off zero division check
 cdef np.ndarray[np.complex64_t,ndim=2] _ccholesky(np.complex64_t[:,::1] A):
 	'''
-	Compute the Lower Cholesky decomposition of matrix A. The C routine modifies directly the matrix!
+	Compute the Lower Cholesky decomposition of matrix A.
 	'''
 	cdef int n = A.shape[0]
+	# The C routine overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_ccholesky(&A[0,0], n)
 	if not retval == 0: raiseError('Problems computing Cholesky factorization!')
 	return np.asarray(A)
@@ -811,9 +823,11 @@ cdef np.ndarray[np.complex64_t,ndim=2] _ccholesky(np.complex64_t[:,::1] A):
 @cython.cdivision(True)    # turn off zero division check
 cdef np.ndarray[np.complex128_t,ndim=2] _zcholesky(np.complex128_t[:,::1] A):
 	'''
-	Compute the Lower Cholesky decomposition of matrix A. The C routine modifies directly the matrix!
+	Compute the Lower Cholesky decomposition of matrix A.
 	'''
 	cdef int n = A.shape[0]
+	# The C routine overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_zcholesky(&A[0,0], n)
 	if not retval == 0: raiseError('Problems computing Cholesky factorization!')
 	return np.asarray(A)
@@ -826,13 +840,13 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zcholesky(np.complex128_t[:,::1] A):
 @cython.cdivision(True)    # turn off zero division check
 def cholesky(real_complex[:,::1] A):
 	r'''
-	Conjugates complex number A
+	Lower Cholesky factor L of a Hermitian positive definite matrix, A = L L^H
 
 	Args:
-		A (np.ndarray): Vector, matrix or number A
+		A (np.ndarray): Matrix A (N,N)
 	
 	Result:
-		np.ndarray: Conjugate of A
+		np.ndarray: Lower triangular factor L (N,N)
 	'''
 	if real_complex is np.complex128_t:
 		return _zcholesky(A)
@@ -1174,7 +1188,11 @@ cdef np.ndarray[np.float32_t,ndim=2] _sinv(float[:,::1] A):
 	'''
 	Returns the inverse of A
 	'''
+	# LAPACK overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_sinv(&A[0,0], A.shape[0], A.shape[1])
+	# A singular matrix has no inverse (the Python version raises too)
+	if not retval == 0: raiseError('Problems computing the inverse!')
 	return np.asarray(A)
 
 @cython.initializedcheck(False)
@@ -1186,7 +1204,11 @@ cdef np.ndarray[np.double_t,ndim=2] _dinv(double[:,::1] A):
 	'''
 	Returns the inverse of A
 	'''
+	# LAPACK overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_dinv(&A[0,0], A.shape[0], A.shape[1])
+	# A singular matrix has no inverse (the Python version raises too)
+	if not retval == 0: raiseError('Problems computing the inverse!')
 	return np.asarray(A)
 
 @cython.initializedcheck(False)
@@ -1198,7 +1220,11 @@ cdef np.ndarray[np.complex64_t,ndim=2] _cinv(np.complex64_t[:,::1] A):
 	'''
 	Returns the inverse of A
 	'''
+	# LAPACK overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_cinv(&A[0,0], A.shape[0], A.shape[1])
+	# A singular matrix has no inverse (the Python version raises too)
+	if not retval == 0: raiseError('Problems computing the inverse!')
 	return np.asarray(A)
 
 @cython.initializedcheck(False)
@@ -1210,7 +1236,11 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zinv(np.complex128_t[:,::1] A):
 	'''
 	Returns the inverse of A
 	'''
+	# LAPACK overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_zinv(&A[0,0], A.shape[0], A.shape[1])
+	# A singular matrix has no inverse (the Python version raises too)
+	if not retval == 0: raiseError('Problems computing the inverse!')
 	return np.asarray(A)
 
 @cr('math.inv')
