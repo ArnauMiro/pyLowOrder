@@ -357,7 +357,6 @@ def _swall_normals(int[:] nodes_idx, float[:,:] nodes_xyz, float[:] surf_normal)
 	cdef np.ndarray[np.float32_t,ndim=1] edge_normal    = np.zeros((ndim,),np.float32)
 	cdef np.ndarray[np.float32_t,ndim=1] v1             = np.zeros((ndim,),np.float32)
 	cdef np.ndarray[np.float32_t,ndim=1] v2             = np.zeros((ndim,),np.float32)
-	cdef np.ndarray[np.float32_t,ndim=2] edge           = np.zeros((ndim,2),np.float32)
 	cdef np.ndarray[np.float32_t,ndim=1] midpoint       = np.zeros((ndim,),np.float32)
 
 	# Iterate over each edge of the cell
@@ -365,8 +364,8 @@ def _swall_normals(int[:] nodes_idx, float[:,:] nodes_xyz, float[:] surf_normal)
 		for j in range(ndim): # Get the edge vertices
 			v1[j] = nodes_xyz[i,j]
 			v2[j] = nodes_xyz[(i + 1) % num_nodes,j]  
-			edge[j,0] = v1[j]
-			edge[j,1] = v2[j]
+		# The edge as its pair of node indices, as the Python version
+		edge = (nodes_idx[i], nodes_idx[(i + 1) % num_nodes])
 		edge_vector = v2 - v1  # Get the edge vector
 
 		edge_normal = np.cross(edge_vector, surf_normal) # Compute the edge normal
@@ -415,7 +414,6 @@ def _dwall_normals(int[:] nodes_idx, double[:,:] nodes_xyz, double[:] surf_norma
 	cdef np.ndarray[np.double_t,ndim=1] edge_normal    = np.zeros((ndim,),np.double)
 	cdef np.ndarray[np.double_t,ndim=1] v1             = np.zeros((ndim,),np.double)
 	cdef np.ndarray[np.double_t,ndim=1] v2             = np.zeros((ndim,),np.double)
-	cdef np.ndarray[np.double_t,ndim=2] edge           = np.zeros((ndim,2),np.double)
 	cdef np.ndarray[np.double_t,ndim=1] midpoint       = np.zeros((ndim,),np.double)
 
 	# Iterate over each edge of the cell
@@ -423,8 +421,8 @@ def _dwall_normals(int[:] nodes_idx, double[:,:] nodes_xyz, double[:] surf_norma
 		for j in range(ndim): # Get the edge vertices
 			v1[j] = nodes_xyz[i,j]
 			v2[j] = nodes_xyz[(i + 1) % num_nodes,j]  
-			edge[j,0] = v1[j]
-			edge[j,1] = v2[j]
+		# The edge as its pair of node indices, as the Python version
+		edge = (nodes_idx[i], nodes_idx[(i + 1) % num_nodes])
 		edge_vector = v2 - v1  # Get the edge vector
 
 		edge_normal = np.cross(edge_vector, surf_normal)  # Compute the edge normal
