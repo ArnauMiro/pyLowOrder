@@ -116,7 +116,8 @@ def _srun(float[:,::1] X, float r, int remove_mean, bint randomized, int qpow, i
 		free(Y1)
 		# Truncate
 		with cr_block('DMD.truncate'):
-			nr = min(int(r),n-1) if r >= 1 else c_scompute_truncation_residual(S,r,n-1) # at most all the modes, as in Python
+			nr = int(r) if r >= 1 else c_scompute_truncation_residual(S,r,n-1)
+			if nr > n-1: nr = n-1 # at most all the modes, as in Python
 			Ur = <float*>malloc(m*nr*sizeof(float))
 			Sr = <float*>malloc(nr*sizeof(float))
 			Vr = <float*>malloc(nr*(n-1)*sizeof(float))
@@ -393,7 +394,8 @@ def _drun(double[:,::1] X, double r, int remove_mean, bint randomized, int qpow,
 		free(Y1)
 		# Truncate
 		with cr_block('DMD.truncate'):
-			nr = min(int(r),n-1) if r >= 1 else c_dcompute_truncation_residual(S,r,n-1) # at most all the modes, as in Python
+			nr = int(r) if r >= 1 else c_dcompute_truncation_residual(S,r,n-1)
+			if nr > n-1: nr = n-1 # at most all the modes, as in Python
 			Ur = <double*>malloc(m*nr*sizeof(double))
 			Sr = <double*>malloc(nr*sizeof(double))
 			Vr = <double*>malloc(nr*(n-1)*sizeof(double))
