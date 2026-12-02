@@ -22,7 +22,7 @@ class Dataset(object):
 	with the number of variables and relates them so that the operations 
 	in parallel are easier.
 	'''
-	def __init__(self, xyz=None, ptable=None, vars={}, order=None, point=True, **kwargs):
+	def __init__(self, xyz=None, ptable=None, vars=None, order=None, point=True, **kwargs):
 		'''
 		Class constructor
 
@@ -37,7 +37,7 @@ class Dataset(object):
 					  python dictionary.
 		'''
 		self._xyz      = xyz
-		self._vardict  = vars
+		self._vardict  = {} if vars is None else vars # a {} default would be shared by every Dataset
 		self._fieldict = kwargs
 		self._ptable   = ptable
 		self._order    = np.arange(xyz.shape[0]) if order is None else order
