@@ -273,9 +273,13 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 	free(S)
 	free(V)
 
-	# Sort
+	# Sort the frequencies by the energy of their first mode, from the largest
+	# (the same ordering as the Python version, ties included)
 	with cr_block('SPOD.sort'):
-		_ssort(&L[0,0],&P[0,0],&f[0],M,nBlks,nf)
+		order = np.argsort(L[:,0])[::-1]
+		P     = P[:,order]
+		f     = f[order]
+		L     = L[order,:]
 
 	return L, P, f
 
@@ -410,9 +414,13 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 	free(S)
 	free(V)
 
-	# Sort
+	# Sort the frequencies by the energy of their first mode, from the largest
+	# (the same ordering as the Python version, ties included)
 	with cr_block('SPOD.sort'):
-		_dsort(&L[0,0],&P[0,0],&f[0],M,nBlks,nf)
+		order = np.argsort(L[:,0])[::-1]
+		P     = P[:,order]
+		f     = f[order]
+		L     = L[order,:]
 
 	return L, P, f
 
