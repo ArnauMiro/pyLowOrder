@@ -42,8 +42,9 @@ def worksplit(istart,iend,whoAmI,nWorkers=MPI_SIZE):
 			iend_l   += remainder
 	else:
 		# Each process will forcefully conduct one instant.
-		istart_l = whoAmI   if whoAmI < iend else iend
-		iend_l   = whoAmI+1 if whoAmI < iend else iend
+		# One item per worker, counted from istart; the workers left over get none
+		istart_l = istart + whoAmI   if istart + whoAmI < iend else iend
+		iend_l   = istart + whoAmI+1 if istart + whoAmI < iend else iend
 
 	return istart_l, iend_l
 
