@@ -4,7 +4,7 @@
 #
 # Last revision: 11/02/2025
 import numpy as np
-from scipy.sparse.csgraph import shortest_path
+from scipy.sparse.csgraph import shortest_path, connected_components
 from scipy.linalg import eigh
 
 from ..vmmath    import euclidean_d
@@ -49,7 +49,7 @@ def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True
     if not isinstance(K, int) or K <= 0:
         raiseError("Number of neighbors for 'k' method must be a positive integer")
     
-    INF = 1000 * np.max(D) * N  # Effectively infinite distance
+    INF = np.inf  # Non-edge: scipy's csgraph reads infinite entries of a dense matrix as missing edges
         
     # Step 1: Construct neighborhood graph
     if verbose:
@@ -62,7 +62,7 @@ def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True
 
     D = np.minimum(D, D.T)  # Ensure distance matrix is symmetric
 
-    E = (D != INF).astype(int)  # Edge matrix for neighborhood graph
+    E = np.isfinite(D).astype(int)  # Edge matrix for neighborhood graph
 
     # Step 2: Compute shortest paths using Floyd-Warshall algorithm
     if verbose:
@@ -71,9 +71,10 @@ def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True
     G = shortest_path(D, method='FW', directed=False, unweighted=False)
 
     # Step 3: Identify connected components
-    firsts = np.min((G == INF).astype(int) * np.arange(N), axis=1)
-    comps, indices = np.unique(firsts, return_inverse=True)
-    size_comps = np.array([np.sum(indices == i) for i in range(len(comps))])
+    # (points that cannot reach each other have an infinite geodesic distance)
+    _, firsts  = connected_components(E, directed=False)
+    comps      = np.unique(firsts)
+    size_comps = np.array([np.sum(firsts == c) for c in comps])
     
     sorted_indices = np.argsort(size_comps)[::-1]
     comps = comps[sorted_indices]
