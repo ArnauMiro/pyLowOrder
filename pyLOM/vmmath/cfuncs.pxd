@@ -161,10 +161,12 @@ cdef extern from "geometric.h" nogil:
 	# Single precision
 	cdef void c_scellCenters         "scellCenters"(float *xyzc, float *xyz, int *conec, const int nel, const int ndim, const int ncon)
 	cdef void c_snormals             "snormals"(float *normals, float *xyz, int *conec, const int nel, const int ndim, const int ncon)
+	cdef void c_swall_normals        "swall_normals"(float *wnormals, float *xyz, int *conec, float *normals, const int nel, const int ndim, const int ncon)
 	cdef void c_seuclidean_d         "seuclidean_d"(float *D, float *X, const int m, const int n)
 	# Double precision
 	cdef void c_dcellCenters         "dcellCenters"(double *xyzc, double *xyz, int *conec, const int nel, const int ndim, const int ncon)
 	cdef void c_dnormals             "dnormals"(double *normals, double *xyz, int *conec, const int nel, const int ndim, const int ncon)
+	cdef void c_dwall_normals        "dwall_normals"(double *wnormals, double *xyz, int *conec, double *normals, const int nel, const int ndim, const int ncon)
 	cdef void c_deuclidean_d         "deuclidean_d"(double *D, double *X, const int m, const int n)
 cdef extern from "truncation.h" nogil:
 	# Single precision
