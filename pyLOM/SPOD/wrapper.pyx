@@ -25,8 +25,8 @@ from libc.stdlib     cimport malloc, free
 from libc.string     cimport memcpy, memset
 from libc.math       cimport pow, floor, ceil, log2, sqrt
 from ..vmmath.cfuncs cimport real, real_complex
-from ..vmmath.cfuncs cimport c_ssort, c_svector_mean, c_stemporal_mean, c_ssubtract_mean, c_shammwin, c_sfft1D, c_ctsqr_svd
-from ..vmmath.cfuncs cimport c_dsort, c_dvector_mean, c_dtemporal_mean, c_dsubtract_mean, c_dhammwin, c_dfft1D, c_ztsqr_svd
+from ..vmmath.cfuncs cimport c_sargsort, c_svector_mean, c_stemporal_mean, c_ssubtract_mean, c_shammwin, c_sfft1D, c_ctsqr_svd
+from ..vmmath.cfuncs cimport c_dargsort, c_dvector_mean, c_dtemporal_mean, c_dsubtract_mean, c_dhammwin, c_dfft1D, c_ztsqr_svd
 
 from ..utils.cr       import cr, cr_block
 
@@ -72,35 +72,44 @@ cdef void _dfft(np.complex128_t *out, double *Xf, double winWeight, int nDFT, in
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 cdef void _ssort(float *L, float *P, float *f, int M, int nBlks, int nf):
-	cdef int ii, jj, index
-	cdef float tmp
+	'''
+	Order the frequencies by the energy of their first mode, from the largest.
+	Equal energies come in reverse order of frequency index, as the Python
+	version (stable argsort reversed).
+	L(nf,nBlks), P(M*nBlks,nf) and f(nf) are reordered in place.
+	'''
+	cdef int ii, jj, isrc
 	cdef float *v
+	cdef float *Lc
+	cdef float *Pc
+	cdef float *fc
 	cdef int *idx
 	v   = <float*>malloc(nf*sizeof(float))
 	idx = <int*>malloc(nf*sizeof(int))
 	# Copy to v
 	for ii in range(nf):
 		v[ii] = L[nBlks*ii + 0]
-	# Obtain index array that sorts v
-	c_ssort(v,idx,nf)
+	# Obtain the indices that sort v in ascending order
+	c_sargsort(v,idx,nf)
 	free(v)
-	# Reorder L, P and f arrays
+	# Copies of the inputs, so the reordering reads the original values
+	Lc = <float*>malloc(nf*nBlks*sizeof(float))
+	Pc = <float*>malloc(M*nBlks*nf*sizeof(float))
+	fc = <float*>malloc(nf*sizeof(float))
+	memcpy(Lc,L,nf*nBlks*sizeof(float))
+	memcpy(Pc,P,M*nBlks*nf*sizeof(float))
+	memcpy(fc,f,nf*sizeof(float))
+	# Reorder L, P and f arrays, from the largest
 	for ii in range(nf):
-		index = nf-idx[ii]-1 # Reversed order
-		# Swap f
-		tmp      = f[index]
-		f[index] = f[ii]
-		f[ii]    = tmp
-		# Swap L
+		isrc  = idx[nf-ii-1] # Reversed order
+		f[ii] = fc[isrc]
 		for jj in range(nBlks):
-			tmp                 = L[nBlks*index + jj]
-			L[nBlks*index + jj] = L[nBlks*ii + jj]
-			L[nBlks*ii + jj]    = tmp
-		# Swap P
+			L[nBlks*ii + jj] = Lc[nBlks*isrc + jj]
 		for jj in range(M*nBlks):
-			tmp              = P[nf*jj + index]
-			P[nf*jj + index] = P[nf*jj + ii]
-			P[nf*jj + ii]    = tmp			
+			P[nf*jj + ii] = Pc[nf*jj + isrc]
+	free(Lc)
+	free(Pc)
+	free(fc)
 	free(idx)
 
 @cython.boundscheck(False) # turn off bounds-checking for entire function
@@ -108,35 +117,44 @@ cdef void _ssort(float *L, float *P, float *f, int M, int nBlks, int nf):
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 cdef void _dsort(double *L, double *P, double *f, int M, int nBlks, int nf):
-	cdef int ii, jj, index
-	cdef double tmp
+	'''
+	Order the frequencies by the energy of their first mode, from the largest.
+	Equal energies come in reverse order of frequency index, as the Python
+	version (stable argsort reversed).
+	L(nf,nBlks), P(M*nBlks,nf) and f(nf) are reordered in place.
+	'''
+	cdef int ii, jj, isrc
 	cdef double *v
+	cdef double *Lc
+	cdef double *Pc
+	cdef double *fc
 	cdef int *idx
 	v   = <double*>malloc(nf*sizeof(double))
 	idx = <int*>malloc(nf*sizeof(int))
 	# Copy to v
 	for ii in range(nf):
 		v[ii] = L[nBlks*ii + 0]
-	# Obtain index array that sorts v
-	c_dsort(v,idx,nf)
+	# Obtain the indices that sort v in ascending order
+	c_dargsort(v,idx,nf)
 	free(v)
-	# Reorder L, P and f arrays
+	# Copies of the inputs, so the reordering reads the original values
+	Lc = <double*>malloc(nf*nBlks*sizeof(double))
+	Pc = <double*>malloc(M*nBlks*nf*sizeof(double))
+	fc = <double*>malloc(nf*sizeof(double))
+	memcpy(Lc,L,nf*nBlks*sizeof(double))
+	memcpy(Pc,P,M*nBlks*nf*sizeof(double))
+	memcpy(fc,f,nf*sizeof(double))
+	# Reorder L, P and f arrays, from the largest
 	for ii in range(nf):
-		index = nf-idx[ii]-1 # Reversed order
-		# Swap f
-		tmp      = f[index]
-		f[index] = f[ii]
-		f[ii]    = tmp
-		# Swap L
+		isrc  = idx[nf-ii-1] # Reversed order
+		f[ii] = fc[isrc]
 		for jj in range(nBlks):
-			tmp                 = L[nBlks*index + jj]
-			L[nBlks*index + jj] = L[nBlks*ii + jj]
-			L[nBlks*ii + jj]    = tmp
-		# Swap P
+			L[nBlks*ii + jj] = Lc[nBlks*isrc + jj]
 		for jj in range(M*nBlks):
-			tmp              = P[nf*jj + index]
-			P[nf*jj + index] = P[nf*jj + ii]
-			P[nf*jj + ii]    = tmp			
+			P[nf*jj + ii] = Pc[nf*jj + isrc]
+	free(Lc)
+	free(Pc)
+	free(fc)
 	free(idx)
 
 
@@ -273,13 +291,9 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 	free(S)
 	free(V)
 
-	# Sort the frequencies by the energy of their first mode, from the largest
-	# (the same ordering as the Python version, ties included)
+	# Sort
 	with cr_block('SPOD.sort'):
-		order = np.argsort(L[:,0])[::-1]
-		P     = P[:,order]
-		f     = f[order]
-		L     = L[order,:]
+		_ssort(&L[0,0],&P[0,0],&f[0],M,nBlks,nf)
 
 	return L, P, f
 
@@ -414,13 +428,9 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 	free(S)
 	free(V)
 
-	# Sort the frequencies by the energy of their first mode, from the largest
-	# (the same ordering as the Python version, ties included)
+	# Sort
 	with cr_block('SPOD.sort'):
-		order = np.argsort(L[:,0])[::-1]
-		P     = P[:,order]
-		f     = f[order]
-		L     = L[order,:]
+		_dsort(&L[0,0],&P[0,0],&f[0],M,nBlks,nf)
 
 	return L, P, f
 
