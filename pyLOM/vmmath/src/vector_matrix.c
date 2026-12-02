@@ -1055,6 +1055,172 @@ void zsort(dcomplex_t *v, int *index, int n){
 	free(w);
 }
 
+typedef struct { float v; int i; } sargpair_t;
+
+static int sargcompare(const void* a, const void* b) {
+	/*
+		Ascending by value; equal values keep their original order
+	*/
+	const sargpair_t *x = (const sargpair_t*)a, *y = (const sargpair_t*)b;
+	if (x->v < y->v) return -1;
+	if (x->v > y->v) return  1;
+	return (x->i > y->i) - (x->i < y->i);
+}
+
+void sargsort(float *v, int *index, int n) {
+	/*
+		Returns in index(n) the indices that sort v(n) in ascending order.
+		Equal values keep their original order, as numpy argsort with kind='stable'.
+	*/
+	int ii;
+	sargpair_t *w = (sargpair_t*)malloc(n*sizeof(sargpair_t));
+	for (ii = 0; ii < n; ++ii) { w[ii].v = v[ii]; w[ii].i = ii; }
+	qsort(w,n,sizeof(sargpair_t),sargcompare);
+	for (ii = 0; ii < n; ++ii) index[ii] = w[ii].i;
+	free(w);
+}
+
+typedef struct { double v; int i; } dargpair_t;
+
+static int dargcompare(const void* a, const void* b) {
+	/*
+		Ascending by value; equal values keep their original order
+	*/
+	const dargpair_t *x = (const dargpair_t*)a, *y = (const dargpair_t*)b;
+	if (x->v < y->v) return -1;
+	if (x->v > y->v) return  1;
+	return (x->i > y->i) - (x->i < y->i);
+}
+
+void dargsort(double *v, int *index, int n) {
+	/*
+		Returns in index(n) the indices that sort v(n) in ascending order.
+		Equal values keep their original order, as numpy argsort with kind='stable'.
+	*/
+	int ii;
+	dargpair_t *w = (dargpair_t*)malloc(n*sizeof(dargpair_t));
+	for (ii = 0; ii < n; ++ii) { w[ii].v = v[ii]; w[ii].i = ii; }
+	qsort(w,n,sizeof(dargpair_t),dargcompare);
+	for (ii = 0; ii < n; ++ii) index[ii] = w[ii].i;
+	free(w);
+}
+
+typedef struct { float re, im; int i; } cargpair_t;
+
+static int cargcompare(const void* a, const void* b) {
+	/*
+		Ascending by real part, then by imaginary part (numpy order for complex
+		numbers); equal values keep their original order
+	*/
+	const cargpair_t *x = (const cargpair_t*)a, *y = (const cargpair_t*)b;
+	if (x->re < y->re) return -1;
+	if (x->re > y->re) return  1;
+	if (x->im < y->im) return -1;
+	if (x->im > y->im) return  1;
+	return (x->i > y->i) - (x->i < y->i);
+}
+
+void cargsort(scomplex_t *v, int *index, int n) {
+	/*
+		Returns in index(n) the indices that sort v(n) in ascending order.
+		Equal values keep their original order, as numpy argsort with kind='stable'.
+	*/
+	int ii;
+	cargpair_t *w = (cargpair_t*)malloc(n*sizeof(cargpair_t));
+	for (ii = 0; ii < n; ++ii) { w[ii].re = crealf(v[ii]); w[ii].im = cimagf(v[ii]); w[ii].i = ii; }
+	qsort(w,n,sizeof(cargpair_t),cargcompare);
+	for (ii = 0; ii < n; ++ii) index[ii] = w[ii].i;
+	free(w);
+}
+
+typedef struct { double re, im; int i; } zargpair_t;
+
+static int zargcompare(const void* a, const void* b) {
+	/*
+		Ascending by real part, then by imaginary part (numpy order for complex
+		numbers); equal values keep their original order
+	*/
+	const zargpair_t *x = (const zargpair_t*)a, *y = (const zargpair_t*)b;
+	if (x->re < y->re) return -1;
+	if (x->re > y->re) return  1;
+	if (x->im < y->im) return -1;
+	if (x->im > y->im) return  1;
+	return (x->i > y->i) - (x->i < y->i);
+}
+
+void zargsort(dcomplex_t *v, int *index, int n) {
+	/*
+		Returns in index(n) the indices that sort v(n) in ascending order.
+		Equal values keep their original order, as numpy argsort with kind='stable'.
+	*/
+	int ii;
+	zargpair_t *w = (zargpair_t*)malloc(n*sizeof(zargpair_t));
+	for (ii = 0; ii < n; ++ii) { w[ii].re = creal(v[ii]); w[ii].im = cimag(v[ii]); w[ii].i = ii; }
+	qsort(w,n,sizeof(zargpair_t),zargcompare);
+	for (ii = 0; ii < n; ++ii) index[ii] = w[ii].i;
+	free(w);
+}
+
+void sflip(float *out, float *A, const int m, const int n) {
+	/*
+		out(m,n) is A(m,n) with the order of its entries reversed along both axes.
+		For a row major matrix this is the flat array read backwards.
+
+		out(m,n) is the output matrix that must have been previously allocated.
+	*/
+	int ii, mn = m*n;
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii) shared(out,A) firstprivate(mn)
+	#endif
+	for (ii = 0; ii < mn; ++ii)
+		out[ii] = A[mn-1-ii];
+}
+
+void dflip(double *out, double *A, const int m, const int n) {
+	/*
+		out(m,n) is A(m,n) with the order of its entries reversed along both axes.
+		For a row major matrix this is the flat array read backwards.
+
+		out(m,n) is the output matrix that must have been previously allocated.
+	*/
+	int ii, mn = m*n;
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii) shared(out,A) firstprivate(mn)
+	#endif
+	for (ii = 0; ii < mn; ++ii)
+		out[ii] = A[mn-1-ii];
+}
+
+void cflip(scomplex_t *out, scomplex_t *A, const int m, const int n) {
+	/*
+		out(m,n) is A(m,n) with the order of its entries reversed along both axes.
+		For a row major matrix this is the flat array read backwards.
+
+		out(m,n) is the output matrix that must have been previously allocated.
+	*/
+	int ii, mn = m*n;
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii) shared(out,A) firstprivate(mn)
+	#endif
+	for (ii = 0; ii < mn; ++ii)
+		out[ii] = A[mn-1-ii];
+}
+
+void zflip(dcomplex_t *out, dcomplex_t *A, const int m, const int n) {
+	/*
+		out(m,n) is A(m,n) with the order of its entries reversed along both axes.
+		For a row major matrix this is the flat array read backwards.
+
+		out(m,n) is the output matrix that must have been previously allocated.
+	*/
+	int ii, mn = m*n;
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii) shared(out,A) firstprivate(mn)
+	#endif
+	for (ii = 0; ii < mn; ++ii)
+		out[ii] = A[mn-1-ii];
+}
+
 void srandom_matrix(float *A, int m, int n, unsigned int seed){
 	/*
 		Generate a single precision random matrix
