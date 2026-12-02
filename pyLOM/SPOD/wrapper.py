@@ -83,7 +83,7 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 			L[ifreq,:] = cnp.abs(S*S)
 
 	with cr_nvtx_block('SPOD.sort'):
-		order = cnp.argsort(L[:,0])[::-1]
+		order = cnp.argsort(L[:,0],kind='stable')[::-1] # stable, as the compiled version
 		P = P[:, order]
 		f = f[order]
 		L = L[order,:]
