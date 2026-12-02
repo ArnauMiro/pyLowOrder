@@ -256,7 +256,7 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 			for i in range(M):
 				for iblk in range(nBlks):
 					winWeight = sqrt(nBlks) # reused variable
-					qf[nBlks*i + iblk] = crealf(Q[nf*nBlks*i + nBlks*ifreq + iblk])/winWeight + cimagf(Q[nf*nBlks*i + nBlks*ifreq + iblk])/winWeight
+					qf[nBlks*i + iblk] = Q[nf*nBlks*i + nBlks*ifreq + iblk]/winWeight
 			# Run SVD
 			c_ctsqr_svd(U,S,V,qf,M,nBlks)
 			# Store P
