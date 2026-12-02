@@ -101,7 +101,7 @@ class Mesh(object):
 		r'''
 		Return all the elements where self._elemList == elem
 		'''
-		return np.where(np.all(self._eltype == eltype))[0]
+		return np.where(self._eltype == eltype)[0]
 
 	def find_point_in_cell(self,inode:int):
 		r'''
