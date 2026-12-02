@@ -66,7 +66,10 @@ def plotFieldStruct2D(ax,nx,ny,ndim,xyz,field,dim,cmap,clear=False):
 	# Obtain data matrix
 	Z = field.reshape((nx,ny,ndim),order='c').T if ndim > 1 else field.reshape((nx,ny),order='c').T
 	levels = np.linspace(-1e-2, 1e-2, 11)
-	return ax.contourf(X,Y,Z[ndim,:,:] if dim >= 0 else np.linalg.norm(Z,axis=0) if ndim > 1 else Z,cmap=cmap)
+	# Scalar field, component dim of a vector field, or its magnitude when dim < 0
+	if ndim == 1: Zp = Z
+	else:         Zp = Z[dim,:,:] if dim >= 0 else np.linalg.norm(Z,axis=0)
+	return ax.contourf(X,Y,Zp,cmap=cmap)
 
 def plotResidual(S,fig=None,ax=None):
 	'''

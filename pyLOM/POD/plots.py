@@ -14,7 +14,7 @@ from ..vmmath      import fft
 from ..utils       import gpu_to_cpu
 
 
-def plotMode(V:np.ndarray,t:np.ndarray,modes:np.ndarray=np.array([1],np.int32),fftfun:object=fft,scale_freq:np.double=1.,fig:plt.figure=[],ax:plt.axes=[]):
+def plotMode(V:np.ndarray,t:np.ndarray,modes:np.ndarray=np.array([1],np.int32),fftfun:object=fft,scale_freq:np.double=1.,fig:plt.figure=None,ax:plt.axes=None):
 	r'''
 	Plot the temporal coefficient and its frequency spectrum of a set of modes
 
@@ -31,6 +31,9 @@ def plotMode(V:np.ndarray,t:np.ndarray,modes:np.ndarray=np.array([1],np.int32),f
 		[plt.figure, plt.axes]: figure and axes objects of the plot
 	'''
 	V = gpu_to_cpu(V)
+	# New lists on every call: a [] default would be shared by every call
+	fig = [] if fig is None else fig
+	ax  = [] if ax  is None else ax
 	for imode, mode in enumerate(modes):
 		if len(fig) < imode + 1:
 			fig.append( plt.figure(figsize=(8,6),dpi=100) )
