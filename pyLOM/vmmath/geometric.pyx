@@ -278,12 +278,14 @@ def fix_normals_coherence(real[:,:] normals, object edge_dict, object adjacency,
 	Returns:
 		- normals: Array of normals of the cells
 	'''
-	cdef int i, j, k, current, neighbor, count = 0, n_border, ndim = normals.shape[1]
+	cdef int i, j, current, neighbor, count = 0, n_border, ndim = normals.shape[1]
+	cdef double dot
 	cdef set faces, border_cells = set()
 	cdef object queue
-	cdef np.ndarray[np.double_t,ndim=2] border_normals
+	cdef np.ndarray[np.double_t,ndim=1] avg_border_normal   = np.zeros((ndim,),np.double)
 	cdef np.ndarray[np.double_t,ndim=1] avg_internal_normal = np.zeros((ndim,),np.double)
-	cdef np.ndarray[np.npy_bool,ndim=1] visited = np.zeros(num_cells, dtype=bool)
+	cdef np.ndarray[np.npy_bool,ndim=1] visited   = np.zeros(num_cells, dtype=bool)
+	cdef np.ndarray[np.npy_bool,ndim=1] is_border = np.zeros(num_cells, dtype=bool)
 
     # Find the cells that are on the border
 	for _, faces in edge_dict.items():
@@ -300,29 +302,35 @@ def fix_normals_coherence(real[:,:] normals, object edge_dict, object adjacency,
 		for neighbor in adjacency[current]:
 			if not visited[neighbor]:
 				# Check if the normals are consistent
-				if np.dot(normals[current], normals[neighbor]) < 0:
+				dot = 0.
+				for j in range(ndim):
+					dot += normals[current,j]*normals[neighbor,j]
+				if dot < 0:
 					for j in range(ndim):
 						normals[neighbor,j] *= -1  # Invert the normal
 
 				visited[neighbor] = True
 				queue.append(neighbor)
 
-	# Adjust the normals of the border cells
-	border_normals = np.zeros((n_border,ndim),np.double)
-	for k,i in enumerate(border_cells):
+	# Average normal of the border cells and of the internal (not border) cells
+	for i in border_cells:
+		is_border[i] = True
 		for j in range(ndim):
-			border_normals[k,j] = normals[i,j]
-		if i not in border_cells:
+			avg_border_normal[j] += normals[i,j]
+	for i in range(num_cells):
+		if not is_border[i]:
 			for j in range(ndim):
 				avg_internal_normal[j] += normals[i,j]
-				count += 1
-	
-	avg_internal_normal /= <double>count
+			count += 1
 
     # If the average normal of the border cells is pointing inwards, invert all the normals
-	if np.dot(np.mean(border_normals, axis=0), avg_internal_normal) < 0:
+	# (no internal cells gives 0/0, as the mean of an empty set in the Python version: no inversion)
+	dot = 0.
+	for j in range(ndim):
+		dot += (avg_border_normal[j]/<double>n_border)*(avg_internal_normal[j]/<double>count)
+	if dot < 0:
 		for i in border_cells:
-			for j in ndim:
+			for j in range(ndim):
 				normals[i,j] *= -1
 
 	return np.array(normals)
