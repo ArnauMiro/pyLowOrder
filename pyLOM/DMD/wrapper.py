@@ -20,7 +20,6 @@ def _order_modes(muReal, muImag, Phi, bJov):
     Order the modes according to its amplitude, forcing that in case of a conjugate eigenvalue, the positive part always is the first one
 	'''
 	cnp    = cp if type(muReal) is cp.ndarray else np
-	# NOTE: vmmath's flip() is not implemented; reversed slicing is equivalent
 	idx    = cnp.abs(bJov).argsort()[::-1]
 	muReal = muReal[idx]
 	muImag = muImag[idx]
