@@ -8,13 +8,14 @@
 from __future__ import print_function
 import numpy as np ## Only for documentation
 
-from ..vmmath       import vecmat, matmul, temporal_mean, subtract_mean, temporal_variance, norm_variance, tsqr_svd, randomized_svd, compute_truncation_residual
+from ..vmmath       import vecmat, matmul, temporal_mean, subtract_mean, temporal_variance, norm_variance, svd, tsqr_svd, randomized_svd, compute_truncation_residual
+from ..utils        import check_svd_method
 from ..utils.cr     import cr_nvtx as cr, cr_nvtx_block
 
 
 ## POD run method
 @cr('POD.run')
-def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, randomized:bool=False, r:int=1, q:int=3, seed:int=-1):
+def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, method:str='tsqr_svd', r:int=1, q:int=3, seed:int=-1):
 	r'''
 	Proper orthogonal decomposition of a snapshot matrix.
 
@@ -25,14 +26,15 @@ def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, randomi
 		X (np.ndarray): Local rows of the snapshot matrix (M,N).
 		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
 		divide_variance (bool, optional): Also divide by the temporal variance; only used when remove_mean is True (default: ``False``).
-		randomized (bool, optional): Use a randomized SVD instead of the exact TSQR SVD (default: ``False``).
+		method (str, optional): SVD algorithm: ``'tsqr_svd'`` (parallel TSQR, at least as many rows as columns on each rank), ``'svd'`` (LAPACK SVD, serial only, any shape, e.g. a wide latent space) or ``'randomized'`` (parallel randomized SVD of r modes, at least r rows on each rank). Not the same option as the method of runMulti, which joins several datasets (default: ``'tsqr_svd'``).
 		r (int, optional): Number of modes of the randomized SVD (default: ``1``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
-		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used when randomized is True (default: ``-1``).
+		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method='randomized' (default: ``-1``).
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the spatial modes U (M,K), singular values S (K,) and temporal coefficients VT (K,N).
 	'''
+	check_svd_method(method,X.shape[0],X.shape[1],r,caller='POD.run')
 	if remove_mean:
 		with cr_nvtx_block('POD.temporal_mean'):
 			# Compute temporal mean
@@ -47,7 +49,12 @@ def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, randomi
 		Y = X.copy()
 	# Compute SVD
 	with cr_nvtx_block('POD.SVD'):
-		U,S,V = tsqr_svd(Y) if not randomized else randomized_svd(Y,r,q,seed=seed)
+		if method == 'randomized':
+			U,S,V = randomized_svd(Y,r,q,seed=seed)
+		elif method == 'svd':
+			U,S,V = svd(Y)
+		else:
+			U,S,V = tsqr_svd(Y)
 	# Return
 	return U,S,V
 

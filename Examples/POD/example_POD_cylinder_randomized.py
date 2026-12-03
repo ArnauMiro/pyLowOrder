@@ -27,7 +27,7 @@ t = d.get_variable('time')
 
 
 ## Run POD
-PSI,S,V = pyLOM.POD.run(X,remove_mean=False,randomized=True,r=8,q=3) # PSI are POD modes
+PSI,S,V = pyLOM.POD.run(X,remove_mean=False,method='randomized',r=8,q=3) # PSI are POD modes
 if pyLOM.utils.is_rank_or_serial(root=0): pyLOM.POD.plotResidual(S)
 # Truncate to a number of modes
 PSI,S,V = pyLOM.POD.truncate(PSI,S,V,r=6)
