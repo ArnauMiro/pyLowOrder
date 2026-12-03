@@ -137,19 +137,18 @@ def cleanup_tensors(tensors: Union[Tensor, Dict, None, Tuple, List]) -> None:
 
     Args:
         tensors (torch.Tensor, dict, list, tuple or None): Tensors to release. The entries of a dict or a list are set to ``None``.
+            A single tensor or a tuple cannot be emptied here, the caller must drop its own references; only the cache is emptied.
     """
     if tensors is None:
         return
 
-    # Remove the references inside containers
+    # Remove the references inside mutable containers
     if isinstance(tensors, dict):
         for key in list(tensors.keys()):
             tensors[key] = None
-    elif isinstance(tensors, (list, tuple)):
+    elif isinstance(tensors, list):
         for i in range(len(tensors)):
             tensors[i] = None
-    else:
-        tensors = None  # Tensor individual
 
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
