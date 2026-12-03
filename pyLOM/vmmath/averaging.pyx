@@ -105,7 +105,7 @@ cdef np.ndarray[np.double_t,ndim=1] _dtemporal_variance(double[:,::1] X, double[
 	# Return
 	return out
 
-@cr('math.temporal_mean')
+@cr('math.temporal_variance')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
@@ -241,6 +241,7 @@ cdef np.ndarray[np.double_t,ndim=2] _dnorm_variance(double[:,::1] X, double[::1]
 	# Return
 	return out2
 
+@cr('math.norm_variance')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function

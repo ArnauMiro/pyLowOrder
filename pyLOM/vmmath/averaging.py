@@ -59,7 +59,7 @@ def temporal_variance(X:np.ndarray, X_mean:np.ndarray) -> np.ndarray:
 	# Use the given mean and return shape (m,), as the compiled version does
 	return p.mean((X - X_mean[:,None])**2,axis=1)
 
-@cr('math.temporal_variance')
+@cr('math.norm_variance')
 def norm_variance(X:np.ndarray,X_mean:np.ndarray,X_var:np.ndarray) -> np.ndarray:
 	r'''
 	Subtract the temporal mean and divide by the temporal variance.
