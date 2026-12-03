@@ -88,6 +88,15 @@ class RBFLayer(nn.Module):
         # Avoid computing ||x - c||^2 with shape (B, L, D) by using the expansion:
         # ||x - c||^2 = ||x||^2 + ||c||^2 - 2*x@c^T
 
+        r"""
+        Evaluate the Gaussian kernels, ``exp(-gamma*||x - c||^2)``, for every input and center.
+
+        Args:
+            X (torch.Tensor): Inputs, shape (B, D).
+
+        Returns:
+            torch.Tensor: Kernel values, shape (B, L), with L the number of centers.
+        """
         x_sq = (X ** 2).sum(dim=-1, keepdim=True)                   # (B, 1)
         c_sq = (self.centers ** 2).sum(dim=-1, keepdim=True).T      # (1, L)
         dist_sq = x_sq + c_sq - 2.0 * (X @ self.centers.T)          # (B, L)
@@ -102,21 +111,23 @@ class RBFELM(nn.Module):
         input_size (int): Number of input features.
         output_size (int): Number of output features.
         n_centers (int): Number of RBF neurons in the hidden layer.
-        gamma (float): Width parameter of the Gaussian RBF kernel. Ignored if ``gamma_mode="local"``.
+        gamma (float, optional): Width parameter of the Gaussian RBF kernel. Ignored if ``gamma_mode="local"`` (default: ``1.0``).
         reg_lambda (float, optional): Tikhonov regularisation coefficient (default: ``1e-8``).
         center_sampling (str, optional): Method to sample RBF centers from the training data (default: ``"random"``).
+
             - ``"random"``: Uniform random sampling of rows from the training set.
             - ``"uniform"``: Voxel-grid subsampling that divides the bounding box into a 3-D grid and picks one random point per occupied cell, then adjusts to return exactly ``n_centers`` points.
         gamma_mode (str, optional): Method to determine gamma values (default: ``"fixed"``).
+
             - ``"fixed"``: All centers share the same gamma value specified by the ``gamma`` parameter.
             - ``"local"``: Each center has its own gamma value estimated from the local spacing of centers.  The ``gamma_k`` and ``gamma_alpha`` parameters control the estimation.
         gamma_k (int, optional): Number of nearest neighbours used to estimate local spacing for the ``"local"`` gamma mode (default: ``10``).
         gamma_alpha (float, optional): Scaling factor for local gamma estimation (default: ``1.0``).  Values < 1 produce narrower kernels; > 1 produce wider kernels.
-        device (torch.device, optional): Computation device (default: ``torch.device("cpu")``).
+        device (torch.device, optional): Computation device (default: ``DEVICE``, CUDA if available).
         seed (int, optional): Seed for reproducible center sampling (default: ``None``).
         model_name (str, optional): Base name for checkpoints (default: ``"rbfelm"``).
         verbose (bool, optional): Print hyperparameters on construction (default: ``True``).
-        kwargs: Ignored; kept for API compatibility.
+        **kwargs: Ignored; kept for API compatibility.
     """
     def __init__(
         self,
@@ -179,6 +190,15 @@ class RBFELM(nn.Module):
             pprint(0, "")            
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        r"""
+        Do a forward evaluation of the data. The model must be fitted first.
+
+        Args:
+            x (torch.Tensor): Input data, shape (B, input_size).
+
+        Returns:
+            torch.Tensor: Prediction of the model, shape (B, output_size).
+        """
         if not self._is_fitted():
             raiseError("Model has not been fitted yet. Call fit() first.")
         
@@ -189,6 +209,7 @@ class RBFELM(nn.Module):
     
     @property
     def model_name(self) -> str:
+        r"""str: Name of the model, a non empty string."""
         return self._model_name
 
     @model_name.setter
@@ -274,8 +295,8 @@ class RBFELM(nn.Module):
 
         Args:
             centers (torch.Tensor): RBF centers, shape ``(L, D)``.
-            k (int): Number of nearest neighbours used to estimate local spacing (default: ``10``).
-            alpha (float): Scaling factor for the bandwidth (default: ``1.0``). Values < 1 produce narrower kernels; > 1 produce wider kernels.
+            k (int, optional): Number of nearest neighbours used to estimate local spacing (default: ``10``).
+            alpha (float, optional): Scaling factor for the bandwidth (default: ``1.0``). Values < 1 produce narrower kernels; > 1 produce wider kernels.
 
         Returns:
             torch.Tensor: Per-center gamma values, shape ``(L,)``, on the same device and dtype as ``centers``.
@@ -308,13 +329,14 @@ class RBFELM(nn.Module):
 
         Args:
             train_dataset (torch.utils.data.Dataset): Training dataset to fit the model.
-            batch_size (int, optional): Block size for DataLoader during fitting (default: ``10_000``).
-            dataloader_kwargs (dict, optional): Additional keyword arguments to pass to the dataloader (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader. Overrides the following defaults: ``batch_size`` (taken from the ``batch_size`` argument),``shuffle=True``, ``num_workers=0``, ``pin_memory=PIN_MEMORY`` (default: ``False``).
-            use_cholmod (bool, optional): If ``True``, uses sparse CHOLMOD solver for the normal equations. Requires scikit-sparse to be installed. If ``False`` (default), uses a dense PyTorch streaming QR of H, in the model's dtype.
+            batch_size (int, optional): Block size for DataLoader during fitting (default: ``16_384``).
+            dataloader_kwargs (dict, optional): Additional keyword arguments to pass to the dataloader (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader. Overrides the following defaults: ``batch_size`` (taken from the ``batch_size`` argument),``shuffle=True``, ``num_workers=0``, ``pin_memory=PIN_MEMORY`` (``True`` if CUDA is available).
+            use_cholmod (bool, optional): If ``True``, uses sparse CHOLMOD solver for the normal equations. Requires scikit-sparse to be installed. If ``False``, uses a dense PyTorch streaming QR of H, in the model's dtype (default: ``False``).
             sparsity_threshold (float, optional): Threshold for zeroing small values in H and H^T H when using CHOLMOD (default: ``1e-6``). Higher values produce sparser matrices but may affect accuracy.
             save_logs_path (str, optional): Path to save the training results. If ``None``, no results will be saved (default: ``None``).
             print_rate_batch (int, optional): Print progress every N batches (default: ``1``). Set to ``0`` to disable intermediate prints.
             verbose (bool, optional): If ``True``, prints detailed progress and sparsity metrics during fitting (default: ``True``).
+            **kwargs: Not used.
         
         Returns:
             dict: A dictionary containing a "check" key with a list of boolean values indicating the success of the fitting process. Always returns ``{"check": [True]}`` if no exceptions are raised.
@@ -493,10 +515,11 @@ class RBFELM(nn.Module):
         Args:
             X (torch.utils.data.Dataset): The dataset whose target values are to be predicted using the input data.
             return_targets (bool, optional): If ``True``, the true target values will be returned along with the predictions (default: ``False``).
-            dataloader_kwargs (dict, optional): Additional keyword arguments to pass to the dataloader (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader. Overrides the following defaults: ``batch_size=16_384`` ,``shuffle=False``, ``num_workers=0``, ``pin_memory=PIN_MEMORY`` (default: ``False``).
+            dataloader_kwargs (dict, optional): Additional keyword arguments to pass to the dataloader (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader. Overrides the following defaults: ``batch_size=16_384`` ,``shuffle=False``, ``num_workers=0``, ``pin_memory=PIN_MEMORY`` (``True`` if CUDA is available).
+            **kwargs: Only ``batch_size`` is used, as the default batch size of the dataloader.
 
         Returns:
-            ``np.ndarray`` of shape ``(N, output_size)``, or a ``(predictions, targets)`` tuple if ``return_targets=True``.
+            np.ndarray or tuple[np.ndarray, np.ndarray]: Predictions of shape (N, output_size), and the targets if ``return_targets`` is ``True``.
         """
         _dataloader_kwargs = {
             "batch_size": kwargs.get("batch_size", 16_384),
@@ -558,6 +581,7 @@ class RBFELM(nn.Module):
 
         Args:
             path (str): File path or directory. A directory receives the automatic filename ``{model_name}.pth``.
+            verbose (bool, optional): Whether to print the path of the saved file (default: ``True``).
         """
         self.checkpoint = self._define_checkpoint()
         if os.path.isdir(path):
@@ -598,11 +622,11 @@ class RBFELM(nn.Module):
 
         Args:
             path (str): Path to the file to load the model from.
-            device (torch.device, optional): Device to use (default: ``torch.device("cpu")``).
+            device (torch.device, optional): Device to use (default: ``DEVICE``, CUDA if available).
             verbose (bool, optional): If ``True``, prints detailed information about the loaded model (default: ``True``).
 
         Returns:
-            model (RBFELM): The loaded model instance.
+            RBFELM: The loaded model instance.
         """
         checkpoint = torch.load(path, map_location=device, weights_only=False)
         return cls._from_checkpoint(checkpoint, device, verbose)
@@ -623,30 +647,30 @@ class RBFELM(nn.Module):
             train_dataset (torch.utils.data.Dataset): The training dataset.
             eval_dataset (torch.utils.data.Dataset): The evaluation dataset.
             optuna_optimizer (OptunaOptimizer): The optimizer to use for optimization.
-            kwargs: Additional keyword arguments.
+            **kwargs: Additional keyword arguments.
 
         Returns:
             Tuple[RBFELM, Dict]: The optimized model and the optimization parameters.
 
         Example:
-        >>> from pyLOM.NN import RBFELM, OptunaOptimizer
-        >>> train_dataset, eval_dataset = dataset.get_splits([0.8, 0.2])
-        >>> optimization_params = {
-        ...     "n_centers":  (500, 5000),
-        ...     "gamma":      (1e-3, 10.0),
-        ...     "reg_lambda": (1e-10, 1e-4),
-        ...     "batch_size": 10_000,
-        ... }
-        >>> optimizer = OptunaOptimizer(
-        ...     optimization_params = optimization_params,
-        ...     n_trials            = 30,
-        ...     direction           = "minimize",
-        ...     save_dir            = None,
-        ... )
-        >>> model, best_params = RBFELM.create_optimized_model(
-        ...     train_dataset, eval_dataset, optimizer
-        ... )
-        >>> model.fit(train_dataset, **best_params)
+            >>> from pyLOM.NN import RBFELM, OptunaOptimizer
+            >>> train_dataset, eval_dataset = dataset.get_splits([0.8, 0.2])
+            >>> optimization_params = {
+            ...     "n_centers":  (500, 5000),
+            ...     "gamma":      (1e-3, 10.0),
+            ...     "reg_lambda": (1e-10, 1e-4),
+            ...     "batch_size": 10_000,
+            ... }
+            >>> optimizer = OptunaOptimizer(
+            ...     optimization_params = optimization_params,
+            ...     n_trials            = 30,
+            ...     direction           = "minimize",
+            ...     save_dir            = None,
+            ... )
+            >>> model, best_params = RBFELM.create_optimized_model(
+            ...     train_dataset, eval_dataset, optimizer
+            ... )
+            >>> model.fit(train_dataset, **best_params)
         """
         if not _OPTUNA_AVAILABLE:
             raiseError("Optuna is required for create_optimized_model. Install it with: pip install optuna")
@@ -742,20 +766,22 @@ class MultiRBFELM:
 
     Args:
         n_clusters (int): Number of spatial clusters (and local models).
-        n_centers (int): RBF centers per local model. Capped at the cluster size automatically.
-        overlap_factor (float): Controls the width of the shared zone. A point is added to cluster *i* if its distance to centroid *i* is less than ``overlap_factor`` times its distance to its primary centroid. ``1.0`` disables overlap (default: ``1.25``).
-        reg_lambda (float): Tikhonov regularisation for each local model (default: ``1e-2``).
-        center_sampling (str): Center-sampling strategy passed to each :class:`RBFELM` (default: ``"random"``).
-        gamma_mode (str): Gamma estimation mode (default: ``"local"``).
-        gamma_k (int): Neighbours used for local gamma estimation (default: ``30``).
-        gamma_alpha (float): Bandwidth scaling factor (default: ``1.0``).
-        blend_eps (float): Small constant added to squared distances when computing blending weights to avoid division by zero (default: ``1e-12``).
-        kmeans_batch_size (int): ``batch_size`` for :class:`~sklearn.cluster.MiniBatchKMeans` (default: ``100_000``).
-        kmeans_n_init (int): ``n_init`` for :class:`~sklearn.cluster.MiniBatchKMeans` (default: ``5``).
-        device (torch.device): Computation device (default: global ``DEVICE``).
-        seed (int, optional): Master seed for reproducibility.
-        model_name (str): Base name used when printing and saving (default: ``"multirbfelm"``).
-        verbose (bool): Print progress logs (default: ``True``).
+        n_centers (int, optional): RBF centers per local model. Capped at the cluster size automatically (default: ``10_000``).
+        overlap_factor (float, optional): Controls the width of the shared zone. A point is added to cluster *i* if its distance to centroid *i* is less than ``overlap_factor`` times its distance to its primary centroid. ``1.0`` disables overlap (default: ``1.25``).
+        reg_lambda (float, optional): Tikhonov regularisation for each local model (default: ``1e-2``).
+        center_sampling (str, optional): Center-sampling strategy passed to each :class:`RBFELM` (default: ``"random"``).
+        gamma_mode (str, optional): Gamma estimation mode (default: ``"local"``).
+        gamma (float, optional): Width of the Gaussian kernel for the ``"fixed"`` gamma mode (default: ``1.0``).
+        gamma_k (int, optional): Neighbours used for local gamma estimation (default: ``30``).
+        gamma_alpha (float, optional): Bandwidth scaling factor (default: ``1.0``).
+        blend_eps (float, optional): Small constant added to squared distances when computing blending weights to avoid division by zero (default: ``1e-12``).
+        kmeans_batch_size (int, optional): ``batch_size`` for :class:`~sklearn.cluster.MiniBatchKMeans` (default: ``100_000``).
+        kmeans_n_init (int, optional): ``n_init`` for :class:`~sklearn.cluster.MiniBatchKMeans` (default: ``5``).
+        device (torch.device, optional): Computation device (default: ``DEVICE``, CUDA if available).
+        seed (int, optional): Master seed for reproducibility (default: ``None``).
+        model_name (str, optional): Base name used when printing and saving (default: ``"multirbfelm"``).
+        verbose (bool, optional): Print progress logs (default: ``True``).
+        **kwargs: Not used.
     """
 
     def __init__(
@@ -945,11 +971,15 @@ class MultiRBFELM:
         Cluster the training set and fit one :class:`RBFELM` per cluster, including overlap points from neighbouring clusters.
 
         Args:
-            train_dataset: Training :class:`pyLOM.NN.Dataset`.
-            batch_size (int, optional): Block size for DataLoader during fitting (default: ``10_000``).
-            dataloader_kwargs (dict, optional): Additional keyword arguments to pass to the dataloader (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader. Overrides the following defaults: ``batch_size`` (taken from the ``batch_size`` argument),``shuffle=True``, ``num_workers=0``, ``pin_memory=PIN_MEMORY`` (default: ``False``).
+            train_dataset (Dataset): Training :class:`pyLOM.NN.Dataset`.
+            batch_size (int, optional): Block size for DataLoader during fitting (default: ``16_384``).
+            dataloader_kwargs (dict, optional): Additional keyword arguments to pass to the dataloader (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader. Overrides the following defaults: ``batch_size`` (taken from the ``batch_size`` argument),``shuffle=True``, ``num_workers=0``, ``pin_memory=PIN_MEMORY`` (``True`` if CUDA is available).
             save_logs_path (str, optional): Path to save the training results. If ``None``, no results will be saved (default: ``None``).
             verbose (bool, optional): If ``True``, prints detailed progress and sparsity metrics during fitting (default: ``True``).
+            **kwargs: Not used.
+
+        Returns:
+            dict: ``{"check": [True]}`` if no exceptions are raised.
         """
         X_train, y_train = train_dataset[:]
         input_size  = X_train.shape[1]
@@ -1045,12 +1075,13 @@ class MultiRBFELM:
         Points that lie within the overlap zone of multiple clusters receive a weighted average prediction.
 
         Args:
-            X (torch.utils.data.Dataset): The dataset whose target values are to be predicted using the input data.
+            dataset (torch.utils.data.Dataset): The dataset whose target values are to be predicted using the input data.
             return_targets (bool, optional): If ``True``, the true target values will be returned along with the predictions (default: ``False``).
-            dataloader_kwargs (dict, optional): Additional keyword arguments to pass to the dataloader (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader. Overrides the following defaults: ``batch_size=16_384`` ,``shuffle=False``, ``num_workers=0``, ``pin_memory=PIN_MEMORY`` (default: ``False``).
+            dataloader_kwargs (dict, optional): Passed to :meth:`RBFELM.predict` of each local model (default: ``{}``).
+            **kwargs: Passed to :meth:`RBFELM.predict` of each local model.
 
         Returns:
-            ``np.ndarray`` of shape ``(N, output_size)``, or a ``(predictions, targets)`` tuple if ``return_targets=True``.
+            np.ndarray or tuple[np.ndarray, np.ndarray]: Predictions of shape (N, output_size), and the targets if ``return_targets`` is ``True``.
         """
         if not self._is_fitted():
             raiseError(f"Model has not been fitted. Call fit() or load() first.")
@@ -1125,6 +1156,7 @@ class MultiRBFELM:
 
         Args:
             path (str): File path or directory. A directory receives the automatic filename ``{model_name}.pth``.
+            verbose (bool, optional): Whether to print the path of the saved file (default: ``True``).
         """
         if os.path.isdir(path):
             path = os.path.join(path, f"{self.model_name}.pth")
@@ -1159,11 +1191,11 @@ class MultiRBFELM:
         
         Args:
             path (str): Path to the file to load the model from.
-            device (torch.device, optional): Device to use (default: ``torch.device("cpu")``).
+            device (torch.device, optional): Device to use (default: ``DEVICE``, CUDA if available).
             verbose (bool, optional): If ``True``, prints detailed information about the loaded model (default: ``True``).
 
         Returns:
-            model (MultiRBFELM): The loaded model instance.
+            MultiRBFELM: The loaded model instance.
         """
         data = torch.load(path, map_location=device, weights_only=False)
         meta = data["meta"]
@@ -1221,35 +1253,35 @@ class MultiRBFELM:
             train_dataset (torch.utils.data.Dataset): The training dataset.
             eval_dataset (torch.utils.data.Dataset): The evaluation dataset.
             optuna_optimizer (OptunaOptimizer): The optimizer used for optimization. Its ``optimization_params`` dict controls which parameters are tuned and their search spaces.
-            kwargs: Additional keyword arguments.
+            **kwargs: Additional keyword arguments.
 
         Returns:
             Tuple[MultiRBFELM, Dict]: The optimized model and the optimization parameters.
 
         Example:
-        >>> from pyLOM.NN import MultiRBFELM, OptunaOptimizer
-        >>> train_dataset, eval_dataset = dataset.get_splits([0.8, 0.2])
-        >>> optimization_params = {
-        ...     "n_clusters":      (2, 16),
-        ...     "n_centers":       (500, 5000),
-        ...     "overlap_factor":  (1.0, 2.0),
-        ...     "reg_lambda":      (1e-6, 1e-1),
-        ...     "gamma_k":         (5, 50),
-        ...     "gamma_alpha":     (0.5, 2.0),
-        ...     "center_sampling": "random",
-        ...     "gamma_mode":      "local",
-        ...     "batch_size":      100_000,
-        ... }
-        >>> optimizer = OptunaOptimizer(
-        ...     optimization_params = optimization_params,
-        ...     n_trials            = 30,
-        ...     direction           = "minimize",
-        ...     save_dir            = None,
-        ... )
-        >>> model, best_params = MultiRBFELM.create_optimized_model(
-        ...     train_dataset, eval_dataset, optimizer
-        ... )
-        >>> model.fit(train_dataset, **best_params)
+            >>> from pyLOM.NN import MultiRBFELM, OptunaOptimizer
+            >>> train_dataset, eval_dataset = dataset.get_splits([0.8, 0.2])
+            >>> optimization_params = {
+            ...     "n_clusters":      (2, 16),
+            ...     "n_centers":       (500, 5000),
+            ...     "overlap_factor":  (1.0, 2.0),
+            ...     "reg_lambda":      (1e-6, 1e-1),
+            ...     "gamma_k":         (5, 50),
+            ...     "gamma_alpha":     (0.5, 2.0),
+            ...     "center_sampling": "random",
+            ...     "gamma_mode":      "local",
+            ...     "batch_size":      100_000,
+            ... }
+            >>> optimizer = OptunaOptimizer(
+            ...     optimization_params = optimization_params,
+            ...     n_trials            = 30,
+            ...     direction           = "minimize",
+            ...     save_dir            = None,
+            ... )
+            >>> model, best_params = MultiRBFELM.create_optimized_model(
+            ...     train_dataset, eval_dataset, optimizer
+            ... )
+            >>> model.fit(train_dataset, **best_params)
         """
         if not _OPTUNA_AVAILABLE:
             raiseError("Optuna is required for create_optimized_model. Install it with: pip install optuna")

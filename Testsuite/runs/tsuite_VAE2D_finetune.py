@@ -23,7 +23,7 @@ device = pyLOM.NN.select_device('cpu')
 
 ## Specify autoencoder parameters
 nlayers     = 5
-channels    = 64
+channels    = 16 # small network: the output only checks the data, training is tested in tsuite_VAE2D
 lat_dim     = 5
 beta        = 0
 beta_start  = 0
@@ -73,7 +73,7 @@ pipeline = pyLOM.NN.Pipeline(
     model=model,
     training_params={
         "batch_size": 4,
-        "epochs": 10,
+        "epochs": 1,
         "lr": 1e-4,
         "betasch": betasch,
         "BASEDIR":RESUDIR
