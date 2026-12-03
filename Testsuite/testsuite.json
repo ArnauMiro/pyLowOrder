@@ -358,6 +358,17 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"DMD_latent": {
+		"name"   : "DMD wide latent space (svd, delays, forecast)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_latent.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
 
 	"comment": "SPOD tests",
 	"SPOD_Cylinder": {
