@@ -193,7 +193,7 @@ class RegressionEvaluator():
             "mse":      mse,
             "rmse":     np.sqrt(mse),
             "mae":      self.mean_absolute_error(y_true, y_pred),
-            "mre":      self.mean_relative_error(y_true, y_pred),
+            "mre":      self.mean_relative_error(y_pred, y_true),
             "ae_95":    self.ae_q(y_true, y_pred, 95),
             "ae_99":    self.ae_q(y_true, y_pred, 99),
             "r2":       self.R2(y_true, y_pred),
