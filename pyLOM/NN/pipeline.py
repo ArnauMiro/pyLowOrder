@@ -447,9 +447,9 @@ class ClusteredPipeline:
         Args:
             evaluators_dict (Dict): Evaluators for each model, with the keys ``"classifier"``, ``"regressor_<cluster id>"`` and ``"full_model"``. A ``None`` entry skips that model.
             scalers (List, optional): Input and output scalers used to scale the data back before computing the metrics (default: ``[None, None]``).
-            threshold (float, optional): Classifier probability above which a sample belongs to cluster 1 (default: ``0.5``).
+            threshold (float, optional): Probability of cluster 1 above which a binary classifier assigns a sample to it, not used by a multiclass classifier (default: ``0.5``).
             set_to_use (str, optional): Dataset to evaluate, ``"train"``, ``"valid"`` or ``"test"`` (default: ``"test"``).
-            deep (bool, optional): Whether to also evaluate the full model on the true and false positives and negatives of the classifier (default: ``False``).
+            deep (bool, optional): Whether to also evaluate the full model on the true and false positives and negatives of the classifier, binary classifier only (default: ``False``).
             verbose (bool, optional): Whether to print the metrics (default: ``True``).
 
         Returns:
@@ -537,12 +537,13 @@ class ClusteredPipeline:
             probs = self._models["classifier"].predict(self.evaluation_dataset, **self.training_params_dict["classifier"])
             x_true , y_true = self._drop_cluster_column(self.evaluation_dataset)[:]
             y_pred = np.zeros_like(y_true)
+            # A binary classifier gives the probability of cluster 1, shape (N, 1); a multiclass classifier one column per cluster
+            predicted_class = (probs[:, 0] >= threshold).astype(np.int64) if probs.shape[1] == 1 else np.argmax(probs, axis=1)
             for idx, cid in enumerate(cluster_ids):
 
                 def _mask_filter_fn(inputs, outputs, mask_np):
                     return mask_np.tolist()
 
-                predicted_class = np.argmax(probs, axis=1)
                 mask = (predicted_class == cid)
                 if isinstance(mask, torch.Tensor):
                     mask_np = mask.detach().cpu().numpy().astype(bool)
@@ -633,4 +634,4 @@ class ClusteredPipeline:
 
                     metrics_dict[f"full_model_{key_suffix}"] = metrics_cond, [x_true_cond, y_true_cond, y_pred_cond]
 
-            return metrics_dict
+        return metrics_dict

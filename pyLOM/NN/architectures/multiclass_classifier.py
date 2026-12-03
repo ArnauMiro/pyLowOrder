@@ -2,9 +2,12 @@
 #
 # pyLOM - Python Low Order Modeling.
 #
-# Multiclass Classifier class.
+# Multiclass classifier based on XGBoost.
 #
-# Last rev: 24/06/2026
+# Last rev: 03/12/2026
+#
+# Precision: XGBoost stores its data in float32 whatever the input precision, so the
+# float32 conversions in this file are on purpose: they match what XGBoost uses anyway.
 
 import numpy as np, os, pickle, torch, xgboost as xgb
 
@@ -14,15 +17,9 @@ from sklearn.metrics    import log_loss
 from sklearn.utils      import compute_class_weight
 
 from ..                 import DEVICE, PIN_MEMORY, set_seed
-from ..optimizer        import OptunaOptimizer
+from ..optimizer        import OptunaOptimizer, TrialPruned
 from ...                import pprint, cr
 from ...utils.errors    import raiseWarning, raiseError
-
-try:
-    from optuna.exceptions import TrialPruned
-    _OPTUNA_AVAILABLE = True
-except ImportError:
-    _OPTUNA_AVAILABLE = False
 
 
 class MulticlassClassifier:
@@ -32,22 +29,23 @@ class MulticlassClassifier:
 
     Args:
         input_size (int): Number of input features.
-        n_classes (int): Number of target classes (must be >= 3).
-        learning_rate (float, optional): Boosting learning rate (default: 0.05).
-        n_estimators (int, optional): Number of boosting rounds (default: 1000).
-        early_stopping_rounds (int, optional): Early stopping rounds (default: 100).
-        max_depth (int, optional): Maximum tree depth for base learners (default: 6).
-        subsample (float, optional): Subsample ratio of the training instances (default: 0.9).
-        colsample_bytree (float, optional): Subsample ratio of columns when constructing each tree (default: 0.9).
-        reg_lambda (float, optional): L2 regularization term on weights (default: 1.0).
-        min_child_weight (float, optional): Minimum sum of instance weight needed in a child (default: 1.0).
-        tree_method (str, optional): Tree construction algorithm (default: "hist"). Use "gpu_hist" if GPU build of XGBoost is available.
-        enable_categorical (bool, optional): Whether to enable categorical features (default: False). Set True only if dtype is categorical and using hist/gpu_hist.
-        class_weight (str or None, optional): Class weighting strategy. Use ``"balanced"`` to weight samples inversely proportional to class frequencies, or ``None`` to disable (default: None).
-        seed (int, optional): Random seed for reproducibility (default: 42).
-        model_name (str, optional): Name of the model (default: "xgb_multi").
-        device (torch.device, optional): Device to use (default: ``torch.device("cpu")``).
-        verbose (bool, optional): Whether to print model parameters (default: True).
+        n_classes (int): Number of classes, at least 3. The labels must be the integers ``0`` to ``n_classes - 1``.
+        learning_rate (float, optional): Boosting learning rate (default: ``0.05``).
+        n_estimators (int, optional): Number of boosting rounds (default: ``1000``).
+        early_stopping_rounds (int, optional): Early stopping rounds (default: ``100``).
+        max_depth (int, optional): Maximum tree depth for base learners (default: ``6``).
+        subsample (float, optional): Subsample ratio of the training instances (default: ``0.9``).
+        colsample_bytree (float, optional): Subsample ratio of columns when constructing each tree (default: ``0.9``).
+        reg_lambda (float, optional): L2 regularization term on weights (default: ``1.0``).
+        min_child_weight (float, optional): Minimum sum of instance weight needed in a child (default: ``1.0``).
+        tree_method (str, optional): Tree construction algorithm (default: ``"hist"``). Use "gpu_hist" if GPU build of XGBoost is available.
+        enable_categorical (bool, optional): Whether to enable categorical features (default: ``False``). Set True only if dtype is categorical and using hist/gpu_hist.
+        class_weight (str, optional): Class weighting strategy, ``"balanced"`` to weight the samples inversely to the class frequencies or ``None`` for no weighting (default: ``None``).
+        seed (int, optional): Random seed for reproducibility (default: ``42``).
+        model_name (str, optional): Name of the model (default: ``"xgb_multi"``).
+        device (torch.device, optional): Device to use (default: ``DEVICE``).
+        verbose (bool, optional): Whether to print model parameters (default: ``True``).
+        **kwargs: Not used.
     """
 
     def __init__(
@@ -122,6 +120,7 @@ class MulticlassClassifier:
 
     @property
     def model_name(self) -> str:
+        r"""str: Name of the model, a non empty string."""
         return self._model_name
 
     @model_name.setter
@@ -179,21 +178,23 @@ class MulticlassClassifier:
         verbose:        bool = True,
         **kwargs,
     ) -> Dict[str, List[float]]:
-        r""""
-        Fit the MulticlassClassifier model. If eval_dataset is provided, uses it for early stopping.
+        r"""
+        Fit the MulticlassClassifier model. If eval_dataset is provided, it is used for early stopping.
 
         Args:
             train_dataset (torch.utils.data.Dataset): Training dataset to fit the model.
-            eval_dataset (torch.utils.data.Dataset, optional): Evaluation dataset for early stopping.
-            batch_size (int, optional): Batch size for DataLoader (default: 32).
-            save_logs_path (str, optional): Directory to save training logs (default: None).
-            verbose (bool, optional): Whether to print training results (default: True).
+            eval_dataset (torch.utils.data.Dataset, optional): Evaluation dataset for early stopping (default: ``None``).
+            batch_size (int, optional): Batch size for the DataLoader (default: ``32``).
+            save_logs_path (str, optional): Directory to save the training logs (default: ``None``).
+            verbose (bool, optional): Whether to print the training results (default: ``True``).
+            **kwargs: DataLoader parameters (``shuffle``, ``num_workers``, ``pin_memory``) that override the defaults.
 
         Returns:
-            Dict[str, List[float]]: Dictionary containing training and validation losses.
-                - "train_loss": List of training mlogloss values.
-                - "test_loss": List of validation mlogloss values (if eval_dataset provided).
-                - "check": List with a single boolean indicating successful training.
+            Dict[str, List[float]]: Training and validation losses, with the keys:
+
+            - ``"train_loss"``: training mlogloss values.
+            - ``"test_loss"``: validation mlogloss values (if eval_dataset is provided).
+            - ``"check"``: list with a single boolean indicating successful training.
         """
 
         dataloader_params = {
@@ -294,16 +295,15 @@ class MulticlassClassifier:
         **kwargs,
     ):
         r"""
-        Predict class probabilities for the input data.
+        Predict the probability of each class for the input data.
 
         Args:
-            X (torch.utils.data.Dataset): The dataset whose label class is to be predicted using the input data.
-            return_targets (bool, optional): If True, also return the ground-truth labels (default: False).
+            X (torch.utils.data.Dataset): Dataset with the inputs.
+            return_targets (bool, optional): Whether to also return the targets of the dataset (default: ``False``).
+            **kwargs: DataLoader parameters (``batch_size``, ``shuffle``, ``num_workers``, ``pin_memory``) that override the defaults.
 
         Returns:
-            np.ndarray or Tuple[np.ndarray, np.ndarray]:
-                - ``all_prob``: Array of shape ``(N, n_classes)`` with class probabilities.
-                - ``all_targets``: Array of shape ``(N,)`` with integer class labels (only returned when ``return_targets=True``).
+            np.ndarray or tuple[np.ndarray, np.ndarray]: Probabilities, shape (n_samples, n_classes), and the integer labels, shape (n_samples,), if ``return_targets`` is ``True``.
         """
         dataloader_params = {
             "batch_size": 256,
@@ -356,6 +356,12 @@ class MulticlassClassifier:
         }
 
     def save(self, path: str):
+        r"""
+        Save the model to a checkpoint file.
+
+        Args:
+            path (str): Path of the file. If it is a folder, the file is named after the model name and the number of estimators.
+        """
         self.checkpoint = self._define_checkpoint()
         if os.path.isdir(path):
             filename = "/" + str(self.mname) + ".pth"
@@ -364,6 +370,17 @@ class MulticlassClassifier:
 
     @classmethod
     def load(cls, path: str, device: torch.device = DEVICE, verbose: bool = True):
+        r"""
+        Load a model from a checkpoint file.
+
+        Args:
+            path (str): Path of the checkpoint file.
+            device (torch.device, optional): Device to use (default: ``DEVICE``).
+            verbose (bool, optional): Whether to print the model parameters (default: ``True``).
+
+        Returns:
+            MulticlassClassifier: The loaded model.
+        """
         checkpoint = torch.load(path, map_location="cpu", weights_only=False)
         raiseWarning("The model has been loaded with weights_only set to False. According with torch documentation, this is not recommended if you do not trust the source of your saved model, as it could lead to arbitrary code execution.")
         checkpoint["device"] = device
@@ -407,14 +424,11 @@ class MulticlassClassifier:
             train_dataset (torch.utils.data.Dataset): The training dataset.
             eval_dataset (torch.utils.data.Dataset): The evaluation dataset.
             optuna_optimizer (OptunaOptimizer): The optimizer to use for optimization.
-            kwargs: Additional keyword arguments.
+            **kwargs: Additional keyword arguments.
 
         Returns:
             Tuple[MulticlassClassifier, Dict]: The optimized model and the optimization parameters.
         """
-        if not _OPTUNA_AVAILABLE:
-            raiseError("Optuna is required for create_optimized_model. Install it with: pip install optuna")
-            
         optimization_params = optuna_optimizer.optimization_params
         input_dim = train_dataset[0][0].shape[0]
 
