@@ -20,6 +20,7 @@ from ..                 import DEVICE, PIN_MEMORY, set_seed
 from ..optimizer        import OptunaOptimizer, TrialPruned
 from ...                import pprint, cr
 from ...utils.errors    import raiseWarning, raiseError
+from .binary_classifier import XGBPruningCallback
 
 
 class MulticlassClassifier:
@@ -177,6 +178,7 @@ class MulticlassClassifier:
         batch_size:     int = 32,
         save_logs_path: str = None,
         verbose:        bool = True,
+        callbacks:      List = None,
         **kwargs,
     ) -> Dict[str, List[float]]:
         r"""
@@ -188,6 +190,7 @@ class MulticlassClassifier:
             batch_size (int, optional): Batch size for the DataLoader (default: ``32``).
             save_logs_path (str, optional): Directory to save the training logs (default: ``None``).
             verbose (bool, optional): Whether to print the training results (default: ``True``).
+            callbacks (List, optional): XGBoost training callbacks, e.g. ``XGBPruningCallback`` (default: ``None``).
             **kwargs: DataLoader parameters (``shuffle``, ``num_workers``, ``pin_memory``) that override the defaults.
 
         Returns:
@@ -244,6 +247,7 @@ class MulticlassClassifier:
             tree_method           = self.tree_method,
             enable_categorical    = self.enable_categorical,
             random_state          = self.random_state,
+            callbacks             = callbacks,
             early_stopping_rounds = self.early_stopping_rounds if eval_set is not None else None,
             n_jobs                = 0,
             verbosity             = 0,
@@ -457,19 +461,12 @@ class MulticlassClassifier:
 
                 model = cls(input_dim, verbose=False, **training_params)
                 if optuna_optimizer.pruner is not None:
-                    n_estimators = training_params["n_estimators"]
-                    training_params["n_estimators"] = 1
-                    for estimator in range(n_estimators):
-                        model.fit(train_dataset, verbose=False, **training_params)
-                        y_pred, y_true = model.predict(eval_dataset, return_targets=True)
-                        loss_val = log_loss(y_true, y_pred)
-                        trial.report(loss_val, estimator)
-                        if trial.should_prune():
-                            raise TrialPruned()
+                    # One fit; the callback reports the validation loss of each boosting round to the pruner
+                    model.fit(train_dataset, eval_dataset, verbose=False, callbacks=[XGBPruningCallback(trial, "mlogloss")], **training_params)
                 else:
                     model.fit(train_dataset, verbose=False, **training_params)
-                    y_pred, y_true = model.predict(eval_dataset, return_targets=True)
-                    loss_val = log_loss(y_true, y_pred)
+                y_pred, y_true = model.predict(eval_dataset, return_targets=True)
+                loss_val = log_loss(y_true, y_pred)
 
                 return loss_val
 

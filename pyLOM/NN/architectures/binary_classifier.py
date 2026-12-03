@@ -21,6 +21,25 @@ from ...                import pprint, cr
 from ...utils.errors    import raiseWarning, raiseError
 
 
+class XGBPruningCallback(xgb.callback.TrainingCallback):
+    r"""
+    XGBoost callback that reports the validation loss of each boosting round to an optuna trial and stops the trial if the pruner says so.
+
+    Args:
+        trial (optuna.trial.Trial): The trial to report to.
+        metric (str): Name of the XGBoost evaluation metric to report, e.g. ``"logloss"``.
+    """
+    def __init__(self, trial, metric: str):
+        self.trial  = trial
+        self.metric = metric
+
+    def after_iteration(self, model, epoch, evals_log) -> bool:
+        self.trial.report(evals_log["validation_0"][self.metric][-1], epoch)
+        if self.trial.should_prune():
+            raise TrialPruned()
+        return False
+
+
 class BinaryClassifier:
     r"""
     Gradient-boosted decision trees binary classifier (XGBoost).
@@ -160,6 +179,7 @@ class BinaryClassifier:
         batch_size:     int = 32,
         save_logs_path: str = None,
         verbose:        bool = True,
+        callbacks:      List = None,
         **kwargs,
     ) -> Dict[str, List[float]]:
         r"""
@@ -171,6 +191,7 @@ class BinaryClassifier:
             batch_size (int, optional): Batch size for the DataLoader (default: ``32``).
             save_logs_path (str, optional): Directory to save the training logs (default: ``None``).
             verbose (bool, optional): Whether to print the training results (default: ``True``).
+            callbacks (List, optional): XGBoost training callbacks, e.g. ``XGBPruningCallback`` (default: ``None``).
             **kwargs: DataLoader parameters (``shuffle``, ``num_workers``, ``pin_memory``) that override the defaults.
 
         Returns:
@@ -221,6 +242,7 @@ class BinaryClassifier:
             tree_method           = self.tree_method,
             enable_categorical    = self.enable_categorical,
             random_state          = self.random_state,
+            callbacks             = callbacks,
             early_stopping_rounds = self.early_stopping_rounds if eval_set is not None else None,
             n_jobs                = 0,
             verbosity             = 0,
@@ -430,19 +452,12 @@ class BinaryClassifier:
 
                 model = cls(input_dim, verbose=False, **training_params)
                 if optuna_optimizer.pruner is not None:
-                    n_estimators = training_params["n_estimators"]
-                    training_params["n_estimators"] = 1
-                    for estimator in range(n_estimators):
-                        model.fit(train_dataset, verbose=False, **training_params)
-                        y_pred, y_true = model.predict(eval_dataset, return_targets=True)
-                        loss_val = log_loss(y_true, y_pred, labels=[0, 1])
-                        trial.report(loss_val, estimator)
-                        if trial.should_prune():
-                            raise TrialPruned()
+                    # One fit; the callback reports the validation loss of each boosting round to the pruner
+                    model.fit(train_dataset, eval_dataset, verbose=False, callbacks=[XGBPruningCallback(trial, "logloss")], **training_params)
                 else:
                     model.fit(train_dataset, verbose=False, **training_params)
-                    y_pred, y_true = model.predict(eval_dataset, return_targets=True)
-                    loss_val = log_loss(y_true, y_pred, labels=[0, 1])
+                y_pred, y_true = model.predict(eval_dataset, return_targets=True)
+                loss_val = log_loss(y_true, y_pred, labels=[0, 1])
 
                 return loss_val
 
