@@ -33,6 +33,19 @@ from ..vmmath.cfuncs cimport c_zmatmult, c_zvecmat, c_zinverse, c_zcholesky, c_z
 from ..utils.cr       import cr, cr_block
 from ..utils.errors   import raiseError
 from ..utils.mpi      import mpi_bcast
+from ..utils.checks   import check_svd_method
+
+# SVD methods of run (see utils.check_svd_method), as integer codes for the workers
+cdef enum:
+	METHOD_TSQR_SVD   = 0
+	METHOD_SVD        = 1
+	METHOD_RANDOMIZED = 2
+
+cdef int _method_code(str method):
+	if method == 'svd':        return METHOD_SVD
+	if method == 'randomized': return METHOD_RANDOMIZED
+	return METHOD_TSQR_SVD
+
 
 
 ## DMD run method
@@ -40,7 +53,7 @@ from ..utils.mpi      import mpi_bcast
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _srun(float[:,::1] X, float r, int remove_mean, bint randomized, int qpow, int seed):
+def _srun(float[:,::1] X, float r, int remove_mean, int method, int qpow, int seed):
 	'''
 	Run DMD analysis of a matrix X.
 
@@ -89,15 +102,16 @@ def _srun(float[:,::1] X, float r, int remove_mean, bint randomized, int qpow, i
 				Y2[irow*(n-1) + icol] = Y[irow*n + icol + 1]
 		free(Y)
 
-	# Compute SVD: randomized, with r the number of modes as in POD, or TSQR and truncation
-	cdef int nr
+	# Compute SVD: randomized, with r the number of modes as in POD, or TSQR or LAPACK SVD and truncation
+	# The SVD of Y1 (m,n-1) gives mn = min(m,n-1) modes: n-1 with 'tsqr_svd', fewer with 'svd' on a wide matrix
+	cdef int nr, mn = min(m,n-1)
 	cdef float *U
 	cdef float *S
 	cdef float *V
 	cdef float *Ur
 	cdef float *Sr
 	cdef float *Vr
-	if randomized:
+	if method == METHOD_RANDOMIZED:
 		with cr_block('DMD.SVD'):
 			nr = int(r)
 			Ur = <float*>malloc(m*nr*sizeof(float))
@@ -108,20 +122,23 @@ def _srun(float[:,::1] X, float r, int remove_mean, bint randomized, int qpow, i
 		free(Y1)
 	else:
 		with cr_block('DMD.SVD'):
-			U  = <float*>malloc(m*(n-1)*sizeof(float))
-			S  = <float*>malloc((n-1)*sizeof(float))
-			V  = <float*>malloc((n-1)*(n-1)*sizeof(float))
-			retval = c_stsqr_svd(U, S, V, Y1, m, n-1)
+			U  = <float*>malloc(m*mn*sizeof(float))
+			S  = <float*>malloc(mn*sizeof(float))
+			V  = <float*>malloc(mn*(n-1)*sizeof(float))
+			if method == METHOD_SVD:
+				retval = c_ssvd(U, S, V, Y1, m, n-1) # overwrites Y1, freed below
+			else:
+				retval = c_stsqr_svd(U, S, V, Y1, m, n-1)
 		if not retval == 0: raiseError('Problems computing SVD!')
 		free(Y1)
 		# Truncate
 		with cr_block('DMD.truncate'):
-			nr = int(r) if r >= 1 else c_scompute_truncation_residual(S,r,n-1)
-			if nr > n-1: nr = n-1 # at most all the modes, as in Python
+			nr = int(r) if r >= 1 else c_scompute_truncation_residual(S,r,mn)
+			if nr > mn: nr = mn # at most all the modes, as in Python
 			Ur = <float*>malloc(m*nr*sizeof(float))
 			Sr = <float*>malloc(nr*sizeof(float))
 			Vr = <float*>malloc(nr*(n-1)*sizeof(float))
-			c_scompute_truncation(Ur,Sr,Vr,U,S,V,m,n-1,n-1,nr)
+			c_scompute_truncation(Ur,Sr,Vr,U,S,V,m,n-1,mn,nr)
 			free(U)
 			free(V)
 			free(S)
@@ -318,7 +335,7 @@ def _srun(float[:,::1] X, float r, int remove_mean, bint randomized, int qpow, i
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _drun(double[:,::1] X, double r, int remove_mean, bint randomized, int qpow, int seed):
+def _drun(double[:,::1] X, double r, int remove_mean, int method, int qpow, int seed):
 	'''
 	Run DMD analysis of a matrix X.
 
@@ -367,15 +384,16 @@ def _drun(double[:,::1] X, double r, int remove_mean, bint randomized, int qpow,
 				Y2[irow*(n-1) + icol] = Y[irow*n + icol + 1]
 		free(Y)
 
-	# Compute SVD: randomized, with r the number of modes as in POD, or TSQR and truncation
-	cdef int nr
+	# Compute SVD: randomized, with r the number of modes as in POD, or TSQR or LAPACK SVD and truncation
+	# The SVD of Y1 (m,n-1) gives mn = min(m,n-1) modes: n-1 with 'tsqr_svd', fewer with 'svd' on a wide matrix
+	cdef int nr, mn = min(m,n-1)
 	cdef double *U
 	cdef double *S
 	cdef double *V
 	cdef double *Ur
 	cdef double *Sr
 	cdef double *Vr
-	if randomized:
+	if method == METHOD_RANDOMIZED:
 		with cr_block('DMD.SVD'):
 			nr = int(r)
 			Ur = <double*>malloc(m*nr*sizeof(double))
@@ -386,20 +404,23 @@ def _drun(double[:,::1] X, double r, int remove_mean, bint randomized, int qpow,
 		free(Y1)
 	else:
 		with cr_block('DMD.SVD'):
-			U  = <double*>malloc(m*(n-1)*sizeof(double))
-			S  = <double*>malloc((n-1)*sizeof(double))
-			V  = <double*>malloc((n-1)*(n-1)*sizeof(double))
-			retval = c_dtsqr_svd(U, S, V, Y1, m, n-1)
+			U  = <double*>malloc(m*mn*sizeof(double))
+			S  = <double*>malloc(mn*sizeof(double))
+			V  = <double*>malloc(mn*(n-1)*sizeof(double))
+			if method == METHOD_SVD:
+				retval = c_dsvd(U, S, V, Y1, m, n-1) # overwrites Y1, freed below
+			else:
+				retval = c_dtsqr_svd(U, S, V, Y1, m, n-1)
 		if not retval == 0: raiseError('Problems computing SVD!')
 		free(Y1)
 		# Truncate
 		with cr_block('DMD.truncate'):
-			nr = int(r) if r >= 1 else c_dcompute_truncation_residual(S,r,n-1)
-			if nr > n-1: nr = n-1 # at most all the modes, as in Python
+			nr = int(r) if r >= 1 else c_dcompute_truncation_residual(S,r,mn)
+			if nr > mn: nr = mn # at most all the modes, as in Python
 			Ur = <double*>malloc(m*nr*sizeof(double))
 			Sr = <double*>malloc(nr*sizeof(double))
 			Vr = <double*>malloc(nr*(n-1)*sizeof(double))
-			c_dcompute_truncation(Ur,Sr,Vr,U,S,V,m,n-1,n-1,nr)
+			c_dcompute_truncation(Ur,Sr,Vr,U,S,V,m,n-1,mn,nr)
 			free(U)
 			free(V)
 			free(S)
@@ -597,7 +618,7 @@ def _drun(double[:,::1] X, double r, int remove_mean, bint randomized, int qpow,
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def run(real[:,::1] X, real r, int remove_mean=True, bint randomized=False, int q=3, int seed=-1):
+def run(real[:,::1] X, real r, int remove_mean=True, str method='tsqr_svd', int q=3, int seed=-1):
 	r'''
 	Dynamic mode decomposition of a snapshot matrix.
 
@@ -610,23 +631,26 @@ def run(real[:,::1] X, real r, int remove_mean=True, bint randomized=False, int 
 
 	Args:
 		X (np.ndarray): Local rows of the snapshot matrix (M,N).
-		r (float): Truncation of the POD basis: the number of modes if r >= 1, the target residual if 0 < r < 1, and the energy fraction abs(r) if r < 0. With randomized=True it is the number of modes.
+		r (float): Truncation of the POD basis: the number of modes if r >= 1, the target residual if 0 < r < 1, and the energy fraction abs(r) if r < 0. With method='randomized' it is the number of modes.
 		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
-		randomized (bool, optional): Compute the POD basis with a randomized SVD (default: ``False``).
+		method (str, optional): SVD algorithm of the POD basis of the first N-1 snapshots, as in POD.run: ``'tsqr_svd'`` (at least N-1 rows on each rank), ``'svd'`` (serial only, any shape, e.g. a wide latent space) or ``'randomized'`` (at least r rows on each rank). Not the same option as the method of runMulti (default: ``'tsqr_svd'``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
-		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used when randomized is True (default: ``-1``).
+		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method='randomized' (default: ``-1``).
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: Real part of the eigenvalues muReal (K,), imaginary part muImag (K,), local rows of the modes Phi (M,K) and amplitudes bJov (K,).
 	'''
+	# The SVD is on the first N-1 snapshots
+	check_svd_method(method,X.shape[0],X.shape[1]-1,int(r),caller='DMD.run')
+	cdef int imethod = _method_code(method)
 	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
 	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
 	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
 	seed = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed
 	if real is double:
-		return _drun(X,r,remove_mean,randomized,q,seed)
+		return _drun(X,r,remove_mean,imethod,q,seed)
 	else:
-		return _srun(X,r,remove_mean,randomized,q,seed)
+		return _srun(X,r,remove_mean,imethod,q,seed)
 
 
 ## DMD frequency damping

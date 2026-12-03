@@ -15,12 +15,25 @@ import numpy as np
 from libc.stdlib     cimport malloc, free
 from libc.string     cimport memcpy
 from ..vmmath.cfuncs cimport real
-from ..vmmath.cfuncs cimport c_svector_norm, c_smatmul, c_svecmat, c_stemporal_mean, c_ssubtract_mean, c_stemporal_variance, c_snorm_variance, c_stsqr_svd, c_srandomized_svd, c_scompute_truncation_residual, c_scompute_truncation
-from ..vmmath.cfuncs cimport c_dvector_norm, c_dmatmul, c_dvecmat, c_dtemporal_mean, c_dsubtract_mean, c_dtemporal_variance, c_dnorm_variance, c_dtsqr_svd, c_drandomized_svd, c_dcompute_truncation_residual, c_dcompute_truncation
+from ..vmmath.cfuncs cimport c_svector_norm, c_smatmul, c_svecmat, c_stemporal_mean, c_ssubtract_mean, c_stemporal_variance, c_snorm_variance, c_ssvd, c_stsqr_svd, c_srandomized_svd, c_scompute_truncation_residual, c_scompute_truncation
+from ..vmmath.cfuncs cimport c_dvector_norm, c_dmatmul, c_dvecmat, c_dtemporal_mean, c_dsubtract_mean, c_dtemporal_variance, c_dnorm_variance, c_dsvd, c_dtsqr_svd, c_drandomized_svd, c_dcompute_truncation_residual, c_dcompute_truncation
 
 from ..utils.cr       import cr, cr_block
 from ..utils.errors   import raiseError
 from ..utils.mpi      import mpi_bcast
+from ..utils.checks   import check_svd_method
+
+# SVD methods of run (see utils.check_svd_method), as integer codes for the workers
+cdef enum:
+	METHOD_TSQR_SVD   = 0
+	METHOD_SVD        = 1
+	METHOD_RANDOMIZED = 2
+
+cdef int _method_code(str method):
+	if method == 'svd':        return METHOD_SVD
+	if method == 'randomized': return METHOD_RANDOMIZED
+	return METHOD_TSQR_SVD
+
 
 
 ## POD run method
@@ -29,7 +42,7 @@ from ..utils.mpi      import mpi_bcast
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, bint randomized, int r, int q, int seed):
+def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, int method, int r, int q, int seed):
 	'''
 	Run POD analysis of a matrix X.
 
@@ -49,7 +62,7 @@ def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, bint randomize
 	cdef float *Y
 	cdef float *Z
 	# Output arrays
-	r = r if randomized else mn
+	r = r if method == METHOD_RANDOMIZED else mn
 	cdef np.ndarray[np.float32_t,ndim=2] U = np.zeros((m,r),dtype=np.float32) 
 	cdef np.ndarray[np.float32_t,ndim=1] S = np.zeros((r,) ,dtype=np.float32) 
 	cdef np.ndarray[np.float32_t,ndim=2] V = np.zeros((r,n),dtype=np.float32) 
@@ -76,8 +89,10 @@ def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, bint randomize
 		memcpy(Y,&X[0,0],m*n*sizeof(float))
 	# Compute SVD
 	with cr_block('POD.SVD'):
-		if randomized:
+		if method == METHOD_RANDOMIZED:
 			retval = c_srandomized_svd(&U[0,0],&S[0],&V[0,0],Y,m,n,r,q,seed)
+		elif method == METHOD_SVD:
+			retval = c_ssvd(&U[0,0],&S[0],&V[0,0],Y,m,n)
 		else:
 			retval = c_stsqr_svd(&U[0,0],&S[0],&V[0,0],Y,m,n)
 	free(Y)
@@ -90,7 +105,7 @@ def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, bint randomize
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, bint randomized, const int r, const int q, const int seed):
+def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, int method, const int r, const int q, const int seed):
 	'''
 	Run POD analysis of a matrix X.
 
@@ -110,7 +125,7 @@ def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, bint randomiz
 	cdef double *Y
 	cdef double *Z
 	# Output arrays
-	r = r if randomized else mn
+	r = r if method == METHOD_RANDOMIZED else mn
 	cdef np.ndarray[np.double_t,ndim=2] U = np.zeros((m,r),dtype=np.double) 
 	cdef np.ndarray[np.double_t,ndim=1] S = np.zeros((r,) ,dtype=np.double) 
 	cdef np.ndarray[np.double_t,ndim=2] V = np.zeros((r,n),dtype=np.double) 
@@ -137,8 +152,10 @@ def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, bint randomiz
 		memcpy(Y,&X[0,0],m*n*sizeof(double))
 	# Compute SVD
 	with cr_block('POD.SVD'):
-		if randomized:
+		if method == METHOD_RANDOMIZED:
 			retval = c_drandomized_svd(&U[0,0],&S[0],&V[0,0],Y,m,n,r,q,seed)
+		elif method == METHOD_SVD:
+			retval = c_dsvd(&U[0,0],&S[0],&V[0,0],Y,m,n)
 		else:
 			retval = c_dtsqr_svd(&U[0,0],&S[0],&V[0,0],Y,m,n)
 	free(Y)
@@ -152,7 +169,7 @@ def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, bint randomiz
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def run(real[:,::1] X, bint remove_mean=True, bint divide_variance=False, bint randomized=False, const int r=1, const int q=3, const int seed=-1):
+def run(real[:,::1] X, bint remove_mean=True, bint divide_variance=False, str method='tsqr_svd', const int r=1, const int q=3, const int seed=-1):
 	r'''
 	Proper orthogonal decomposition of a snapshot matrix.
 
@@ -163,22 +180,24 @@ def run(real[:,::1] X, bint remove_mean=True, bint divide_variance=False, bint r
 		X (np.ndarray): Local rows of the snapshot matrix (M,N).
 		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
 		divide_variance (bool, optional): Also divide by the temporal variance; only used when remove_mean is True (default: ``False``).
-		randomized (bool, optional): Use a randomized SVD instead of the exact TSQR SVD (default: ``False``).
+		method (str, optional): SVD algorithm: ``'tsqr_svd'`` (parallel TSQR, at least as many rows as columns on each rank), ``'svd'`` (LAPACK SVD, serial only, any shape, e.g. a wide latent space) or ``'randomized'`` (parallel randomized SVD of r modes, at least r rows on each rank). Not the same option as the method of runMulti, which joins several datasets (default: ``'tsqr_svd'``).
 		r (int, optional): Number of modes of the randomized SVD (default: ``1``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
-		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used when randomized is True (default: ``-1``).
+		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method='randomized' (default: ``-1``).
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the spatial modes U (M,K), singular values S (K,) and temporal coefficients VT (K,N).
 	'''
+	check_svd_method(method,X.shape[0],X.shape[1],r,caller='POD.run')
+	cdef int imethod = _method_code(method)
 	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
 	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
 	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
 	seed = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed
 	if real is double:
-		return _drun(X,remove_mean, divide_variance, randomized, r, q, seed)
+		return _drun(X,remove_mean, divide_variance, imethod, r, q, seed)
 	else:
-		return _srun(X,remove_mean, divide_variance, randomized, r, q, seed)
+		return _srun(X,remove_mean, divide_variance, imethod, r, q, seed)
 
 
 ## POD truncate method

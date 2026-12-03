@@ -10,9 +10,9 @@ from __future__ import print_function
 import numpy as np
 
 from ..utils.gpu import cp
-from ..vmmath    import vecmat, matmul, matmulp, temporal_mean, subtract_mean, tsqr_svd, randomized_svd, transpose, eigen, cholesky, diag, polar, vandermonde, conj, inv, vandermondeTime
+from ..vmmath    import vecmat, matmul, matmulp, temporal_mean, subtract_mean, svd, tsqr_svd, randomized_svd, transpose, eigen, cholesky, diag, polar, vandermonde, conj, inv, vandermondeTime
 from ..POD       import truncate
-from ..utils     import cr_nvtx as cr, cr_nvtx_block
+from ..utils     import cr_nvtx as cr, cr_nvtx_block, check_svd_method
 
 
 def _order_modes(muReal, muImag, Phi, bJov):
@@ -46,7 +46,7 @@ def _order_modes(muReal, muImag, Phi, bJov):
 	return muReal, muImag, Phi, bJov
 
 @cr('DMD.run')
-def run(X, r, remove_mean=True, randomized=False, q=3, seed=-1):
+def run(X, r, remove_mean=True, method='tsqr_svd', q=3, seed=-1):
 	r'''
 	Dynamic mode decomposition of a snapshot matrix.
 
@@ -59,15 +59,17 @@ def run(X, r, remove_mean=True, randomized=False, q=3, seed=-1):
 
 	Args:
 		X (np.ndarray): Local rows of the snapshot matrix (M,N).
-		r (float): Truncation of the POD basis: the number of modes if r >= 1, the target residual if 0 < r < 1, and the energy fraction abs(r) if r < 0. With randomized=True it is the number of modes.
+		r (float): Truncation of the POD basis: the number of modes if r >= 1, the target residual if 0 < r < 1, and the energy fraction abs(r) if r < 0. With method='randomized' it is the number of modes.
 		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
-		randomized (bool, optional): Compute the POD basis with a randomized SVD (default: ``False``).
+		method (str, optional): SVD algorithm of the POD basis of the first N-1 snapshots, as in POD.run: ``'tsqr_svd'`` (at least N-1 rows on each rank), ``'svd'`` (serial only, any shape, e.g. a wide latent space) or ``'randomized'`` (at least r rows on each rank). Not the same option as the method of runMulti (default: ``'tsqr_svd'``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
-		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used when randomized is True (default: ``-1``).
+		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method='randomized' (default: ``-1``).
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: Real part of the eigenvalues muReal (K,), imaginary part muImag (K,), local rows of the modes Phi (M,K) and amplitudes bJov (K,).
 	'''
+	# The SVD is on the first N-1 snapshots
+	check_svd_method(method,X.shape[0],X.shape[1]-1,int(r),caller='DMD.run')
 	p = cp if type(X) is cp.ndarray else np
 	# Remove temporal mean or not, depending on the user choice
 	if remove_mean:
@@ -84,10 +86,15 @@ def run(X, r, remove_mean=True, randomized=False, q=3, seed=-1):
 		Y1 = p.ascontiguousarray(Y[:, :-1])
 		Y2 = p.ascontiguousarray(Y[:, 1:])
 
-	# Compute SVD: randomized, with r the number of modes as in POD, or TSQR and truncation
+	# Compute SVD: randomized, with r the number of modes as in POD, or TSQR or LAPACK SVD and truncation
 	with cr_nvtx_block('DMD.SVD'):
-		U, S, VT = randomized_svd(Y1, int(r), q, seed=seed) if randomized else tsqr_svd(Y1)
-	if not randomized:
+		if method == 'randomized':
+			U, S, VT = randomized_svd(Y1, int(r), q, seed=seed)
+		elif method == 'svd':
+			U, S, VT = svd(Y1)
+		else:
+			U, S, VT = tsqr_svd(Y1)
+	if not method == 'randomized':
 		with cr_nvtx_block('DMD.truncate'):
 			U, S, VT = truncate(U, S, VT, r)
 
