@@ -12,6 +12,7 @@ import numpy as np
 from ..utils.gpu import cp
 from ..          import inp_out as io
 from ..utils     import cr_nvtx as cr, gpu_to_cpu, raiseError
+from .wrapper     import reconstruction_jovanovic
 
 
 @cr('DMD.extract_modes')
@@ -131,3 +132,35 @@ def unhankel(H,d=1,full=False):
 	if full:
 		X = p.hstack([X,p.stack([H[j*m:(j+1)*m,-1] for j in range(1,d)],axis=1)])
 	return p.ascontiguousarray(X)
+
+@cr('DMD.forecast')
+def forecast(Phi,muReal,muImag,bJov,t,X_mean=None,d=1):
+	r'''
+	Reconstruct or forecast the snapshots from the DMD modes.
+
+	Computes reconstruction_jovanovic at the instants t, adds the mean and
+	undoes the time delay embedding. The time counts steps from the first
+	snapshot passed to run: the training covers t = 0, ..., N-1 and a forecast
+	of Nf steps uses t = N, ..., N+Nf-1. With delays, t still indexes the
+	original snapshots, since the first block of column k is x_k. For
+	runMulti, use the amplitudes of the dataset and its mean (or the global
+	mean with mean='global').
+
+	Args:
+		Phi (np.ndarray): Local rows of the modes (M*d,K).
+		muReal (np.ndarray): Real part of the eigenvalues (K,).
+		muImag (np.ndarray): Imaginary part of the eigenvalues (K,).
+		bJov (np.ndarray): Amplitudes (K,).
+		t (np.ndarray): Instants to reconstruct, in time steps (Nt,).
+		X_mean (np.ndarray, optional): Temporal mean of the matrix passed to run (the embedded one when d > 1), when run removed it; nothing is added when None (default: ``None``).
+		d (int, optional): Number of delays used in hankel (default: ``1``).
+
+	Returns:
+		np.ndarray: Local rows of the snapshots (M,Nt).
+	'''
+	p = cp if type(muReal) is cp.ndarray else np
+	# The compiled reconstruction needs t contiguous and in the dtype of the eigenvalues
+	t = p.ascontiguousarray(t,dtype=muReal.dtype)
+	Z = reconstruction_jovanovic(Phi,muReal,muImag,t,bJov)
+	if X_mean is not None: Z += X_mean.reshape(-1,1)
+	return unhankel(Z,d)
