@@ -91,7 +91,7 @@ def randomized_svd(Ai, r, q, seed=-1):
 	A randomized QR factorization A ~ Q B is followed by the SVD of B.
 
 	Args:
-		Ai (np.ndarray): Local rows of matrix A (Mi,N).
+		Ai (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= r on every rank.
 		r (int): Target number of modes.
 		q (int): Number of power iterations.
 		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast (default: ``-1``).

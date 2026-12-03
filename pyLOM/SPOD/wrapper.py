@@ -12,7 +12,7 @@ import scipy
 
 from ..utils.gpu import cp, gpu_to_cpu, cpu_to_gpu
 from ..vmmath    import temporal_mean, subtract_mean, tsqr_svd, hammwin
-from ..utils     import cr_nvtx as cr, cr_nvtx_block
+from ..utils     import cr_nvtx as cr, cr_nvtx_block, raiseError
 
 
 def _fft(Xf, winWeight, nDFT, nf):
@@ -51,6 +51,8 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 	if nolap == 0:
 		nolap = int(np.floor(nDFT/2))
 	nBlks = int(np.floor((N-nolap)/(nDFT-nolap)))
+	# The SVD of each frequency uses TSQR on the (M,nBlks) block
+	if M < nBlks: raiseError(f'SPOD needs at least as many rows as blocks on each rank, but this rank has {M} rows and {nBlks} blocks. Use fewer ranks, or a larger nDFT.')
 	# Correction for FFT window gain
 	winWeight = 1/np.mean(window)
 
