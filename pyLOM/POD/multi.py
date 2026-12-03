@@ -48,16 +48,17 @@ def runMulti(X:list, r:int, remove_mean:bool=True, mean:str='dataset', method:st
 		remove_mean (bool, optional): whether or not to remove the mean flow (default: ``True``).
 		mean (str, optional): ``'dataset'`` (each dataset removes its own mean) or ``'global'`` (one mean over all the snapshots). No effect when remove_mean=False (default: ``'dataset'``).
 		method (str, optional): how to compute the SVD of the joined data (default: ``'randomized'``):
+
 			* ``'padding'``: TSQR of the joined matrix, with zero rows when it is wider than tall. Exact, but builds a copy of all the data.
 			* ``'gram'``: eigendecomposition of the Gram matrix of all the snapshots. Exact except for the singular values below sqrt(eps) times the largest (about 1e-8 in double, 3e-4 in single precision), which are dropped; the modes close to that limit lose accuracy.
 			* ``'common'``: common base of the QR of each dataset (exact or randomized, see qr).
 			* ``'randomized'``: randomized range of all the datasets together, with power iterations.
 			* ``'streaming'``: streaming randomized QR, one dataset after another.
 		seed (int, optional): seed for reproducibility of randomized operations; -1 picks a random one (default: ``-1``).
-		**kwargs: method specific options: q (int) power iterations and osampl (int) oversampling of 'common', 'randomized' and 'streaming' (default: 3 and 10); qr (str) QR of each dataset in 'common', ``'exact'`` or ``'randomized'`` (default: ``'exact'``).
+		**kwargs: method specific options: q (int) power iterations and osampl (int) oversampling of 'common', 'randomized' and 'streaming' (default: ``3`` and ``10``); qr (str) QR of each dataset in 'common', ``'exact'`` or ``'randomized'`` (default: ``'exact'``).
 
 	Returns:
-		[(np.ndarray), (np.ndarray), (list)]: POD spatial modes (left singular vectors), singular values and the temporal coefficients (right singular vectors) of each dataset.
+		tuple[np.ndarray, np.ndarray, list]: POD spatial modes (left singular vectors), singular values and the temporal coefficients (right singular vectors) of each dataset.
 	'''
 	# Remove the mean flow
 	if remove_mean:

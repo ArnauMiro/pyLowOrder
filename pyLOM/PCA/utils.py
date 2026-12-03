@@ -16,15 +16,19 @@ from ..utils.cr  import cr_nvtx as cr
 @cr('PCA.T2')
 def T2score(P:np.ndarray, ncomp:int=1, confidence:float=0.8):
 	r'''
-	Summarize the scores over the ncomp and return the limit for the confidence itnerval according to its probabilistic distribution.
+	Hotelling T2 score of each sample and its limit at a confidence level.
+
+	Uses the first ncomp components, each divided by its own variance. The limit
+	is ncomp (n-1)/(n-ncomp) F(ncomp, n-ncomp) at the given confidence, with n
+	the number of samples.
 
 	Args:
-		P (np.ndarray): scores from PCA.
-		ncomp (int, optional): number of components to summarize the scores from (default: ``1``).
-		confidence (float, optional): threshold confidence interval for clustering according to the T2 statistic. It is computed as in a F probability distribution (default: ``0.8``).
+		P (np.ndarray): Scores (n,K), one row per sample, with zero mean.
+		ncomp (int, optional): Number of components in the score (default: ``1``).
+		confidence (float, optional): Confidence level of the limit (default: ``0.8``).
 
 	Returns:
-		[(np.ndarray), float]: T2 scores and clustering threshold.
+		tuple[np.ndarray, float]: T2 score of each sample (n,) and the limit.
 	'''
 	
 	p   = cp if type(P) is cp.ndarray else np

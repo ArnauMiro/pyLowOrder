@@ -16,33 +16,32 @@ from ..utils import cr_nvtx as cr
 @cr('math.hammwin')
 def hammwin(N:int) -> np.ndarray:
 	r'''
-	Hamming windowing
+	Hamming window.
 
 	Args:
-		N (int): Number of steps.
+		N (int): Number of samples.
 
 	Returns:
-		numpy.ndarray: Hamming windowing.
+		np.ndarray: Window weights (N,).
 	'''
 	return np.transpose(0.54-0.46*np.cos(2*np.pi*np.arange(N)/(N-1)))
 
 @cr('math.fft')
 def fft(t:np.ndarray,y:np.ndarray,equispaced:bool=True) -> np.ndarray:
 	r'''
-	Compute the PSD of a signal y. For non equispaced time samples
-	the nfft package is required.
-	Non equispaced samples use the NFFT, which needs an even size: an odd
-	signal is padded with one zero sample, so the frequency and PSD have
-	n + n%2 values.
+	Power spectral density of a signal.
+
+	Non equispaced samples use the NFFT (nfft package), which needs an even
+	size: an odd signal is padded with one zero sample, so the frequency and PSD
+	then have n + 1 values.
 
 	Args:
-		t (numpy.ndarray): time vector.
-		y (numpy.ndarray): signal vector.
-		equispaced (bool): whether the samples in the time vector are equispaced or not.
+		t (np.ndarray): Time instants (n,).
+		y (np.ndarray): Signal (n,).
+		equispaced (bool, optional): Whether the time instants are equispaced (default: ``True``).
 
 	Returns:
-		numpy.ndarray: frequency.
-		numpy.ndarray: power density spectra.
+		tuple[np.ndarray, np.ndarray]: Frequencies and power spectral density.
 	'''
 	if equispaced:
 		ts = t[1] - t[0] # Sampling time

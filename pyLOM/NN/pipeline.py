@@ -19,17 +19,17 @@ class Pipeline:
     To optimize a model, provide an optimizer and model class.
     To train a model with fixed parameters, provide a model and training parameters.
 
-    Args: 
-        train_dataset: The training dataset.
-        valid_dataset (optional): The validation dataset. Default is ``None``.
-        test_dataset (optional): The test dataset. Default is ``None``.
-        model (Model, optional): The model to train. Default is ``None``. 
+    Args:
+        train_dataset (Dataset): The training dataset.
+        valid_dataset (Dataset, optional): The validation dataset (default: ``None``).
+        test_dataset (Dataset, optional): The test dataset (default: ``None``).
+        model (Model, optional): The model to train (default: ``None``).
             If optimizer and model_class are provided, this is not used.
-        training_params (Dict, optional): The parameters for training the model. Default is ``None``. 
+        training_params (Dict, optional): The parameters for training the model (default: ``None``).
             If optimizer and model_class are provided, this is not used.
-        optimizer (OptunaOptimizer, optional): The optimizer to use for optimization. Default is ``None``.
-        model_class (Model, optional): The model class to use for optimization. Default is ``None``.
-        evaluators (List, optional): The evaluators to use for evaluating the model. Default is ``[]``.
+        optimizer (OptunaOptimizer, optional): The optimizer to use for optimization (default: ``None``).
+        model_class (Model, optional): The model class to use for optimization (default: ``None``).
+        evaluators (List, optional): The evaluators to use for evaluating the model (default: ``[]``).
     """
 
     def __init__(
@@ -71,7 +71,7 @@ class Pipeline:
         Run the pipeline, this will train the model and return the output of the model's fit method. If optuna is used, the model will be trained with the optimized parameters.
 
         Returns:
-            model_output (Any): The output of the model's fit method.
+            Any: The output of the model's fit method.
         """
         if self.optimizer is not None:
             if self.valid_dataset is None:
@@ -175,15 +175,15 @@ class ClusteredPipeline:
     Train one surrogate model per cluster.
     
     Args:
-        train_dataset: the training dataset.
+        train_dataset (Dataset): The training dataset.
         cluster_col_idx (int): the index of the column containing the cluster labels.
-        valid_dataset (optional): the validation dataset. Default is ``None``.
-        test_dataset (optional): the test dataset. Default is ``None``.
-        models_dict (Dict, optional): the dictionary of models to train for each cluster. Default is ``None``.
-        training_params_dict (Dict, optional): the dictionary of training parameters for each cluster. Default is ``None``.
-        optimizers_dict (Dict[OptunaOptimizer], optional): the dictionary of optimizers to use for each cluster. Default is ``None``.
-        model_classes_dict (Dict, optional): the dictionary of model classes to use for each cluster. Default is ``None``.
-        models_outputs_dict (Dict, optional): the dictionary to store the outputs of each model's fit method. Default is ``None``.
+        valid_dataset (Dataset, optional): The validation dataset (default: ``None``).
+        test_dataset (Dataset, optional): The test dataset (default: ``None``).
+        models_dict (Dict, optional): the dictionary of models to train for each cluster (default: ``None``).
+        training_params_dict (Dict, optional): the dictionary of training parameters for each cluster (default: ``None``).
+        optimizers_dict (Dict[OptunaOptimizer], optional): the dictionary of optimizers to use for each cluster (default: ``None``).
+        model_classes_dict (Dict, optional): the dictionary of model classes to use for each cluster (default: ``None``).
+        models_outputs_dict (Dict, optional): the dictionary to store the outputs of each model's fit method (default: ``None``).
     """
     def __init__(
         self,
@@ -332,12 +332,18 @@ class ClusteredPipeline:
 
     @property
     def models(self):
-        """
-        Get the trained models.
-        """
+        r"""Dict: The trained models, with the keys ``"classifier"`` and ``"regressor_<cluster id>"``."""
         return self._models
 
     def run(self):
+        r"""
+        Run the pipeline: train the classifier that predicts the cluster from the inputs, then one model per cluster.
+
+        Models that already have an output are skipped. If an optimizer is given for a model, it is trained with the optimized parameters.
+
+        Returns:
+            Dict: Output of the fit method of each model, with the keys ``"classifier"`` and ``"regressor_<cluster id>"``.
+        """
         cluster_ids = self._get_cluster_ids()
         pprint(0, f"Found {len(cluster_ids)} clusters: {cluster_ids}")
 
@@ -405,7 +411,18 @@ class ClusteredPipeline:
 
     def evaluate(self, evaluators_dict, scalers: List = [None, None], threshold: float = 0.5, set_to_use: str = "test", deep: bool = False, verbose: bool = True) -> Dict:
         r"""
-        Evaluate the models on the test datasets.
+        Evaluate the classifier, the model of each cluster and the full clustered model on one of the datasets.
+
+        Args:
+            evaluators_dict (Dict): Evaluators for each model, with the keys ``"classifier"``, ``"regressor_<cluster id>"`` and ``"full_model"``. A ``None`` entry skips that model.
+            scalers (List, optional): Input and output scalers used to scale the data back before computing the metrics (default: ``[None, None]``).
+            threshold (float, optional): Classifier probability above which a sample belongs to cluster 1 (default: ``0.5``).
+            set_to_use (str, optional): Dataset to evaluate, ``"train"``, ``"valid"`` or ``"test"`` (default: ``"test"``).
+            deep (bool, optional): Whether to also evaluate the full model on the true and false positives and negatives of the classifier (default: ``False``).
+            verbose (bool, optional): Whether to print the metrics (default: ``True``).
+
+        Returns:
+            Dict: For each evaluated model, a tuple with its metrics and the list ``[x_true, y_true, y_pred]``.
         """
         if set_to_use == "train":
             if self.train_dataset is None:

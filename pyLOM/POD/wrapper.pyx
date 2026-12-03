@@ -154,18 +154,22 @@ def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, bint randomiz
 @cython.cdivision(True)    # turn off zero division check
 def run(real[:,::1] X, bint remove_mean=True, bint divide_variance=False, bint randomized=False, const int r=1, const int q=3, const int seed=-1):
 	r'''
-	Run POD analysis of a matrix.
+	Proper orthogonal decomposition of a snapshot matrix.
+
+	The rows of X (points times components) are distributed over the MPI ranks;
+	the snapshots are the columns.
 
 	Args:
-		X (np.ndarray): data matrix of size [ndims*nmesh,n_temp_snapshots].
-		remove_mean (bool, optional): whether or not to remove the mean flow (default: ``True``).
-		randomized (bool, optional): whether to perform randomized POD or not (default: ``False``).
-		r (int, optional): in case of performing randomized POD, how many modes do we want to recover. This option has no effect when randomized=False (default: ``1``).
-		q (int, optional): in case of performing randomized POD, how many power iterations are performed. This option has no effect when randomized=False (default: ``3``).
-		seed (int, optional): seed for reproducibility of randomized operations. This option has no effect when randomized=False (default: ``-1``).
+		X (np.ndarray): Local rows of the snapshot matrix (M,N).
+		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
+		divide_variance (bool, optional): Also divide by the temporal variance; only used when remove_mean is True (default: ``False``).
+		randomized (bool, optional): Use a randomized SVD instead of the exact TSQR SVD (default: ``False``).
+		r (int, optional): Number of modes of the randomized SVD (default: ``1``).
+		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
+		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used when randomized is True (default: ``-1``).
 
 	Returns:
-		[(np.ndarray), (np.ndarray), (np.ndarray)]: POD spatial modes (left singular vectors), singular values and temporal coefficients (right singular vectors).
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the spatial modes U (M,K), singular values S (K,) and temporal coefficients VT (K,N).
 	'''
 	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
 	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
@@ -266,21 +270,16 @@ def _dtruncate(double[:,::1] U, double[::1] S, double[:,::1] V, double r):
 @cython.cdivision(True)    # turn off zero division check
 def truncate(real[:,::1] U, real[::1] S, real[:,::1] V, real r=1e-8):
 	r'''
-	Truncate POD matrices (U, S, V) given a residual, number of modes or cumulative energy r.
+	Truncate the POD matrices.
 
 	Args:
-		U (np.ndarray): of size (m,n), are the POD modes.
-		S (np.ndarray): of size (n), are the singular values.
-		V (np.ndarray): of size (n,n), are the right singular vectors.
-		r (float, optional) target residual, number of modes, or cumulative energy threshold (default: ``1e-8``).
-			* If r >= 1, it is treated as the number of modes.
-			* If r < 1 and r > 0 it is treated as the residual target.
-			* If r < 1 and r < 0 it is treated as the fraction of cumulative energy to retain.
-			Note:  must be in (0,-1] and r = -1 is valid
+		U (np.ndarray): Spatial modes (M,K).
+		S (np.ndarray): Singular values (K,).
+		V (np.ndarray): Temporal coefficients (K,N).
+		r (float, optional): Truncation: the number of modes if r >= 1, the target residual if 0 < r < 1, and the fraction of the cumulative sum of the singular values to retain, abs(r), if -1 <= r < 0 (default: ``1e-8``).
 
 	Returns:
-		[(np.array), (np.array), (np.array)]: Truncated POD spatial modes (left singular vectors), singular values and temporal coefficients (right singular vectors).
-
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Truncated U (M,Nr), S (Nr,) and V (Nr,N).
 	'''
 	if real is double:
 		return _dtruncate(U,S,V,r)
@@ -371,18 +370,15 @@ def _dreconstruct(double[:,::1] U, double[::1] S, double[:,::1] V):
 @cython.cdivision(True)    # turn off zero division check
 def reconstruct(real[:,::1] U, real[::1] S, real[:,::1] V):
 	r'''
-	Reconstruct the flow given the POD decomposition matrices
-	that can be possibly truncated.
-	N is the truncated size
-	n is the number of snapshots
+	Reconstruct the snapshots from the POD matrices, possibly truncated.
 
 	Args:
-		U (np.ndarray): of size (m,n), are the POD modes.
-		S (np.ndarray): of size (n), are the singular values.
-		V (np.ndarray): of size (n,n), are the right singular vectors.
+		U (np.ndarray): Spatial modes (M,K).
+		S (np.ndarray): Singular values (K,).
+		V (np.ndarray): Temporal coefficients (K,N).
 
 	Returns:
-		(np.array): Reconstructed flow.
+		np.ndarray: Reconstructed snapshots U diag(S) V (M,N).
 	'''
 	if real is double:
 		return _dreconstruct(U,S,V)

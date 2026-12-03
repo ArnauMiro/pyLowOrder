@@ -46,6 +46,11 @@ def _canon_pair(u: int, v: int) -> tuple[int, int]:
 
 
 class Graph(Data):
+    r"""
+    Graph of a mesh for graph neural networks, built on ``torch_geometric.data.Data``.
+
+    Node and edge features are kept in dictionaries and also stacked in ``x`` and ``edge_attr``.
+    """
     def __init__(
         self,
         edge_index: torch.Tensor,
@@ -59,9 +64,9 @@ class Graph(Data):
 
         Args:
             edge_index (torch.Tensor): Edge connectivity in COO format [2, num_edges].
-            node_features_dict (Dict[str, torch.Tensor], optional): Preferred name for the node-feature dictionary. Shape per entry [num_nodes, feature_dim].
-            edge_features_dict (Dict[str, torch.Tensor], optional): Preferred name for the edge-feature dictionary. Shape per entry [num_edges, feature_dim].
-            device (Union[str, torch.device], optional): Computation device. Defaults to global DEVICE.
+            node_features_dict (Dict[str, torch.Tensor], optional): Preferred name for the node-feature dictionary. Shape per entry [num_nodes, feature_dim] (default: ``None``).
+            edge_features_dict (Dict[str, torch.Tensor], optional): Preferred name for the edge-feature dictionary. Shape per entry [num_edges, feature_dim] (default: ``None``).
+            device (Union[str, torch.device], optional): Computation device, the global ``DEVICE`` if ``None`` (default: ``None``).
         '''
         if node_features_dict is None:
             raiseError("Missing node feature dictionary. Expected 'node_features_dict'.")
@@ -173,7 +178,7 @@ class Graph(Data):
         Create a Graph object from a pyLOM Mesh object. This method computes the node attributes and edge index/attributes from the mesh.
         Args:
             mesh (Mesh): A mesh object in pyLOM format.
-            device (Optional[Union[str, torch.device]]): The device to use for the graph.
+            device (Optional[Union[str, torch.device]]): The device to use for the graph (default: ``None``).
         Returns:
             Graph: A Graph object with the computed node attributes and edge index/attributes.
         """
@@ -190,38 +195,29 @@ class Graph(Data):
         return graph
 
     def save(self, fname: str, **kwargs: Any) -> None:
-        """
+        r"""
         Persist the graph to disk. Supports .h5, .pt, .pkl.
 
-        HDF5 schema (strict, graph_flat_v2)
-        -----------------------------------
-        - /GRAPH attrs['schema'] = "graph_flat_v2"
-        - /GRAPH/numNodes : i4[1]
-        - /GRAPH/numEdges : i4[1]
-        - /GRAPH/edgeIndex : i4[2,E]
-        - /GRAPH/NODEFEATRS : group
-            * attrs['feature_names'] : S[]
-            * <feat_name> : [N, k_i], in the graph's own precision
-        - /GRAPH/EDGEFEATRS : group
-            * attrs['feature_names'] : S[]
-            * <feat_name> : [E, k_i], in the graph's own precision
+        The HDF5 schema (strict, graph_flat_v2) is::
 
-        Parameters
-        ----------
-        fname : str
-            Output file path.
-        mode : {'w','a'} or None
-            HDF5 file mode when saving to .h5. Use 'a' to preserve other
-            root groups and only replace /GRAPH. Ignored for .pt/.pkl. When
-            omitted, defaults to 'w' if ``fname`` does not exist and 'a'
-            otherwise (matching ``Dataset.save``).
+            /GRAPH attrs['schema'] = "graph_flat_v2"
+            /GRAPH/numNodes : i4[1]
+            /GRAPH/numEdges : i4[1]
+            /GRAPH/edgeIndex : i4[2,E]
+            /GRAPH/NODEFEATRS : group
+                attrs['feature_names'] : S[]
+                <feat_name> : [N, k_i], in the graph's own precision
+            /GRAPH/EDGEFEATRS : group
+                attrs['feature_names'] : S[]
+                <feat_name> : [E, k_i], in the graph's own precision
 
-        Notes
-        -----
-        * Only numeric features are stored under NODEFEATRS/EDGEFEATRS.
-        Text metadata must be stored elsewhere (e.g., /GRAPH/METADATA).
-        * Only the /GRAPH group is created/overwritten; other root groups
-        (e.g., /DATASET) remain untouched.
+        Note:
+            - Only numeric features are stored under NODEFEATRS/EDGEFEATRS. Text metadata must be stored elsewhere (e.g., /GRAPH/METADATA).
+            - Only the /GRAPH group is created/overwritten; other root groups (e.g., /DATASET) remain untouched.
+
+        Args:
+            fname (str): Output file path.
+            **kwargs: Only ``mode`` is used: the HDF5 file mode, ``'w'`` or ``'a'``, when saving to .h5. Use ``'a'`` to preserve other root groups and only replace /GRAPH. Ignored for .pt/.pkl. When omitted, it is ``'w'`` if ``fname`` does not exist and ``'a'`` otherwise (matching ``Dataset.save``).
         """
         fmt = os.path.splitext(fname)[1][1:].lower()
 
@@ -255,17 +251,17 @@ class Graph(Data):
 
     @classmethod
     def load(cls, fname: str, **kwargs: Any) -> "Graph":
-        """
+        r"""
         Load a graph from disk (strict HDF5 loader: graph_flat_v2 only).
 
         Only the /GRAPH group is inspected; other root groups are ignored.
 
         Args:
-            fname: Path to the HDF5/PKL/PT file.
-            device (optional kwarg): target device.
+            fname (str): Path to the HDF5/PKL/PT file.
+            **kwargs: Only ``device`` is used: the target device of a graph loaded from HDF5 (default: ``DEVICE``).
 
         Returns:
-            Graph
+            Graph: The loaded graph.
         """
         fmt = os.path.splitext(fname)[1][1:].lower()
 
@@ -332,6 +328,7 @@ class Graph(Data):
         r"""Compute dual-graph edge index and attributes from a pyLOM surface mesh.
 
         Design:
+
         - Decouple topology from geometry:
         (1) Build global edge→cells incidence from connectivity.
         (2) For each cell, compute wall normals (Cython) and record them per (cell_id, global_edge).
@@ -339,6 +336,7 @@ class Graph(Data):
             attaching the wall-normal as seen from the source cell.
 
         Robustness:
+
         - Enforce Cython dtypes/contiguity (intc/float64).
         """
         # --- guards
@@ -432,13 +430,14 @@ class Graph(Data):
 
 
     def fingerprint(self) -> Dict[str, Any]:
-        """
+        r"""
         Return a deterministic fingerprint of the graph topology and key shapes.
 
-        Notes
-        -----
-        - Hash includes only connectivity (edge_index), not floating values,
-          so it is stable across dtype/device conversions.
+        The hash includes only the connectivity (edge_index), not floating values,
+        so it is stable across dtype/device conversions.
+
+        Returns:
+            Dict[str, Any]: Dictionary with the keys ``"num_nodes"``, ``"num_edges"``, ``"edge_index_sha256"``, ``"x_shape"`` and ``"edge_attr_shape"``.
         """
         if not hasattr(self, "num_nodes") or not hasattr(self, "edge_index"):
             raiseError("Graph must have 'num_nodes' and 'edge_index' to be fingerprinted.")

@@ -53,9 +53,17 @@ cdef np.ndarray[np.double_t,ndim=1] _dleast_squares(double[:,::1] A, double[::1]
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def least_squares(real[:,::1] A, real[::1] b):
-	'''
-	Least squares regression
-	(A^T * A)^-1 * A^T * b
+	r'''
+	Least squares solution of A x = b from the normal equations.
+
+	Computes x = (A^T A)^-1 A^T b.
+
+	Args:
+		A (np.ndarray): Matrix A (M,N), with full column rank.
+		b (np.ndarray): Right hand side (M,).
+
+	Returns:
+		np.ndarray: Solution x (N,).
 	'''
 	if real is double:
 		return _dleast_squares(A,b)
@@ -99,8 +107,19 @@ cdef np.ndarray[np.double_t,ndim=1] _dridge_regression(double[:,::1] A, double[:
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def ridge_regresion(real[:,::1] A, real[::1] b, real lam):
-	'''
-	Ridge regression
+	r'''
+	Ridge regression: least squares with a Tikhonov penalty.
+
+	Minimizes ||A x - b||^2 + lam ||x||^2 by solving the least squares problem of
+	A stacked over sqrt(lam) I.
+
+	Args:
+		A (np.ndarray): Matrix A (M,N).
+		b (np.ndarray): Right hand side (M,).
+		lam (float): Regularization weight.
+
+	Returns:
+		np.ndarray: Solution x (N,).
 	'''
 	if real is double:
 		return _dridge_regression(A,b,lam)

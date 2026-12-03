@@ -22,8 +22,20 @@ mpi_recv = MPI_COMM.recv
 
 
 def worksplit(istart,iend,whoAmI,nWorkers=MPI_SIZE):
-	'''
-	Divide the work between the processors
+	r'''
+	Range of items of one worker when the items istart to iend-1 are split evenly.
+
+	The first workers get one more item when the split is not exact; when there
+	are more workers than items, each gets one item and the rest none.
+
+	Args:
+		istart (int): First item.
+		iend (int): Last item (excluded).
+		whoAmI (int): Worker.
+		nWorkers (int, optional): Number of workers (default: the number of MPI ranks).
+
+	Returns:
+		tuple[int, int]: First and last (excluded) item of the worker.
 	'''
 	istart_l, iend_l = istart, iend
 	irange = iend - istart
@@ -50,8 +62,18 @@ def worksplit(istart,iend,whoAmI,nWorkers=MPI_SIZE):
 
 
 def writesplit(npoints,write_master):
-	'''
-	Divide the write array between the processors
+	r'''
+	Range of rows of this rank in a file written rank after rank.
+
+	Each rank receives the end of the previous one and passes its own end to the
+	next one.
+
+	Args:
+		npoints (int): Number of rows of this rank.
+		write_master (bool): Rank 0 also writes; otherwise the chain starts at rank 1.
+
+	Returns:
+		tuple[int, int]: First and last (excluded) row of this rank.
 	'''
 	rstart = 1 if not write_master else 0
 	istart, iend = 0, 0 
@@ -73,24 +95,40 @@ def writesplit(npoints,write_master):
 	return istart, iend
 
 def split(array,root=0):
-	'''
-	Split an array among the processors
+	r'''
+	Split an array by rows, one block per rank, with worksplit.
+
+	Args:
+		array (np.ndarray): Array to split; only read on root.
+		root (int, optional): Rank that splits (default: ``0``).
+
+	Returns:
+		list: Blocks of rows on root, None on the other ranks.
 	'''
 	return np.vsplit(array,[worksplit(0,array.shape[0],i)[1] for i in range(MPI_SIZE-1)]) if MPI_RANK==root else None
 
 def is_rank_or_serial(root=0):
-	'''
-	Return whether the rank is active or True
-	in case of a serial run
+	r'''
+	Whether this rank is the given one, or the run is serial.
+
+	Args:
+		root (int, optional): Rank to check (default: ``0``).
+
+	Returns:
+		bool: True on that rank or in a serial run.
 	'''
 	return MPI_RANK == root or MPI_SIZE == 1
 
 def pprint(rank,*args,**kwargs):
-	'''
-	Print alternative for parallel codes. It works as
-	python's print with the rank variable, which can 
-	be negative for everyone to print or equal to the
-	rank that should print.
+	r'''
+	Print from one rank, or from every rank with a negative rank.
+
+	In parallel the output starts with the rank. Works as print otherwise.
+
+	Args:
+		rank (int): Rank that prints; negative for every rank.
+		*args: Passed to print.
+		**kwargs: Passed to print.
 	'''
 	if MPI_SIZE == 1:
 		print(*args,**kwargs)
