@@ -598,22 +598,26 @@ def _drun(double[:,::1] X, double r, int remove_mean, bint randomized, int qpow,
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def run(real[:,::1] X, real r, int remove_mean=True, bint randomized=False, int q=3, int seed=-1):
-	'''
-	Run DMD analysis of a matrix X.
+	r'''
+	Dynamic mode decomposition of a snapshot matrix.
+
+	The rows of X (points times components) are distributed over the MPI ranks;
+	the snapshots are the columns, equispaced in time. The amplitudes follow
+	Jovanovic, M. R., Schmid, P. J. and Nichols, J. W. (2014), Sparsity-promoting
+	dynamic mode decomposition, Phys. Fluids, 26, 024103, doi: 10.1063/1.4863670.
+	The modes are sorted by decreasing amplitude, with the positive frequency of
+	each conjugate pair first.
 
 	Args:
-		X (np.ndarray): data matrix (ndims*nmesh, n_temp_snapshots).
-		r (float): truncation of the POD basis: number of modes if r >= 1, target residual if 0 < r < 1, energy fraction if r < 0. With randomized=True, r is the number of modes, as in POD.
-		remove_mean (bool, optional): whether or not to remove the mean flow (default: ``True``).
-		randomized (bool, optional): compute the POD basis with a randomized SVD (default: ``False``).
-		q (int, optional): number of power iterations of the randomized SVD. This option has no effect when randomized=False (default: ``3``).
-		seed (int, optional): seed for reproducibility of randomized operations. This option has no effect when randomized=False (default: ``-1``).
+		X (np.ndarray): Local rows of the snapshot matrix (M,N).
+		r (float): Truncation of the POD basis: the number of modes if r >= 1, the target residual if 0 < r < 1, and the energy fraction abs(r) if r < 0. With randomized=True it is the number of modes.
+		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
+		randomized (bool, optional): Compute the POD basis with a randomized SVD (default: ``False``).
+		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
+		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used when randomized is True (default: ``-1``).
 
 	Returns:
-		- muReal:   Real part of the eigenvalues
-		- muImag:   Imaginary part of the eigenvalues
-		- Phi:      DMD Modes
-		- bJov:     Amplitude of the DMD modes
+		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: Real part of the eigenvalues muReal (K,), imaginary part muImag (K,), local rows of the modes Phi (M,K) and amplitudes bJov (K,).
 	'''
 	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
 	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
@@ -676,8 +680,16 @@ def _dfrequency_damping(double[:] rreal, double[:] iimag, double dt):
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def frequency_damping(real[:] rreal, real[:] iimag, real dt):
-	'''
-	Computation of the damping ratio and the frequency of each mode
+	r'''
+	Growth rate and angular frequency of the DMD modes.
+
+	Args:
+		rreal (np.ndarray): Real part of the eigenvalues (K,).
+		iimag (np.ndarray): Imaginary part of the eigenvalues (K,).
+		dt (float): Time step between snapshots.
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Growth rate delta = log(abs(mu))/dt and angular frequency omega = arg(mu)/dt.
 	'''
 	if real is double:
 		return _dfrequency_damping(rreal,iimag,dt)
@@ -736,11 +748,21 @@ def _dreconstruction_jovanovic(np.complex128_t[:,::1] Phi, double[::1] muReal, d
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def reconstruction_jovanovic(real_complex[:,::1] Phi, real[::1] muReal, real[::1] muImag, real[::1] t, real_complex[::1] bJov):
-	'''
-	Computation of the reconstructed flow from the DMD computations.
+	r'''
+	Reconstruct the snapshots from the DMD modes, eigenvalues and amplitudes.
 
 	The eigenvalues are raised to the power t, so t counts time steps from the
 	first snapshot passed to run: t = (time - time[0])/dt, not the physical time.
+
+	Args:
+		Phi (np.ndarray): Local rows of the modes (M,K).
+		muReal (np.ndarray): Real part of the eigenvalues (K,).
+		muImag (np.ndarray): Imaginary part of the eigenvalues (K,).
+		t (np.ndarray): Instants to reconstruct, in time steps (Nt,).
+		bJov (np.ndarray): Amplitudes (K,).
+
+	Returns:
+		np.ndarray: Real part of the reconstructed snapshots (M,Nt).
 	'''
 	if real_complex is np.complex128_t:
 		return _dreconstruction_jovanovic(Phi,muReal,muImag,t,bJov)

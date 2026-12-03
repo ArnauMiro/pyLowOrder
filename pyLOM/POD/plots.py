@@ -16,19 +16,21 @@ from ..utils       import gpu_to_cpu
 
 def plotMode(V:np.ndarray,t:np.ndarray,modes:np.ndarray=np.array([1],np.int32),fftfun:object=fft,scale_freq:np.double=1.,fig:plt.figure=None,ax:plt.axes=None):
 	r'''
-	Plot the temporal coefficient and its frequency spectrum of a set of modes
+	Plot the temporal coefficient and the power spectrum of some modes.
+
+	Each mode gets its own figure with two axes.
 
 	Args:
-		V (np.ndarray): array containing the temporal coefficients from the POD modes
-		t (np.ndarray): array containing the time values
-		modes (np.ndarray): array with the modes to plot
-		fftfun (object, optional): function to use to compute the frequency spectra (default: ``fft``)
-		scale_freq (double, optional): value used to non-dimensionalize the frequencies (default: ``1``)
-		fig (plt.figure, optional): figure object in which the plot will be done (default: ``[]``)
-		axs (plt.axes, optional): axes object in which the plot will be done (default: ``[]``)
+		V (np.ndarray): Temporal coefficients (K,N).
+		t (np.ndarray): Instants of the snapshots (N,).
+		modes (np.ndarray, optional): Modes to plot, from 1 (default: ``[1]``).
+		fftfun (callable, optional): Function that returns the frequencies and the power spectrum of a signal, with the signature of math.fft (default: ``math.fft``).
+		scale_freq (float, optional): Factor that multiplies the frequencies, for example to plot a Strouhal number (default: ``1``).
+		fig (list, optional): Figures to draw in, one per mode; new ones are created when None (default: ``None``).
+		ax (list, optional): Pairs of axes to draw in, one pair per mode; new ones are created when None (default: ``None``).
 
 	Returns:
-		[plt.figure, plt.axes]: figure and axes objects of the plot
+		tuple[list, list]: Figures and pairs of axes, one per mode.
 	'''
 	V = gpu_to_cpu(V)
 	# New lists on every call: a [] default would be shared by every call
@@ -58,15 +60,15 @@ def plotMode(V:np.ndarray,t:np.ndarray,modes:np.ndarray=np.array([1],np.int32),f
 
 def plotEnergy(S,fig=None,ax=None):
 	r'''
-	Plot the cummulative energy of a set of modes
+	Plot the cumulative energy of the modes, sum(S[:k]^2)/sum(S^2).
 
 	Args:
-		S (np.ndarray): array containing the singular values from the POD modes
-		fig (plt.figure, optional): figure object in which the plot will be done (default: ``[]``)
-		axs (plt.axes, optional): axes object in which the plot will be done (default: ``[]``)
+		S (np.ndarray): Singular values (K,).
+		fig (matplotlib.figure.Figure, optional): Figure to draw in; a new one is created when None (default: ``None``).
+		ax (matplotlib.axes.Axes, optional): Axes to draw in; new ones are created when None (default: ``None``).
 
 	Returns:
-		[plt.figure, plt.axes]: figure and axes objects of the plot
+		tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]: Figure and axes of the plot.
 	'''
 	S = gpu_to_cpu(S)
 	# Build figure and axes

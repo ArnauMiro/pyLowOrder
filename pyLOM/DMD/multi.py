@@ -70,13 +70,10 @@ def runMulti(X:list, r:float, remove_mean:bool=True, mean:str='dataset', method:
 		mean (str, optional): ``'dataset'`` (each dataset removes its own mean) or ``'global'`` (one mean over all the snapshots). No effect when remove_mean=False (default: ``'dataset'``).
 		method (str, optional): how to compute the SVD of the joined snapshots, as in POD.runMulti: ``'padding'``, ``'gram'``, ``'common'``, ``'randomized'`` or ``'streaming'`` (default: ``'randomized'``).
 		seed (int, optional): seed for reproducibility of randomized operations; -1 picks a random one (default: ``-1``).
-		**kwargs: method specific options, as in POD.runMulti: q (int) power iterations and osampl (int) oversampling (default: 3 and 10); qr (str) QR of each dataset in 'common', ``'exact'`` or ``'randomized'`` (default: ``'exact'``).
+		**kwargs: method specific options, as in POD.runMulti: q (int) power iterations and osampl (int) oversampling (default: ``3`` and ``10``); qr (str) QR of each dataset in 'common', ``'exact'`` or ``'randomized'`` (default: ``'exact'``).
 
 	Returns:
-		- muReal:   Real part of the eigenvalues
-		- muImag:   Imaginary part of the eigenvalues
-		- Phi:      DMD Modes
-		- bJov:     list with the amplitude of the DMD modes in each dataset
+		tuple[np.ndarray, np.ndarray, np.ndarray, list]: Real part of the eigenvalues, imaginary part of the eigenvalues, DMD modes, and a list with the amplitude of the DMD modes in each dataset.
 	'''
 	p = cp if type(X[0]) is cp.ndarray else np
 	# Remove temporal mean or not, depending on the user choice

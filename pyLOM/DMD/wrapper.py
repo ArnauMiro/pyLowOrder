@@ -47,22 +47,26 @@ def _order_modes(muReal, muImag, Phi, bJov):
 
 @cr('DMD.run')
 def run(X, r, remove_mean=True, randomized=False, q=3, seed=-1):
-	'''
-	DMD analysis of snapshot matrix X
+	r'''
+	Dynamic mode decomposition of a snapshot matrix.
+
+	The rows of X (points times components) are distributed over the MPI ranks;
+	the snapshots are the columns, equispaced in time. The amplitudes follow
+	Jovanovic, M. R., Schmid, P. J. and Nichols, J. W. (2014), Sparsity-promoting
+	dynamic mode decomposition, Phys. Fluids, 26, 024103, doi: 10.1063/1.4863670.
+	The modes are sorted by decreasing amplitude, with the positive frequency of
+	each conjugate pair first.
 
 	Args:
-		X (np.ndarray): data matrix (ndims*nmesh, n_temp_snapshots).
-		r (float): truncation of the POD basis: number of modes if r >= 1, target residual if 0 < r < 1, energy fraction if r < 0. With randomized=True, r is the number of modes, as in POD.
-		remove_mean (bool, optional): whether or not to remove the mean flow (default: ``True``).
-		randomized (bool, optional): compute the POD basis with a randomized SVD (default: ``False``).
-		q (int, optional): number of power iterations of the randomized SVD. This option has no effect when randomized=False (default: ``3``).
-		seed (int, optional): seed for reproducibility of randomized operations. This option has no effect when randomized=False (default: ``-1``).
+		X (np.ndarray): Local rows of the snapshot matrix (M,N).
+		r (float): Truncation of the POD basis: the number of modes if r >= 1, the target residual if 0 < r < 1, and the energy fraction abs(r) if r < 0. With randomized=True it is the number of modes.
+		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
+		randomized (bool, optional): Compute the POD basis with a randomized SVD (default: ``False``).
+		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
+		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used when randomized is True (default: ``-1``).
 
 	Returns:
-		- muReal:   Real part of the eigenvalues
-		- muImag:   Imaginary part of the eigenvalues
-		- Phi:      DMD Modes
-		- bJov:     Amplitude of the DMD modes
+		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: Real part of the eigenvalues muReal (K,), imaginary part muImag (K,), local rows of the modes Phi (M,K) and amplitudes bJov (K,).
 	'''
 	p = cp if type(X) is cp.ndarray else np
 	# Remove temporal mean or not, depending on the user choice
@@ -123,8 +127,16 @@ def run(X, r, remove_mean=True, randomized=False, q=3, seed=-1):
 
 @cr('DMD.frequency_damping')
 def frequency_damping(real, imag, dt):
-	'''
-	Computation of the damping ratio and the frequency of each mode
+	r'''
+	Growth rate and angular frequency of the DMD modes.
+
+	Args:
+		real (np.ndarray): Real part of the eigenvalues (K,).
+		imag (np.ndarray): Imaginary part of the eigenvalues (K,).
+		dt (float): Time step between snapshots.
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Growth rate delta = log(abs(mu))/dt and angular frequency omega = arg(mu)/dt.
 	'''
 	p = cp if type(real) is cp.ndarray else np
 	mod, arg = polar(real, imag) #Create vmmath/complex.c?
@@ -136,19 +148,40 @@ def frequency_damping(real, imag, dt):
 
 @cr('DMD.mode_computation')
 def mode_computation(X, V, S, W):
-	'''
-	Computation of DMD Modes
+	r'''
+	DMD modes from the POD of the snapshots and the eigenvectors of the reduced operator.
+
+	Computes X VT^T diag(1/S) abs(W).
+
+	Args:
+		X (np.ndarray): Local rows of the shifted snapshots (M,N).
+		V (np.ndarray): Temporal coefficients of the POD, VT (K,N).
+		S (np.ndarray): Singular values (K,).
+		W (np.ndarray): Eigenvectors of the reduced operator (K,K).
+
+	Returns:
+		np.ndarray: Local rows of the modes (M,K).
 	'''
 	p = cp if type(X) is cp.ndarray else np
 	return  matmul(matmul(matmul(X, transpose(V)), diag(1/S)), p.abs(W))
 
 @cr('DMD.reconstruction_jovanovic')
 def reconstruction_jovanovic(Phi, real, imag, t, bJov):
-	'''
-	Reconstruction of the DMD modes according to the Jovanovic method.
+	r'''
+	Reconstruct the snapshots from the DMD modes, eigenvalues and amplitudes.
 
 	The eigenvalues are raised to the power t, so t counts time steps from the
 	first snapshot passed to run: t = (time - time[0])/dt, not the physical time.
+
+	Args:
+		Phi (np.ndarray): Local rows of the modes (M,K).
+		real (np.ndarray): Real part of the eigenvalues (K,).
+		imag (np.ndarray): Imaginary part of the eigenvalues (K,).
+		t (np.ndarray): Instants to reconstruct, in time steps (Nt,).
+		bJov (np.ndarray): Amplitudes (K,).
+
+	Returns:
+		np.ndarray: Real part of the reconstructed snapshots (M,Nt).
 	'''
 	Vand = vandermondeTime(real, imag, real.shape[0], t)
 	return matmul(Phi, matmul(diag(bJov), Vand)).real

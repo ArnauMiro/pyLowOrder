@@ -47,7 +47,7 @@ class RegressionEvaluator():
     mean relative error (MRE), quantiles of the absolute errors, L2 error, and R-squared.
 
     Args:
-        tolerance (float): Tolerance level to consider values close to zero for MRE calculation (default: ``1e-4``).
+        tolerance (float, optional): Tolerance level to consider values close to zero for MRE calculation (default: ``1e-4``).
     """
 
     def __init__(
@@ -58,6 +58,7 @@ class RegressionEvaluator():
 
     @property
     def tolerance(self) -> float:
+        r"""float: Tolerance to consider values close to zero in the MRE, in (0, 1e-2]."""
         return self._tolerance
     
     @tolerance.setter
@@ -109,13 +110,14 @@ class RegressionEvaluator():
         Compute the mean relative error (MRE) between the true values and the predicted values,
         adding a tolerance level to consider values close to zero.
 
+        Note that the predicted values come first in the signature.
+
         Args:
-            y_true (numpy.ndarray): The true values.
             y_pred (numpy.ndarray): The predicted values.
-            tolerance (float): Tolerance level to consider values close to zero. Default is 1e-4.
+            y_true (numpy.ndarray): The true values.
 
         Returns:
-            float: The mean relative error excluding cases where y_true is close to zero.
+            float: The mean relative error, with ``tolerance`` added to the true values in the denominator.
         """
         relative_errors = np.abs((y_true - y_pred) / (y_true + self.tolerance))
         return np.mean(relative_errors) * 100
@@ -235,7 +237,7 @@ class RegressionEvaluator():
         Args:
             y_true (numpy.ndarray): An array-like object containing the true values, shape (N,), (N, 1), or (N, C).
             y_pred (numpy.ndarray): An array-like object containing the predicted values, shape (N,), (N, 1), or (N, C).
-            column_names (list[str] | None): Optional names for each output column.
+            column_names (list[str], optional): Names for each output column (default: ``None``).
 
         Returns:
             dict: A dictionary containing the calculated regression metrics.
@@ -287,8 +289,8 @@ class ClassificationEvaluator:
     Reports common classification metrics, including confusion-matrix entries.
 
     Args:
-        threshold_metric (str): Metric to maximize when selecting threshold on validation (default: ``f1``).
-        pos_label (int): Positive class label (default: ``1``).
+        threshold_metric (str, optional): Metric to maximize when selecting threshold on validation (default: ``'f1'``).
+        pos_label (int, optional): Positive class label (default: ``1``).
     """
 
     def __init__(
@@ -303,6 +305,9 @@ class ClassificationEvaluator:
 
     @property
     def threshold_metric(self) -> str:
+        r"""
+        str: Metric maximized to choose the threshold, one of ``"f1"``, ``"accuracy"``, ``"balanced_accuracy"`` or ``"youden"``.
+        """
         return self._threshold_metric
 
     @threshold_metric.setter
@@ -314,6 +319,7 @@ class ClassificationEvaluator:
 
     @property
     def pos_label(self) -> int:
+        r"""int: Positive class label, 0 or 1."""
         return self._pos_label
 
     @pos_label.setter
@@ -372,6 +378,7 @@ class ClassificationEvaluator:
         return a.reshape(-1)
 
     def print_metrics(self) -> None:
+        r"""Print the metrics of the last evaluation."""
         if self._metrics is None:
             raiseError("No metrics have been calculated yet.")
         pprint(0, "\nClassification evaluator metrics:")
@@ -412,20 +419,20 @@ class ClassificationEvaluator:
         pick_threshold: bool = True,
         given_threshold: Optional[float] = None,
     ) -> Dict[str, float]:
-        """
+        r"""
         Evaluate classification metrics.
 
         Args:
-            y_true: Array of true labels (0/1).
-            y_pred: Either probabilities P(y=1|x) or hard labels {0,1}.
-                    Shapes accepted: (N,), (N,1), or (N,2) with column 1 = P(y=1).
-            is_probability: If None, auto-detect (non-binary -> probs).
-            pick_threshold: If True and input are probabilities, choose threshold on-the-fly
-                            by maximizing `threshold_metric`.
-            given_threshold: If provided, use this threshold (overrides learned one).
+            y_true (np.ndarray or torch.Tensor): Array of true labels (0/1).
+            y_pred (np.ndarray or torch.Tensor): Either probabilities P(y=1|x) or hard labels {0,1}.
+                Shapes accepted: (N,), (N,1), or (N,2) with column 1 = P(y=1).
+            is_probability (bool, optional): If ``None``, auto-detect (non-binary means probabilities) (default: ``None``).
+            pick_threshold (bool, optional): If ``True`` and the inputs are probabilities, choose the threshold on the fly
+                by maximizing ``threshold_metric`` (default: ``True``).
+            given_threshold (float, optional): If provided, use this threshold (overrides the learned one) (default: ``None``).
 
         Returns:
-            dict with metrics and chosen threshold.
+            Dict[str, float]: The metrics and the chosen threshold.
         """
         # Ensure arrays
         if isinstance(y_true, torch.Tensor):

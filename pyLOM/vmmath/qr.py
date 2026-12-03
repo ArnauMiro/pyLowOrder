@@ -15,8 +15,14 @@ from ..utils     import cr_nvtx as cr, MPI_RANK, MPI_SIZE, mpi_send, mpi_recv, m
 
 
 def next_power_of_2(n):
-	'''
-	Find the next power of 2 of n
+	r'''
+	Smallest power of 2 that is greater than or equal to n.
+
+	Args:
+		n (int): A positive integer.
+
+	Returns:
+		int: The next power of 2 (n itself if it already is one).
 	'''
 	p = 1
 	if (n and not(n & (n - 1))):
@@ -27,10 +33,16 @@ def next_power_of_2(n):
 
 @cr('math.qr')
 def qr(A):
-	'''
-	QR factorization using Lapack
-		Q(m,n) is the Q matrix 
-		R(n,n) is the R matrix semipositive
+	r'''
+	QR factorization with LAPACK.
+
+	The signs are fixed so that the diagonal of R is non negative.
+
+	Args:
+		A (np.ndarray): Matrix A (M,N), with M >= N.
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Matrix Q (M,N) with orthonormal columns and upper triangular matrix R (N,N).
 	'''
 	p = cp if type(A) is cp.ndarray else np
 
@@ -47,10 +59,17 @@ def qr(A):
 
 @cr('math.tsqr')
 def tsqr(Ai):
-	'''
-	Parallel QR factorization of a real array using Lapack
-		Q(m,n) is the Q matrix
-		R(n,n) is the R matrix
+	r'''
+	Parallel tall and skinny QR factorization (Algorithm 1 of Demmel et al., 2012).
+
+	The rows of A are distributed over the MPI ranks. Each rank factorizes its
+	rows and the R factors are combined along a binary tree.
+
+	Args:
+		Ai (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= N on every rank.
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local rows of Q (Mi,N) and the matrix R (N,N), the same on every rank.
 	'''
 	p = cp if type(Ai) is cp.ndarray else np
 	_, n = Ai.shape
@@ -117,14 +136,18 @@ def tsqr(Ai):
 	return Qi,R
 
 def qr_streaming(Ai, r, q, seed, local):
-	'''
-	Internal function
-	
-	Ai(m,n)  data matrix dispersed on each processor.
-	r        target number of modes
+	r'''
+	Randomized QR factorization, returning also the sketch (internal function).
 
-	Qi(m,r)  
-	B (r,n) 
+	Args:
+		Ai (np.ndarray): Local rows of the data matrix A (Mi,N).
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast so every rank uses the same sketch (default: ``-1``).
+		local (bool): Factorize the rows of each rank on their own, without the parallel TSQR.
+
+	Returns:
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r), projection B = Q^T A (r,N) and local rows of the sketch Y (Mi,r).
 	'''
 	qrfun = qr if local else tsqr
 	p = cp if type(Ai) is cp.ndarray else np
@@ -149,17 +172,20 @@ def qr_streaming(Ai, r, q, seed, local):
 	return Qi, B, Yi
 
 def qr_streaming2(Ai, r, q, seed, local):
-	'''
-	Internal function
-	
-	Ai(m,n)  data matrix dispersed on each processor.
-	r        target number of modes
+	r'''
+	Randomized QR factorization with the products on the CPU and the QR on the GPU (internal function).
 
-	Qi(m,r)  
-	B (r,n) 
+	Same result as qr_streaming.
 
-	Here we only perform the tsqr on GPU while
-	matmul happens on CPU.
+	Args:
+		Ai (np.ndarray): Local rows of the data matrix A (Mi,N).
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast so every rank uses the same sketch (default: ``-1``).
+		local (bool): Factorize the rows of each rank on their own, without the parallel TSQR.
+
+	Returns:
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r), projection B = Q^T A (r,N) and local rows of the sketch Y (Mi,r).
 	'''
 	qrfun = qr if local else tsqr
 	Ai = gpu_to_cpu(Ai) # Ensure Ai is on CPU
@@ -182,39 +208,63 @@ def qr_streaming2(Ai, r, q, seed, local):
 
 @cr('math.randomized_qr')
 def randomized_qr(Ai, r, q, seed=-1, local=False, hybrid=False):
-	'''
-	Ai(m,n)  data matrix dispersed on each processor.
-	r        target number of modes
+	r'''
+	Randomized QR factorization A ~ Q B.
 
-	Qi(m,r)  
-	B (r,n) 
+	Args:
+		Ai (np.ndarray): Local rows of the data matrix A (Mi,N).
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast so every rank uses the same sketch (default: ``-1``).
+		local (bool, optional): Factorize the rows of each rank on their own, without the parallel TSQR (default: ``False``).
+		hybrid (bool, optional): Compute the products on the CPU and the QR on the GPU (default: ``False``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^T A (r,N).
 	'''
 	Qi,B,_ = qr_streaming2(Ai,r,q,seed,local) if hybrid else qr_streaming(Ai,r,q,seed,local)
 	return Qi, B
 
 @cr('math.init_qr_streaming')
 def init_qr_streaming(Ai, r, q, seed=-1, local=False, hybrid=False):
-	'''
-	Ai(m,n)  data matrix dispersed on each processor.
-	r        target number of modes
+	r'''
+	First step of a streaming randomized QR factorization.
 
-	Qi(m,r)  
-	B (r,n) 
+	Factorizes the first block of data; the next blocks are added with
+	update_qr_streaming.
+
+	Args:
+		Ai (np.ndarray): Local rows of the first block of data (Mi,N).
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast so every rank uses the same sketch (default: ``-1``).
+		local (bool, optional): Factorize the rows of each rank on their own, without the parallel TSQR (default: ``False``).
+		hybrid (bool, optional): Compute the products on the CPU and the QR on the GPU (default: ``False``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^T A (r,N).
 	'''
 	Qi,B,_ = qr_streaming2(Ai,r,q,seed,local) if hybrid else qr_streaming(Ai,r,q,seed,local)
 	return Qi, B
 
 @cr('math.qr_iteration')
 def update_qr_streaming(Ai, Q1, B1, r, q, seed=-1):
-	'''
-	Ai(m,n)  new block of the data matrix dispersed on each processor.
-	Q1(m,r)  current base dispersed on each processor.
-	B1(r,n1) current projection of the old data.
-	r        target number of modes
-	seed     seed of the random matrix; -1 picks a random one
+	r'''
+	Add a new block of data to a streaming randomized QR factorization.
 
-	Q2(m,r)  
-	B2(r,n1+n) 
+	The data seen so far is only known through its factorization Q1 B1, so the
+	sketch and the power iterations work with A = [Q1 B1 | Ai].
+
+	Args:
+		Ai (np.ndarray): Local rows of the new block of data (Mi,N).
+		Q1 (np.ndarray): Local rows of the current basis (Mi,r).
+		B1 (np.ndarray): Current projection of the data seen so far (r,N1).
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a fixed seed is offset by N1, so the same seed and blocks give the same result, and a negative value picks a random seed on rank 0 and broadcasts it (default: ``-1``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local rows of the new basis Q2 (Mi,r) and projection of all the data B2 (r,N1+N).
 	'''
 	p = cp if type(Ai) is cp.ndarray else np
 	_, n  = Ai.shape

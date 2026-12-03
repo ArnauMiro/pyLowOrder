@@ -16,12 +16,21 @@ from ..utils     import cr_nvtx as cr
 
 
 def svd_sign(U,VT):
-	'''
-	Sign convention of the SVD: the entry of largest magnitude of each row of VT is
-	made real and positive (a sign for real data, a phase for complex data), and the
-	matching column of U gets the inverse factor, so U S VT does not change.
-	Without it the signs depend on the LAPACK build, and VT is the same on every
-	processor, so all of them flip the same modes. Same rule as the compiled version.
+	r'''
+	Apply the sign convention of the SVD.
+
+	The entry of largest magnitude of each row of VT is made real and positive (a
+	sign for real data, a phase for complex data) and the matching column of U
+	gets the inverse factor, so U S VT does not change. Without it the signs depend
+	on the LAPACK build. VT is the same on every rank, so all of them change the
+	same modes. The compiled version follows the same rule.
+
+	Args:
+		U (np.ndarray): Left singular vectors (M,K).
+		VT (np.ndarray): Right singular vectors, transposed (K,N).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: U and VT with the convention applied.
 	'''
 	p   = cp if type(VT) is cp.ndarray else np
 	j   = p.argmax(p.abs(VT),axis=1)
@@ -31,12 +40,17 @@ def svd_sign(U,VT):
 
 @cr('math.svd')
 def svd(A,method='gesdd'):
-	'''
-	Single value decomposition (SVD) using numpy.
-		U(m,n)   are the POD modes.
-		S(n)     are the singular values.
-		V(n,n)   are the right singular vectors.
+	r'''
+	Thin singular value decomposition A = U S VT.
+
 	The signs follow svd_sign.
+
+	Args:
+		A (np.ndarray): Matrix A (M,N).
+		method (str, optional): Not used, kept for compatibility (default: ``'gesdd'``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Left singular vectors U (M,K), singular values S (K,) and right singular vectors VT (K,N), with K = min(M,N).
 	'''
 	p = cp if type(A) is cp.ndarray else np
 	U, S, VT = p.linalg.svd(A,full_matrices=False)
@@ -45,19 +59,18 @@ def svd(A,method='gesdd'):
 
 @cr('math.tsqr_svd')
 def tsqr_svd(Ai):
-	'''
-	Single value decomposition (SVD) using TSQR algorithm from
-	J. Demmel, L. Grigori, M. Hoemmen, and J. Langou, ‘Communication-optimal Parallel
-	and Sequential QR and LU Factorizations’, SIAM J. Sci. Comput.,
-	vol. 34, no. 1, pp. A206–A239, Jan. 2012,
+	r'''
+	Parallel singular value decomposition of a tall and skinny matrix.
 
-	doi: 10.1137/080731992.
+	The rows of A are distributed over the MPI ranks. A TSQR factorization
+	(Demmel et al., 2012, doi: 10.1137/080731992) is followed by the SVD of R
+	(Algorithm 2 of Sayadi and Schmid, 2016).
 
-	Ai(m,n)  data matrix dispersed on each processor.
+	Args:
+		Ai (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= N on every rank.
 
-	Ui(m,n)  POD modes dispersed on each processor (must come preallocated).
-	S(n)     singular values.
-	VT(n,n)  right singular vectors (transposed).
+	Returns:
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the left singular vectors U (Mi,N), singular values S (N,) and right singular vectors VT (N,N), the last two the same on every rank.
 	'''
 	# QR factorization on A
 	Qi,R = tsqr(Ai)
@@ -72,13 +85,19 @@ def tsqr_svd(Ai):
 
 @cr('math.randomized_svd')
 def randomized_svd(Ai, r, q, seed=-1):
-	'''
-	Ai(m,n)  data matrix dispersed on each processor.
-	r        target number of modes
+	r'''
+	Parallel randomized singular value decomposition.
 
-	Ui(m,n)  POD modes dispersed on each processor (must come preallocated).
-	S(n)     singular values.
-	VT(n,n)  right singular vectors (transposed).
+	A randomized QR factorization A ~ Q B is followed by the SVD of B.
+
+	Args:
+		Ai (np.ndarray): Local rows of matrix A (Mi,N).
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast (default: ``-1``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the left singular vectors U (Mi,r), singular values S (r,) and right singular vectors VT (r,N).
 	'''
 	Qi, B    = randomized_qr(Ai,r,q,seed=seed)
 	Ur, S, V = svd(B)

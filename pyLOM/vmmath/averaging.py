@@ -17,13 +17,13 @@ from ..utils     import cr_nvtx as cr
 @cr('math.temporal_mean')
 def temporal_mean(X:np.ndarray) -> np.ndarray:
 	r'''
-	Temporal mean of matrix X(m,n) where m is the spatial coordinates and n is the number of snapshots.
+	Temporal mean of a snapshot matrix.
 
 	Args:
-		X (numpy.ndarray): Snapshot matrix (m,n).
+		X (np.ndarray): Snapshot matrix (m,n), m spatial points and n snapshots.
 
 	Returns:
-		numpy.ndarray: Averaged snapshot matrix (m,).
+		np.ndarray: Mean of each row (m,).
 	'''
 	p = cp if type(X) is cp.ndarray else np
 	return p.mean(X,axis=1)
@@ -31,14 +31,14 @@ def temporal_mean(X:np.ndarray) -> np.ndarray:
 @cr('math.subtract_mean')
 def subtract_mean(X:np.ndarray,X_mean:np.ndarray) -> np.ndarray:
 	r'''
-	Computes out(m,n) = X(m,n) - X_mean(m) where m is the spatial coordinates and n is the number of snapshots.
+	Subtract the temporal mean from a snapshot matrix.
 
 	Args:
-		X (numpy.ndarray): Snapshot matrix (m,n).
-		X_mean (numpy.ndarray): Averaged snapshot matrix (m,)
+		X (np.ndarray): Snapshot matrix (m,n).
+		X_mean (np.ndarray): Temporal mean (m,).
 
 	Returns:
-		numpy.ndarray: Snapshot matrix without the average(m,n).
+		np.ndarray: X - X_mean for every snapshot (m,n).
 	'''
 	p = cp if type(X) is cp.ndarray else np
 	return X - p.tile(X_mean,(X.shape[1],1)).T
@@ -46,14 +46,14 @@ def subtract_mean(X:np.ndarray,X_mean:np.ndarray) -> np.ndarray:
 @cr('math.temporal_variance')
 def temporal_variance(X:np.ndarray, X_mean:np.ndarray) -> np.ndarray:
 	r'''
-	Variance of matrix X(m,n) on time where m is the spatial coordinates and n is the number of snapshots.
+	Temporal variance of a snapshot matrix around a given mean.
 
 	Args:
-		X (numpy.ndarray): Snapshot matrix (m,n).
-		X_mean (numpy.ndarray): Mean of the snapshot matrix (m,n).
+		X (np.ndarray): Snapshot matrix (m,n).
+		X_mean (np.ndarray): Temporal mean (m,).
 
 	Returns:
-		numpy.ndarray: Variance of the snapshot matrix (m,).
+		np.ndarray: Mean of (X - X_mean)^2 over the snapshots (m,).
 	'''
 	p = cp if type(X) is cp.ndarray else np
 	# Use the given mean and return shape (m,), as the compiled version does
@@ -62,15 +62,15 @@ def temporal_variance(X:np.ndarray, X_mean:np.ndarray) -> np.ndarray:
 @cr('math.temporal_variance')
 def norm_variance(X:np.ndarray,X_mean:np.ndarray,X_var:np.ndarray) -> np.ndarray:
 	r'''
-	Normalizes the snapshot matrix X(m,n) with its variance
+	Subtract the temporal mean and divide by the temporal variance.
 
 	Args:
-		X (numpy.ndarray): Snapshot matrix (m,n).
-		X_mean (numpy.ndarray): Mean of the snapshot matrix (m,n).
-		X_var (numpy.ndarray): Variance of the snapshot matrix (m,n).
+		X (np.ndarray): Snapshot matrix (m,n).
+		X_mean (np.ndarray): Temporal mean (m,).
+		X_var (np.ndarray): Temporal variance (m,).
 
 	Returns:
-		numpy.ndarray: Snapshot matrix normalized by its variance(m,n).
+		np.ndarray: (X - X_mean)/X_var for every snapshot (m,n).
 	'''
 	Xnm = subtract_mean(X, X_mean)
 	return Xnm/X_var[:,None]

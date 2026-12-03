@@ -47,48 +47,47 @@ def _same_precision(*arrays):
 @cr('GAVI.save_QR')
 def save(fname:str,Q:np.ndarray,B:np.ndarray,ptable:PartitionTable,pointData:bool=True,mode:str='w'):
 	r'''
-	Store the QR factorization results results in serial or parallel according to the partition used to compute it. It will be saved on a h5 file.
+	Store the QR factorization results in serial or parallel, according to the partition used to compute it, in an h5 file.
 
 	Args:
-		fname (str): path to the .h5 file in which the POD will be saved
-		Q (np.ndarray): Q columns to save.
-		B (np.ndarray): R matrix to save.
-		ptable (PartitionTable): partition table used to compute the QR
-		pointData (bool, optional): bool to specify if the POD was performed either on point data or cell data (default ``True``)
-		mode (str, optional): mode in which the HDF5 file is opened, 'w' stands for write mode and 'a' stands for append mode. Write mode will overwrite the file and append mode will add the informaiton at the end of the current file, choose with great care what to do in your case (default ``w``).
+		fname (str): Path to the .h5 file.
+		Q (np.ndarray): Q matrix to save.
+		B (np.ndarray): B (R) matrix to save.
+		ptable (PartitionTable): Partition table used to compute the QR.
+		pointData (bool, optional): Whether the QR was computed on point data (``True``) or cell data (``False``) (default: ``True``).
+		mode (str, optional): Mode in which the h5 file is opened, ``'w'`` to write (overwrites the file) or ``'a'`` to append (default: ``'w'``).
 	'''
 	h5_save_QR(fname,gpu_to_cpu(Q),None,gpu_to_cpu(B),ptable,nvars=1,pointData=pointData,mode=mode)
 
 @cr('GAVI.load_QR')
 def load(fname:str,vars:list=['Q','B'],ptable:PartitionTable=None):
 	r'''
-	Load the QR factorization results results in serial or parallel according to the partition given..
+	Load the QR factorization results in serial or parallel, according to the given partition.
 
 	Args:
-		fname (str): path to the .h5 file in which the POD will be saved
-		Q (np.ndarray): Q columns to load.
-		B (np.ndarray): R matrix to load.
-		ptable (PartitionTable): partition table used to compute the QR (default, None)
+		fname (str): Path to the .h5 file.
+		vars (list, optional): Names of the arrays to load (default: ``['Q','B']``).
+		ptable (PartitionTable, optional): Partition table to load the data with (default: ``None``).
 
 	Returns:
-		list: list of the np.ndarray requested to load.
+		list: The requested arrays (np.ndarray).
 	'''
 	return h5_load_QR(fname,vars,ptable=ptable)
 
 @cr('GAVI.load_compressed')
 def load_compressed(fname:str, ptable:PartitionTable, nelxAE:int=1, basedir:str='./'):
-	r"""
-	Function to load the compressed data from Q arrays and move the necessary values to the GPU if available
-	
+	r'''
+	Load the compressed data of the Q arrays and move the needed values to the GPU, if available.
+
 	Args:
-		fname (str): name of the file to load
-		ptable (PartitionTable): partition table that we are using to decompress (should be the one of the visualizing mesh)
-		nelxAE (int, optional): how many elements of the mesh are compressed per autoencoder (default is ``1``)
-		basedir (str, optional): folder where the compressed file is located (default ``"./``)
-		
+		fname (str): Name of the file to load.
+		ptable (PartitionTable): Partition table used to decompress (that of the visualization mesh).
+		nelxAE (int, optional): Number of mesh elements compressed by each autoencoder (default: ``1``).
+		basedir (str, optional): Folder where the compressed file is located (default: ``'./'``).
+
 	Returns:
-		[np.ndarray, np.ndarray, torch.tensor, torch.tensor, cp.ndarray, cp.ndarray]: arrays of the mean and standard deviation values on the CPU, tensors of the weight and biases of the decoder on the GPU and arrays of the Q and B of the latent spaces in the GPU (if available)	
-	"""
+		tuple: Mean and standard deviation arrays on the CPU (np.ndarray), weights and biases of the decoder on the GPU (torch.Tensor), and Q and B of the latent spaces on the GPU, if available (cp.ndarray).
+	'''
 	Qmeans, Qstds, weights, biases, Q, B = h5_load_compressed(fname, basedir, ptable, nelxAE)
 	return Qmeans, Qstds, torch.tensor(weights, device=DEVICE), torch.tensor(biases, device=DEVICE), cpu_to_gpu(Q), cpu_to_gpu(B)
 
@@ -98,19 +97,13 @@ def create_dataset(data:tuple,scale:str='max',device:torch.device=DEVICE,scaler=
 	Create the pyLOM.NN dataset for neural network training of the GAVI autoencoders.
 
 	Args:
-		data (tuple): tuple over variables of data matrices of shape
-			(number of modes, number of samples).
-		scale (str, optional): ``'max'`` (single global maximum, recommended for the
-			R autoencoder), ``'maxchan'`` (one maximum per variable), ``'meanstd'``
-			(recommended for the Q autoencoder), or ``None`` for no scaling
-			(default ``'max'``).
-		device (torch.device, optional): device on which the data is loaded.
-		scaler (optional): a scaler previously returned by this function. When
-			given, it is APPLIED rather than refitted -- use this for validation
-			and test splits so that no statistic is estimated on held-out data.
+		data (tuple): Data matrices (number of modes, number of samples), one per variable.
+		scale (str, optional): ``'max'`` (single global maximum, recommended for the R autoencoder), ``'maxchan'`` (one maximum per variable), ``'meanstd'`` (recommended for the Q autoencoder), or ``None`` for no scaling (default: ``'max'``).
+		device (torch.device, optional): Device on which the data is loaded (default: ``DEVICE``).
+		scaler (object, optional): A scaler previously returned by this function. When given, it is applied rather than refitted: use this for validation and test splits so that no statistic is estimated on held out data (default: ``None``).
 
 	Returns:
-		[Dataset, scaler]: pyLOM.NN.Dataset with the scaled data, and the scaler used.
+		tuple[Dataset, object]: pyLOM.NN.Dataset with the scaled data, and the scaler used.
 	'''
 	# Generate a matrix from tupled data
 	nchannel = len(data)
@@ -146,15 +139,15 @@ def create_dataset(data:tuple,scale:str='max',device:torch.device=DEVICE,scaler=
 @cr('GAVI.energy')
 def energy(dataset:Dataset,reconstructed:np.array,channel:int):
 	r'''
-	Compute recovered energy from reconstructed data 
-	
+	Compute the energy recovered by the reconstructed data.
+
 	Args:
-		dataset (Dataset): pyLOM.NN.Dataset containing the original data
-		reconstructed (np.array): reconstructed data
-		channel (int): channel to compute energy from
+		dataset (Dataset): pyLOM.NN.Dataset containing the original data.
+		reconstructed (np.ndarray): Reconstructed data.
+		channel (int): Channel to compute the energy from.
 
 	Returns:
-		energy: energy kept on the reconstruction 
+		float: Energy kept by the reconstruction.
 	'''
 	# The compiled routine needs C-contiguous arrays (both inputs are transposed views) of one dtype
 	return math_energy(*_same_precision(np.ascontiguousarray(dataset.variables_out[:,channel,:].cpu().numpy().T),np.ascontiguousarray(reconstructed[channel])))

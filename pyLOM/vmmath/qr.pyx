@@ -102,10 +102,16 @@ def _zqr(np.complex128_t[:,::1] A):
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def qr(real_full[:,::1] A):
-	'''
-	QR factorization using Lapack
-		Q(m,n) is the Q matrix
-		R(n,n) is the R matrix
+	r'''
+	QR factorization with LAPACK.
+
+	The signs are fixed so that the diagonal of R is non negative.
+
+	Args:
+		A (np.ndarray): Matrix A (M,N), with M >= N.
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Matrix Q (M,N) with orthonormal columns and upper triangular matrix R (N,N).
 	'''
 	if real_full is np.complex128_t:
 		return _zqr(A)
@@ -203,10 +209,17 @@ def _ztsqr(np.complex128_t[:,::1] A):
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def tsqr(real_full[:,::1] A):
-	'''
-	Parallel QR factorization using Lapack
-		Q(m,n) is the Q matrix
-		R(n,n) is the R matrix
+	r'''
+	Parallel tall and skinny QR factorization (Algorithm 1 of Demmel et al., 2012).
+
+	The rows of A are distributed over the MPI ranks. Each rank factorizes its
+	rows and the R factors are combined along a binary tree.
+
+	Args:
+		A (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= N on every rank.
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local rows of Q (Mi,N) and the matrix R (N,N), the same on every rank.
 	'''
 	if real_full is np.complex128_t:
 		return _ztsqr(A)
@@ -264,10 +277,17 @@ def _dlocal_randomized_qr(double[:,::1] A, int r, int q, int seed):
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def local_randomized_qr(real[:,::1] A, const int r, const int q, const int seed=-1):
-	'''
-	Parallel Single value decomposition (SVD) using Lapack.
-		Q(m,r)   
-		B(n,r)   
+	r'''
+	Randomized QR factorization A ~ Q B of the rows of each rank on their own, without the parallel TSQR.
+
+	Args:
+		A (np.ndarray): Local rows of the data matrix A (Mi,N).
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a negative value picks a random seed on each rank, without a broadcast (default: ``-1``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local basis Q (Mi,r) and projection B = Q^T A (r,N).
 	'''
 	# A local QR is independent on each rank, so it picks its own seed without a broadcast.
 	seed = np.random.default_rng().integers(2**30) if seed < 0 else seed
@@ -323,10 +343,19 @@ def _drandomized_qr(double[:,::1] A, int r, int q, int seed, bint local):
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def randomized_qr(real[:,::1] A, const int r, const int q, const int seed=-1, const bint local=False, const bint hybrid=False):
-	'''
-	Parallel Single value decomposition (SVD) using Lapack.
-		Q(m,r)   
-		B(n,r)   
+	r'''
+	Randomized QR factorization A ~ Q B.
+
+	Args:
+		A (np.ndarray): Local rows of the data matrix A (Mi,N).
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast so every rank uses the same sketch (default: ``-1``).
+		local (bool, optional): Factorize the rows of each rank on their own, without the parallel TSQR (default: ``False``).
+		hybrid (bool, optional): Compute the products on the CPU and the QR on the GPU (default: ``False``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^T A (r,N).
 	'''
 	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
 	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
@@ -386,10 +415,20 @@ def _dinit_qr_streaming(double[:,::1] A, int r, int q, int seed):
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def init_qr_streaming(real[:,::1] A, const int r, const int q, const int seed=-1):
-	'''
-	Parallel Single value decomposition (SVD) using Lapack.
-		Q(m,r)   
-		B(n,r)   
+	r'''
+	First step of a streaming randomized QR factorization.
+
+	Factorizes the first block of data; the next blocks are added with
+	update_qr_streaming.
+
+	Args:
+		A (np.ndarray): Local rows of the first block of data (Mi,N).
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast so every rank uses the same sketch (default: ``-1``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^T A (r,N).
 	'''
 	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
 	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
@@ -449,10 +488,22 @@ def _dupdate_qr_streaming(double[:,::1] Q1, double[:,::1] B1, double[:,::1] A, i
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def update_qr_streaming(real[:,::1] A, real[:,::1] Q1, real[:,::1] B1, const int r, const int q, const int seed=-1):
-	'''
-	Parallel Single value decomposition (SVD) using Lapack.
-		Q(m,r)   
-		B(n,r)   
+	r'''
+	Add a new block of data to a streaming randomized QR factorization.
+
+	The data seen so far is only known through its factorization Q1 B1, so the
+	sketch and the power iterations work with A = [Q1 B1 | Ai].
+
+	Args:
+		A (np.ndarray): Local rows of the new block of data (Mi,N).
+		Q1 (np.ndarray): Local rows of the current basis (Mi,r).
+		B1 (np.ndarray): Current projection of the data seen so far (r,N1).
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a fixed seed is offset by N1, so the same seed and blocks give the same result, and a negative value picks a random seed on rank 0 and broadcasts it (default: ``-1``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local rows of the new basis Q2 (Mi,r) and projection of all the data B2 (r,N1+N).
 	'''
 	# Each block needs its own Omega: with the same Omega, the accumulated sketch only sees the
 	# sum of the blocks. A fixed seed is offset by the number of columns already processed, so the

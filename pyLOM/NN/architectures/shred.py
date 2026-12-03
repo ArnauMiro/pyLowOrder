@@ -31,7 +31,10 @@ from ...utils.parall     import pprint
 
 class SHRED(nn.Module):
 	r'''
-	Shallow recurrent decoder (SHRED) architecture. For more information on the theoretical background of the architecture check the following reference
+	Shallow recurrent decoder (SHRED) architecture.
+
+	For more information on the theoretical background of the architecture, check the following reference.
+
 		Williams, J. P., Zahn, O., & Kutz, J. N. (2023). Sensing with shallow recurrent decoder networks. arXiv preprint arXiv:2301.12011.
 	
 	The model is based on the PyTorch library `torch.nn` (detailed documentation can be found at https://pytorch.org/docs/stable/nn.html). 
@@ -44,7 +47,7 @@ class SHRED(nn.Module):
 		total_sensors (int): Total number of sensors that will be used to ensamble the different configurations.
 		hidden_size (int, optional): Dimension of the LSTM hidden layers (default: ``64``).
 		hidden_layers (int, optional): Number of LSTM hidden layers (default: ``2``).
-		decoder_sizes (list, optional): Integer list of the decoder layer sizes (default: ``[350, 400]``).
+		decoder_sizes (list, optional): Integer list of the decoder layer sizes, ``[350, 400]`` if ``None`` (default: ``None``).
 		input_size (int, optional): Number of sensor signals used as input (default: ``3``).
 		dropout (float, optional): Dropout probability for the decoder (default: ``0.1``).
 		nconfigs (int, optional): Number of configurations to train SHRED on (default: ``1``).
@@ -101,7 +104,7 @@ class SHRED(nn.Module):
 			x (torch.Tensor): input data to the neural network.
 
 		Returns:
-			(torch.Tensor): Prediction of the neural network.
+			torch.Tensor: Prediction of the neural network.
 		'''
 		_, (output, _) = self.lstm(x)
 		output = output[-1].view(-1, self.hidden_size)
@@ -134,7 +137,7 @@ class SHRED(nn.Module):
 			mod_scale (torch.Tensor): scaling of each POD coefficient according to its energy.
 			reduction (str): type of reduction applied when doing the MSE.
 		Returns:
-			(double): Loss function
+			double: Loss function
 		'''
 		return F.mse_loss(x_pred*mod_scale, x_true*mod_scale, reduction=reduction)
 
@@ -147,7 +150,7 @@ class SHRED(nn.Module):
 			x_pred (torch.Tensor): neural network output.
 			mod_scale (torch.Tensor): scaling of each POD coefficient according to its energy.
 		Returns:
-			(double): Mean relative error
+			double: Mean relative error
 		'''
 		diff = (x_true-x_pred)*(x_true-x_pred)
 		num  = torch.sqrt(torch.sum(diff, axis=0))
@@ -194,8 +197,10 @@ class SHRED(nn.Module):
 				To pass other options, such as weight decay, wrap it:
 				``optim=lambda p, lr: torch.optim.AdamW(p, lr=lr, weight_decay=1e-4)``.
 			lr (float, optional): learning rate (default: ``0.001``).
-			verbose (bool, optional): define level of explicity on the output (default: ``False``). 
-			patience (int, optional): epochs without improvements on the validation loss before stopping the training (default to 5).
+			reduction (str, optional): type of reduction applied when doing the MSE (default: ``'mean'``).
+			verbose (bool, optional): define level of explicity on the output (default: ``False``).
+			patience (int, optional): epochs without improvements on the validation loss before stopping the training (default: ``5``).
+			mod_scale (torch.Tensor, optional): scaling of each POD coefficient according to its energy, shape (noutputs,). ``None`` gives the same weight to all of them (default: ``None``).
 		'''
 		self._validate_dataset(train_dataset, 'training')
 		self._validate_dataset(valid_dataset, 'validation')
@@ -278,7 +283,7 @@ class SHRED(nn.Module):
 
 		Args:
 			path (str): path given to :meth:`save`, without the ``.pth`` extension.
-			device (torch.device, optional): device where the model is loaded (default ``DEVICE``).
+			device (torch.device, optional): device where the model is loaded (default: ``DEVICE``).
 
 		Returns:
 			tuple: the SHRED model, in eval mode, and a dict with the ``sensors``,
