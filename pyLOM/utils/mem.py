@@ -256,7 +256,8 @@ def _info_parallel(units):
 
 def mem_reset():
 	r'''Delete all the memory channels.'''
-	CHANNEL_DICT = {}
+	# clear() empties the module dictionary, an assignment would only create a local variable
+	CHANNEL_DICT.clear()
 
 def mem_info(rank=-1,units='kB'):
 	r'''
