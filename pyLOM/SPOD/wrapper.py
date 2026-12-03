@@ -12,7 +12,7 @@ import scipy
 
 from ..utils.gpu import cp, gpu_to_cpu, cpu_to_gpu
 from ..vmmath    import temporal_mean, subtract_mean, tsqr_svd, hammwin
-from ..utils     import cr_nvtx as cr, cr_start, cr_stop
+from ..utils     import cr_nvtx as cr, cr_nvtx_block, raiseError
 
 
 def _fft(Xf, winWeight, nDFT, nf):
@@ -24,22 +24,26 @@ def _fft(Xf, winWeight, nDFT, nf):
 @cr('SPOD.run')
 def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=True):
 	r'''
-	Run SPOD analysis of a matrix X.
+	Spectral proper orthogonal decomposition (Welch method) of a snapshot matrix.
+
+	The rows of X (points times components) are distributed over the MPI ranks;
+	the snapshots are the columns, equispaced in time. The frequencies are sorted
+	by the energy of their first mode, from the largest.
 
 	Args:
-		X (np.ndarray): data matrix.
-		t (np.ndarray): times at which the snapshots of X were collected
-		nDFT (int, optional): number of points in each window (0 will set default value: ~10% nt)
-		nolap (int, optional): number of overlap points between windows (0 will set default value: 50% nwin)
-		remove_mean (bool, optional): whether or not to remove the mean flow (default, ``True``)
+		X (np.ndarray): Local rows of the snapshot matrix (M,N).
+		t (np.ndarray): Instants of the snapshots (N,).
+		nDFT (int, optional): Number of snapshots of each block; 0 takes the largest power of 2 not above N/10 (default: ``0``).
+		nolap (int, optional): Number of snapshots shared by consecutive blocks; 0 takes half of nDFT (default: ``0``).
+		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
 
 	Returns:
-		[(np.ndarray), (np.ndarray), (np.ndarray)]: where the first array is L, the modal energy spectra, the second array is  P, SPOD modes, whose spatial dimensions are identical to those of X and finally f is the frequency vectors
-	''' 
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Modal energy L (nf,nBlks), local rows of the real part of the modes P (M*nBlks,nf), with the M rows of block b in rows b*M to (b+1)*M - 1, and frequencies f (nf,).
+	'''
 	cnp = cp if type(X) is cp.ndarray else np
 	M,N = X.shape
 	dt  = t[1] - t[0]
-	cdtype = np.complex128 if X.dtype is np.double else np.complex64
+	cdtype = np.complex128 if X.dtype == np.double else np.complex64
 	
 	if nDFT == 0:
 		nDFT = int(np.power(2,np.floor(np.log2(N/10))))
@@ -47,15 +51,16 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 	if nolap == 0:
 		nolap = int(np.floor(nDFT/2))
 	nBlks = int(np.floor((N-nolap)/(nDFT-nolap)))
+	# The SVD of each frequency uses TSQR on the (M,nBlks) block
+	if M < nBlks: raiseError(f'SPOD needs at least as many rows as blocks on each rank, but this rank has {M} rows and {nBlks} blocks. Use fewer ranks, or a larger nDFT.')
 	# Correction for FFT window gain
 	winWeight = 1/np.mean(window)
 
 	# Remove temporal mean
 	if remove_mean:
-		cr_start('SPOD.temporal_mean',0)
-		X_mean = temporal_mean(X)
-		Y      = subtract_mean(X, X_mean)
-		cr_stop('SPOD.temporal_mean',0)
+		with cr_nvtx_block('SPOD.temporal_mean'):
+			X_mean = temporal_mean(X)
+			Y      = subtract_mean(X, X_mean)
 	else:
 		Y = X.copy()
 
@@ -64,32 +69,29 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 	nf = f.shape[0]
 	qk = cnp.zeros((M,nf),cdtype)
 	Q  = cnp.zeros((M*nf,nBlks),cdtype)
-	cr_start('SPOD.fft',0)
-	for iblk in range(nBlks):
-		# Get time index for present block
-		i0 = iblk*(nDFT - nolap)
-		ix = np.arange(nDFT) + i0
-		Xf = Y[:,ix].copy()*window
-		qk[:, :]    = _fft(Xf, winWeight, nDFT, nf)
-		qk[:,1:-1] *= 2
-		Q[:, iblk]  = qk.reshape((M*nf), order='F')
-	cr_stop('SPOD.fft',0)
+	with cr_nvtx_block('SPOD.fft'):
+		for iblk in range(nBlks):
+			# Get time index for present block
+			i0 = iblk*(nDFT - nolap)
+			ix = np.arange(nDFT) + i0
+			Xf = Y[:,ix].copy()*window
+			qk[:, :]    = _fft(Xf, winWeight, nDFT, nf)
+			qk[:,1:-1] *= 2
+			Q[:, iblk]  = qk.reshape((M*nf), order='F')
 
 	L  = cnp.zeros((nf,nBlks),X.dtype)
 	P  = cnp.zeros((M*nBlks,nf),X.dtype)
-	cr_start('SPOD.SVD',0)
-	for ifreq, freq in enumerate(f):
-		qf         = Q[ifreq*M:(ifreq+1)*M, :].copy()/cnp.sqrt(nBlks)
-		U, S, V    = tsqr_svd(qf)
-		P[:,ifreq] = cnp.real(U.reshape((M*nBlks), order='F'))
-		L[ifreq,:] = cnp.abs(S*S)
-	cr_stop('SPOD.SVD',0)
+	with cr_nvtx_block('SPOD.SVD'):
+		for ifreq, freq in enumerate(f):
+			qf         = Q[ifreq*M:(ifreq+1)*M, :].copy()/cnp.sqrt(nBlks)
+			U, S, V    = tsqr_svd(qf)
+			P[:,ifreq] = cnp.real(U.reshape((M*nBlks), order='F'))
+			L[ifreq,:] = cnp.abs(S*S)
 
-	cr_start('SPOD.sort',0)
-	order = cnp.argsort(L[:,0])[::-1]
-	P = P[:, order]
-	f = f[order]
-	L = L[order,:]
-	cr_stop('SPOD.sort',0)
+	with cr_nvtx_block('SPOD.sort'):
+		order = cnp.argsort(L[:,0],kind='stable')[::-1] # stable, as the compiled version
+		P = P[:, order]
+		f = f[order]
+		L = L[order,:]
 	  
 	return L, P, f

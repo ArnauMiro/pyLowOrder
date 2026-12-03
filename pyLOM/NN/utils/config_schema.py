@@ -52,6 +52,7 @@ class GraphSpec:
 
     Notes
     -----
+
     - `path` is optional because graphs may be constructed in-memory.
     - `id` can be any stable identifier (e.g., dataset version, commit hash).
     """

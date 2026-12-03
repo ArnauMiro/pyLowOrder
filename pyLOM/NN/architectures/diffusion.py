@@ -26,48 +26,67 @@ try:
 
 except Exception:
     class DiT():
-        r'''
+        r"""
         Placeholder for fluidFlow's DiT, raises an error when created because fluidFlow is not available.
-        '''
+
+        Args:
+            *args: Not used.
+            **kwargs: Not used.
+        """
         def __init__(self,*args,**kwargs):
             raiseError('Package <fluidFlow> should be installed or fixed to use <DiT>')
 
     class Unet1D():
-        r'''
+        r"""
         Placeholder for fluidFlow's Unet1D, raises an error when created because fluidFlow is not available.
-        '''
+
+        Args:
+            *args: Not used.
+            **kwargs: Not used.
+        """
         def __init__(self,*args,**kwargs):
             raiseError('Package <fluidFlow> should be installed or fixed to use <Unet1D>')
 
     class Trainer():
-        r'''
+        r"""
         Placeholder for fluidFlow's Trainer, raises an error when created because fluidFlow is not available.
-        '''
+
+        Args:
+            *args: Not used.
+            **kwargs: Not used.
+        """
         def __init__(self,*args,**kwargs):
             raiseError('Package <fluidFlow> should be installed or fixed to use <Trainer>')
 
     def create_flow_matching(*args,**kwargs):
-        r'''
+        r"""
         Placeholder for fluidFlow's create_flow_matching, raises an error when called because fluidFlow is not available.
-        '''
+
+        Args:
+            *args: Not used.
+            **kwargs: Not used.
+        """
         raiseError('Package <fluidFlow> should be installed or fixed to use <create_flow_matching>')
 
 
 class Diffusion:
     r"""
-    Diffusion model that uses the implementaion of fluidFlow (https://github.com/DavidRamosArchilla/FluidFlow)
+    Diffusion model that uses the implementation of fluidFlow (https://github.com/DavidRamosArchilla/FluidFlow).
+
     Args:
-        neural_net: the neural network to be trained
-        input_size: the size of the input data
-        cond_scale: the scale of the conditioning (if any)
-        shifted_mu: the amount of shift for the mean in the loss calculation
-        sampler_atol: the absolute tolerance for the sampler
-        sampler_rtol: the relative tolerance for the sampler
-        num_sampling_steps: the number of sampling steps to use during training
-        sampler_timestep_shift: the amount of shift for the timestep during sampling
-        sampling_method: the method to use for sampling (euler or dopri5)
-        reverse_sampling: whether to reverse the sampling direction (from x_T to x_0 instead of x_0 to x_T)
-        transport_kwargs: the keyword arguments for creating the transport object 
+        model (DiT or Unet1D): The neural network to be trained.
+        input_size (int): Size of the input data.
+        cond_scale (float, optional): Scale of the conditioning, if any (default: ``1``).
+        shifted_mu (float, optional): Shift of the mean in the loss calculation (default: ``0``).
+        sampler_atol (float, optional): Absolute tolerance of the sampler (default: ``1e-6``).
+        sampler_rtol (float, optional): Relative tolerance of the sampler (default: ``1e-3``).
+        num_sampling_steps (int, optional): Number of sampling steps to use during training (default: ``50``).
+        sampler_timestep_shift (float, optional): Shift of the timestep during sampling (default: ``0.0``).
+        sampling_method (str, optional): Sampling method, ``"euler"`` or ``"dopri5"`` (default: ``"euler"``).
+        reverse_sampling (bool, optional): Whether to reverse the sampling direction, from x_T to x_0 instead of x_0 to x_T (default: ``False``).
+        results_folder (str, optional): Folder where the trainer writes its results (default: ``"./results"``).
+        use_cpu (bool, optional): Whether to run on the CPU (default: ``False``).
+        **transport_kwargs: Keyword arguments to create the transport object.
     """
     def __init__(
         self,
@@ -131,28 +150,29 @@ class Diffusion:
     
         Args:
             dataset (Dataset): The training dataset.
-            train_batch_size (int, optional): Batch size for training. Defaults to 16.
-            gradient_accumulate_every (int, optional): Number of steps to accumulate gradients. Defaults to 1.
-            train_lr (float, optional): Learning rate for the optimizer. Defaults to 1e-4.
-            train_num_steps (int, optional): Total number of training steps. Defaults to 100,000.
-            ema_update_every (int, optional): Frequency of EMA updates in steps. Defaults to 10.
-            ema_decay (float, optional): Decay rate for exponential moving average. Defaults to 0.995.
-            adam_betas (tuple, optional): Beta coefficients for the Adam optimizer. Defaults to (0.9, 0.99).
-            save_and_sample_every (int, optional): Frequency of saving checkpoints and sampling in steps. Defaults to 1000.
-            amp (bool, optional): Whether to use automatic mixed precision. Defaults to False.
-            mixed_precision_type (str, optional): Type of mixed precision ('bf16' or 'fp16'). Defaults to "bf16".
-            split_batches (bool, optional): Whether to split batches across devices. Defaults to True.
-            max_grad_norm (Optional[float], optional): Maximum gradient norm for clipping. Defaults to None.
-            dataset_test (Optional[Dataset], optional): Optional test dataset for validation. Defaults to None.
-            eta_min_scheduler (Optional[float], optional): Minimum learning rate for the scheduler. Defaults to None.
-            compile_model (bool, optional): Whether to compile the model. Defaults to False.
-            use_fsdop (bool, optional): Whether to use fully sharded data parallel. Defaults to False.
-            use_muon (bool, optional): Whether to use Muon optimizer. Defaults to False.
+            train_batch_size (int, optional): Batch size for training (default: ``16``).
+            gradient_accumulate_every (int, optional): Number of steps to accumulate gradients (default: ``1``).
+            train_lr (float, optional): Learning rate for the optimizer (default: ``1e-4``).
+            train_num_steps (int, optional): Total number of training steps (default: ``100000``).
+            ema_update_every (int, optional): Frequency of EMA updates in steps (default: ``10``).
+            ema_decay (float, optional): Decay rate for exponential moving average (default: ``0.995``).
+            adam_betas (tuple, optional): Beta coefficients for the Adam optimizer (default: ``(0.9, 0.99)``).
+            save_and_sample_every (int, optional): Frequency of saving checkpoints and sampling in steps (default: ``1000``).
+            amp (bool, optional): Whether to use automatic mixed precision (default: ``False``).
+            mixed_precision_type (str, optional): Type of mixed precision ('bf16' or 'fp16') (default: ``"bf16"``).
+            split_batches (bool, optional): Whether to split batches across devices (default: ``True``).
+            max_grad_norm (Optional[float], optional): Maximum gradient norm for clipping (default: ``None``).
+            dataset_test (Optional[Dataset], optional): Optional test dataset for validation (default: ``None``).
+            eta_min_scheduler (Optional[float], optional): Minimum learning rate for the scheduler (default: ``None``).
+            compile_model (bool, optional): Whether to compile the model (default: ``False``).
+            use_fsdop (bool, optional): Whether to use fully sharded data parallel (default: ``False``).
+            use_muon (bool, optional): Whether to use Muon optimizer (default: ``False``).
     
         Returns:
-            dict: A dictionary containing training history with keys:
-                - 'train_loss': List of training loss values.
-                - 'test_loss': List of test loss values (if dataset_test is provided).
+            dict: Training history, with the keys:
+
+            - ``'train_loss'``: training loss values.
+            - ``'test_loss'``: test loss values (if dataset_test is provided).
         """
         self.trainer = Trainer(
             self.flow_matching,
@@ -186,10 +206,16 @@ class Diffusion:
         batch_size: Optional[int] = None,
         **sampling_kwargs,
     ) -> np.ndarray:
-        """Generate samples conditioned on the classes in ``dataset``.
+        r"""
+        Generate samples conditioned on the classes in ``dataset``.
 
-        Returns
-            np.ndarray  shape (N, channels, seq_len) — only meaningful on rank 0.
+        Args:
+            dataset (torch.utils.data.Dataset): Dataset with the conditioning classes.
+            batch_size (int, optional): Batch size, the one of the trainer if ``None`` (default: ``None``).
+            **sampling_kwargs: Arguments passed to the sampler.
+
+        Returns:
+            np.ndarray: Samples, shape (N, channels, seq_len). Only meaningful on rank 0; the other ranks get an empty array.
         """
         if self.trainer is None:
             raiseError("Call fit() or load() before predict().")
@@ -208,7 +234,12 @@ class Diffusion:
     _MILESTONE = "checkpoint"
 
     def save(self, path: str) -> None:
-        """Save a checkpoint to an arbitrary file path."""
+        r"""
+        Save a checkpoint to an arbitrary file path.
+
+        Args:
+            path (str): Path of the checkpoint file.
+        """
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -226,7 +257,15 @@ class Diffusion:
                 shutil.rmtree(staging_folder)
 
     def load(self, path: str) -> "Diffusion":
-        """Restore a checkpoint from an arbitrary file path."""
+        r"""
+        Restore a checkpoint from an arbitrary file path.
+
+        Args:
+            path (str): Path of the checkpoint file.
+
+        Returns:
+            Diffusion: The model itself, with the checkpoint loaded.
+        """
         path = Path(path)
         if not path.exists():
             raiseError(f"Checkpoint not found: {path}")

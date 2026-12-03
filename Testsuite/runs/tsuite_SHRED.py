@@ -36,7 +36,7 @@ sens_test = sensors.mask_field(VARIABLES[0], teidx)
 
 
 ## POD of the training snapshots, validation and test projected on its modes
-PSI,S,V = pyLOM.POD.run(d.mask_field(VARIABLES[0], tridx),remove_mean=True,randomized=True,r=8,q=3,seed=SEED)
+PSI,S,V = pyLOM.POD.run(d.mask_field(VARIABLES[0], tridx),remove_mean=True,method='randomized',r=8,q=3,seed=SEED)
 def project(X):
 	return pyLOM.math.matmul(pyLOM.math.diag(1/S), pyLOM.math.matmulp(pyLOM.math.transpose(PSI), X))
 pod_trai = V.astype(np.float32)
