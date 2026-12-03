@@ -213,6 +213,8 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 		nolap = <int>(floor(nDFT/2))
 
 	nBlks = <int>(floor((N-nolap)/(nDFT-nolap)))
+	# The SVD of each frequency uses TSQR on the (M,nBlks) block
+	if M < nBlks: raiseError(f'SPOD needs at least as many rows as blocks on each rank, but this rank has {M} rows and {nBlks} blocks. Use fewer ranks, or a larger nDFT.')
 
 	# Remove temporal mean
 	Y = <float*>malloc(M*N*sizeof(float))
@@ -352,6 +354,8 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 		nolap = <int>(floor(nDFT/2))
 
 	nBlks = <int>(floor((N-nolap)/(nDFT-nolap)))
+	# The SVD of each frequency uses TSQR on the (M,nBlks) block
+	if M < nBlks: raiseError(f'SPOD needs at least as many rows as blocks on each rank, but this rank has {M} rows and {nBlks} blocks. Use fewer ranks, or a larger nDFT.')
 
 	# Remove temporal mean
 	Y = <double*>malloc(M*N*sizeof(double))
