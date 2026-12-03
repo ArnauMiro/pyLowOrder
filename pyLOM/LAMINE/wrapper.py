@@ -23,22 +23,30 @@ FMT_QR_FILE = 'QR_%s-%i.h5' # Live QR factorization
 ## Live QR
 @cr('LAMINE.qr')
 def QR(vardict:dict, nmodes:int, ptable:PartitionTable, iiload:int, iisave:int, restart:bool=False, basedir:str='.'):
-	r"""
-	Function to compute the randomized QR factorization on data which is being generated runtime. Once the of each variable is computed, it is saved in a .h5 file. Only 2 .h5 files are written, *-1.h5 and *-2.h5, as they get overwritten every odd or even QR computation, respectively.
-	The saved QR results can be used to compute POD or GAVI.
+	r'''
+	Streaming randomized QR factorization of data generated at run time.
+
+	Each call adds a new block of data to the factorization of every variable
+	and saves it to ``basedir/QR_<variable>-<i>.h5``, alternating between two files
+	(i = 1 and 2) so the previous factorization is always available. The saved
+	results can be used to compute the POD (QR2POD) or GAVI.
+
+	The function keeps between calls whether to load the previous factorization
+	and which files to use: iiload, iisave and restart are only read on the first
+	call.
 
 	Args:
-		vardict (dict): dictionary containing all the variables to decompose. It has the following structure: {'varname1':valuesvar1, 'varname2':valuesvar2}
-		nmodes (int): how many modes should be recovered by the QR factorization
-		ptable (PartitionTable): partition in which the data has to be saved (should be the one from the original dataset)
-		iiload (int): previous QR iteration to load (1 or 2). Only read on the first call: later calls continue from the values the function keeps
-		iisave (int): which QR iteration we compute now (1 or 2). Only read on the first call, as iiload
-		restart (bool, optional): if we need to load previous QR data on the first call. Later calls always load the previous QR (default is ``False``)
-		basedir (str, optional): directory where the QR results are saved and loaded from (default: ``'.'``)
+		vardict (dict): Variables to decompose, ``{'name': values}``, with the local rows of each block of data (Mi,N).
+		nmodes (int): Number of modes of the factorization.
+		ptable (PartitionTable): Partition table of the data.
+		iiload (int): File (1 or 2) holding the previous factorization.
+		iisave (int): File (1 or 2) where this factorization is saved.
+		restart (bool, optional): Load the previous factorization on the first call (default: ``False``).
+		basedir (str, optional): Directory of the files (default: ``'.'``).
 
 	Returns:
-		[int, int]: the new values for iiload and iisave.
-	"""
+		tuple[int, int]: Files to load and to save in the next call.
+	'''
 	# load_QBY does not exist within the function scope
 	if not hasattr(QR,'load_QBY'):
 		# load_QBY might be set to True if we are restarting, else should be False when defined
@@ -66,18 +74,18 @@ def QR(vardict:dict, nmodes:int, ptable:PartitionTable, iiload:int, iisave:int, 
 ## Recover POD modes
 @cr('LAMINE.POD')
 def QR2POD(varname:str, ptable:PartitionTable, iiload:int, basedir:str='.'):
-	r"""
-	Function to compute POD from the QR results computed live and saved after a LAMINE process
+	r'''
+	POD from a factorization saved by QR.
 
 	Args:
-		varname (str): name of the variable to compute the POD. Must be consistent with the name set in QR factorization computation as we'll look for a QR file with this varname
-		ptable (PartitionTable): partition of the original data
-		iiload (int): which QR result we want to load (1 or 2)
-		basedir (str, optional): directory where the QR results must be loaded from (default ``'.'``)
+		varname (str): Name of the variable, as in the dictionary given to QR.
+		ptable (PartitionTable): Partition table of the data.
+		iiload (int): File (1 or 2) holding the factorization.
+		basedir (str, optional): Directory of the files (default: ``'.'``).
 
-	Returns
-		[np.ndarray, np.ndarray, np.ndarray]: left singular vectors, singular values and right singular vectors
-	"""
+	Returns:
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the spatial modes U (Mi,K), singular values S (K,) and temporal coefficients VT (K,N).
+	'''
 	Q, B   = h5_load_QR(os.path.join(basedir,FMT_QR_FILE % (varname,iiload)), ['Q','B'], ptable=ptable)
 	Ur,S,V = svd(B)
 	U      = matmul(Q,Ur)

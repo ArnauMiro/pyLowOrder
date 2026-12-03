@@ -118,8 +118,15 @@ def _vtkh5_link_mesh(file,lname):
 
 @cr('vtkh5IO.save_mesh')
 def vtkh5_save_mesh(fname,mesh,ptable,mpio=True,mode='w'):
-	'''
-	Save the mesh component into a VTKH5 file
+	r'''
+	Save a mesh to a VTKHDF file, in serial or in parallel.
+
+	Args:
+		fname (str): Path of the file.
+		mesh (Mesh): Mesh to save.
+		ptable (PartitionTable): Partition table of the mesh.
+		mpio (bool, optional): Use parallel IO when running on several ranks (default: ``True``).
+		mode (str, optional): Mode to open the file (default: ``'w'``).
 	'''
 	if mpio and not MPI_SIZE == 1:
 		vtkh5_save_mesh_mpio(fname,mode,mesh.xyz,mesh.connectivity,mesh.eltype2VTK,ptable)
@@ -127,8 +134,15 @@ def vtkh5_save_mesh(fname,mesh,ptable,mpio=True,mode='w'):
 		vtkh5_save_mesh_serial(fname,mode,mesh.xyz,mesh.connectivity,mesh.eltype2VTK)
 
 def vtkh5_save_mesh_serial(fname,mode,xyz,lnods,ltype):
-	'''
-	Save the mesh component into a VTKH5 file (serial)
+	r'''
+	Save a mesh to a VTKHDF file in serial.
+
+	Args:
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		xyz (np.ndarray): Point coordinates (npoints,ndim).
+		lnods (np.ndarray): Connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
+		ltype (np.ndarray): VTK cell type of each cell (ncells,).
 	'''
 	# Open file for writing
 	file = h5py.File(fname,mode)
@@ -140,8 +154,16 @@ def vtkh5_save_mesh_serial(fname,mode,xyz,lnods,ltype):
 	file.close()
 
 def vtkh5_save_mesh_mpio(fname,mode,xyz,lnods,ltype,ptable):
-	'''
-	Save the mesh component into a VTKH5 file (serial)
+	r'''
+	Save a mesh to a VTKHDF file in parallel, one VTK partition per rank.
+
+	Args:
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		xyz (np.ndarray): Local point coordinates (npoints,3).
+		lnods (np.ndarray): Local connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
+		ltype (np.ndarray): VTK cell type of each local cell (ncells,).
+		ptable (PartitionTable): Partition table of the mesh.
 	'''
 	# Open file for writing
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM)
@@ -155,8 +177,14 @@ def vtkh5_save_mesh_mpio(fname,mode,xyz,lnods,ltype,ptable):
 
 @cr('vtkh5IO.link_mesh')
 def vtkh5_link_mesh(fname,lname,mpio=True,mode='w'):
-	'''
-	Link the mesh component into a VTKH5 file
+	r'''
+	Create a VTKHDF file that links the mesh stored in another file.
+
+	Args:
+		fname (str): Path of the new file.
+		lname (str): Path of the mesh file, relative to the new file.
+		mpio (bool, optional): Use parallel IO when running on several ranks (default: ``True``).
+		mode (str, optional): Mode to open the file (default: ``'w'``).
 	'''
 	if mpio and not MPI_SIZE == 1:
 		vtkh5_link_mesh_mpio(fname,mode,lname)
@@ -164,8 +192,13 @@ def vtkh5_link_mesh(fname,lname,mpio=True,mode='w'):
 		vtkh5_link_mesh_serial(fname,mode,lname)
 
 def vtkh5_link_mesh_serial(fname,mode,lname):
-	'''
-	Save the mesh component into a VTKH5 file (serial)
+	r'''
+	Create a VTKHDF file that links the mesh stored in another file, in serial.
+
+	Args:
+		fname (str): Path of the new file.
+		mode (str): Mode to open the file.
+		lname (str): Path of the mesh file, relative to the new file.
 	'''
 	# Open file for writing
 	file = h5py.File(fname,mode)
@@ -177,8 +210,13 @@ def vtkh5_link_mesh_serial(fname,mode,lname):
 	file.close()
 
 def vtkh5_link_mesh_mpio(fname,mode,lname):
-	'''
-	Save the mesh component into a VTKH5 file (serial)
+	r'''
+	Create a VTKHDF file that links the mesh stored in another file, in parallel.
+
+	Args:
+		fname (str): Path of the new file.
+		mode (str): Mode to open the file.
+		lname (str): Path of the mesh file, relative to the new file.
 	'''
 	# Open file for writing
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM)
@@ -192,8 +230,18 @@ def vtkh5_link_mesh_mpio(fname,mode,lname):
 
 @cr('vtkh5IO.save_field')
 def vtkh5_save_field(fname,instant,time,point,varDict,ptable,mpio=True,mode='a'):
-	'''
-	Save the mesh component into a VTKH5 file
+	r'''
+	Write fields of one instant in a VTKHDF file, in serial or in parallel.
+
+	Args:
+		fname (str): Path of the file, which must already hold or link the mesh.
+		instant (int): Index of the instant.
+		time (float): Time of the instant.
+		point (bool): Whether the data is on points (True) or cells (False).
+		varDict (dict): Fields, name to local array (n,) or (n,ndim).
+		ptable (PartitionTable): Partition table of the data.
+		mpio (bool, optional): Use parallel IO when running on several ranks (default: ``True``).
+		mode (str, optional): Mode to open the file (default: ``'a'``).
 	'''
 	if mpio and not MPI_SIZE == 1:
 		vtkh5_save_field_mpio(fname,mode,instant,time,point,varDict,ptable)
@@ -201,8 +249,16 @@ def vtkh5_save_field(fname,instant,time,point,varDict,ptable,mpio=True,mode='a')
 		vtkh5_save_field_serial(fname,mode,instant,time,point,varDict)
 
 def vtkh5_save_field_serial(fname,mode,instant,time,point,varDict):
-	'''
-	Save the field component into a VTKH5 file (serial)
+	r'''
+	Write fields of one instant in a VTKHDF file in serial.
+
+	Args:
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		instant (int): Index of the instant.
+		time (float): Time of the instant.
+		point (bool): Whether the data is on points (True) or cells (False).
+		varDict (dict): Fields, name to array (n,) or (n,ndim).
 	'''
 	# Open file for writing (append to a mesh)
 	file = h5py.File(fname,mode)
@@ -220,8 +276,17 @@ def vtkh5_save_field_serial(fname,mode,instant,time,point,varDict):
 	file.close()
 
 def vtkh5_save_field_mpio(fname,mode,instant,time,point,varDict,ptable):
-	'''
-	Save the mesh component into a VTKH5 file (serial)
+	r'''
+	Write fields of one instant in a VTKHDF file in parallel.
+
+	Args:
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		instant (int): Index of the instant.
+		time (float): Time of the instant.
+		point (bool): Whether the data is on points (True) or cells (False).
+		varDict (dict): Fields, name to local array (n,) or (n,ndim).
+		ptable (PartitionTable): Partition table of the data.
 	'''
 	myrank = MPI_RANK
 	# Open file for writing

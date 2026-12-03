@@ -62,15 +62,14 @@ cdef np.ndarray[np.double_t,ndim=2] _dcellCenters(double[:,::1] xyz, int[:,::1] 
 @cython.cdivision(True)    # turn off zero division check
 def cellCenters(real[:,::1] xyz, int[:,::1] conec):
 	r'''
-	Compute the cell centers given a list 
-	of elements.
+	Cell centers of a mesh, as the mean of the nodes of each cell.
 
 	Args:
-		xyz (np.ndarray):   node positions
-		conec (np.ndarray): connectivity array
+		xyz (np.ndarray): Node positions (npoints,ndim).
+		conec (np.ndarray): Connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
 
 	Returns:
-		np.ndarray: center positions
+		np.ndarray: Cell centers (ncells,ndim).
 	'''
 	if real is double:
 		return _dcellCenters(xyz,conec)
@@ -119,15 +118,17 @@ cdef np.ndarray[np.double_t,ndim=2] _dnormals(double[:,::1] xyz, int[:,::1] cone
 @cython.cdivision(True)    # turn off zero division check
 def normals(real[:,::1] xyz, int[:,::1] conec):
 	r'''
-	Compute the cell normals given a list 
-	of elements.
+	Cell normals of a surface mesh.
+
+	The normal is the sum of the cross products of the node positions relative to
+	the cell center, so its length is the area of the cell.
 
 	Args:
-		xyz (np.ndarray):   node positions
-		conec (np.ndarray): connectivity array
+		xyz (np.ndarray): Node positions (npoints,3).
+		conec (np.ndarray): Connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
 
 	Returns:
-		np.ndarray: cell normals
+		np.ndarray: Cell normals (ncells,3).
 	'''
 	if real is double:
 		return _dnormals(xyz,conec)
@@ -186,13 +187,16 @@ cdef np.ndarray[np.double_t,ndim=2] _deuclidean_d(double[:,::1] X):
 @cython.cdivision(True)    # turn off zero division check
 def euclidean_d(real[:,::1] X):
 	r'''
-	Compute the Euclidean distances between simulations.
+	Euclidean distances between the columns of a matrix distributed over the MPI ranks.
+
+	Each column is a snapshot (for example one simulation) and the rows are
+	the points of the mesh, split over the ranks.
 
 	Args:
-		X (np.ndarray): NxM Data matrix with N points in the mesh for M simulations
+		X (np.ndarray): Local rows of the data matrix (Ni,M).
 
 	Returns:
-		np.ndarray: MxM distance matrix 
+		np.ndarray: Distance matrix (M,M), the same on every rank.
 	'''
 	if real is double:
 		return _deuclidean_d(X)
@@ -208,13 +212,16 @@ def euclidean_d(real[:,::1] X):
 @cython.cdivision(True)    # turn off zero division check
 def edge_to_cells(int[:,:] conec):
 	r'''
-	Build a dictionary that maps each edge to the cells that share it.
+	Map each edge of a mesh to the cells that share it.
+
+	Each edge is keyed by its two node indices in increasing order; the nodes of
+	each cell are assumed to be in cyclic order.
 
 	Args:
-		conec (np.ndarray): connectivity array
+		conec (np.ndarray): Connectivity (ncells,nnodcell).
 
 	Returns:
-		defaultdic: edges to cells connectivity dictionary
+		dict: Edge (tuple of two node indices) to the set of cells that contain it.
 	'''
 	cdef int i, cid, v1, v2, nnodcells, ncells = conec.shape[0], 
 	cdef int[:] cell_nodes
@@ -239,14 +246,14 @@ def edge_to_cells(int[:,:] conec):
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def cell_adjacency(object edge_dict):
-	'''
-	Build a dictionary that maps each cell to its neighbors.
+	r'''
+	Map each cell to its neighbours, the cells that share an edge with it.
 
 	Args:
-		edge_dict (dict): Dictionary mapping edges to cells sharing that edge.
+		edge_dict (dict): Edges to cells, as returned by edge_to_cells.
 
 	Returns:
-		dict: cell to neighbours dictionary
+		dict: Cell index to the set of neighbouring cells.
 	'''
 	cdef int c1, c2
 	cdef object cells, cell_adjacency = defaultdict(set)
@@ -268,15 +275,22 @@ def cell_adjacency(object edge_dict):
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def fix_normals_coherence(real[:,:] normals, object edge_dict, object adjacency, int num_cells):
-	'''
-	Ensure that the normals of the cells are coherent. (i.e. they point all in the same direction).
-	In:
-		- normals: Array of normals of the cells
-		- edge_dict: Dictionary mapping edges to cells sharing that edge.
-		- adjacency: Dictionary mapping cells to their neighbors.
-		- num_cells: Number of cells in the mesh
+	r'''
+	Make the normals of a surface mesh point to the same side.
+
+	Starting from a border cell, a breadth first search inverts every neighbour
+	whose normal points against the current cell. Then, if the average normal of
+	the border cells points against the average normal of the other cells, all
+	the normals are inverted.
+
+	Args:
+		normals (np.ndarray): Cell normals (ncells,ndim); changed in place.
+		edge_dict (dict): Edges to cells, as returned by edge_to_cells.
+		adjacency (dict): Cells to neighbours, as returned by cell_adjacency.
+		num_cells (int): Number of cells.
+
 	Returns:
-		- normals: Array of normals of the cells
+		np.ndarray: Coherent normals (ncells,ndim).
 	'''
 	cdef int i, j, current, neighbor, count = 0, n_border, ndim = normals.shape[1]
 	cdef double dot
@@ -457,21 +471,20 @@ def _dwall_normals(int[:] nodes_idx, double[:,:] nodes_xyz, double[:] surf_norma
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def wall_normals(int[:] nodes_idx, real[:,:] nodes_xyz, real[:] surf_normal):
-	'''
-	Compute the unitary normals to the cell walls (only for 2D cells).
-	Example: For a triangle, the wall normals are the three vectors normal to each of the sides.
-	The wall normals are always contained in the cell plane, thus are orthogonal themselves to the cell surface normal.
-	As a convention, wall normals are always pointing outwards the cell.
+	r'''
+	Unit normals to the walls of one cell of a surface mesh.
 
-	In:
-		- nodes_idx: List or array of the node indices of the cell
-		- nodes_xyz: List or array of the node coordinates of the cell
-		- surf_normal: Normal to the plane of the cell
+	For a triangle, the wall normals are the three vectors normal to its sides.
+	They lie in the plane of the cell (orthogonal to its normal) and point
+	outwards; convex cells are assumed.
 
+	Args:
+		nodes_idx (np.ndarray): Node indices of the cell, in cyclic order (nnod,).
+		nodes_xyz (np.ndarray): Node positions of the cell (nnod,3).
+		surf_normal (np.ndarray): Normal of the cell (3,).
 
 	Returns:
-		- cell_edges: List of graph edges representing the element walls (node indices)
-		- wall_normals: List of the unitary wall normals
+		tuple[list, list]: Walls as pairs of node indices (i, i+1) and their unit normals, one array (3,) per wall.
 	'''
 	if real is double:
 		return _dwall_normals(nodes_idx, nodes_xyz, surf_normal)
@@ -518,18 +531,18 @@ cdef np.ndarray[np.double_t,ndim=2] _dmesh_wall_normals(double[:,::1] xyz, int[:
 @cython.cdivision(True)    # turn off zero division check
 def mesh_wall_normals(real[:,::1] xyz, int[:,::1] conec, real[:,::1] normals):
 	r'''
-	Compute the unitary normals to the walls of every cell of a mesh (only for 2D cells
-	in 3D space). Same as wall_normals applied to each cell, in a single call.
-	As a convention, wall normals are always pointing outwards the cell.
+	Unit normals to the walls of every cell of a surface mesh.
+
+	Same as wall_normals applied to each cell, in a single call. Every cell must
+	have the same number of nodes.
 
 	Args:
-		xyz (np.ndarray):     node positions (npoints,3)
-		conec (np.ndarray):   connectivity array (ncells,nnodcell)
-		normals (np.ndarray): cell normals (ncells,3)
+		xyz (np.ndarray): Node positions (npoints,3).
+		conec (np.ndarray): Connectivity (ncells,nnodcell).
+		normals (np.ndarray): Cell normals (ncells,3).
 
 	Returns:
-		np.ndarray: wall normals (ncells,3*nnodcell); wall i joins nodes i and i+1 of the cell
-		and its normal is in columns 3*i to 3*i+2
+		np.ndarray: Wall normals (ncells,3*nnodcell); wall i joins nodes i and i+1 of the cell and its normal is in columns 3*i to 3*i+2.
 	'''
 	if real is double:
 		return _dmesh_wall_normals(xyz,conec,normals)

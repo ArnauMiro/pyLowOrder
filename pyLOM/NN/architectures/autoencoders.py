@@ -38,9 +38,9 @@ class Autoencoder(nn.Module):
         input_channels (int): Number of input channels.
         encoder (torch.nn.Module): Encoder model.
         decoder (torch.nn.Module): Decoder model.
-        device (str): Device to run the model. Default is 'cuda' if available, otherwise 'cpu'.
-        verbose (bool, optional): print outputs and save torch events for the losses (default=``True``)
-        save (bool, optional): save the model weights when finishing the training (default=``True``)
+        device (torch.device, optional): Device to run the model (default: ``DEVICE``, CUDA if available, otherwise CPU).
+        verbose (bool, optional): print outputs and save torch events for the losses (default: ``True``)
+        save (bool, optional): save the model weights when finishing the training (default: ``True``)
     """
 
     def __init__(
@@ -74,6 +74,15 @@ class Autoencoder(nn.Module):
         return  F.mse_loss(recon_x.reshape(-1, self.N), x.reshape(-1, self.N),reduction=reduction)
     
     def forward(self, x):
+        r"""
+        Encode and decode a batch.
+
+        Args:
+            x (torch.Tensor): Input batch.
+
+        Returns:
+            tuple[torch.Tensor, torch.Tensor]: Reconstruction and latent vector.
+        """
         z     = self.encoder(x)
         recon = self.decoder(z)
         return recon, z
@@ -107,18 +116,18 @@ class Autoencoder(nn.Module):
 
         Args:
             train_dataset (torch.utils.data.Dataset): Training dataset.
-            eval_dataset (torch.utils.data.Dataset): Evaluation dataset.
-            epochs (int): Number of epochs to train the model. Default is ``100``.
-            callback: Callback object. Default is ``None``.
-            lr (float): Learning rate. Default is ``1e-3``.
-            BASEDIR (str): Directory to save the model. Default is ``"./"``.
-            reduction (str): Reduction method for the loss function. Default is ``"mean"``.
-            lr_decay (float): Learning rate decay. Default is ``0.999``.
-            batch_size (int): Batch size. Default is ``32``.
-            shuffle (bool): Whether to shuffle the dataset or not. Default is ``True``.
-            num_workers (int): Number of workers for the Dataloader. Default is ``0``.
-            pin_memory (bool): Pin memory for Dataloader. Default is ``True``.
-            conv_loss (float): Training loss at which we consider the training is converged enough. Default is ``1e-8``.
+            eval_dataset (torch.utils.data.Dataset, optional): Evaluation dataset (default: ``None``).
+            epochs (int, optional): Number of epochs to train the model (default: ``100``).
+            callback (object, optional): Early stopping object, its ``early_stop`` method decides when to stop training (default: ``None``).
+            lr (float, optional): Learning rate (default: ``1e-3``).
+            BASEDIR (str, optional): Directory to save the model (default: ``"./"``).
+            reduction (str, optional): Reduction method for the loss function (default: ``"mean"``).
+            lr_decay (float, optional): Learning rate decay (default: ``0.999``).
+            batch_size (int, optional): Batch size (default: ``32``).
+            shuffle (bool, optional): Whether to shuffle the dataset or not (default: ``True``).
+            num_workers (int, optional): Number of workers for the Dataloader (default: ``0``).
+            pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
+            conv_loss (float, optional): Training loss at which the training is considered converged (default: ``1e-8``).
         """
         dataloader_params = {
             "batch_size": batch_size,
@@ -281,7 +290,7 @@ class FullyConnectedAutoencoder(nn.Module):
         in_size (int): Size of the input data.
         encoder (torch.nn.Module): Encoder model.
         decoder (torch.nn.Module): Decoder model.
-        device (str): Device to run the model. Default is 'cuda' if available, otherwise 'cpu'.
+        device (torch.device, optional): Device to run the model (default: ``DEVICE``, CUDA if available, otherwise CPU).
     """
 
     def __init__(
@@ -308,6 +317,15 @@ class FullyConnectedAutoencoder(nn.Module):
         return  F.mse_loss(recon_x, x, reduction=reduction)
     
     def forward(self, x):
+        r"""
+        Encode and decode a batch.
+
+        Args:
+            x (torch.Tensor): Input batch.
+
+        Returns:
+            tuple[torch.Tensor, torch.Tensor]: Reconstruction and latent vector.
+        """
         z     = self.encoder(x)
         recon = self.decoder(z)
         return recon, z
@@ -339,17 +357,17 @@ class FullyConnectedAutoencoder(nn.Module):
 
         Args:
             train_dataset (torch.utils.data.Dataset): Training dataset.
-            eval_dataset (torch.utils.data.Dataset): Evaluation dataset.
-            epochs (int): Number of epochs to train the model. Default is ``100``.
-            callback: Callback object. Default is ``None``.
-            lr (float): Learning rate. Default is ``1e-3``.
-            BASEDIR (str): Directory to save the model. Default is ``"./"``.
-            reduction (str): Reduction method for the loss function. Default is ``"mean"``.
-            lr_decay (float): Learning rate decay. Default is ``0.999``.
-            batch_size (int): Batch size. Default is ``32``.
-            shuffle (bool): Whether to shuffle the dataset or not. Default is ``True``.
-            num_workers (int): Number of workers for the Dataloader. Default is ``0``.
-            pin_memory (bool): Pin memory for Dataloader. Default is ``True``.
+            eval_dataset (torch.utils.data.Dataset, optional): Evaluation dataset (default: ``None``).
+            epochs (int, optional): Number of epochs to train the model (default: ``100``).
+            callback (object, optional): Early stopping object, its ``early_stop`` method decides when to stop training (default: ``None``).
+            lr (float, optional): Learning rate (default: ``1e-3``).
+            BASEDIR (str, optional): Directory to save the model (default: ``"./"``).
+            reduction (str, optional): Reduction method for the loss function (default: ``"mean"``).
+            lr_decay (float, optional): Learning rate decay (default: ``0.999``).
+            batch_size (int, optional): Batch size (default: ``32``).
+            shuffle (bool, optional): Whether to shuffle the dataset or not (default: ``True``).
+            num_workers (int, optional): Number of workers for the Dataloader (default: ``0``).
+            pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
         """
         dataloader_params = {
             "batch_size": batch_size,
@@ -506,7 +524,7 @@ class VariationalAutoencoder(Autoencoder):
         input_channels (int): Number of input channels.
         encoder (torch.nn.Module): Encoder model.
         decoder (torch.nn.Module): Decoder model.
-        device (str): Device to run the model. Default is 'cuda' if available, otherwise 'cpu'.
+        device (torch.device, optional): Device to run the model (default: ``DEVICE``, CUDA if available, otherwise CPU).
 
     """
     def __init__(self, latent_dim, in_shape, input_channels, encoder, decoder, device=DEVICE):
@@ -534,6 +552,15 @@ class VariationalAutoencoder(Autoencoder):
         return 0.5*torch.sum(1 + logvar - mum**2 - logvarm.exp())
     
     def forward(self, x):
+        r"""
+        Encode, sample the latent space and decode a batch.
+
+        Args:
+            x (torch.Tensor): Input batch.
+
+        Returns:
+            tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]: Reconstruction, mean and log variance of the latent distribution, and the sampled latent vector.
+        """
         mu, logvar = self.encoder(x)
         z = self._reparamatrizate(mu, logvar)
         recon = self.decoder(z)
@@ -558,20 +585,21 @@ class VariationalAutoencoder(Autoencoder):
         r"""
         Train the variational autoencoder model. The logs are stored in the directory specified by BASEDIR with tensorboard format.
 
+        The learning rate follows a cosine annealing schedule down to ``lr*1e-3``.
+
         Args:
             train_dataset (torch.utils.data.Dataset): Training dataset.
-            eval_dataset (torch.utils.data.Dataset): Evaluation dataset.
-            betasch: Scheduler that gives the value of beta, the weight of the KL term, at each epoch (e.g. ``betaLinearScheduler``). When ``None`` beta is ``1``. Default is ``None``.
-            epochs (int): Number of epochs to train the model. Default is ``100``.
-            callback: Early stopping object, its ``early_stop`` method decides when to stop training. Default is ``None``.
-            lr (float): Learning rate. Default is ``1e-3``.
-            BASEDIR (str): Directory to save the model. Default is ``"./"``.
-            reduction (str): Reduction method for the loss function. Default is ``"mean"``.
-            lr_decay (float): Learning rate decay. Default is ``0.999``.
-            batch_size (int): Batch size. Default is ``32``.
-            shuffle (bool): Whether to shuffle the dataset or not. Default is ``True``.
-            num_workers (int): Number of workers for the Dataloader. Default is ``0``.
-            pin_memory (bool): Pin memory for Dataloader. Default is ``True``.
+            eval_dataset (torch.utils.data.Dataset, optional): Evaluation dataset (default: ``None``).
+            betasch (object, optional): Scheduler that gives the value of beta, the weight of the KL term, at each epoch (e.g. ``betaLinearScheduler``). When ``None`` beta is ``1`` (default: ``None``).
+            epochs (int, optional): Number of epochs to train the model (default: ``1000``).
+            callback (object, optional): Early stopping object, its ``early_stop`` method decides when to stop training (default: ``None``).
+            lr (float, optional): Learning rate (default: ``1e-4``).
+            BASEDIR (str, optional): Directory to save the model (default: ``"./"``).
+            MODELSTR (str, optional): File name, without extension, of the saved model state (default: ``"model_state"``).
+            batch_size (int, optional): Batch size (default: ``32``).
+            shuffle (bool, optional): Whether to shuffle the dataset or not (default: ``True``).
+            num_workers (int, optional): Number of workers for the Dataloader (default: ``0``).
+            pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
         """
 
         dataloader_params = {
@@ -701,11 +729,11 @@ class VariationalAutoencoder(Autoencoder):
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to compute the correlation.
-            savepath (str, optional): if given, the latent coordinates (the means) are saved
-                there as a ``.npy``. Nothing is written when ``None`` (default).
+            savepath (str, optional): If given, the latent coordinates (the means) are saved
+                there as a ``.npy``. Nothing is written when ``None`` (default: ``None``).
 
         Returns:
-            [np.ndarray, float]: correlation matrix and 100*det(corr).
+            tuple[np.ndarray, float]: Correlation matrix and 100*det(corr).
         """
         z = self.latent_space(dataset, sample=False).cpu().numpy()
         if savepath is not None:
@@ -732,7 +760,7 @@ class VariationalAutoencoder(Autoencoder):
 
         Args:
             ivar (int, optional): channel to return, counted from 1 like
-                ``pyLOM.POD.extract_modes`` (default ``1``).
+                ``pyLOM.POD.extract_modes`` (default: ``1``).
 
         Returns:
             np.ndarray: modes of channel ``ivar``, shape (N*(latent_dim+1),), where the
@@ -752,10 +780,10 @@ class VariationalAutoencoder(Autoencoder):
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to compute the latent space.
-            sample (bool, optional): if ``True`` (default) return a reparameterised
+            sample (bool, optional): If ``True`` return a reparameterised
                 draw ``mu + sigma*eps``; if ``False`` return the posterior mean ``mu``,
                 which is deterministic and is what downstream surrogates should be
-                trained against.
+                trained against (default: ``True``).
 
         Returns:
             torch.Tensor: Latent coordinates, shape (num_samples, latent_dim).
@@ -776,14 +804,14 @@ class VariationalAutoencoder(Autoencoder):
         Fine-tune the decoder only, on pairs of latent vectors and targets.
 
         Args:
-            train_dataset (np.ndarray): training rows, each holding a latent vector followed by its flattened target, shape (num_samples, latent_dim + inp_chan*N).
-            shape_: not used.
-            eval_dataset (np.ndarray, optional): validation rows with the same layout. ``None`` (default) skips validation and reports a validation loss of 0.
-            epochs (int, optional): number of training epochs (default ``1000``).
-            callback (optional): early stopping callback (default ``None``).
-            lr (float, optional): learning rate (default ``1e-4``).
-            BASEDIR (str, optional): folder for the TensorBoard logs and ``decoder_state.pth`` (default ``'./'``).
-            **dataloader_params: arguments passed to the DataLoaders.
+            train_dataset (np.ndarray): Training rows, each holding a latent vector followed by its flattened target, shape (num_samples, latent_dim + inp_chan*N).
+            shape\_ (object): Not used.
+            eval_dataset (np.ndarray, optional): Validation rows with the same layout. ``None`` skips validation and reports a validation loss of 0 (default: ``None``).
+            epochs (int, optional): Number of training epochs (default: ``1000``).
+            callback (object, optional): Early stopping callback (default: ``None``).
+            lr (float, optional): Learning rate (default: ``1e-4``).
+            BASEDIR (str, optional): Folder for the TensorBoard logs and ``decoder_state.pth`` (default: ``'./'``).
+            **dataloader_params: Arguments passed to the DataLoaders.
 
         Returns:
             int: 0.
@@ -863,7 +891,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         in_size (int): Size of the input data.
         encoder (torch.nn.Module): Encoder model.
         decoder (torch.nn.Module): Decoder model.
-        device (str): Device to run the model. Default is 'cuda' if available, otherwise 'cpu'.
+        device (torch.device, optional): Device to run the model (default: ``DEVICE``, CUDA if available, otherwise CPU).
     """
     def __init__(self, latent_dim, in_size, encoder, decoder, device=DEVICE):
         super(FullyConnectedVariationalAutoencoder, self).__init__(in_size, encoder, decoder, device)
@@ -890,6 +918,15 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         return 0.5*torch.sum(1 + logvar - mum**2 - logvarm.exp())
     
     def forward(self, x):
+        r"""
+        Encode, sample the latent space and decode a batch.
+
+        Args:
+            x (torch.Tensor): Input batch.
+
+        Returns:
+            tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]: Reconstruction, mean and log variance of the latent distribution, and the sampled latent vector.
+        """
         mu, logvar = self.encoder(x)
         z = self._reparamatrizate(mu, logvar)
         recon = self.decoder(z)
@@ -913,20 +950,20 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         r"""
         Train the variational autoencoder model. The logs are stored in the directory specified by BASEDIR with tensorboard format.
 
+        The learning rate follows a cosine annealing schedule down to ``lr*1e-3``.
+
         Args:
             train_dataset (torch.utils.data.Dataset): Training dataset.
-            eval_dataset (torch.utils.data.Dataset): Evaluation dataset.
-            betasch: Scheduler that gives the value of beta, the weight of the KL term, at each epoch (e.g. ``betaLinearScheduler``). When ``None`` beta is ``1``. Default is ``None``.
-            epochs (int): Number of epochs to train the model. Default is ``100``.
-            callback: Early stopping object, its ``early_stop`` method decides when to stop training. Default is ``None``.
-            lr (float): Learning rate. Default is ``1e-3``.
-            BASEDIR (str): Directory to save the model. Default is ``"./"``.
-            reduction (str): Reduction method for the loss function. Default is ``"mean"``.
-            lr_decay (float): Learning rate decay. Default is ``0.999``.
-            batch_size (int): Batch size. Default is ``32``.
-            shuffle (bool): Whether to shuffle the dataset or not. Default is ``True``.
-            num_workers (int): Number of workers for the Dataloader. Default is ``0``.
-            pin_memory (bool): Pin memory for Dataloader. Default is ``True``.
+            eval_dataset (torch.utils.data.Dataset, optional): Evaluation dataset (default: ``None``).
+            betasch (object, optional): Scheduler that gives the value of beta, the weight of the KL term, at each epoch (e.g. ``betaLinearScheduler``). When ``None`` beta is ``1`` (default: ``None``).
+            epochs (int, optional): Number of epochs to train the model (default: ``1000``).
+            callback (object, optional): Early stopping object, its ``early_stop`` method decides when to stop training (default: ``None``).
+            lr (float, optional): Learning rate (default: ``1e-4``).
+            BASEDIR (str, optional): Directory to save the model (default: ``"./"``).
+            batch_size (int, optional): Batch size (default: ``32``).
+            shuffle (bool, optional): Whether to shuffle the dataset or not (default: ``True``).
+            num_workers (int, optional): Number of workers for the Dataloader (default: ``0``).
+            pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
         """
 
         dataloader_params = {
@@ -1050,10 +1087,10 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to compute the latent space.
-            sample (bool, optional): if ``True`` (default) return a reparameterised
+            sample (bool, optional): If ``True`` return a reparameterised
                 draw ``mu + sigma*eps``; if ``False`` return the posterior mean ``mu``,
                 which is deterministic and is what downstream surrogates should be
-                trained against.
+                trained against (default: ``True``).
 
         Returns:
             torch.Tensor: Latent coordinates, shape (num_samples, latent_dim).
@@ -1074,14 +1111,14 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         Fine-tune the decoder only, on pairs of latent vectors and targets.
 
         Args:
-            train_dataset (np.ndarray): training rows, each holding a latent vector followed by its flattened target, shape (num_samples, n, latent_dim + in_size), with the latent vector and target along the last axis.
-            shape_: not used.
-            eval_dataset (np.ndarray, optional): validation rows with the same layout. ``None`` (default) skips validation and reports a validation loss of 0.
-            epochs (int, optional): number of training epochs (default ``1000``).
-            callback (optional): early stopping callback (default ``None``).
-            lr (float, optional): learning rate (default ``1e-4``).
-            BASEDIR (str, optional): folder for the TensorBoard logs and ``decoder_state.pth`` (default ``'./'``).
-            **dataloader_params: arguments passed to the DataLoaders.
+            train_dataset (np.ndarray): Training rows, each holding a latent vector followed by its flattened target, shape (num_samples, latent_dim + inp_chan*N).
+            shape\_ (object): Not used.
+            eval_dataset (np.ndarray, optional): Validation rows with the same layout. ``None`` skips validation and reports a validation loss of 0 (default: ``None``).
+            epochs (int, optional): Number of training epochs (default: ``1000``).
+            callback (object, optional): Early stopping callback (default: ``None``).
+            lr (float, optional): Learning rate (default: ``1e-4``).
+            BASEDIR (str, optional): Folder for the TensorBoard logs and ``decoder_state.pth`` (default: ``'./'``).
+            **dataloader_params: Arguments passed to the DataLoaders.
 
         Returns:
             int: 0.

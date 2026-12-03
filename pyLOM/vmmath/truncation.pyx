@@ -82,11 +82,15 @@ cdef int _dcompute_truncation_residual(double[::1] S, double r):
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def compute_truncation_residual(real[::1] S, real r):
-	'''
-	Compute the truncation residual.
-	r must be a float precision (r<1) where:
-		- r > 0: target residual
-		- r < 0: fraction of cumulative energy to retain
+	r'''
+	Number of modes to keep for a target residual or energy fraction.
+
+	Args:
+		S (np.ndarray): Singular values, in decreasing order (N,).
+		r (float): Truncation criterion, with -1 <= r < 1. If r > 0 it is the target residual: the modes are kept while the norm of the singular values left out, relative to the norm of all of them, is at least r. If r < 0, abs(r) is the fraction of the cumulative sum of the singular values to retain.
+
+	Returns:
+		int: Number of modes to keep.
 	'''
 	if real is double:
 		return _dcompute_truncation_residual(S,r)
@@ -128,8 +132,23 @@ cdef double _denergy(double[:,::1] A, double[:,::1] B):
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def energy(real[:,::1] A, real[:,::1] B):
-	'''
-	Compute RMSE between X_POD and X
+	r'''
+	Fraction of the energy captured by a reconstruction, over all the ranks.
+
+	Computes E = 1 - ||original - rec||^2 / ||original||^2, with the sums
+	reduced over the MPI ranks, so every rank gets the same value.
+
+	Energy as defined in Eivazi, H., Le Clainche, S., Hoyas, S. and Vinuesa, R.
+	(2022), Towards extraction of orthogonal and parsimonious non-linear modes from
+	turbulent flows, Expert Systems with Applications, 202, 117038,
+	doi: 10.1016/j.eswa.2022.117038.
+
+	Args:
+		A (np.ndarray): Local part of the original data.
+		B (np.ndarray): Local part of the reconstructed data, with the shape of original.
+
+	Returns:
+		float: Energy fraction E.
 	'''
 	if real is double:
 		return _denergy(A,B)
@@ -171,8 +190,23 @@ cdef double _dlocal_energy(double[:,::1] A, double[:,::1] B):
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def local_energy(real[:,::1] A, real[:,::1] B):
-	'''
-	Compute RMSE between X_POD and X
+	r'''
+	Fraction of the energy captured by a reconstruction, on local data only.
+
+	Computes E = 1 - ||original - rec||^2 / ||original||^2 with the data of this
+	rank alone (no communication).
+
+	Energy as defined in Eivazi, H., Le Clainche, S., Hoyas, S. and Vinuesa, R.
+	(2022), Towards extraction of orthogonal and parsimonious non-linear modes from
+	turbulent flows, Expert Systems with Applications, 202, 117038,
+	doi: 10.1016/j.eswa.2022.117038.
+
+	Args:
+		A (np.ndarray): Original data.
+		B (np.ndarray): Reconstructed data, with the shape of original.
+
+	Returns:
+		float: Energy fraction E.
 	'''
 	if real is double:
 		return _dlocal_energy(A,B)

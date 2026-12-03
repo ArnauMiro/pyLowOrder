@@ -43,7 +43,7 @@ def _filter_outputs_by_spatial_mask(target, mask_flat: torch.Tensor, size_to_mat
 class Dataset(torch.utils.data.Dataset):
     r"""
     Dataset class to be used with PyTorch. It can be used with both mesh and point data.
-    It is useful convert the `pyLOM.Dataset` to a PyTorch dataset and train neural networks with results from CFD simulations.
+    It is useful to convert a ``pyLOM.Dataset`` to a PyTorch dataset and train neural networks with results from CFD simulations.
 
     Example:
         >>> original_dataset = pyLOM.Dataset.load(path)
@@ -60,15 +60,15 @@ class Dataset(torch.utils.data.Dataset):
 
     Args:
         variables_out (Tuple): Tuple of variables to be used as output. Each variable should be a 2d numpy array or torch tensor. If only one variable wants to be provided, it should be passed as a tuple with one element. E.g. ``(variable,)``.
-        mesh_shape (Tuple): Shape of the mesh. If not mesh is used and the data is considered as points, leave this as default. Default is ``(1,)``.
-        variables_in (np.ndarray): Input variables. Default is ``None``.
-        parameters (List[List[float]]): List of parameters to be used as input. All possible combinations of these parameters, i.e. its cartesian product, will appear along with variables_in. If there is only one inner list and its elements are tuples, they will be treated as a single element for the cartesiand produt, which is useful when the combination of the parameters was predefined. Default is ``None``.
-        inputs_scaler (MinMaxScaler): Scaler to scale the input variables. If the scaler is not fitted, it will be fitted. Default is ``None``.
-        outputs_scaler (MinMaxScaler): Scaler to scale the output variables. If the scaler is not fitted, it will be fitted. Default is ``None``.
-        snapshots_by_column (bool): If the snapshots from `variables_out` are stored by column. The snapshots on `pyLOM.Dataset`s have this format. Default is ``True``.
-        combine_parameters_with_cartesian_prod (bool): If ``True``, parameters are combined using the Cartesian product when building the parameter grid. Default is ``False``.
-        squeeze_last_dim (bool): If ``True``, the output variables lose a dummy mesh axis (``mesh_shape=(1,)``) and a singleton channel axis, wherever they sit, so point data with C channels gives (N, C) and a single channel gives (N, *mesh_shape). Both ``channels_last`` layouts give the same shape unless the channel and mesh axes are both larger than 1. Default is ``True``.
-        channels_last (bool): If ``True``, output variables are returned with channels last ordering. Default is ``False``.
+        mesh_shape (Tuple, optional): Shape of the mesh. If not mesh is used and the data is considered as points, leave this as default (default: ``(1,)``).
+        variables_in (np.ndarray, optional): Input variables (default: ``None``).
+        parameters (List[List[float]], optional): List of parameters to be used as input. All possible combinations of these parameters, i.e. its cartesian product, will appear along with variables_in. If there is only one inner list and its elements are tuples, they will be treated as a single element for the cartesiand produt, which is useful when the combination of the parameters was predefined (default: ``None``).
+        inputs_scaler (MinMaxScaler, optional): Scaler to scale the input variables. If the scaler is not fitted, it will be fitted (default: ``None``).
+        outputs_scaler (MinMaxScaler, optional): Scaler to scale the output variables. If the scaler is not fitted, it will be fitted (default: ``None``).
+        snapshots_by_column (bool, optional): Whether the snapshots of ``variables_out`` are stored by column, as in ``pyLOM.Dataset`` (default: ``True``).
+        combine_parameters_with_cartesian_prod (bool, optional): If ``True``, parameters are combined using the Cartesian product when building the parameter grid (default: ``False``).
+        squeeze_last_dim (bool, optional): If ``True``, the output variables lose a dummy mesh axis (``mesh_shape=(1,)``) and a singleton channel axis, wherever they sit, so point data with C channels gives ``(N, C)`` and a single channel gives ``(N, *mesh_shape)``. Both ``channels_last`` layouts give the same shape unless the channel and mesh axes are both larger than 1 (default: ``True``).
+        channels_last (bool, optional): If ``True``, output variables are returned with channels last ordering (default: ``False``).
     """
     @cr("NN.Dataset.__init__")
     def __init__(
@@ -158,8 +158,10 @@ class Dataset(torch.utils.data.Dataset):
         - Accepts a tuple/list of per-channel arrays with original shapes like (N, *mesh_shape).
         - Flattens each channel to 2D ([-1, 1]) and, if a scaler is provided, fits once with a list
         (one block per channel) and transforms accordingly (per-channel min/max).
+
         - Rebuilds a torch.Tensor with shape (N, C, *mesh_shape) by default.
           If ``channels_last=True`` it returns (N, *mesh_shape, C).
+
         - With ``squeeze_last_dim`` the dummy mesh axis (``mesh_shape=(1,)``) and a
           singleton channel axis are removed, in either layout.
         """
@@ -222,10 +224,12 @@ class Dataset(torch.utils.data.Dataset):
 
     @property
     def shape(self):
+        r'''torch.Size: Shape of the output variables.'''
         return self.variables_out.shape
     
     @property
     def num_parameters(self):
+        r'''int: Number of parameters per sample, 0 if there are none.'''
         return self.parameters.shape[1] if self.parameters is not None else 0
     
     @property
@@ -326,12 +330,15 @@ class Dataset(torch.utils.data.Dataset):
         return self
     
     def concatenate(self, other):
-        """
-        Alias for the `__add__` method.
+        r'''
+        Concatenate another dataset to this one, as the + operator.
 
         Args:
-            other (Dataset): Dataset to be concatenated with.
-        """
+            other (Dataset): Dataset to concatenate.
+
+        Returns:
+            Dataset: The concatenated dataset.
+        '''
         return self.__add__(other)
 
     def _crop2D(self, nh, nw, squeeze_last_dim):
@@ -343,12 +350,13 @@ class Dataset(torch.utils.data.Dataset):
         self.mesh_shape    = (nh, nw, nd)
 
     def crop(self, *args, squeeze_last_dim:bool=True):
-        """
-        Crop the dataset to a desired shape. The cropping currently works for 2D and 3D meshes.
+        r'''
+        Crop the mesh of the outputs to a smaller shape; 2D and 3D meshes only.
 
         Args:
-            args (Tuple): Desired shape of the mesh. If the mesh is 2D, the shape should be a tuple with two elements. If the mesh is 3D, the shape should be a tuple with three elements.
-        """
+            *args (int): New size of each axis of the mesh, two values for 2D and three for 3D.
+            squeeze_last_dim (bool, optional): Remove a singleton last axis after cropping (default: ``True``).
+        '''
         if len(args) == 2: 
             self._crop2D(*args,squeeze_last_dim)
         elif len(args) == 3:
@@ -390,31 +398,21 @@ class Dataset(torch.utils.data.Dataset):
         return_views: bool = True,
         generator: Optional[Generator] = default_generator,
     ):
-        """
-        Randomly split the dataset into non-overlapping new datasets of given lengths.
+        r'''
+        Randomly split the dataset into non overlapping datasets of given sizes.
 
-        If a list of fractions that sum up to 1 is given,
-        the lengths will be computed automatically as
-        floor(frac * len(self)) for each fraction provided.
-
-        After computing the lengths, if there are any remainders, 1 count will be
-        distributed in round-robin fashion to the lengths
-        until there are no remainders left.
-
-        Optionally fix the generator for reproducible results.
+        Fractions that add up to 1 are turned into sizes floor(frac*len(self)); the
+        remainder is given one sample at a time to the splits, in turn.
 
         Args:
-            sizes (sequence): lengths or fractions of splits to be produced.
-            shuffle (bool): whether to shuffle the data before splitting. Default: ``True``.
-            return_views (bool): If True, the splits will be returned as views of the original dataset in form of torch.utils.data.Subset.
-            If False, the splits will be returned as new Dataset instances. Default: ``True``.
-            Warning: If return_views is True, the original dataset must be kept alive, otherwise the views will point to invalid memory.
-            Be careful when using `return_views=False` with `variables_in` and `parameters`, the memory usage will be higher.
-            generator (Generator): Generator used for the random permutation. Default: ``default_generator``.
-        
+            sizes (sequence): Sizes or fractions of the splits.
+            shuffle (bool, optional): Shuffle the samples before splitting (default: ``True``).
+            return_views (bool, optional): Return views of this dataset (torch.utils.data.Subset) instead of new datasets; the views need this dataset to stay alive, and new datasets with variables_in and parameters use more memory (default: ``True``).
+            generator (torch.Generator, optional): Generator of the random permutation, for reproducible splits (default: ``default_generator``).
+
         Returns:
-            List[Dataset | Subset]: List with the splits of the dataset.
-        """
+            list: The splits, as Subset views or Dataset instances.
+        '''
         if np.isclose(sum(sizes), 1) and sum(sizes) <= 1:
             subset_lengths: List[int] = []
             for i, frac in enumerate(sizes):
@@ -461,30 +459,22 @@ class Dataset(torch.utils.data.Dataset):
         return_views: bool = True,
         generator: Optional[Generator] = default_generator
     ):
-        """
-        Split the dataset into non-overlapping new datasets with diferent sets of parameters of given length.
+        r'''
+        Randomly split the dataset into non overlapping datasets, each with its own set of parameters.
 
-        If a list of fractions that sum up to 1 is given,
-        the lengths will be computed automatically as
-        floor(frac * len(self.parameters)) for each fraction provided.
-
-        After computing the lengths, if there are any remainders, 1 count will be
-        distributed in round-robin fashion to the lengths
-        until there are no remainders left.
-
-        Optionally fix the generator for reproducible results.
+        Fractions that add up to 1 are turned into numbers of parameters
+        floor(frac*len(self.parameters)); the remainder is given one parameter at a
+        time to the splits, in turn.
 
         Args:
-            sizes (sequence): lengths or fractions of splits to be produced
-            shuffle (bool): whether to shuffle the data before splitting. Default: ``True``
-            return_views (bool): If True, the splits will be returned as views of the original dataset in form of torch.utils.data.Subset.
-            If False, the splits will be returned as new Dataset instances. Default: ``True``.
-            Warning: If return_views is True, the original dataset must be kept alive, otherwise the views will point to invalid memory.
-            generator (Generator): Generator used for the random permutation. Default: ``default_generator``.
+            sizes (sequence): Numbers or fractions of parameters of the splits.
+            shuffle (bool, optional): Shuffle the parameters before splitting (default: ``True``).
+            return_views (bool, optional): Return views of this dataset (torch.utils.data.Subset) instead of new datasets; the views need this dataset to stay alive, and new datasets with variables_in and parameters use more memory (default: ``True``).
+            generator (torch.Generator, optional): Generator of the random permutation, for reproducible splits (default: ``default_generator``).
 
         Returns:
-            List[Dataset | Subset]: List with the splits of the dataset.
-        """
+            list: The splits, as Subset views or Dataset instances.
+        '''
         if self.parameters is None:
             raiseError("This Dataset does not have parameters to split by")
         if np.isclose(sum(sizes), 1) and sum(sizes) <= 1:
@@ -565,29 +555,31 @@ class Dataset(torch.utils.data.Dataset):
         add_mesh_coordinates: bool = True,
         **kwargs,
     ):
-        """
-        Create a Dataset from a saved `pyLOM.Dataset` in one of its formats.
+        r'''
+        Create a Dataset from a file saved by pyLOM.Dataset.
+
+        For example::
+
+            dataset = pyLOM.NN.Dataset.load(
+                file_path,
+                field_names=["CP"],
+                add_variables=False,
+                add_mesh_coordinates=True,
+                inputs_scaler=inputs_scaler,
+                outputs_scaler=outputs_scaler,
+            )
 
         Args:
-            file_path (str): Path to the HDF5 file.
-            variables_out_names (List[str]): Names of the fields to be used as output. E.g. ``["CP"]``.
-            add_variables (bool): Whether to add the variables as input variables. Default is ``False``.
-            variables_names (List[str]): Names of the variables from pyLOM.Dataset.varnames to be used as input. If ``["all"]`` is passed, all variables will be used. Default is ``["all"]``.
-            kwargs: Additional arguments to be passed to the pyLOM.NN.Dataset constructor.
+            file_path (str): Path of the file.
+            field_names (list): Names of the fields used as outputs, for example ``["CP"]``.
+            variables_names (list, optional): Names of the variables of the pyLOM.Dataset used as inputs; ``["all"]`` uses all of them (default: ``["all"]``).
+            add_variables (bool, optional): Use the variables as input parameters (default: ``False``).
+            add_mesh_coordinates (bool, optional): Use the coordinates of the points as input variables (default: ``True``).
+            **kwargs: Passed to the Dataset constructor.
 
         Returns:
-            Dataset: Dataset created from the saved `pyLOM.Dataset`.
-
-        Example:
-            >>> dataset = pyLOM.NN.Dataset.load(
-            ...     file_path,
-            ...     field_names=["CP"],
-            ...     add_variables=False,
-            ...     add_mesh_coordinates=True,
-            ...     inputs_scaler=inputs_scaler,
-            ...     outputs_scaler=outputs_scaler,
-            ... )
-        """
+            Dataset: The new dataset.
+        '''
         original_dataset = pyLOMDataset.load(file_path)
         if (len(variables_names) >= 0 and "combine_parameters_with_cartesian_prod" in kwargs):
             raiseWarning(
@@ -644,9 +636,9 @@ class Dataset(torch.utils.data.Dataset):
                 - function (outputs: torch.Tensor, \*\*kwargs) -> torch.Tensor if variables_in does not exist.
                 
                 If batched is False, the tensors will have only one element in the first dimension.
-            fn_kwargs (Dict): Additional keyword arguments to be passed to the function.
-            batched (bool): If True, the function will be applied to the dataset in batches. Default is ``False``.
-            batch_size (int): Size of the batch. Default is ``1000``.
+            fn_kwargs (Dict, optional): Additional keyword arguments to be passed to the function (default: ``{}``).
+            batched (bool, optional): If True, the function will be applied to the dataset in batches (default: ``False``).
+            batch_size (int, optional): Size of the batch (default: ``1000``).
 
         Returns:
             Dataset: A reference to the dataset with th e function applied.
@@ -674,26 +666,24 @@ class Dataset(torch.utils.data.Dataset):
         batch_size: int = 1000,
         return_views: bool = True,
     ):
-        r"""
-        Filter the dataset using a function.
+        r'''
+        Keep the samples for which a function returns True.
+
+        The function is called as ``function(inputs, outputs, **fn_kwargs)`` when
+        variables_in exists (inputs include the parameters, as returned by
+        __getitem__) and as ``function(outputs, **fn_kwargs)`` otherwise. With
+        batched=True it gets a batch and returns a list of booleans.
 
         Args:
-            function (Callable): Function to be applied to the dataset with one of the following signatures:
+            function (callable): Filter function.
+            fn_kwargs (dict, optional): Extra keyword arguments of the function (default: ``{}``).
+            batched (bool, optional): Call the function on batches (default: ``False``).
+            batch_size (int, optional): Size of the batches (default: ``1000``).
+            return_views (bool, optional): Return views of this dataset (torch.utils.data.Subset) instead of new datasets; the views need this dataset to stay alive, and new datasets with variables_in and parameters use more memory (default: ``True``).
 
-                - function (inputs: torch.Tensor, outputs: torch.Tensor, \*\*kwargs) -> bool if variables_in exists. Here `inputs` is the input data and `outputs` is the output data that __getitem__ returns, so `inputs` will include the parameters if they exist. 
-                - function (outputs: torch.Tensor, \*\*kwargs) -> bool if variables_in does not exist.
-
-                If batched is True, the function should return a list of booleans.
-            fn_kwargs (Dict): Additional keyword arguments to be passed to the function.
-            batched (bool): If True, the function will be applied to the dataset in batches. Default is ``False``.
-            batch_size (int): Size of the batch. Default is ``1000``.
-            return_views (bool): If True, the filtered dataset will be returned as a view of the original dataset in form of torch.utils.data.Subset. Default is ``True``.
-            Warning: If return_views is True, the original dataset must be kept alive, otherwise the views will point to invalid memory.
-            Be careful when using `return_views=False` with `variables_in` and `parameters`, the memory usage will be higher.
-            
         Returns:
-            Subset | Dataset: Subset of the dataset that passed the filter.
-        """
+            Subset or Dataset: The samples that passed the filter.
+        '''
 
         if not batched:
             batch_size = 1
@@ -769,8 +759,11 @@ class Dataset(torch.utils.data.Dataset):
             raiseError(f"Invalid column index {column_idx}, there are only {self.variables_in.shape[1]} columns in variables_in and {self.parameters.shape[1]} columns in parameters")
     
     def print_stats(self, dataset_name="Dataset"):
-        '''
-        Auxiliary function to print the statistics of the dataset.
+        r'''
+        Print the minimum, maximum, mean and standard deviation of the inputs and outputs.
+
+        Args:
+            dataset_name (str, optional): Name shown in the output (default: ``'Dataset'``).
         '''
         x, y = self[:]
         inputs_min = x.min(dim=0).values
@@ -809,10 +802,16 @@ class Dataset(torch.utils.data.Dataset):
         )
 
     def inverse_scale_inputs(self, x: Union[np.ndarray, torch.Tensor], scaler: ScalerProtocol = None):
-        """
-        Inverse-scale a 2D inputs matrix using the provided scaler or self.inputs_scaler.
-        Accepts numpy or torch and returns the same container type.
-        """
+        r'''
+        Undo the scaling of a matrix of inputs.
+
+        Args:
+            x (np.ndarray or torch.Tensor): Scaled inputs (N,n_inputs).
+            scaler (ScalerProtocol, optional): Scaler to use; the input scaler of the dataset when None (default: ``None``).
+
+        Returns:
+            np.ndarray or torch.Tensor: Inputs in the original units, of the same type as x; x itself if there is no fitted scaler.
+        '''
         sc = scaler or self.inputs_scaler
         if sc is None or not sc.is_fitted:
             return x
@@ -827,18 +826,20 @@ class Dataset(torch.utils.data.Dataset):
         return X_inv_t.detach().cpu().numpy() if was_numpy else X_inv_t
 
     def filter_by_spatial_mask(self, mask, *, inplace: bool = False, keep_scalers: bool = False) -> "Dataset":
-        """Return a dataset filtered along the spatial/mesh dimension.
+        r'''
+        Dataset filtered along the mesh, keeping the points or cells flagged by a mask.
 
-        The mask must flag the mesh cells/points to keep. When ``variables_in`` is present,
-        the mask length must match the number of input coordinates. Otherwise it must match
-        ``np.prod(mesh_shape)``.
+        When variables_in is present the mask has one entry per input coordinate;
+        otherwise one per mesh point, ``np.prod(mesh_shape)``.
 
         Args:
-            mask: Boolean-like 1D array/tensor selecting the spatial positions to keep.
-            inplace: If True, modify the current dataset and return it. Defaults to False.
-            keep_scalers: If False, drop attached scalers in the filtered dataset so they can
-                be re-fitted on the reduced data. Defaults to False.
-        """
+            mask (np.ndarray or torch.Tensor): Boolean mask of the positions to keep (1D).
+            inplace (bool, optional): Modify this dataset and return it (default: ``False``).
+            keep_scalers (bool, optional): Keep the attached scalers; otherwise they are dropped so they can be fitted again on the reduced data (default: ``False``).
+
+        Returns:
+            Dataset: The filtered dataset.
+        '''
         target = self if inplace else copy.deepcopy(self)
 
         mask_tensor = torch.as_tensor(mask, dtype=torch.bool)
@@ -892,11 +893,20 @@ class Dataset(torch.utils.data.Dataset):
         scaler: ScalerProtocol = None,
         mesh_shape: Optional[Tuple[int, ...]] = None,
     ):
-        """
-        Inverse-scale an output tensor using the provided scaler or self.outputs_scaler.
-        Accepts channel-first (N, C, *mesh_shape), channel-last (N, *mesh_shape, C),
-        or no-explicit-channel (N, *mesh_shape), and returns the same container type.
-        """
+        r'''
+        Undo the scaling of a tensor of outputs.
+
+        Accepts channels first ``(N, C, *mesh_shape)``, channels last
+        ``(N, *mesh_shape, C)`` or no channel axis ``(N, *mesh_shape)``.
+
+        Args:
+            y (np.ndarray or torch.Tensor): Scaled outputs.
+            scaler (ScalerProtocol, optional): Scaler to use; the output scaler of the dataset when None (default: ``None``).
+            mesh_shape (tuple, optional): Shape of the mesh; the one of the dataset when None (default: ``None``).
+
+        Returns:
+            np.ndarray or torch.Tensor: Outputs in the original units, of the same type as y; y itself if there is no fitted scaler.
+        '''
         sc = scaler or self.outputs_scaler
         if sc is None or not sc.is_fitted:
             return y
@@ -937,10 +947,12 @@ class Dataset(torch.utils.data.Dataset):
 
     
     def save_scalers(self, prefix: str):
-        """
-        Persist attached scalers to JSON files if they provide a 'save' method and are fitted.
-        Files produced: f"{prefix}_inputs_scaler.json" and f"{prefix}_outputs_scaler.json".
-        """
+        r'''
+        Save the fitted scalers to ``<prefix>_inputs_scaler.json`` and ``<prefix>_outputs_scaler.json``.
+
+        Args:
+            prefix (str): Path prefix of the files.
+        '''
         if self.inputs_scaler is not None and hasattr(self.inputs_scaler, "save") and self.inputs_scaler.is_fitted:
             self.inputs_scaler.save(f"{prefix}_inputs_scaler.json")
         if self.outputs_scaler is not None and hasattr(self.outputs_scaler, "save") and self.outputs_scaler.is_fitted:
@@ -948,6 +960,13 @@ class Dataset(torch.utils.data.Dataset):
 
 
 class NeighborhoodDataset(Dataset):
+    r'''
+    Dataset whose samples can include their geometric neighbours.
+
+    In training mode (after train) each sample comes with the inputs and
+    outputs of its nearest neighbours in the mesh; in evaluation mode (after
+    eval) it behaves as Dataset.
+    '''
     def __init__(
         self,
         *args,
@@ -956,6 +975,16 @@ class NeighborhoodDataset(Dataset):
         neighbors: torch.Tensor = None,
         **kwargs,
     ):
+        r'''
+        Build the dataset and its neighbour lists.
+
+        Args:
+            *args: Passed to Dataset.
+            n_neighbors (int, optional): Number of neighbours of each point (default: ``6``).
+            geom_dim (int, optional): Number of input columns used as coordinates, 2 or 3; min(3, number of inputs) when None (default: ``None``).
+            neighbors (torch.Tensor, optional): Precomputed neighbour indices (npoints,n_neighbors); computed with a ball tree when None (default: ``None``).
+            **kwargs: Passed to Dataset; variables_in is required.
+        '''
         super().__init__(*args, **kwargs)
 
         if self.variables_in is None:
@@ -1007,6 +1036,14 @@ class NeighborhoodDataset(Dataset):
         )
 
     def compute_neighbors(self, coords: None, n_neighbors: int = None, geom_dim: int = None):
+        r'''
+        Recompute the neighbour lists.
+
+        Args:
+            coords (np.ndarray): New coordinates of the points, or None to keep the current ones.
+            n_neighbors (int, optional): New number of neighbours (default: ``None``, keep it).
+            geom_dim (int, optional): New number of coordinates (default: ``None``, keep it).
+        '''
         if coords is not None:
             self.coords = coords
         
@@ -1019,14 +1056,25 @@ class NeighborhoodDataset(Dataset):
         self.neighbors = self._build_neighbors()
 
     def train(self):
+        r'''Return the neighbours with every sample.'''
         self.use_neighbors = True
 
     def eval(self):
+        r'''Return the samples alone, as Dataset.'''
         self.use_neighbors = False
 
     def get_with_neighbors(self, idx: Union[int, slice, List[int], torch.Tensor]):
 
         # Normalize idx
+        r'''
+        Samples with the inputs and outputs of their neighbours.
+
+        Args:
+            idx (int, slice, list or torch.Tensor): Samples.
+
+        Returns:
+            tuple: Inputs of the samples, inputs of their neighbours (..., n_neighbors, n_inputs), outputs of the samples and outputs of their neighbours.
+        '''
         if isinstance(idx, slice):
             idx = torch.arange(
                 idx.start if idx.start is not None else 0,

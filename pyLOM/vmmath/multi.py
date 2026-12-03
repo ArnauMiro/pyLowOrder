@@ -131,10 +131,10 @@ def multi_qr(X, r, method='randomized', seed=-1, **kwargs):
 		r (int): target number of modes. The randomized QR keep r + osampl columns.
 		method (str, optional): 'common' (common base of the QR of each dataset), 'randomized' (randomized range of all the datasets) or 'streaming' (streaming randomized QR) (default: ``'randomized'``).
 		seed (int, optional): seed of the random matrices; -1 picks a random one (default: ``-1``).
-		**kwargs: q (int) power iterations and osampl (int) oversampling (default: 3 and 10); qr (str) QR of each dataset in method 'common', 'exact' or 'randomized' (default: ``'exact'``).
+		**kwargs: q (int) power iterations and osampl (int) oversampling (default: ``3`` and ``10``); qr (str) QR of each dataset in method 'common', 'exact' or 'randomized' (default: ``'exact'``).
 
 	Returns:
-		Q (M,R) and a list with B (R,N_i) for each dataset.
+		tuple[np.ndarray, list]: Q (M,R) and a list with B (R,N_i) for each dataset.
 	'''
 	q, osampl, qr = _check(X,kwargs)
 	return _qr(X,r,method,seed,q,osampl,qr)
@@ -199,10 +199,10 @@ def multi_svd(X, r, method='randomized', seed=-1, **kwargs):
 		r (int): number of modes of the randomized methods ('common' with qr='randomized', 'randomized' and 'streaming'). The exact methods return every mode.
 		method (str, optional): 'padding' (TSQR of the joined matrix), 'gram' (Gram matrix), or one of the methods of multi_qr followed by the SVD of the projections: 'common', 'randomized' or 'streaming' (default: ``'randomized'``).
 		seed (int, optional): seed of the random matrices; -1 picks a random one (default: ``-1``).
-		**kwargs: options of multi_qr: q (int) power iterations and osampl (int) oversampling (default: 3 and 10); qr (str) QR of each dataset in method 'common', 'exact' or 'randomized' (default: ``'exact'``).
+		**kwargs: options of multi_qr: q (int) power iterations and osampl (int) oversampling (default: ``3`` and ``10``); qr (str) QR of each dataset in method 'common', 'exact' or 'randomized' (default: ``'exact'``).
 
 	Returns:
-		U (M,R), S (R) and a list with V^T (R,N_i) for each dataset.
+		tuple[np.ndarray, np.ndarray, list]: U (M,R), S (R) and a list with V^T (R,N_i) for each dataset.
 	'''
 	q, osampl, qr = _check(X,kwargs)
 	if method == 'padding':

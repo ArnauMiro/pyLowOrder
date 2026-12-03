@@ -19,30 +19,22 @@ from ...utils.errors import raiseError
 from ...utils.parall import pprint
 
 def set_seed(seed:int=-1) -> None:
-    """
+    r"""
     Set the random seed for full reproducibility across Python, NumPy, and PyTorch.
-    
-    This function enforces determinism in all major sources of randomness:
-    - Python's built-in random module
-    - NumPy
-    - PyTorch (CPU and CUDA)
-    - cuBLAS/cuDNN kernels
-    
-    It also sets relevant environment variables to avoid hidden sources
-    of non-determinism (e.g., Python hash seed, cuBLAS workspace).
-    
-    Note
-    ----
-    - Setting `torch.use_deterministic_algorithms(True)` may raise an error 
-      if your code calls non-deterministic ops. In that case, rewrite those ops 
-      or handle them explicitly.
-    - Some performance optimizations (e.g., `torch.backends.cudnn.benchmark`) 
-      are disabled to guarantee determinism.
-    
-    Args
-    ----
-    seed : int, optional
-        The seed value to use for all RNGs. If ``-1`` (default), uses current UNIX time.
+
+    It enforces determinism in all major sources of randomness (Python's built-in random module,
+    NumPy, PyTorch on CPU and CUDA, cuBLAS/cuDNN kernels). It also sets relevant environment variables
+    to avoid hidden sources of non-determinism (e.g., Python hash seed, cuBLAS workspace).
+
+    Note:
+        - Setting ``torch.use_deterministic_algorithms(True)`` may raise an error
+          if your code calls non-deterministic ops. In that case, rewrite those ops
+          or handle them explicitly.
+        - Some performance optimizations (e.g., ``torch.backends.cudnn.benchmark``)
+          are disabled to guarantee determinism.
+
+    Args:
+        seed (int, optional): The seed value to use for all RNGs. If ``-1``, uses the current UNIX time (default: ``-1``).
     """
     # -------------------------------
     # Python & NumPy RNGs
@@ -89,6 +81,7 @@ def _worker_init_fn(_):
 
     Notes
     -----
+
     - torch.initial_seed() already incorporates rank/worker id.
     - Use % 2**32 to obtain a numpy valid integer.
     - Do not use torch.manual_seed() here: Pytorch already sets each worker internally.
@@ -104,7 +97,7 @@ def create_results_folder(RESUDIR: str, verbose: bool=True):
 
     Args:
         RESUDIR (str): Path to the folder to be created.
-        verbose (bool): If True, print messages to the console. Default is ``True``.
+        verbose (bool, optional): If True, print messages to the console (default: ``True``).
     """    
     if not os.path.exists(RESUDIR):
         os.makedirs(RESUDIR)
@@ -119,7 +112,10 @@ def select_device(device: str = DEVICE):
     Select the device to be used for the training.
 
     Args:
-        device (str): Device to be used. Default is cuda if available, otherwise cpu.
+        device (str, optional): Device to be used (default: ``DEVICE``, CUDA if available, otherwise CPU).
+
+    Returns:
+        str: The device, checked by building a torch.device with it.
     """
     torch.device(device)
     return device
@@ -136,6 +132,12 @@ def count_trainable_params(model: torch.nn.Module) -> int:
 
 
 def cleanup_tensors(tensors: Union[Tensor, Dict, None, Tuple, List]) -> None:
+    r"""
+    Drop the references held in a dict or list and empty the CUDA cache, if available.
+
+    Args:
+        tensors (torch.Tensor, dict, list, tuple or None): Tensors to release. The entries of a dict or a list are set to ``None``.
+    """
     if tensors is None:
         return
 
@@ -154,7 +156,17 @@ def cleanup_tensors(tensors: Union[Tensor, Dict, None, Tuple, List]) -> None:
 
 
 def get_optimizing_value(name: str, spec: Any, trial):
-    """Suggest a single hyperparameter value from a spec."""
+    r"""
+    Suggest a single hyperparameter value from a spec.
+
+    Args:
+        name (str): Name of the parameter in the trial.
+        spec (Any): A fixed value, or a dict with ``"type"`` (``"int"``, ``"float"`` or ``"categorical"``) and its options (``"low"``, ``"high"``, ``"step"``, ``"log"``, ``"choices"``).
+        trial (optuna.trial.Trial): Optuna trial.
+
+    Returns:
+        Any: The fixed value, or the value suggested by the trial.
+    """
     if not isinstance(spec, dict) or "type" not in spec:
         return spec  # fixed value
 
@@ -183,13 +195,16 @@ def get_optimizing_value(name: str, spec: Any, trial):
 
 
 def sample_params(space: dict, trial, prefix="") -> dict:
-    """
+    r"""
     Recursively sample an Optuna search space dict.
 
     Args:
-        space: Nested dict with fixed values or {type: ...} specs.
-        trial: Optuna trial.
-        prefix: Name prefix for hierarchical parameters.
+        space (dict): Nested dict with fixed values or ``{type: ...}`` specs.
+        trial (optuna.trial.Trial): Optuna trial.
+        prefix (str, optional): Name prefix for hierarchical parameters (default: ``""``).
+
+    Returns:
+        dict: Dict with the same structure as ``space`` and the sampled values.
     """
     result = {}
     for k, v in space.items():

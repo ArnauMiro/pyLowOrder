@@ -13,29 +13,24 @@ from ..utils     import cr_nvtx as cr, raiseError, pprint, gpu_to_cpu
 
 @cr('MANIFOLD.isomap')
 def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True):
-    """
-    Computes Isomap embedding using the algorithm of Tenenbaum, de Silva, and Langford (2000).
-    
-    Parameters:
-    X : ndarray
-        NxM Data matrix with N points in the mesh for M simulations
-    dims: int
-        Embedding dimensionality to use 
-    n_size : int
-        Neighborhood size (number of neighbors for 'k' method)
-    comp: int
-        Component to embed, if more than 1 (defaults to 1, the largest)
-    verbose: bool
-        Display information (default is True)
-    
+    r'''
+    Isomap embedding (Tenenbaum, de Silva and Langford, 2000).
+
+    Each column of X is a sample (for example one simulation); the rows are the
+    points of the mesh, split over the MPI ranks. The neighbourhood graph keeps the
+    n_size nearest neighbours of each sample, the geodesic distances are the
+    shortest paths in that graph, and classical MDS embeds one connected component.
+
+    Args:
+        X (np.ndarray): Local rows of the data matrix (Ni,M).
+        dims (int): Dimension of the embedding.
+        n_size (int): Number of neighbours of each sample.
+        comp (int, optional): Connected component to embed, from 1 (the largest); the largest when out of range (default: ``1``).
+        verbose (bool, optional): Print progress information on rank 0 (default: ``True``).
+
     Returns:
-    Y : ndarray
-        Contains coordinates for d-dimensional embeddings in Y.
-    R : list
-        Residual variances for the embedding in Y.
-    E : ndarray
-        Edge matrix for neighborhood graph.
-    """    
+        tuple[np.ndarray, float, np.ndarray]: Coordinates of the embedded samples (dims,Nc), with Nc the size of the component, residual variance of the embedding and edge matrix of the neighbourhood graph (M,M).
+    '''
     # Compute pairwise distances in a condensed form and convert to a square form
     D = gpu_to_cpu(euclidean_d(X))
 
@@ -124,19 +119,20 @@ def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True
 
 @cr('MANIFOLD.mds')
 def mds(X:np.ndarray, dims:int, verbose:bool = True):
-    """
-    Computes the MDS embedding using a custom approach with squared distances and eigen-decomposition.
-    
-    Parameters:
-    X : ndarray
-        NxM Data matrix with N points in the mesh for M simulations
-    dims : int
-        Embedding dimensionality to use (p in your MATLAB code)
-    
+    r'''
+    Classical multidimensional scaling of the columns of a data matrix.
+
+    Each column of X is a sample; the rows are the points of the mesh, split over
+    the MPI ranks. Only the eigenvalues above a round off threshold are kept.
+
+    Args:
+        X (np.ndarray): Local rows of the data matrix (Ni,M).
+        dims (int): Dimension of the embedding.
+        verbose (bool, optional): Not used (default: ``True``).
+
     Returns:
-    Y : ndarray
-        Contains coordinates for d-dimensional embeddings in Y.
-    """
+        np.ndarray: Coordinates of the embedded samples (k,M), with k <= dims the number of positive eigenvalues kept.
+    '''
     # Step 1: Compute the pairwise Euclidean distance matrix and square it
     D = gpu_to_cpu(euclidean_d(X))
     D = D * D

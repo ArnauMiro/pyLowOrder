@@ -58,14 +58,13 @@ cdef np.ndarray[np.double_t,ndim=1] _dtemporal_mean(double[:,::1] X):
 @cython.cdivision(True)    # turn off zero division check
 def temporal_mean(real[:,::1] X):
 	r'''
-	Temporal mean of matrix X(m,n) where m is the spatial coordinates
-	and n is the number of snapshots.
+	Temporal mean of a snapshot matrix.
 
 	Args:
-		X (numpy.ndarray): Snapshot matrix (m,n).
+		X (np.ndarray): Snapshot matrix (m,n), m spatial points and n snapshots.
 
 	Returns:
-		numpy.ndarray: Averaged snapshot matrix (m,).
+		np.ndarray: Mean of each row (m,).
 	'''
 	if real is double:
 		return _dtemporal_mean(X)
@@ -114,14 +113,14 @@ cdef np.ndarray[np.double_t,ndim=1] _dtemporal_variance(double[:,::1] X, double[
 @cython.cdivision(True)    # turn off zero division check
 def temporal_variance(real[:,::1] X, real[::1] X_mean):
 	r'''
-	Temporal variance of matrix X(m,n) where m is the spatial coordinates
-	and n is the number of snapshots.
+	Temporal variance of a snapshot matrix around a given mean.
 
 	Args:
-		X (numpy.ndarray): Snapshot matrix (m,n).
+		X (np.ndarray): Snapshot matrix (m,n).
+		X_mean (np.ndarray): Temporal mean (m,).
 
 	Returns:
-		numpy.ndarray: Averaged snapshot matrix (m,).
+		np.ndarray: Mean of (X - X_mean)^2 over the snapshots (m,).
 	'''
 	if real is double:
 		return _dtemporal_variance(X, X_mean)
@@ -170,15 +169,14 @@ cdef np.ndarray[np.double_t,ndim=2] _dsubtract_mean(double[:,::1] X, double[::1]
 @cython.cdivision(True)    # turn off zero division check
 def subtract_mean(real[:,::1] X, real[::1] X_mean):
 	r'''
-	Computes out(m,n) = X(m,n) - X_mean(m) where m is the spatial coordinates
-	and n is the number of snapshots.
+	Subtract the temporal mean from a snapshot matrix.
 
 	Args:
-		X (numpy.ndarray): Snapshot matrix (m,n).
-		X_mean (numpy.ndarray): Averaged snapshot matrix (m,)
+		X (np.ndarray): Snapshot matrix (m,n).
+		X_mean (np.ndarray): Temporal mean (m,).
 
 	Returns:
-		numpy.ndarray: Snapshot matrix without the average(m,n).
+		np.ndarray: X - X_mean for every snapshot (m,n).
 	'''
 	if real is double:
 		return _dsubtract_mean(X,X_mean)
@@ -250,16 +248,15 @@ cdef np.ndarray[np.double_t,ndim=2] _dnorm_variance(double[:,::1] X, double[::1]
 @cython.cdivision(True)    # turn off zero division check
 def norm_variance(real[:,::1] X, real[::1] X_mean, real[::1] X_var):
 	r'''
-	Computes out(m,n) = (X(m,n) - X_mean(m))/X_var(m) where m is the spatial coordinates
-	and n is the number of snapshots.
+	Subtract the temporal mean and divide by the temporal variance.
 
 	Args:
-		X (numpy.ndarray): Snapshot matrix (m,n).
-		X_mean (numpy.ndarray): Averaged snapshot matrix (m,)
-		X_var (numpy.ndarray): Variance of snapshot matrix (m,)
+		X (np.ndarray): Snapshot matrix (m,n).
+		X_mean (np.ndarray): Temporal mean (m,).
+		X_var (np.ndarray): Temporal variance (m,).
 
 	Returns:
-		numpy.ndarray: Snapshot matrix without the average(m,n).
+		np.ndarray: (X - X_mean)/X_var for every snapshot (m,n).
 	'''
 	if real is double:
 		return _dnorm_variance(X,X_mean,X_var)

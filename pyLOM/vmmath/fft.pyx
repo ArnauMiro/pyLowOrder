@@ -23,13 +23,13 @@ from ..utils.cr   import cr
 @cython.cdivision(True)    # turn off zero division check
 def hammwin(int N):
 	r'''
-	Hamming windowing
+	Hamming window.
 
 	Args:
-		N (int): Number of steps.
+		N (int): Number of samples.
 
 	Returns:
-		numpy.ndarray: Hamming windowing.
+		np.ndarray: Window weights (N,).
 	'''
 	cdef np.ndarray[np.double_t,ndim=1] out = np.zeros((N,), dtype=np.double)
 	c_dhammwin(&out[0],N)
@@ -116,20 +116,19 @@ def _dfft(double[::1] t, double[::1] y, int equispaced):
 @cython.cdivision(True)    # turn off zero division check
 def fft(real[::1] t, real[::1] y, int equispaced=True):
 	r'''
-	Compute the PSD of a signal y. For non equispaced time samples
-	the nfft package is required.
-	Non equispaced samples use the NFFT, which needs an even size: an odd
-	signal is padded with one zero sample, so the frequency and PSD have
-	n + n%2 values.
+	Power spectral density of a signal.
+
+	Non equispaced samples use the NFFT (nfft package), which needs an even
+	size: an odd signal is padded with one zero sample, so the frequency and PSD
+	then have n + 1 values.
 
 	Args:
-		t (numpy.ndarray): time vector.
-		y (numpy.ndarray): signal vector.
-		equispaced (bool): whether the samples in the time vector are equispaced or not.
+		t (np.ndarray): Time instants (n,).
+		y (np.ndarray): Signal (n,).
+		equispaced (bool, optional): Whether the time instants are equispaced (default: ``True``).
 
 	Returns:
-		numpy.ndarray: frequency.
-		numpy.ndarray: power density spectra.
+		tuple[np.ndarray, np.ndarray]: Frequencies and power spectral density.
 	'''
 	if real is double:
 		return _dfft(t,y,equispaced)

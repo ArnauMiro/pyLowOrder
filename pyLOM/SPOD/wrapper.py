@@ -24,18 +24,22 @@ def _fft(Xf, winWeight, nDFT, nf):
 @cr('SPOD.run')
 def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=True):
 	r'''
-	Run SPOD analysis of a matrix X.
+	Spectral proper orthogonal decomposition (Welch method) of a snapshot matrix.
+
+	The rows of X (points times components) are distributed over the MPI ranks;
+	the snapshots are the columns, equispaced in time. The frequencies are sorted
+	by the energy of their first mode, from the largest.
 
 	Args:
-		X (np.ndarray): data matrix.
-		t (np.ndarray): times at which the snapshots of X were collected
-		nDFT (int, optional): number of points in each window (0 will set default value: ~10% nt)
-		nolap (int, optional): number of overlap points between windows (0 will set default value: 50% nwin)
-		remove_mean (bool, optional): whether or not to remove the mean flow (default, ``True``)
+		X (np.ndarray): Local rows of the snapshot matrix (M,N).
+		t (np.ndarray): Instants of the snapshots (N,).
+		nDFT (int, optional): Number of snapshots of each block; 0 takes the largest power of 2 not above N/10 (default: ``0``).
+		nolap (int, optional): Number of snapshots shared by consecutive blocks; 0 takes half of nDFT (default: ``0``).
+		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
 
 	Returns:
-		[(np.ndarray), (np.ndarray), (np.ndarray)]: where the first array is L, the modal energy spectra, the second array is  P, SPOD modes, whose spatial dimensions are identical to those of X and finally f is the frequency vectors
-	''' 
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Modal energy L (nf,nBlks), local rows of the real part of the modes P (M*nBlks,nf), with the M rows of block b in rows b*M to (b+1)*M - 1, and frequencies f (nf,).
+	'''
 	cnp = cp if type(X) is cp.ndarray else np
 	M,N = X.shape
 	dt  = t[1] - t[0]
