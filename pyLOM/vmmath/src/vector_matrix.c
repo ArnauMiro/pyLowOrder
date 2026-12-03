@@ -659,6 +659,50 @@ int zeigen(double *real, double *imag, dcomplex_t *w, double *A,
 	return info;
 }
 
+int scholesky(float *A, int N){
+	/*
+		Compute the lower Cholesky factorization of A
+	*/
+	int info, ii, jj;
+	info = LAPACKE_spotrf(
+		 LAPACK_ROW_MAJOR, // int  	matrix_layout
+			      'L', //char	Decide if the Upper or the Lower triangle of A are stored
+				N, //int		Order of matrix A
+				A, //float	Matrix A to decompose (works as input and output)
+				N  //int		Leading dimension of A
+	);
+	// Zero upper size part
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii,jj) shared(A) firstprivate(N)
+	#endif
+	for(ii = 0; ii < N; ++ii)
+		for(jj = ii+1; jj < N; ++jj)
+			AC_MAT(A,N,ii,jj) = 0.;
+	return info;
+}
+
+int dcholesky(double *A, int N){
+	/*
+		Compute the lower Cholesky factorization of A
+	*/
+	int info, ii, jj;
+	info = LAPACKE_dpotrf(
+		 LAPACK_ROW_MAJOR, // int  	matrix_layout
+			      'L', //char	Decide if the Upper or the Lower triangle of A are stored
+				N, //int		Order of matrix A
+				A, //double	Matrix A to decompose (works as input and output)
+				N  //int		Leading dimension of A
+	);
+	// Zero upper size part
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii,jj) shared(A) firstprivate(N)
+	#endif
+	for(ii = 0; ii < N; ++ii)
+		for(jj = ii+1; jj < N; ++jj)
+			AC_MAT(A,N,ii,jj) = 0.;
+	return info;
+}
+
 int ccholesky(scomplex_t *A, int N){
 	/*
 		Compute the lower Cholesky factorization of A
