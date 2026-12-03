@@ -151,7 +151,7 @@ def mode_computation(X, V, S, W):
 	r'''
 	DMD modes from the POD of the snapshots and the eigenvectors of the reduced operator.
 
-	Computes X VT^T diag(1/S) abs(W).
+	Computes X VT^T diag(1/S) W. It is not exported and not used by :func:`run`, which also divides by the eigenvalues (exact DMD).
 
 	Args:
 		X (np.ndarray): Local rows of the shifted snapshots (M,N).
@@ -162,8 +162,8 @@ def mode_computation(X, V, S, W):
 	Returns:
 		np.ndarray: Local rows of the modes (M,K).
 	'''
-	p = cp if type(X) is cp.ndarray else np
-	return  matmul(matmul(matmul(X, transpose(V)), diag(1/S)), p.abs(W))
+	XVS = matmul(matmul(X, transpose(V)), diag(1/S))
+	return matmul(XVS.astype(np.result_type(XVS.dtype, W.dtype)), W)
 
 @cr('DMD.reconstruction_jovanovic')
 def reconstruction_jovanovic(Phi, real, imag, t, bJov):
