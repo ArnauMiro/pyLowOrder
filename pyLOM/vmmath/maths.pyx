@@ -24,8 +24,8 @@ from libc.stdlib   cimport malloc, free
 from libc.string   cimport memcpy, memset
 from libc.math     cimport sqrt, atan2
 from .cfuncs       cimport real, real_complex, real_full
-from .cfuncs       cimport c_stranspose, c_svector_sum, c_svector_norm, c_svector_mean, c_smatmul, c_smatmulp, c_svecmat, c_svecmatT, c_sinv, c_ssort, c_sargsort, c_sflip, c_sdiag, c_sdiag2
-from .cfuncs       cimport c_dtranspose, c_dvector_sum, c_dvector_norm, c_dvector_mean, c_dmatmul, c_dmatmulp, c_dvecmat, c_dvecmatT, c_dinv, c_dsort, c_dargsort, c_dflip, c_ddiag, c_ddiag2
+from .cfuncs       cimport c_stranspose, c_svector_sum, c_svector_norm, c_svector_mean, c_smatmul, c_smatmulp, c_svecmat, c_svecmatT, c_sinv, c_scholesky, c_ssort, c_sargsort, c_sflip, c_sdiag, c_sdiag2
+from .cfuncs       cimport c_dtranspose, c_dvector_sum, c_dvector_norm, c_dvector_mean, c_dmatmul, c_dmatmulp, c_dvecmat, c_dvecmatT, c_dinv, c_dcholesky, c_dsort, c_dargsort, c_dflip, c_ddiag, c_ddiag2
 from .cfuncs       cimport c_ctranspose, c_cmatmul, c_cmatmulp, c_cvecmat, c_cvecmatT, c_cinv, c_ceigen, c_ccholesky, c_cvandermonde, c_cvandermonde_time, c_csort, c_cargsort, c_cflip, c_cconj, c_cdagger, c_cdiag, c_cdiag2
 from .cfuncs       cimport c_ztranspose, c_zmatmul, c_zmatmulp, c_zvecmat, c_zvecmatT,c_zinv, c_zeigen, c_zcholesky, c_zvandermonde, c_zvandermonde_time, c_zsort, c_zargsort, c_zflip, c_zconj, c_zdagger, c_zdiag, c_zdiag2
 
@@ -810,6 +810,38 @@ def polar(real[:] rreal, real[:] iimag):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.float32_t,ndim=2] _scholesky(float[:,::1] A):
+	'''
+	Compute the Lower Cholesky decomposition of matrix A.
+	'''
+	cdef int n = A.shape[0]
+	# The C routine overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
+	retval = c_scholesky(&A[0,0], n)
+	if not retval == 0: raiseError('Problems computing Cholesky factorization!')
+	return np.asarray(A)
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.double_t,ndim=2] _dcholesky(double[:,::1] A):
+	'''
+	Compute the Lower Cholesky decomposition of matrix A.
+	'''
+	cdef int n = A.shape[0]
+	# The C routine overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
+	retval = c_dcholesky(&A[0,0], n)
+	if not retval == 0: raiseError('Problems computing Cholesky factorization!')
+	return np.asarray(A)
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
 cdef np.ndarray[np.complex64_t,ndim=2] _ccholesky(np.complex64_t[:,::1] A):
 	'''
 	Compute the Lower Cholesky decomposition of matrix A.
@@ -843,7 +875,7 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zcholesky(np.complex128_t[:,::1] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def cholesky(real_complex[:,::1] A):
+def cholesky(real_full[:,::1] A):
 	r'''
 	Lower Cholesky factor of a Hermitian positive definite matrix.
 
@@ -853,10 +885,14 @@ def cholesky(real_complex[:,::1] A):
 	Returns:
 		np.ndarray: Lower triangular matrix L (M,M) such that A = L L^H.
 	'''
-	if real_complex is np.complex128_t:
+	if real_full is np.complex128_t:
 		return _zcholesky(A)
-	else:
+	elif real_full is np.complex64_t:
 		return _ccholesky(A)
+	elif real_full is double:
+		return _dcholesky(A)
+	else:
+		return _scholesky(A)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
