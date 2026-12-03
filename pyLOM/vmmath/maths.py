@@ -204,67 +204,67 @@ def eigen(A:np.ndarray) -> np.ndarray:
 	return real, imag, vecs
 
 @cr('math.polar')
-def polar(real:np.ndarray, imag:np.ndarray) -> np.ndarray:
+def polar(rreal:np.ndarray, iimag:np.ndarray) -> np.ndarray:
 	r'''
 	Polar form of complex numbers given by their real and imaginary parts.
 
 	Args:
-		real (np.ndarray): Real parts.
-		imag (np.ndarray): Imaginary parts.
+		rreal (np.ndarray): Real parts.
+		iimag (np.ndarray): Imaginary parts.
 
 	Returns:
 		tuple[np.ndarray, np.ndarray]: Modulus and argument (in radians).
 	'''
-	p = cp if type(real) is cp.ndarray else np
-	mod = p.sqrt(real*real + imag*imag)
-	arg = p.arctan2(imag, real)
+	p = cp if type(rreal) is cp.ndarray else np
+	mod = p.sqrt(rreal*rreal + iimag*iimag)
+	arg = p.arctan2(iimag, rreal)
 	return mod, arg
 
 @cr('math.vandermonde')
-def vandermonde(real:np.ndarray, imag:np.ndarray, m:int, n:int) -> np.ndarray:
+def vandermonde(rreal:np.ndarray, iimag:np.ndarray, m:int, n:int) -> np.ndarray:
 	r'''
 	Vandermonde matrix of the eigenvalues mu = real + i imag.
 
 	Column j holds mu**j.
 
 	Args:
-		real (np.ndarray): Real parts of the eigenvalues (M,).
-		imag (np.ndarray): Imaginary parts of the eigenvalues (M,).
+		rreal (np.ndarray): Real parts of the eigenvalues (M,).
+		iimag (np.ndarray): Imaginary parts of the eigenvalues (M,).
 		m (int): Number of rows (the number of eigenvalues).
 		n (int): Number of columns.
 
 	Returns:
 		np.ndarray: Complex Vandermonde matrix (m,n).
 	'''
-	p = cp if type(real) is cp.ndarray else np
-	dtype = p.complex128 if real.dtype == p.double else p.complex64
+	p = cp if type(rreal) is cp.ndarray else np
+	dtype = p.complex128 if rreal.dtype == p.double else p.complex64
 	Vand  = p.zeros((m, n), dtype=dtype)
 	for icol in range(n):
-		Vand[:, icol] = (real + imag*1j)**icol
+		Vand[:, icol] = (rreal + iimag*1j)**icol
 	return Vand
 
 @cr('math.vandermondeTime')
-def vandermondeTime(real:np.ndarray, imag:np.ndarray, m:int, time:np.ndarray) -> np.ndarray:
+def vandermondeTime(rreal:np.ndarray, iimag:np.ndarray, m:int, time:np.ndarray) -> np.ndarray:
 	r'''
 	Vandermonde matrix of the eigenvalues mu = real + i imag at given instants.
 
 	Column j holds mu**time[j]; time counts time steps.
 
 	Args:
-		real (np.ndarray): Real parts of the eigenvalues (M,).
-		imag (np.ndarray): Imaginary parts of the eigenvalues (M,).
+		rreal (np.ndarray): Real parts of the eigenvalues (M,).
+		iimag (np.ndarray): Imaginary parts of the eigenvalues (M,).
 		m (int): Number of rows (the number of eigenvalues).
 		time (np.ndarray): Instants, in time steps (N,).
 
 	Returns:
 		np.ndarray: Complex Vandermonde matrix (m,N).
 	'''
-	p = cp if type(real) is cp.ndarray else np
-	dtype = p.complex128 if real.dtype == p.double else p.complex64
+	p = cp if type(rreal) is cp.ndarray else np
+	dtype = p.complex128 if rreal.dtype == p.double else p.complex64
 	n = time.shape[0]
 	Vand  = p.zeros((m, n), dtype=dtype)
 	for it, t in enumerate(time):
-		Vand[:, it] = (real + imag*1j)**t
+		Vand[:, it] = (rreal + iimag*1j)**t
 	return Vand
 
 @cr('math.cholesky')
