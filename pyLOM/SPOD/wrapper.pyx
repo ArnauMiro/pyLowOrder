@@ -29,6 +29,7 @@ from ..vmmath.cfuncs cimport c_sargsort, c_svector_mean, c_stemporal_mean, c_ssu
 from ..vmmath.cfuncs cimport c_dargsort, c_dvector_mean, c_dtemporal_mean, c_dsubtract_mean, c_dhammwin, c_dfft1D, c_ztsqr_svd
 
 from ..utils.cr       import cr, cr_block
+from ..utils.errors   import raiseError
 
 
 @cython.boundscheck(False) # turn off bounds-checking for entire function
@@ -179,7 +180,7 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 		- P:  SPOD modes, whose spatial dimensions are identical to those of X.
 		- f:  frequency vector.
 	''' 
-	cdef int i, iblk, ifreq, ip, i0, nBlks, nf, M = X.shape[0], N = X.shape[1]
+	cdef int i, iblk, ifreq, ip, i0, nBlks, nf, M = X.shape[0], N = X.shape[1], retval
 	cdef float winWeight, dt = t[1] - t[0]
 
 	cdef float *window
@@ -276,7 +277,8 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 					winWeight = sqrt(nBlks) # reused variable
 					qf[nBlks*i + iblk] = Q[nf*nBlks*i + nBlks*ifreq + iblk]/winWeight
 			# Run SVD
-			c_ctsqr_svd(U,S,V,qf,M,nBlks)
+			retval = c_ctsqr_svd(U,S,V,qf,M,nBlks)
+			if not retval == 0: raiseError('Problems computing SVD!')
 			# Store P
 			for i in range(M):
 				for iblk in range(nBlks):
@@ -317,7 +319,7 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 		- P:  SPOD modes, whose spatial dimensions are identical to those of X.
 		- f:  frequency vector.
 	''' 
-	cdef int i, iblk, ifreq, ip, i0, nBlks, nf, M = X.shape[0], N = X.shape[1]
+	cdef int i, iblk, ifreq, ip, i0, nBlks, nf, M = X.shape[0], N = X.shape[1], retval
 	cdef double winWeight, dt = t[1] - t[0]
 
 	cdef double *window
@@ -413,7 +415,8 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 				for iblk in range(nBlks):
 					qf[nBlks*i + iblk] = Q[nf*nBlks*i + nBlks*ifreq + iblk]/sqrt(nBlks)
 			# Run SVD
-			c_ztsqr_svd(U,S,V,qf,M,nBlks)
+			retval = c_ztsqr_svd(U,S,V,qf,M,nBlks)
+			if not retval == 0: raiseError('Problems computing SVD!')
 			# Store P
 			for i in range(M):
 				for iblk in range(nBlks):

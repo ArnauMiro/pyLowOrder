@@ -183,11 +183,11 @@ cdef extern from "truncation.h" nogil:
 	cdef double c_dlocal_energy                "dlocal_energy"(double *A, double *B, const int m, const int n)
 cdef extern from "regression.h" nogil:
 	# Float version
-	cdef void c_sleast_squares    "sleast_squares"(float *out, float *A, float *b, const int m, const int n)
-	cdef void c_sridge_regression "sridge_regression"(float *out, float *A, float *b, float lam, const int m, const int n)
+	cdef int c_sleast_squares    "sleast_squares"(float *out, float *A, float *b, const int m, const int n)
+	cdef int c_sridge_regression "sridge_regression"(float *out, float *A, float *b, float lam, const int m, const int n)
 	# Double version
-	cdef void c_dleast_squares    "dleast_squares"(double *out, double *A, double *b, const int m, const int n)
-	cdef void c_dridge_regression "dridge_regression"(double *out, double *A, double *b, double lam, const int m, const int n)
+	cdef int c_dleast_squares    "dleast_squares"(double *out, double *A, double *b, const int m, const int n)
+	cdef int c_dridge_regression "dridge_regression"(double *out, double *A, double *b, double lam, const int m, const int n)
 
 ## Fused type between double and complex
 ctypedef fused real:
