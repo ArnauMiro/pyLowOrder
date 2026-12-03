@@ -321,12 +321,13 @@ int stsqr_svd(float *Ui, float *S, float *VT, float *Ai, const int m, const int 
 	Qi   = (float*)malloc(m*n*sizeof(float));
 	// Call TSQR routine
 	info = stsqr(Qi,R,Ai,m,n);
+	if (!(info==0)) {free(R); free(Qi); return info;}
 	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
 	// At this point we have R and Qi scattered on the processors
 	float *Ur;
 	Ur = (float*)malloc(n*n*sizeof(float));
 	// Call SVD routine
-	info = ssvd(Ur,S,VT,R,n,n); if (!(info==0)) return info;
+	info = ssvd(Ur,S,VT,R,n,n); if (!(info==0)) {free(R); free(Ur); free(Qi); return info;}
 	free(R);
 	// Compute Ui = Qi x Ur
 	smatmul(Ui,Qi,Ur,m,n,n);
@@ -357,12 +358,13 @@ int dtsqr_svd(double *Ui, double *S, double *VT, double *Ai, const int m, const 
 	Qi   = (double*)malloc(m*n*sizeof(double));
 	// Call TSQR routine
 	info = dtsqr(Qi,R,Ai,m,n);
+	if (!(info==0)) {free(R); free(Qi); return info;}
 	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
 	// At this point we have R and Qi scattered on the processors
 	double *Ur;
 	Ur = (double*)malloc(n*n*sizeof(double));
 	// Call SVD routine
-	info = dsvd(Ur,S,VT,R,n,n); if (!(info==0)) return info;
+	info = dsvd(Ur,S,VT,R,n,n); if (!(info==0)) {free(R); free(Ur); free(Qi); return info;}
 	free(R);
 	// Compute Ui = Qi x Ur
 	dmatmul(Ui,Qi,Ur,m,n,n);
@@ -393,12 +395,13 @@ int ctsqr_svd(scomplex_t *Ui, float *S, scomplex_t *VT, scomplex_t *Ai, const in
 	Qi   = (scomplex_t*)malloc(m*n*sizeof(scomplex_t));
 	// Call TSQR routine
 	info = ctsqr(Qi,R,Ai,m,n);
+	if (!(info==0)) {free(R); free(Qi); return info;}
 	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
 	// At this point we have R and Qi scattered on the processors
 	scomplex_t *Ur;
 	Ur = (scomplex_t*)malloc(n*n*sizeof(scomplex_t));
 	// Call SVD routine
-	info = csvd(Ur,S,VT,R,n,n); if (!(info==0)) return info;
+	info = csvd(Ur,S,VT,R,n,n); if (!(info==0)) {free(R); free(Ur); free(Qi); return info;}
 	free(R);
 	// Compute Ui = Qi x Ur
 	cmatmul(Ui,Qi,Ur,m,n,n);
@@ -429,12 +432,13 @@ int ztsqr_svd(dcomplex_t *Ui, double *S, dcomplex_t *VT, dcomplex_t *Ai, const i
 	Qi   = (dcomplex_t*)malloc(m*n*sizeof(dcomplex_t));
 	// Call TSQR routine
 	info = ztsqr(Qi,R,Ai,m,n);
+	if (!(info==0)) {free(R); free(Qi); return info;}
 	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
 	// At this point we have R and Qi scattered on the processors
 	dcomplex_t *Ur;
 	Ur = (dcomplex_t*)malloc(n*n*sizeof(dcomplex_t));
 	// Call SVD routine
-	info = zsvd(Ur,S,VT,R,n,n); if (!(info==0)) return info;
+	info = zsvd(Ur,S,VT,R,n,n); if (!(info==0)) {free(R); free(Ur); free(Qi); return info;}
 	free(R);
 	// Compute Ui = Qi x Ur
 	zmatmul(Ui,Qi,Ur,m,n,n);
@@ -460,11 +464,12 @@ int srandomized_svd(float *Ui, float *S, float *VT, float *Ai, const int m, cons
 	B  = (float*)malloc(r*n*sizeof(float));
 	// Algorithm 1 parallel randomized QR decomposition
 	info = srandomized_qr(Qi,B,Ai,m,n,r,q,seed);
+	if (!(info==0)) {free(Qi); free(B); return info;}
 	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
 	// At this point we have B and Qi scattered on the processors
 	float *Ur;
 	Ur   = (float*)malloc(r*r*sizeof(float));
-	info = ssvd(Ur,S,VT,B,r,n); if (!(info==0)) return info;
+	info = ssvd(Ur,S,VT,B,r,n); if (!(info==0)) {free(B); free(Ur); free(Qi); return info;}
 	free(B);
 	// Compute Ui = Qi x Ur
 	smatmul(Ui,Qi,Ur,m,r,r);
@@ -490,11 +495,12 @@ int drandomized_svd(double *Ui, double *S, double *VT, double *Ai, const int m, 
 	B  = (double*)malloc(r*n*sizeof(double));
 	// Algorithm 1 parallel randomized QR decomposition
 	info = drandomized_qr(Qi,B,Ai,m,n,r,q,seed);
+	if (!(info==0)) {free(Qi); free(B); return info;}
 	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
 	// At this point we have B and Qi scattered on the processors
 	double *Ur;
 	Ur   = (double*)malloc(r*r*sizeof(double));
-	info = dsvd(Ur,S,VT,B,r,n); if (!(info==0)) return info;
+	info = dsvd(Ur,S,VT,B,r,n); if (!(info==0)) {free(B); free(Ur); free(Qi); return info;}
 	free(B);
 	// Compute Ui = Qi x Ur
 	dmatmul(Ui,Qi,Ur,m,r,r);
