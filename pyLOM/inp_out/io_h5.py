@@ -1404,9 +1404,12 @@ def h5_create_compressed(fname:str,basedir:str,r:int,nmod:int,nvars:int,nlayers:
 
 	The file holds the scalers (``STATS``), the decoder parameters (``DECODER``)
 	and the factorized latent spaces (``LATENTS``) of every autoencoder; the
-	datasets are filled later with h5_flush_compressed.
+	datasets are filled later with h5_flush_compressed. The compression method is described in the paper below.
 
-	AFEGIR LA CITA DELS PROCEEDINGS DE MADRID
+	Eiximeno, B., Miró, A., Kumar, V., Encinar, M. P., Rodríguez, I., & Lehmkuhl, O. (2026).
+	Towards a co-processing strategy for data compression of turbulent flows using geometry
+	agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
+	https://doi.org/10.1088/1742-6596/3230/1/012016
 
 	Args:
 		fname (str): Name of the file, without the .h5 extension.
@@ -1437,9 +1440,12 @@ def h5_create_compressed(fname:str,basedir:str,r:int,nmod:int,nvars:int,nlayers:
 @cr('io.flush_compressed')
 def h5_flush_compressed(fname:str,basedir:str,ist:int,ien:int,means:np.ndarray,stds:np.ndarray,weights:np.ndarray,biases:np.ndarray,Q:np.ndarray,B:np.ndarray):
 	r'''
-	Write the results of some autoencoders in a file created by h5_create_compressed.
+	Write the results of some autoencoders in a file created by h5_create_compressed. The compression method is described in the paper below.
 
-	AFEGIR LA CITA DELS PROCEEDINGS DE MADRID
+	Eiximeno, B., Miró, A., Kumar, V., Encinar, M. P., Rodríguez, I., & Lehmkuhl, O. (2026).
+	Towards a co-processing strategy for data compression of turbulent flows using geometry
+	agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
+	https://doi.org/10.1088/1742-6596/3230/1/012016
 
 	Args:
 		fname (str): Name of the file, without the .h5 extension.
@@ -1467,9 +1473,12 @@ def h5_flush_compressed(fname:str,basedir:str,ist:int,ien:int,means:np.ndarray,s
 @cr('io.load_compressed')
 def h5_load_compressed(fname:str, basedir:str, ptable:PartitionTable, nelxAE:int):
 	r'''
-	Load the data needed to decompress a Q matrix compressed with GAVI.
+	Load the data needed to decompress a Q matrix compressed with GAVI. The compression method is described in the paper below.
 
-	CITA PROCEEDINGS MADRID
+	Eiximeno, B., Miró, A., Kumar, V., Encinar, M. P., Rodríguez, I., & Lehmkuhl, O. (2026).
+	Towards a co-processing strategy for data compression of turbulent flows using geometry
+	agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
+	https://doi.org/10.1088/1742-6596/3230/1/012016
 
 	Args:
 		fname (str): Name of the file, with its extension.

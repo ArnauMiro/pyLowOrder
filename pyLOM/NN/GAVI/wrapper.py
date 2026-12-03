@@ -4,11 +4,14 @@
 #
 # GAVI (Geometry Agnostic Variational-autoencoders Integration) interface.
 #
-# Eiximeno, B., A., Miró, A., Kutz, J. N., Rodriguez, I., & Lehmkuhl, O. (2025). 
+# Eiximeno, B., Miró, A., Kutz, J. N., Rodriguez, I., & Lehmkuhl, O. (2025). 
 # On the integration of geometry agnostic variational-autoencoders into large-scale SVD based models. 
 # Computers & Fluids, 302, 106797. https://doi.org/10.1016/j.compfluid.2025.106797
 #
-# CITA PROCEEDINGS MADRID
+# Eiximeno, B., Miró, A., Kumar, V., Encinar, M. P., Rodríguez, I., & Lehmkuhl, O. (2026).
+# Towards a co-processing strategy for data compression of turbulent flows using geometry
+# agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
+# https://doi.org/10.1088/1742-6596/3230/1/012016
 #
 # Last rev: 25/11/2026
 #
@@ -99,7 +102,12 @@ def vae_Q(fname:str,Q:tuple,mesh:Mesh,porder:int,r:int,nlayers:int=1,conv_chan:i
 	r"""
 	Compress the Q matrix of the randomized QR factorization, keeping the partition of the running mesh.
 
-	It follows the strategy from CITA PROCEEDINGS MADRID.
+	It follows the strategy of the paper below.
+
+	Eiximeno, B., Miró, A., Kumar, V., Encinar, M. P., Rodríguez, I., & Lehmkuhl, O. (2026).
+	Towards a co-processing strategy for data compression of turbulent flows using geometry
+	agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
+	https://doi.org/10.1088/1742-6596/3230/1/012016
 
 	Despite its name, the Q stage uses a deterministic autoencoder (not a variational one), so its latent space is not sampled.
 
