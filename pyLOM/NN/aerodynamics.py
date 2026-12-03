@@ -20,7 +20,7 @@ def global_coeff(
     coordinates: torch.Tensor = None,
     normals: torch.Tensor = None,
     components: tuple[str, ...] = ("CL", "CD", "CMx", "CMy", "CMz") ,
-) -> dict[str, torch.Tensor]:
+) -> tuple[torch.Tensor, ...]:
     r"""
     Calculate selected aerodynamic coefficients (CL, CD, CMx, CMy, CMz) from pressure and skin friction coefficients.
 
@@ -110,7 +110,7 @@ def jacobians_pressure(
     coordinates: torch.Tensor = None,
     normals: torch.Tensor = None,
     components: tuple[str, ...] = ("CL", "CD", "CMx", "CMy", "CMz"),
-) -> dict[str, torch.Tensor]:
+) -> tuple[torch.Tensor, ...]:
     r"""
     Calculate the Jacobians of selected aerodynamic coefficients (CL, CD, CMx, CMy, CMz) with respect to the pressure coefficients.
 
