@@ -79,6 +79,6 @@ def load(fname:str,vars:list=['L','P','f'],nmod:int=-1,ptable:PartitionTable=Non
 		ptable (PartitionTable, optional): Partition table to read the modes with; the one in the file when None (default: ``None``).
 
 	Returns:
-		list: The requested arrays, in the order P, L, f.
+		list: The requested arrays, in the order L, P, f (as returned by :func:`run`).
 	'''
 	return io.h5_load_SPOD(fname,vars,nmod,ptable)

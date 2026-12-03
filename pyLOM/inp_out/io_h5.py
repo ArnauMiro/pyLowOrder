@@ -1370,7 +1370,7 @@ def h5_load_SPOD(fname,vars,nmod,ptable=None):
 		ptable (PartitionTable, optional): Partition table to read the distributed array with; the one in the file when None (default: ``None``).
 
 	Returns:
-		list: The requested arrays, in the order P, L, f.
+		list: The requested arrays, in the order L, P, f.
 	'''
 	file = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,'r')
 	# Check the file version
@@ -1378,7 +1378,10 @@ def h5_load_SPOD(fname,vars,nmod,ptable=None):
 	if not version == PYLOM_H5_VERSION:
 		raiseError('File version <%s> not matching the tool version <%s>!'%(str(file.attrs['Version']),str(PYLOM_H5_VERSION)))
 	# Read the requested variables S, V
+	# Same order as SPOD.run and SPOD.save: L, P, f
 	varList = []
+	if 'L' in vars: 
+		varList.append( np.array(file['SPOD']['L'][:,:]) )
 	if 'P' in vars:
 		# Check if we need to read the partition table
 		if ptable is None: ptable = h5_load_partition(file)
@@ -1388,8 +1391,6 @@ def h5_load_SPOD(fname,vars,nmod,ptable=None):
 		point   = bool(file['SPOD']['pointData'][0])
 		istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars*nblocks,points=point)
 		varList.append( np.array(file['SPOD']['P'][istart:iend,:]) if nmod < 0 else np.array(file['SPOD']['P'][istart:iend,:nmod]) )
-	if 'L' in vars: 
-		varList.append( np.array(file['SPOD']['L'][:,:]) )
 	if 'f' in vars: 
 		varList.append( np.array(file['SPOD']['f'][:]) )
 	# Return
