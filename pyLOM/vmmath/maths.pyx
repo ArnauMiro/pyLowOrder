@@ -948,7 +948,7 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zvandermondeTime(double[::1] rreal, dou
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def vandermondeTime(real[::1] rreal, real[::1] iimag, int m, real[::1] t):
+def vandermondeTime(real[::1] rreal, real[::1] iimag, int m, real[::1] time):
 	r'''
 	Vandermonde matrix of the eigenvalues mu = real + i imag at given instants.
 
@@ -958,15 +958,15 @@ def vandermondeTime(real[::1] rreal, real[::1] iimag, int m, real[::1] t):
 		rreal (np.ndarray): Real parts of the eigenvalues (M,).
 		iimag (np.ndarray): Imaginary parts of the eigenvalues (M,).
 		m (int): Number of rows (the number of eigenvalues).
-		t (np.ndarray): Instants, in time steps (N,).
+		time (np.ndarray): Instants, in time steps (N,).
 
 	Returns:
 		np.ndarray: Complex Vandermonde matrix (m,N).
 	'''
 	if real is double:
-		return _zvandermondeTime(rreal,iimag,m,t)
+		return _zvandermondeTime(rreal,iimag,m,time)
 	else:
-		return _cvandermondeTime(rreal,iimag,m,t)
+		return _cvandermondeTime(rreal,iimag,m,time)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
