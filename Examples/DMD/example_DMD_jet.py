@@ -34,7 +34,8 @@ muReal,muImag,Phi,bJov = pyLOM.DMD.run(Y,1e-6,remove_mean=False)
 delta, omega = pyLOM.DMD.frequency_damping(muReal,muImag,dt)
 pyLOM.DMD.save('results.h5',muReal,muImag,Phi,bJov,d.partition_table,nvars=1,pointData=d.point)
 # Reconstruction according to Jovanovic 2014
-X_DMD = pyLOM.DMD.reconstruction_jovanovic(Phi,muReal,muImag,t,bJov)
+# The eigenvalues are raised to the power of the time, so the time goes in steps
+X_DMD = pyLOM.DMD.reconstruction_jovanovic(Phi,muReal,muImag,(t-t[0])/dt,bJov)
 rmse  = pyLOM.math.RMSE(X_DMD.copy(),X.copy())
 pyLOM.pprint(0,'RMSE = %e'%rmse)
 
@@ -60,7 +61,7 @@ pyLOM.DMD.plotSnapshot(m,d.to_cpu(['PRESR']),vars=['PRESR'],instant=0,cmap='jet'
 
 # Prediction
 t_new = t[-1] + dt*np.arange(0,100,1,np.double)
-X_DMD = pyLOM.DMD.reconstruction_jovanovic(Phi,muReal,muImag,t_new,bJov)
+X_DMD = pyLOM.DMD.reconstruction_jovanovic(Phi,muReal,muImag,(t_new-t[0])/dt,bJov)
 d.add_field('PRENR',1,X_DMD)
 pyLOM.io.pv_writer(m,d.to_cpu(['PRENR']),'pred',basedir='out/flow',instants=np.arange(t.shape[0],dtype=np.int32),times=t_new,vars=['PRENR'],fmt='vtkh5')
 pyLOM.DMD.plotSnapshot(m,d.to_cpu(['PRENR']),vars=['PRENR'],instant=40,cmap='jet',cpos='xy')

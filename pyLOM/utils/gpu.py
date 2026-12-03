@@ -23,17 +23,18 @@ except Exception:
 
 if GPU_AVAILABLE:
 	def gpu_device(id=MPI_RANK,gpu_per_node=4):
-		'''
-		Setup the GPU to be used
+		r'''
+		Select the GPU of this rank; without cupy it only warns.
+
+		Args:
+			id (int, optional): Rank, used to pick the GPU id % gpu_per_node (default: the MPI rank).
+			gpu_per_node (int, optional): Number of GPUs per node (default: ``4``).
 		'''
 		local_id = int(id%gpu_per_node)
 		cp.cuda.Device(local_id).use()
 
 	def gpu_warmup():
-		'''
-		Two small activations of the matmul and QR
-		algorithms allowing to setup the CUDA context
-		'''
+		r'''Run small products, QR and SVD on the GPU to set up the CUDA context; does nothing without cupy.'''
 		# matmul
 		A = cp.array([
 			[1 , 1, 1],
@@ -60,59 +61,122 @@ if GPU_AVAILABLE:
 		U,S,V = cp.linalg.svd(A)
 
 	def gpu_to_cpu(X):
-		'''
-		Move an array from GPU to CPU
+		r'''
+		Move an array to the CPU.
+
+		Args:
+			X (np.ndarray or cupy.ndarray): Array.
+
+		Returns:
+			np.ndarray: X on the CPU; X itself if it already was there.
 		'''
 		return cp.asnumpy(X) if type(X) is cp.ndarray else X
 
 	def cpu_to_gpu(X):
-		'''
-		Move an array from GPU to CPU
+		r'''
+		Move an array to the GPU; without cupy it returns the array unchanged.
+
+		Args:
+			X (np.ndarray): Array.
+
+		Returns:
+			cupy.ndarray: X on the GPU; X itself if it already was there or cupy is not available.
 		'''
 		return cp.asarray(X) if type(X) is not cp.ndarray else X
 	
 	def ascontiguousarray(X):
+		r'''
+		Contiguous copy of an array on its own device, if it is not contiguous already.
+
+		Args:
+			X (np.ndarray or cupy.ndarray): Array.
+
+		Returns:
+			np.ndarray or cupy.ndarray: C contiguous array.
+		'''
 		p = cp if type(X) is cp.ndarray else np
 		return p.ascontiguousarray(X)
 	
 	def from_dlpack(X):
+		r'''
+		Array from an object that supports DLPack, such as a torch tensor.
+
+		With cupy the array stays on the GPU; without it a numpy array is returned,
+		copied to the CPU first if needed.
+
+		Args:
+			X (object): Object with __dlpack__ and __dlpack_device__.
+
+		Returns:
+			np.ndarray or cupy.ndarray: The array.
+		'''
 		return cp.from_dlpack(X)
 
 else:
 	import numpy as cp
 
 	def gpu_device(id=MPI_RANK,gpu_per_node=4):
-		'''
-		Setup the GPU to be used
+		r'''
+		Select the GPU of this rank; without cupy it only warns.
+
+		Args:
+			id (int, optional): Rank, used to pick the GPU id % gpu_per_node (default: the MPI rank).
+			gpu_per_node (int, optional): Number of GPUs per node (default: ``4``).
 		'''
 		raiseWarning('cupy not available! GPU version deactivated!')
 
 	def gpu_warmup():
-		'''
-		Two small activations of the matmul and QR
-		algorithms allowing to setup the CUDA context
-		'''
+		r'''Run small products, QR and SVD on the GPU to set up the CUDA context; does nothing without cupy.'''
 		pass
 
 	def gpu_to_cpu(X):
-		'''
-		Move an array from GPU to CPU
+		r'''
+		Move an array to the CPU.
+
+		Args:
+			X (np.ndarray or cupy.ndarray): Array.
+
+		Returns:
+			np.ndarray: X on the CPU; X itself if it already was there.
 		'''
 		return X
 
 	def cpu_to_gpu(X):
-		'''
-		Move an array from GPU to CPU
+		r'''
+		Move an array to the GPU; without cupy it returns the array unchanged.
+
+		Args:
+			X (np.ndarray): Array.
+
+		Returns:
+			cupy.ndarray: X on the GPU; X itself if it already was there or cupy is not available.
 		'''
 		return X
 
 	def ascontiguousarray(X):
+		r'''
+		Contiguous copy of an array on its own device, if it is not contiguous already.
+
+		Args:
+			X (np.ndarray or cupy.ndarray): Array.
+
+		Returns:
+			np.ndarray or cupy.ndarray: C contiguous array.
+		'''
 		return np.ascontiguousarray(X)
 
 	def from_dlpack(X):
-		'''
-		Without cupy all the math runs on the CPU, so return X (e.g. a torch tensor)
-		as a numpy array, moving it to the CPU first when it lives on a GPU
+		r'''
+		Array from an object that supports DLPack, such as a torch tensor.
+
+		With cupy the array stays on the GPU; without it a numpy array is returned,
+		copied to the CPU first if needed.
+
+		Args:
+			X (object): Object with __dlpack__ and __dlpack_device__.
+
+		Returns:
+			np.ndarray or cupy.ndarray: The array.
 		'''
 		# Device type 1 is the CPU in DLPack, a CUDA tensor has to be copied to the CPU before numpy can read it
 		if X.__dlpack_device__()[0] != 1:

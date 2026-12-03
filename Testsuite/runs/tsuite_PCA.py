@@ -23,8 +23,6 @@ t = d.get_variable('time')
 
 ## Run POD
 comp,scores = pyLOM.PCA.run(X,**PARAMS['run']) # PSI are POD modes
-# Truncate according to a residual
-print("KKK",comp.shape)
 
 ## Testsuite output
 pyLOM.pprint(0,'TSUITE components  =',comp.min(),comp.max(),comp.mean())

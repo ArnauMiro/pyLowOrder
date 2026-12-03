@@ -18,17 +18,17 @@ class Encoder1D(nn.Module):
 	Args:
 		nlayers (int): Number of layers in the encoder.
 		latent_dim (int): Latent dimension of the encoder.
-		nh (int): Height of the input.
+		input_length (int): Length of the input.
 		input_channels (int): Number of input channels.
 		filter_channels (int): Number of filter channels.
 		kernel_size (int): Kernel size for the convolutional layers.
 		padding (int): Padding for the convolutional layers.
 		activation_funcs (list): List of activation functions.
 		nlinear (int): Number of neurons in the linear layer.
-		batch_norm (bool): Whether to use batch normalization. Default is ``False``.
-		stride (int): Stride for the convolutional layers. Default is ``2``.
-		dropout (float): Dropout probability. Default is ``0``.
-		vae (bool): Wheather the encoder is going to be used on a VAE or not. Default is ``False``.
+		batch_norm (bool, optional): Whether to use batch normalization (default: ``True``).
+		stride (int, optional): Stride for the convolutional layers (default: ``2``).
+		dropout (float, optional): Dropout probability (default: ``0``).
+		vae (bool, optional): Whether the encoder is going to be used on a VAE or not (default: ``True``).
 	"""
 
 	def __init__(self,nlayers,latent_dim,input_length,input_channels,
@@ -82,6 +82,15 @@ class Encoder1D(nn.Module):
 				nn.init.xavier_uniform_(layer.weight)
 
 	def forward(self,x):
+		r"""
+		Encode a batch.
+
+		Args:
+			x (torch.Tensor): Input data to the neural network.
+
+		Returns:
+			torch.Tensor or tuple[torch.Tensor, torch.Tensor]: Latent vector, or its mean and log variance when the encoder is used in a VAE.
+		"""
 		out = x
 		for ilayer, conv_layer in enumerate(self.conv_layers):
 			out = conv_layer(out)
@@ -102,16 +111,16 @@ class Decoder1D(nn.Module):
 	Args:
 		nlayers (int): Number of layers in the encoder.
 		latent_dim (int): Latent dimension of the encoder.
-		nh (int): Height of the input mesh/image.
+		input_length (int): Length of the input.
 		input_channels (int): Number of input channels.
 		filter_channels (int): Number of filter channels.
 		kernel_size (int): Kernel size for the convolutional layers.
 		padding (int): Padding for the convolutional layers.
 		activation_funcs (list): List of activation functions.
 		nlinear (int): Number of neurons in the linear layer.
-		batch_norm (bool): Whether to use batch normalization. Default is ``False``.
-		stride (int): Stride for the convolutional layers. Default is ``2``.
-		dropout (float): Dropout probability. Default is ``0``.
+		batch_norm (bool, optional): Whether to use batch normalization (default: ``True``).
+		stride (int, optional): Stride for the convolutional layers (default: ``2``).
+		dropout (float, optional): Dropout probability (default: ``0``).
 	"""
 	def __init__(self,nlayers,latent_dim,input_length,input_channels,
 				 filter_channels,kernel_size,padding,activation_funcs,
@@ -164,6 +173,15 @@ class Decoder1D(nn.Module):
 				nn.init.xavier_uniform_(layer.weight)
 
 	def forward(self,x):
+		r"""
+		Decode a batch.
+
+		Args:
+			x (torch.Tensor): Latent vectors.
+
+		Returns:
+			torch.Tensor: Decoded data.
+		"""
 		out = self.dropout(self.funcs[self.nlayers+1](self.fc1(x)))
 		out = self.dropout(self.funcs[self.nlayers](self.fc2(out)))
 
@@ -194,10 +212,10 @@ class Encoder2D(nn.Module):
 		padding (int): Padding for the convolutional layers.
 		activation_funcs (list): List of activation functions.
 		nlinear (int): Number of neurons in the linear layer.
-		batch_norm (bool): Whether to use batch normalization. Default is ``False``.
-		stride (int): Stride for the convolutional layers. Default is ``2``.
-		dropout (float): Dropout probability. Default is ``0``.
-		vae (bool): Wheather the encoder is going to be used on a VAE or not. Default is ``False``.
+		batch_norm (bool, optional): Whether to use batch normalization (default: ``False``).
+		stride (int, optional): Stride for the convolutional layers (default: ``2``).
+		dropout (float, optional): Dropout probability (default: ``0``).
+		vae (bool, optional): Whether the encoder is going to be used on a VAE or not (default: ``False``).
 	"""
 	def __init__(
 		self,
@@ -261,15 +279,15 @@ class Encoder2D(nn.Module):
 				nn.init.xavier_uniform_(layer.weight)
 
 	def forward(self,x:torch.Tensor): 
-		r'''
-		Do a forward evaluation of the data.
+		r"""
+		Encode a batch.
 
 		Args:
-			x (torch.Tensor): input data to the neural network.
+			x (torch.Tensor): Input data to the neural network.
 
 		Returns:
-			(torch.Tensor): Prediction of the neural network.
-		''' 
+			torch.Tensor or tuple[torch.Tensor, torch.Tensor]: Latent vector, or its mean and log variance when the encoder is used in a VAE.
+		"""
 		out = x
 		for ilayer, conv_layer in enumerate(self.conv_layers):
 			out = conv_layer(out)
@@ -290,10 +308,10 @@ class FullyConnectedEncoder2D(nn.Module):
 
 	Args:
 		hidden_layer_sizes (list): Layer sizes in the encoder.
-		latent_dim (int): Latent dimension of the encoder.
+		lat_dim (int): Latent dimension of the encoder.
 		in_size (int): input size.
 		activation_funcs (list): List of activation functions.
-		vae (bool): Wheather the encoder is going to be used on a VAE or not. Default is ``False``.
+		vae (bool, optional): Whether the encoder is going to be used on a VAE or not (default: ``False``).
 	"""
 	def __init__(
 		self,
@@ -339,15 +357,15 @@ class FullyConnectedEncoder2D(nn.Module):
 		return None
 
 	def forward(self,x:torch.Tensor): 
-		r'''
-		Do a forward evaluation of the data.
+		r"""
+		Encode a batch.
 
 		Args:
-			x (torch.Tensor): input data to the neural network.
+			x (torch.Tensor): Input data to the neural network.
 
 		Returns:
-			(torch.Tensor): Prediction of the neural network.
-		''' 
+			torch.Tensor or tuple[torch.Tensor, torch.Tensor]: Latent vector, or its mean and log variance when the encoder is used in a VAE.
+		"""
 		out = x
 		for ilayer, layer in  enumerate(self.encoding_layers):
 			out = layer(out)
@@ -373,9 +391,9 @@ class Decoder2D(nn.Module):
 		padding (int): Padding for the convolutional layers.
 		activation_funcs (list): List of activation functions.
 		nlinear (int): Number of neurons in the linear layer.
-		batch_norm (bool): Whether to use batch normalization. Default is ``False``.
-		stride (int): Stride for the convolutional layers. Default is ``2``.
-		dropout (float): Dropout probability. Default is ``0``.
+		batch_norm (bool, optional): Whether to use batch normalization (default: ``False``).
+		stride (int, optional): Stride for the convolutional layers (default: ``2``).
+		dropout (float, optional): Dropout probability (default: ``0``).
 	"""
 	def __init__(
 		self,
@@ -436,15 +454,15 @@ class Decoder2D(nn.Module):
 				nn.init.xavier_uniform_(layer.weight)
 
 	def forward(self,x:torch.Tensor):
-		r'''
-		Do a forward evaluation of the data.
+		r"""
+		Decode a batch.
 
 		Args:
-			x (torch.Tensor): input data to the neural network.
+			x (torch.Tensor): Latent vectors.
 
 		Returns:
-			(torch.Tensor): Prediction of the neural network.
-		'''
+			torch.Tensor: Decoded data.
+		"""
 		out = self.dropout(self.funcs[self.nlayers+1](self.fc1(x)))
 		out = self.dropout(self.funcs[self.nlayers](self.fc2(out)))
 		out = out.view(out.size(0), self.filt_chan * (1 << (self.nlayers-1)), int(self.nh // (1 << self.nlayers)), int(self.nw // (1 << self.nlayers)))
@@ -461,7 +479,7 @@ class FullyConnectedDecoder2D(nn.Module):
 
 	Args:
 		hidden_layer_sizes (list): Layer sizes in the encoder.
-		latent_dim (int): Latent dimension of the encoder.
+		lat_dim (int): Latent dimension of the encoder.
 		out_size (int): output size.
 		activation_funcs (list): List of activation functions.
 	"""
@@ -502,15 +520,15 @@ class FullyConnectedDecoder2D(nn.Module):
 		return None
 
 	def forward(self,x:torch.Tensor): 
-		r'''
-		Do a forward evaluation of the data.
+		r"""
+		Decode a batch.
 
 		Args:
-			x (torch.Tensor): input data to the neural network.
+			x (torch.Tensor): Latent vectors.
 
 		Returns:
-			(torch.Tensor): Prediction of the neural network.
-		''' 
+			torch.Tensor: Decoded data.
+		"""
 		out = x
 		for ilayer, layer in  enumerate(self.decoding_layers):
 			out = layer(out)
@@ -533,10 +551,10 @@ class Encoder3D(nn.Module):
 		padding (int): Padding for the convolutional layers.
 		activation_funcs (list): List of activation functions.
 		nlinear (int): Number of neurons in the linear layer.
-		batch_norm (bool): Whether to use batch normalization. Default is ``False``.
-		stride (int): Stride for the convolutional layers. Default is ``2``.
-		dropout (float): Dropout probability. Default is ``0``.
-		vae (bool): Wheather the encoder is going to be used on a VAE or not. Default is ``False``.
+		batch_norm (bool, optional): Whether to use batch normalization (default: ``False``).
+		stride (int, optional): Stride for the convolutional layers (default: ``2``).
+		dropout (float, optional): Dropout probability (default: ``0``).
+		vae (bool, optional): Whether the encoder is going to be used on a VAE or not (default: ``False``).
 	"""
 	def __init__(
 		self,
@@ -603,15 +621,15 @@ class Encoder3D(nn.Module):
 				nn.init.xavier_uniform_(layer.weight)
 	
 	def forward(self,x:torch.Tensor):
-		r'''
-		Do a forward evaluation of the data.
+		r"""
+		Encode a batch.
 
 		Args:
-			x (torch.Tensor): input data to the neural network.
+			x (torch.Tensor): Input data to the neural network.
 
 		Returns:
-			(torch.Tensor): Prediction of the neural network.
-		'''
+			torch.Tensor or tuple[torch.Tensor, torch.Tensor]: Latent vector, or its mean and log variance when the encoder is used in a VAE.
+		"""
 		out = x
 		for ilayer, conv_layer in enumerate(self.conv_layers):
 			out = conv_layer(out)
@@ -642,9 +660,9 @@ class Decoder3D(nn.Module):
 		padding (int): Padding for the convolutional layers.
 		activation_funcs (list): List of activation functions.
 		nlinear (int): Number of neurons in the linear layer.
-		batch_norm (bool): Whether to use batch normalization. Default is ``False``.
-		stride (int): Stride for the convolutional layers. Default is ``2``.
-		dropout (float): Dropout probability. Default is ``0``.
+		batch_norm (bool, optional): Whether to use batch normalization (default: ``False``).
+		stride (int, optional): Stride for the convolutional layers (default: ``2``).
+		dropout (float, optional): Dropout probability (default: ``0``).
 	"""
 	def __init__(
 		self,
@@ -708,15 +726,15 @@ class Decoder3D(nn.Module):
 				nn.init.xavier_uniform_(layer.weight)
 
 	def forward(self,x:torch.Tensor):
-		r'''
-		Do a forward evaluation of the data.
+		r"""
+		Decode a batch.
 
 		Args:
-			x (torch.Tensor): input data to the neural network.
+			x (torch.Tensor): Latent vectors.
 
 		Returns:
-			(torch.Tensor): Prediction of the neural network.
-		'''
+			torch.Tensor: Decoded data.
+		"""
 		out = self.dropout(self.funcs[self.nlayers+1](self.fc1(x)))
 		out = self.dropout(self.funcs[self.nlayers](self.fc2(out)))
 		out = out.view(out.size(0), self.filt_chan * (1 << (self.nlayers-1)), int(self.nx // (1 << self.nlayers)), int(self.ny // (1 << self.nlayers)), int(self.nz // (1 << self.nlayers)))
@@ -748,15 +766,15 @@ class ShallowDecoder(nn.Module):
 				self.layers.append(nn.ReLU())
 
 	def forward(self, output:torch.Tensor):
-		r'''
+		r"""
 		Do a forward evaluation of the data.
 
 		Args:
-			x (torch.Tensor): input data to the neural network.
+			output (torch.Tensor): Input data to the neural network.
 
 		Returns:
-			(torch.Tensor): Prediction of the neural network.
-		'''
+			torch.Tensor: Prediction of the neural network.
+		"""
 		for layer in self.layers:
 			output = layer(output)
 		return output
@@ -767,15 +785,16 @@ class Encoder1DNoLatent(nn.Module):
 
 	Args:
 		nlayers (int): Number of layers in the encoder.
+		input_length (int): Length of the input.
 		input_channels (int): Number of input channels.
 		filter_channels (int): Number of filter channels.
 		kernel_size (int): Kernel size for the convolutional layers.
 		padding (int): Padding for the convolutional layers.
 		activation_funcs (list): List of activation functions.
-		batch_norm (bool): Whether to use batch normalization. Default is ``False``.
-		stride (int): Stride for the convolutional layers. Default is ``2``.
-		dropout (float): Dropout probability. Default is ``0``.
-		vae (bool): Wheather the encoder is going to be used on a VAE or not. Default is ``False``.
+		batch_norm (bool, optional): Whether to use batch normalization (default: ``False``).
+		stride (int, optional): Stride for the convolutional layers (default: ``2``).
+		dropout (float, optional): Dropout probability (default: ``0``).
+		vae (bool, optional): Whether the encoder is going to be used on a VAE or not (default: ``False``).
 	"""
 	def __init__(self,nlayers,input_length,input_channels,
 				 filter_channels,kernel_size,padding,activation_funcs,
@@ -818,6 +837,15 @@ class Encoder1DNoLatent(nn.Module):
 				nn.init.xavier_uniform_(layer.weight)
 
 	def forward(self,x):
+		r"""
+		Encode a batch with the convolutional layers only.
+
+		Args:
+			x (torch.Tensor): Input data to the neural network.
+
+		Returns:
+			torch.Tensor: Flattened output of the last convolutional layer.
+		"""
 		out = x
 		for ilayer, conv_layer in enumerate(self.conv_layers):
 			#print(out.shape)
@@ -834,14 +862,15 @@ class Decoder1DNoLatent(nn.Module):
 
 	Args:
 		nlayers (int): Number of layers in the encoder.
+		input_length (int): Length of the input.
 		input_channels (int): Number of input channels.
 		filter_channels (int): Number of filter channels.
 		kernel_size (int): Kernel size for the convolutional layers.
 		padding (int): Padding for the convolutional layers.
 		activation_funcs (list): List of activation functions.
-		batch_norm (bool): Whether to use batch normalization. Default is ``False``.
-		stride (int): Stride for the convolutional layers. Default is ``2``.
-		dropout (float): Dropout probability. Default is ``0``.
+		batch_norm (bool, optional): Whether to use batch normalization (default: ``False``).
+		stride (int, optional): Stride for the convolutional layers (default: ``2``).
+		dropout (float, optional): Dropout probability (default: ``0``).
 	"""
 	def __init__(self,nlayers,input_length,input_channels,
 				 filter_channels,kernel_size,padding,activation_funcs,
@@ -892,6 +921,15 @@ class Decoder1DNoLatent(nn.Module):
 				nn.init.xavier_uniform_(layer.weight)
 
 	def forward(self,x):
+		r"""
+		Decode a batch with the transposed convolutional layers only.
+
+		Args:
+			x (torch.Tensor): Flattened encoded data.
+
+		Returns:
+			torch.Tensor: Decoded data.
+		"""
 		conv1d_channels = self.filt_chan * (1 << (self.nlayers - 1))
 		#x   = self.funcs[self.nlayers - 1](self.fc1(x))
 		deconv_length = x.shape[1] // conv1d_channels

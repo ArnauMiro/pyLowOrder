@@ -4,11 +4,14 @@
 #
 # GAVI (Geometry Agnostic Variational-autoencoders Integration) interface.
 #
-# Eiximeno, B., A., Miró, A., Kutz, J. N., Rodriguez, I., & Lehmkuhl, O. (2025). 
+# Eiximeno, B., Miró, A., Kutz, J. N., Rodriguez, I., & Lehmkuhl, O. (2025). 
 # On the integration of geometry agnostic variational-autoencoders into large-scale SVD based models. 
 # Computers & Fluids, 302, 106797. https://doi.org/10.1016/j.compfluid.2025.106797
 #
-# CITA PROCEEDINGS MADRID
+# Eiximeno, B., Miró, A., Kumar, V., Encinar, M. P., Rodríguez, I., & Lehmkuhl, O. (2026).
+# Towards a co-processing strategy for data compression of turbulent flows using geometry
+# agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
+# https://doi.org/10.1088/1742-6596/3230/1/012016
 #
 # Last rev: 25/11/2026
 #
@@ -69,22 +72,21 @@ def _gavi_paths(BASEDIR:str,modelstr:str,latent_dim:int):
 @cr('GAVI.QR')
 def QR(X:np.ndarray,k:int,q:int=1,osampl:int=10,seed:int=-1):
 	r"""
-	Function to compute the randomized QR factorization. The wrapped algorithm is the hybrid CPU-GPU from:
+	Compute the randomized QR factorization.
+
+	The wrapped algorithm is the hybrid CPU-GPU one from:
 
 	Arnau Miró, Benet Eiximeno, Lucas Gasparino et al. Towards a GPU-enabled billionare SVD in pyLOM, 10 October 2025, PREPRINT (Version 1) available at Research Square [https://doi.org/10.21203/rs.3.rs-7678279/v1]
 
 	Args:
-		X (np.ndarray): data matrix to factorize
-		k (int): number of modes to retain
-		q (int, optional): number of power iterations
-		osampl (int, optional): number of oversampled modes
-		seed (int, optional): seed of the random sketch, -1 for a random seed and 0 or above for a fixed one (default ``-1``).
-			A fixed seed gives the same factorization on every run of the same build, but the Python and
-			the compiled builds draw different random matrices, so their Q and B differ.
+		X (np.ndarray): Data matrix to factorize.
+		k (int): Number of modes to retain.
+		q (int, optional): Number of power iterations (default: ``1``).
+		osampl (int, optional): Number of oversampled modes (default: ``10``).
+		seed (int, optional): Seed of the random sketch, -1 for a random seed and 0 or above for a fixed one (default: ``-1``). A fixed seed gives the same factorization on every run of the same build, but the Python and the compiled builds draw different random matrices, so their Q and B differ.
 
-	Returns
-		[np.ndarray, np.ndarray] the Q and B matrices with k modes each
-	
+	Returns:
+		tuple[np.ndarray, np.ndarray]: The Q and B matrices with k modes each.
 	"""
 	r   = k+osampl if k+osampl < X.shape[1] else X.shape[1]
 	Xm  = temporal_mean(X)
@@ -98,7 +100,14 @@ def QR(X:np.ndarray,k:int,q:int=1,osampl:int=10,seed:int=-1):
 @cr('GAVI.vae_Q')
 def vae_Q(fname:str,Q:tuple,mesh:Mesh,porder:int,r:int,nlayers:int=1,conv_chan:int=4,kernel:int=4,padding:int=1,func:object=silu(),epochs:int=1000,learning_r:float=5e-3,basedir:str='./',dtype:np.dtype=np.float32,seed:int=None):
 	r"""
-	Function to compress the Q matrix from the randomized QR factorization following the strategy from CITA PROCEEDINGS MADRID and keeping the same partition as in the running mesh
+	Compress the Q matrix of the randomized QR factorization, keeping the partition of the running mesh.
+
+	It follows the strategy of the paper below.
+
+	Eiximeno, B., Miró, A., Kumar, V., Encinar, M. P., Rodríguez, I., & Lehmkuhl, O. (2026).
+	Towards a co-processing strategy for data compression of turbulent flows using geometry
+	agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
+	https://doi.org/10.1088/1742-6596/3230/1/012016
 
 	Despite its name, the Q stage uses a deterministic autoencoder (not a variational one), so its latent space is not sampled.
 
@@ -108,23 +117,21 @@ def vae_Q(fname:str,Q:tuple,mesh:Mesh,porder:int,r:int,nlayers:int=1,conv_chan:i
 	a run is reproducible for the same number of ranks.
 
 	Args:
-		fname (str): file name where the compressed data will be saved
-		Q (tuple): Q matrices to compress
-		mesh (Mesh): mesh in which the data is represented
-		porder (int): pOrder of the original CFD mesh
-		r (int): number of modes to retain from the latent space
-		nlayers (int, optional): number of convolutional layers in the autoencoders (default ``1``)
-		conv_chan (int, optional): number of convolutional channels in each layer (default ``4``)
-		kernel (int, optional): size of the kernel of the convolutions (default ``4``)
-		padding (int, optional): size of the padding of the convolutions (default ``1``)
-		func (torch.module, optional): activation function (default ``silu()``)
-		epochs (int, optional): number of epochs to do the training (default ``1000``)
-		learning_r (float, optional): learning rate (default ``5e-3``)
-		basedir (str, optional): directory where the compressed file will be saved (default ``./``)
-		dtype (np.dtype, optional): data type used to save the arrays (default ``np.float32``)
-		seed (int, optional): seed for the initial weights and for the randomized QR of every block
-			(default ``None``, unseeded).
-
+		fname (str): File name where the compressed data will be saved.
+		Q (tuple): Q matrices to compress.
+		mesh (Mesh): Mesh in which the data is represented.
+		porder (int): Polynomial order of the original CFD mesh.
+		r (int): Number of modes to retain from the latent space.
+		nlayers (int, optional): Number of convolutional layers in the autoencoders (default: ``1``).
+		conv_chan (int, optional): Number of convolutional channels in each layer (default: ``4``).
+		kernel (int, optional): Size of the kernel of the convolutions (default: ``4``).
+		padding (int, optional): Size of the padding of the convolutions (default: ``1``).
+		func (torch.nn.Module, optional): Activation function (default: ``silu()``).
+		epochs (int, optional): Number of training epochs (default: ``1000``).
+		learning_r (float, optional): Learning rate (default: ``5e-3``).
+		basedir (str, optional): Directory where the compressed file will be saved (default: ``'./'``).
+		dtype (np.dtype, optional): Data type used to save the arrays (default: ``np.float32``).
+		seed (int, optional): Seed for the initial weights and for the randomized QR of every block (default: ``None``, unseeded).
 	"""
 	## Get Q dimensions
 	nmod    = Q[0].shape[1]
@@ -193,24 +200,24 @@ def vae_Q(fname:str,Q:tuple,mesh:Mesh,porder:int,r:int,nlayers:int=1,conv_chan:i
 @cr('GAVI.reconstruct_Q')
 def reconstruct_Q(mesh:Mesh,nelxAE:int,nmod:int,Qmeans:np.ndarray,Qstds:np.ndarray,weights:torch.tensor,biases:torch.tensor,Qs:np.ndarray,Bs:np.ndarray,ivar:int=0,padding:int=1,func:object=silu()):
 	r"""
-	Function to reconstruct the compressed data of Q
-	
+	Reconstruct the compressed data of Q.
+
 	Args:
-		mesh (Mesh): mesh in which we will represent the reconstructed data
-		nelxAE (int): number of elements learnt by each autoencoder
-		nmod (int): number of modes
-		Qmeans (np.ndarray): mean Q value of the input data of each autoencoder. Has as many columns as compressed variables
-		Qstds (np.ndarray): standard deviation of Q value of the input data of each autoencoder. Has as many columns as compressed variables.
-		weights (torch.tensor): weights of the decoder
-		biases (torch.tensor): biases of the decoder
-		Qs (np.ndarray): orthogonal matrix of the factorized latent vectors at each autoencoder
-		Bs (np.ndarray): reduced matrix of the factorized latent vectors at each autoencoder
-		ivar (int, optional): index of the decompressed variable, the output channel that we'll get (default ``0``)
-		padding (int, optional): amount of padding in the convolutions (default ``1``)
-		func (object, optional): activation function of the decoder layers (default ``silu()``)
-		
+		mesh (Mesh): Mesh in which the reconstructed data is represented.
+		nelxAE (int): Number of elements learnt by each autoencoder.
+		nmod (int): Number of modes.
+		Qmeans (np.ndarray): Mean Q value of the input data of each autoencoder, one column per compressed variable.
+		Qstds (np.ndarray): Standard deviation of Q of the input data of each autoencoder, one column per compressed variable.
+		weights (torch.Tensor): Weights of the decoder.
+		biases (torch.Tensor): Biases of the decoder.
+		Qs (np.ndarray): Orthogonal matrix of the factorized latent vectors at each autoencoder.
+		Bs (np.ndarray): Reduced matrix of the factorized latent vectors at each autoencoder.
+		ivar (int, optional): Index of the decompressed variable, that is, the output channel (default: ``0``).
+		padding (int, optional): Padding of the convolutions (default: ``1``).
+		func (object, optional): Activation function of the decoder layers (default: ``silu()``).
+
 	Returns:
-		np.ndarray: reconstructed Q of the variable stored in the ivar channel.	
+		np.ndarray: Reconstructed Q of the variable stored in the ivar channel.
 	"""
 	nAEs      = Qmeans.shape[0]
 	nvars     = Qmeans.shape[1]
@@ -243,46 +250,38 @@ def reconstruct_Q(mesh:Mesh,nelxAE:int,nmod:int,Qmeans:np.ndarray,Qstds:np.ndarr
 def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,nlayers:int=3,conv_chan:int=64,hid_dim:int=32,kernel:int=4,padding:int=1,func:object=silu(),
 		batch_size:int=64,lr:float=5e-4,beta_start:float=0.,beta_end:float=1.25e-2,beta_first:int=500,beta_last:int=1000,seed:int=None,BASEDIR:str='./',modelstr='gavi_R_latent'):
 	r"""
-	Function to get a disentangled latent representation of the B matrix from the
-	randomized QR factorization.
+	Get a disentangled latent representation of the B matrix of the randomized QR factorization.
 
 	Eiximeno, B., Miro, A., Kutz, J. N., Rodriguez, I., & Lehmkuhl, O. (2025).
 	On the integration of geometry agnostic variational-autoencoders into large-scale
 	SVD based models. Computers & Fluids, 302, 106797.
 
+	The KL weight ``beta`` follows a linear schedule: it is ``beta_start`` until epoch ``beta_first``
+	and reaches ``beta_end`` at epoch ``beta_last``. A run shorter than ``beta_last`` never reaches ``beta_end``.
+
 	Args:
 		data (Dataset): R matrix to compress.
-		latent_dim (int): number of latent vectors.
-		eval_data (Dataset, optional): held-out dataset for the validation loss.
-			``None`` (default) disables validation. Passing ``data`` here reports
-			the training loss twice and cannot detect overfitting.
-		nepochs (int, optional): number of training epochs (default ``2500``).
-		beta_start, beta_end, beta_first, beta_last: linear KL schedule. ``beta``
-			is ``beta_start`` until epoch ``beta_first`` and reaches ``beta_end``
-			at epoch ``beta_last``; a run shorter than ``beta_last`` never
-			reaches ``beta_end`` (defaults ``0.``, ``1.25e-2``, ``500`` and ``1000``).
-		nlayers (int, optional): number of convolutional layers in the encoder and
-			the decoder (default ``3``).
-		conv_chan (int, optional): filter channels of the first convolutional
-			layer, doubled at each following layer (default ``64``).
-		hid_dim (int, optional): neurons of the linear layer between the
-			convolutions and the latent space (default ``32``).
-		kernel (int, optional): kernel size of the convolutional layers (default ``4``).
-		padding (int, optional): padding of the convolutional layers (default ``1``).
-		func (object, optional): activation function used after every layer
-			(default ``silu()``).
-		batch_size (int, optional): training batch size (default ``64``).
-		lr (float, optional): learning rate (default ``5e-4``).
-		seed (int, optional): seed for weight initialisation and the
-			reparameterisation draw (default ``None``, unseeded).
-		BASEDIR (str, optional): folder where the checkpoint (``.pth``) and the
-			configuration (``.json``) are written (default ``"./"``).
-		modelstr (str, optional): file stem of the checkpoint and the
-			configuration, ``latent_dim`` is appended to it
-			(default ``"gavi_R_latent"``).
+		latent_dim (int): Number of latent vectors.
+		eval_data (Dataset, optional): Held out dataset for the validation loss. ``None`` disables validation. Passing ``data`` here reports the training loss twice and cannot detect overfitting (default: ``None``).
+		nepochs (int, optional): Number of training epochs (default: ``2500``).
+		nlayers (int, optional): Number of convolutional layers in the encoder and the decoder (default: ``3``).
+		conv_chan (int, optional): Filter channels of the first convolutional layer, doubled at each following layer (default: ``64``).
+		hid_dim (int, optional): Neurons of the linear layer between the convolutions and the latent space (default: ``32``).
+		kernel (int, optional): Kernel size of the convolutional layers (default: ``4``).
+		padding (int, optional): Padding of the convolutional layers (default: ``1``).
+		func (object, optional): Activation function used after every layer (default: ``silu()``).
+		batch_size (int, optional): Training batch size (default: ``64``).
+		lr (float, optional): Learning rate (default: ``5e-4``).
+		beta_start (float, optional): KL weight at the start of the schedule (default: ``0.``).
+		beta_end (float, optional): KL weight at the end of the schedule (default: ``1.25e-2``).
+		beta_first (int, optional): Epoch where the KL weight starts to grow (default: ``500``).
+		beta_last (int, optional): Epoch where the KL weight reaches ``beta_end`` (default: ``1000``).
+		seed (int, optional): Seed for weight initialisation and the reparameterisation draw (default: ``None``, unseeded).
+		BASEDIR (str, optional): Folder where the checkpoint (``.pth``) and the configuration (``.json``) are written (default: ``'./'``).
+		modelstr (str, optional): File stem of the checkpoint and the configuration, ``latent_dim`` is appended to it (default: ``'gavi_R_latent'``).
 
 	Returns:
-		VariationalAutoencoder
+		VariationalAutoencoder: The trained model.
 	"""
 	if seed is not None:
 		torch.manual_seed(seed)
@@ -326,11 +325,11 @@ def save_vae_R(vae,BASEDIR:str='./',modelstr:str='gavi_R_latent',save_weights:bo
 	Args:
 		vae (VariationalAutoencoder): model returned by :func:`vae_R`, which carries
 			its own description in ``vae.gavi_config``.
-		BASEDIR (str, optional): output folder (default ``"./"``).
-		modelstr (str, optional): file stem (default ``"gavi_R_latent"``).
+		BASEDIR (str, optional): output folder (default: ``"./"``).
+		modelstr (str, optional): file stem (default: ``"gavi_R_latent"``).
 		save_weights (bool, optional): also write the ``.pth``. ``fit`` already
 			writes it under the same stem, so this is only needed after
-			``fine_tune`` or manual surgery (default ``False``).
+			``fine_tune`` or manual surgery (default: ``False``).
 		**extra: extra JSON-serialisable provenance stored under ``"extra"``
 			(fold index, split definition, scalar scalers, ...). Arrays do not
 			belong here; keep those in the companion ``.npz``.
@@ -359,23 +358,29 @@ def save_vae_R(vae,BASEDIR:str='./',modelstr:str='gavi_R_latent',save_weights:bo
 def load_vae_R(latent_dim:int,*,nlayers:int=None,conv_chan:int=None,hid_dim:int=None,kernel:int=None,padding:int=None,func:object=None,
                BASEDIR:str='./',modelstr:str='gavi_R_latent',strict:bool=True):
 	r"""
-	Load a trained GAVI R-VAE (no training). The architecture is read from
-	``<BASEDIR>/<modelstr>_<latent_dim>.json`` and the weights from the ``.pth``
+	Load a trained GAVI R-VAE (no training).
+
+	The architecture is read from ``<BASEDIR>/<modelstr>_<latent_dim>.json`` and the weights from the ``.pth``
 	with the same stem, both written by :func:`vae_R`::
 
 		vae = pyLOM.NN.GAVI.load_vae_R(6, BASEDIR='gavi_reconstruct_R/')
 
+	The architecture arguments override the stored ones; a warning is raised when they disagree.
+
 	Args:
-		latent_dim (int): number of latent vectors.
-		nlayers, conv_chan, hid_dim, kernel, padding, func (optional): override the
-			stored architecture. A warning is raised on disagreement.
-		BASEDIR (str, optional): folder holding the ``.pth`` and ``.json`` (default ``"./"``).
-		modelstr (str, optional): file stem (default ``"gavi_R_latent"``).
-		strict (bool, optional): passed to ``load_state_dict`` (default ``True``).
+		latent_dim (int): Number of latent vectors.
+		nlayers (int, optional): Number of convolutional layers (default: ``None``, stored value).
+		conv_chan (int, optional): Filter channels of the first convolutional layer (default: ``None``, stored value).
+		hid_dim (int, optional): Neurons of the linear layer before the latent space (default: ``None``, stored value).
+		kernel (int, optional): Kernel size of the convolutional layers (default: ``None``, stored value).
+		padding (int, optional): Padding of the convolutional layers (default: ``None``, stored value).
+		func (object, optional): Activation function (default: ``None``, stored value).
+		BASEDIR (str, optional): Folder holding the ``.pth`` and ``.json`` (default: ``'./'``).
+		modelstr (str, optional): File stem (default: ``'gavi_R_latent'``).
+		strict (bool, optional): Passed to ``load_state_dict`` (default: ``True``).
 
 	Returns:
-		VariationalAutoencoder: model with the weights loaded, in eval mode, with
-		``vae.gavi_config`` reattached.
+		VariationalAutoencoder: Model with the weights loaded, in eval mode, with ``vae.gavi_config`` reattached.
 	"""
 	pthfile, cfgfile = _gavi_paths(BASEDIR, modelstr, latent_dim)
 	# Both files written by vae_R are needed to rebuild the model

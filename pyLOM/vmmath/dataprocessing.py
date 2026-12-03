@@ -6,21 +6,25 @@ from ..utils     import raiseError, is_rank_or_serial
 
 def data_splitting(Nt:int, ptrain:int, mode:str, seed:int=-1, root:int=0):
 	r'''
-	Generate random training, validation and test masks for a dataset of Nt samples.
+	Random training, validation and test indices for a dataset of Nt samples.
+
+	The indices are drawn on the root rank and broadcast, so every rank gets the
+	same split. Validation and test take half of the remaining samples each.
+
+	The mode selects how the samples are split.
+
+	- ``'reconstruct'``: the three sets sample the whole range; the first and last samples always go to training.
+	- ``'latest'``: the test set takes the last samples of the range.
 
 	Args:
-		Nt (int): number of data samples.
-		ptrain (int): percentage of training dataset. 
-		mode (str): type of splitting to perform. 
-		seed (int, optional): (default: ``-1``).
-		root (int,optional): (default: ``0``).
-
-	Available modes are:
-		reconstruct: In reconstruct mode all three datasets have samples along all the data range.
-		latest: In latest mode the testing dataset samples the last 20% of the data range.
+		Nt (int): Number of samples.
+		ptrain (float): Fraction of samples used for training.
+		mode (str): Splitting mode, ``'reconstruct'`` or ``'latest'``.
+		seed (int, optional): Seed of the random generator; -1 picks a random seed (default: ``-1``).
+		root (int, optional): Rank that draws the split (default: ``0``).
 
 	Returns:
-		[(np.ndarray), (np.ndarray), (np.ndarray)]: List of arrays containing the identifiers of the training, validation and test samples.
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Indices of the training, validation and test samples.
 	'''
 	pval = (1. - ptrain)/2.
 	ptes = (1. - ptrain)/2.
@@ -65,9 +69,17 @@ def data_splitting(Nt:int, ptrain:int, mode:str, seed:int=-1, root:int=0):
 
 def time_delay_embedding(X, dimension=50):
 	r'''
-	Extract time-series of lenght equal to lag from longer time series in data, whose dimension is (number of time series, sequence length, data shape)
-	Inputs: [Points, Time]
-	Output: [Points, Time, Delays]
+	Time delay embedding of time series.
+
+	Entry [i,j,:] holds the last ``dimension`` values of series i up to instant j;
+	the first instants are padded with zeros.
+
+	Args:
+		X (np.ndarray): Time series (npoints,nt).
+		dimension (int, optional): Number of delays (default: ``50``).
+
+	Returns:
+		np.ndarray: Embedded series (npoints,nt,dimension).
 	'''
 	
 	X_delay = np.zeros((X.shape[0], X.shape[1], dimension), dtype=X.dtype)
@@ -82,17 +94,20 @@ def time_delay_embedding(X, dimension=50):
 
 def find_random_sensors(bounds:np.ndarray, xyz:np.ndarray, nsensors:int, seed:int=-1, root:int=0):
 	r'''
-	Generate a set of random points inside a bounding box and find the closest grid points to them
+	Random sensors inside a box, moved to the closest point of a distributed mesh.
+
+	The random positions are drawn on the root rank and broadcast. Each one is
+	assigned to the rank that holds the closest point.
 
 	Args:
-		bounds (np.ndarray): bounds of the box in the following format: np.array([xmin, xmax, ymin, ymax, zmin, zmax])
-		xyz (np.ndarray): coordinates of the grid
-		nsensors(int): number of sensors to generate
-		seed (int, optional): (default: ``-1``).
-		root (int,optional): (default: ``0``).
+		bounds (np.ndarray): Box as [xmin, xmax, ymin, ymax] or [xmin, xmax, ymin, ymax, zmin, zmax].
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		nsensors (int): Number of sensors.
+		seed (int, optional): Seed of the random generator; -1 picks a random seed (default: ``-1``).
+		root (int, optional): Rank that draws the positions (default: ``0``).
 
 	Returns:
-		np.ndarray: array with the indices of the points
+		tuple[np.ndarray, np.ndarray]: Local index of the closest point of each sensor found on this rank, and the rank that holds it.
 	'''
 	rng = np.random.default_rng(None if seed == -1 else seed)
 	# Generate random points using numpy's uniform distribution
