@@ -12,7 +12,7 @@
 #define AC_MAT(A,n,i,j) *((A)+(n)*(i)+(j))
 
 
-void sleast_squares(float *out, float *A, float *b, const int m, const int n) {
+int sleast_squares(float *out, float *A, float *b, const int m, const int n) {
 	/*
 	Least squares regression
 	(A^T * A)^-1 * A^T * b
@@ -26,15 +26,17 @@ void sleast_squares(float *out, float *A, float *b, const int m, const int n) {
 
 	stranspose(A,aux1,m,n);       // (A^T)        -> aux1(n,m)
 	smatmul(aux2,aux1,A,n,n,m);   // (A^T * A)    -> aux2(n,n)
-	sinv(aux2,n,n);               // (A^T * A)^-1 -> aux2(n,n)
+	int info = sinv(aux2,n,n);    // (A^T * A)^-1 -> aux2(n,n)
+	if (!(info==0)) {free(aux1); free(aux2); free(aux3); return info;}
 	smatmul(aux3,aux1,b,n,1,m);   // A^T * b      -> aux3(n)
 	free(aux1);
 	smatmul(out,aux2,aux3,n,1,n); // (A^T * A)^-1 * A^T * b -> out(n)
 	free(aux2);
 	free(aux3);
+	return info;
 }
 
-void dleast_squares(double *out, double *A, double *b, const int m, const int n) {
+int dleast_squares(double *out, double *A, double *b, const int m, const int n) {
 	/*
 	Least squares regression
 	(A^T * A)^-1 * A^T * b
@@ -48,15 +50,17 @@ void dleast_squares(double *out, double *A, double *b, const int m, const int n)
 
 	dtranspose(A,aux1,m,n);       // (A^T)        -> aux1(n,m)
 	dmatmul(aux2,aux1,A,n,n,m);   // (A^T * A)    -> aux2(n,n)
-	dinv(aux2,n,n);               // (A^T * A)^-1 -> aux2(n,n)
+	int info = dinv(aux2,n,n);    // (A^T * A)^-1 -> aux2(n,n)
+	if (!(info==0)) {free(aux1); free(aux2); free(aux3); return info;}
 	dmatmul(aux3,aux1,b,n,1,m);   // A^T * b      -> aux3(n)
 	free(aux1);
 	dmatmul(out,aux2,aux3,n,1,n); // (A^T * A)^-1 * A^T * b -> out(n)
 	free(aux2);
 	free(aux3);
+	return info;
 }
 
-void sridge_regression(float *out, float *A, float *b, float lam, const int m, const int n) {
+int sridge_regression(float *out, float *A, float *b, float lam, const int m, const int n) {
 	/*
 	Ridge regression
 
@@ -82,13 +86,14 @@ void sridge_regression(float *out, float *A, float *b, float lam, const int m, c
 	}
 
 	// Call least squares regression
-	sleast_squares(out,augmented_A,augmented_b,m+n,n);
+	int info = sleast_squares(out,augmented_A,augmented_b,m+n,n);
 
 	free(augmented_A);
 	free(augmented_b);
+	return info;
 }
 
-void dridge_regression(double *out, double *A, double *b, double lam, const int m, const int n) {
+int dridge_regression(double *out, double *A, double *b, double lam, const int m, const int n) {
 	/*
 	Ridge regression
 
@@ -114,8 +119,9 @@ void dridge_regression(double *out, double *A, double *b, double lam, const int 
 	}
 
 	// Call least squares regression
-	dleast_squares(out,augmented_A,augmented_b,m+n,n);
+	int info = dleast_squares(out,augmented_A,augmented_b,m+n,n);
 
 	free(augmented_A);
 	free(augmented_b);
+	return info;
 }

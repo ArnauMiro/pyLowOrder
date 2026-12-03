@@ -727,6 +727,7 @@ int sqr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, const i
 	Q2 = (float*)malloc(n*r*sizeof(float));
 	for(ii=0;ii<q;++ii){
 		info = stsqr(Qi,R,Y,m,r);
+		if (!(info==0)) {free(At); free(Q2); free(R); return info;}
 		smatmulp(Q2,At,Qi,n,r,m);
 		smatmul(Y,Ai,Q2,m,r,n);
 	}
@@ -735,6 +736,7 @@ int sqr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, const i
 	// Call TSQR routine with the results from the power iterations
 	info = stsqr(Qi,R,Y,m,r);
 	free(R);
+	if (!(info==0)) return info;
 
 	// Transpose Q
 	float *Qt;
@@ -780,6 +782,7 @@ int slocal_qr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, c
 	Q2 = (float*)malloc(n*r*sizeof(float));
 	for(ii=0;ii<q;++ii){
 		info = sqr(Qi,R,Y,m,r);
+		if (!(info==0)) {free(At); free(Q2); free(R); return info;}
 		smatmul(Q2,At,Qi,n,r,m);
 		smatmul(Y,Ai,Q2,m,r,n);
 	}
@@ -788,6 +791,7 @@ int slocal_qr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, c
 	// Call QR routine with the results from the power iterations
 	info = sqr(Qi,R,Y,m,r);
 	free(R);
+	if (!(info==0)) return info;
 
 	// Transpose Q
 	float *Qt;
@@ -923,6 +927,7 @@ int supdate_randomized_qr(float *Q2, float *B2, float *Q1, float *B1, float *Ai,
 	// New base
 	if (info == 0) info = stsqr(Q2,R,Y,m,r);
 	free(R); free(Y);
+	if (!(info==0)) return info;
 
 	// Transpose Q2t
 	float *Q2t;
@@ -988,6 +993,7 @@ int dqr_streaming(double *Qi, double *B, double *Y, double *Ai, const int m, con
 	Q2 = (double*)malloc(n*r*sizeof(double));
 	for(ii=0;ii<q;++ii){
 		info = dtsqr(Qi,R,Y,m,r);
+		if (!(info==0)) {free(At); free(Q2); free(R); return info;}
 		dmatmulp(Q2,At,Qi,n,r,m);
 		dmatmul(Y,Ai,Q2,m,r,n);
 	}
@@ -996,6 +1002,7 @@ int dqr_streaming(double *Qi, double *B, double *Y, double *Ai, const int m, con
 	// Call TSQR routine with the results from the power iterations
 	info = dtsqr(Qi,R,Y,m,r);
 	free(R);
+	if (!(info==0)) return info;
 
 	// Transpose Q
 	double *Qt;
@@ -1041,6 +1048,7 @@ int dlocal_qr_streaming(double *Qi, double *B, double *Y, double *Ai, const int 
 	Q2 = (double*)malloc(n*r*sizeof(double));
 	for(ii=0;ii<q;++ii){
 		info = dqr(Qi,R,Y,m,r);
+		if (!(info==0)) {free(At); free(Q2); free(R); return info;}
 		dmatmul(Q2,At,Qi,n,r,m);
 		dmatmul(Y,Ai,Q2,m,r,n);
 	}
@@ -1049,6 +1057,7 @@ int dlocal_qr_streaming(double *Qi, double *B, double *Y, double *Ai, const int 
 	// Call QR routine with the results from the power iterations
 	info = dqr(Qi,R,Y,m,r);
 	free(R);
+	if (!(info==0)) return info;
 
 	// Transpose Q
 	double *Qt;
@@ -1184,6 +1193,7 @@ int dupdate_randomized_qr(double *Q2, double *B2, double *Q1, double *B1, double
 	// New base
 	if (info == 0) info = dtsqr(Q2,R,Y,m,r);
 	free(R); free(Y);
+	if (!(info==0)) return info;
 
 	// Transpose Q2t
 	double *Q2t;
