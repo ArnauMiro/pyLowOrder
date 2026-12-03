@@ -16,15 +16,10 @@ from torch.utils.data   import DataLoader
 from sklearn.metrics    import log_loss
 
 from ..                 import DEVICE, PIN_MEMORY, set_seed
-from ..optimizer        import OptunaOptimizer
+from ..optimizer        import OptunaOptimizer, TrialPruned
 from ...                import pprint, cr
 from ...utils.errors    import raiseWarning, raiseError
 
-try:
-    from optuna.exceptions import TrialPruned
-    _OPTUNA_AVAILABLE = True
-except ImportError:
-    _OPTUNA_AVAILABLE = False
 
 class BinaryClassifier:
     r"""
@@ -408,9 +403,6 @@ class BinaryClassifier:
         Returns:
             Tuple[BinaryClassifier, Dict]: The optimized model and the optimization parameters.
         """
-        if not _OPTUNA_AVAILABLE:
-            raiseError("Optuna is required for create_optimized_model. Install it with: pip install optuna")
-                
         optimization_params = optuna_optimizer.optimization_params
         input_dim = train_dataset[0][0].shape[0]
 
