@@ -9,7 +9,7 @@
 # Precision: XGBoost stores its data in float32 whatever the input precision, so the
 # float32 conversions in this file are on purpose: they match what XGBoost uses anyway.
 
-import numpy as np, os, pickle, torch, xgboost as xgb
+import json, numpy as np, os, pickle, torch, xgboost as xgb
 
 from typing             import Dict, List, Tuple
 from torch.utils.data   import DataLoader
@@ -159,14 +159,16 @@ class BinaryClassifier:
         only_used_trees: bool = True,
     ) -> int:
         booster = self.model.get_booster()
-        df = booster.trees_to_dataframe()
 
         if only_used_trees:
             best_it = getattr(self.model, "best_iteration", None)
             if best_it is not None:
-                df = df[df["Tree"] <= int(best_it)]
+                # Keep the boosting rounds up to the best one (all the trees of each round)
+                booster = booster[: int(best_it) + 1]
 
-        n_leaves = int((df["Feature"] == "Leaf").sum())
+        # A leaf is a node without children (left child -1) in the JSON dump of the trees
+        trees    = json.loads(booster.save_raw("json"))["learner"]["gradient_booster"]["model"]["trees"]
+        n_leaves = int(sum(np.count_nonzero(np.asarray(tree["left_children"]) == -1) for tree in trees))
         return n_leaves + (1 if include_intercept else 0)
 
 
