@@ -236,8 +236,8 @@ class SolverFactory:
         Returns:
             BaseSolver: The created solver instance.
             
-        Raises:
-            ValueError: If the solver name is not recognized.
+        Note:
+            The run is aborted with ``raiseError`` if the solver name is not recognized.
         """
         solver_name = solver_name.lower()
         
@@ -246,9 +246,7 @@ class SolverFactory:
         elif SolverRegistry.is_wing_solver(solver_name):
             return SolverFactory.create_wing_solver(solver_name, conditions)
         else:
-            raise ValueError(
-                f"Solver {solver_name} not recognized. Available solvers: {SolverRegistry.get_all_solvers()}"
-            )
+            raiseError(f"Solver {solver_name} not recognized. Available solvers: {SolverRegistry.get_all_solvers()}")
     
     @staticmethod
     def create_airfoil_solver(solver_name: str, conditions: Optional[AirfoilOperatingConditions] = None) -> BaseSolver:
@@ -286,7 +284,7 @@ class SolverFactory:
         elif solver_name == "dummy":
             return DummySolver()
         else:
-            raise raiseError(f"Solver {solver_name} not recognized")
+            raiseError(f"Solver {solver_name} not recognized")
     
     @staticmethod
     def create_wing_solver(solver_name: str, conditions: Optional[WingOperatingConditions] = None):
@@ -313,7 +311,7 @@ class SolverFactory:
                 atmosphere=conditions.atmosphere,
             )
         else:
-            raise raiseError(f"Solver {solver_name} not recognized")
+            raiseError(f"Solver {solver_name} not recognized")
 
 
 def create_env(
@@ -368,7 +366,7 @@ def create_env(
         elif SolverRegistry.is_wing_solver(solver_name):
             parameterizer = WingParameterizerConfig().create_parameterizer()
         else:
-            raise ValueError(f"Solver {solver_name} not recognized")
+            raiseError(f"Solver {solver_name} not recognized")
     
     # Create the environment
     env_args = dict(

@@ -41,7 +41,7 @@ class BaseParameterizer(ABC):
         pass
     
     @abstractmethod
-    def get_params_from_shape(self, shapea: asb.Airfoil) -> np.ndarray:
+    def get_params_from_shape(self, shape: asb.Airfoil) -> np.ndarray:
         """
         Get the parameters from the given shape.
         Args:
@@ -174,7 +174,7 @@ class AirfoilCSTParametrizer(BaseParameterizer):
             random_airfoil = self.uiuc_airfoil_names[random_idx]
             airfoil = asb.Airfoil(random_airfoil).to_kulfan_airfoil(n_weights_per_side=self.num_upper_surface_params)
         else:  
-            raise raiseError("Invalid source. Choose 'naca' or 'uiuc'.")
+            raiseError("Invalid source. Choose 'naca' or 'uiuc'.")
         
         return self.get_params_from_shape(airfoil)
     
