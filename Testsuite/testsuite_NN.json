@@ -186,5 +186,49 @@
 		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true
+	},
+	"BinaryClassifier_airfoil": {
+		"name"   : "BinaryClassifier airfoil data",
+		"module" : "NN",
+		"file"   : "runs/tsuite_BinaryClassifier.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"MulticlassClassifier_airfoil": {
+		"name"   : "MulticlassClassifier airfoil data",
+		"module" : "NN",
+		"file"   : "runs/tsuite_MulticlassClassifier.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"ClusteredPipeline_2_airfoil": {
+		"name"   : "ClusteredPipeline 2 clusters airfoil data",
+		"module" : "NN",
+		"file"   : "runs/tsuite_ClusteredPipeline.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {"n_clusters":2},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"ClusteredPipeline_4_airfoil": {
+		"name"   : "ClusteredPipeline 4 clusters airfoil data",
+		"module" : "NN",
+		"file"   : "runs/tsuite_ClusteredPipeline.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {"n_clusters":4},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
 	}
 }
