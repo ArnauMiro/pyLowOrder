@@ -822,7 +822,7 @@ int sinv(float *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
-	if (info < 0) return info;
+	if (info < 0) {free(ipiv); return info;}
 
 	info = LAPACKE_sgetri(
 		LAPACK_ROW_MAJOR, // int    matrix_layout
@@ -831,6 +831,7 @@ int sinv(float *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
+	free(ipiv);
 	return info;
 }
 
@@ -849,7 +850,7 @@ int dinv(double *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
-	if (info < 0) return info;
+	if (info < 0) {free(ipiv); return info;}
 
 	info = LAPACKE_dgetri(
 		LAPACK_ROW_MAJOR, // int    matrix_layout
@@ -858,6 +859,7 @@ int dinv(double *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
+	free(ipiv);
 	return info;
 }
 
@@ -876,7 +878,7 @@ int cinv(scomplex_t *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
-	if (info < 0) return info;
+	if (info < 0) {free(ipiv); return info;}
 
 	info = LAPACKE_cgetri(
 		LAPACK_ROW_MAJOR, // int    matrix_layout
@@ -885,6 +887,7 @@ int cinv(scomplex_t *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
+	free(ipiv);
 	return info;
 }
 
@@ -903,7 +906,7 @@ int zinv(dcomplex_t *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
-	if (info < 0) return info;
+	if (info < 0) {free(ipiv); return info;}
 
 	info = LAPACKE_zgetri(
 		LAPACK_ROW_MAJOR, // int    matrix_layout
@@ -912,6 +915,7 @@ int zinv(dcomplex_t *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
+	free(ipiv);
 	return info;
 }
 
