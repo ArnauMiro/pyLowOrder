@@ -78,7 +78,8 @@ float sRMSE(float *A, float *B, const int m, const int n) {
 
 		A(m,n), B(m,n)
 	*/
-	int ii, jj, mg, ng;
+	int ii, jj;
+	long cnt = (long)m*(long)n, cntg = 0;
 	float sum1 = 0., norm1 = 0., sum1g = 0.;
 	float sum2g = 0.;
 	#ifdef USE_OMP
@@ -93,9 +94,8 @@ float sRMSE(float *A, float *B, const int m, const int n) {
 	}
 	// Reduce MPI parallel run
 	MPI_Allreduce(&sum1,&sum1g,1,MPI_FLOAT,MPI_SUM,MPI_COMM_WORLD);
-	MPI_Allreduce(&m,&mg,1,MPI_INT,MPI_SUM,MPI_COMM_WORLD);
-	MPI_Allreduce(&n,&ng,1,MPI_INT,MPI_SUM,MPI_COMM_WORLD);
-	sum2g = (float)(mg*ng);
+	MPI_Allreduce(&cnt,&cntg,1,MPI_LONG,MPI_SUM,MPI_COMM_WORLD); // number of entries over all ranks
+	sum2g = (float)cntg;
 	// Return
 	return sqrt(sum1g/sum2g);
 }
@@ -107,7 +107,8 @@ double dRMSE(double *A, double *B, const int m, const int n) {
 
 		A(m,n), B(m,n)
 	*/
-	int ii, jj, mg, ng;
+	int ii, jj;
+	long cnt = (long)m*(long)n, cntg = 0;
 	double sum1 = 0., norm1 = 0., sum1g = 0.;
 	double sum2g = 0.;
 	#ifdef USE_OMP
@@ -122,9 +123,8 @@ double dRMSE(double *A, double *B, const int m, const int n) {
 	}
 	// Reduce MPI parallel run
 	MPI_Allreduce(&sum1,&sum1g,1,MPI_DOUBLE,MPI_SUM,MPI_COMM_WORLD);
-	MPI_Allreduce(&m,&mg,1,MPI_INT,MPI_SUM,MPI_COMM_WORLD);
-	MPI_Allreduce(&n,&ng,1,MPI_INT,MPI_SUM,MPI_COMM_WORLD);
-	sum2g = (double)(mg*ng);
+	MPI_Allreduce(&cnt,&cntg,1,MPI_LONG,MPI_SUM,MPI_COMM_WORLD); // number of entries over all ranks
+	sum2g = (double)cntg;
 	// Return
 	return sqrt(sum1g/sum2g);
 }
@@ -136,7 +136,8 @@ float sMAE(float *A, float *B, const int m, const int n) {
 
 		A(m,n), B(m,n)
 	*/
-	int ii, jj, mg, ng;
+	int ii, jj;
+	long cnt = (long)m*(long)n, cntg = 0;
 	float sum1 = 0., sum1g = 0., sum2g = 0.;
 	#ifdef USE_OMP
 	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
@@ -146,9 +147,8 @@ float sMAE(float *A, float *B, const int m, const int n) {
 			sum1 += fabs(AC_MAT(A,n,ii,jj) - AC_MAT(B,n,ii,jj));
 	// Reduce MPI parallel run
 	MPI_Allreduce(&sum1,&sum1g,1,MPI_FLOAT,MPI_SUM,MPI_COMM_WORLD);
-	MPI_Allreduce(&m,&mg,1,MPI_INT,MPI_SUM,MPI_COMM_WORLD);
-	MPI_Allreduce(&n,&ng,1,MPI_INT,MPI_SUM,MPI_COMM_WORLD);
-	sum2g = (float)(mg*ng);
+	MPI_Allreduce(&cnt,&cntg,1,MPI_LONG,MPI_SUM,MPI_COMM_WORLD); // number of entries over all ranks
+	sum2g = (float)cntg;
 	// Return
 	return sum1g/sum2g;
 }
@@ -160,7 +160,8 @@ double dMAE(double *A, double *B, const int m, const int n) {
 
 		A(m,n), B(m,n)
 	*/
-	int ii, jj, mg, ng;
+	int ii, jj;
+	long cnt = (long)m*(long)n, cntg = 0;
 	double sum1 = 0., sum1g = 0., sum2g = 0.;
 	#ifdef USE_OMP
 	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
@@ -170,9 +171,8 @@ double dMAE(double *A, double *B, const int m, const int n) {
 			sum1 += fabs(AC_MAT(A,n,ii,jj) - AC_MAT(B,n,ii,jj));
 	// Reduce MPI parallel run
 	MPI_Allreduce(&sum1,&sum1g,1,MPI_DOUBLE,MPI_SUM,MPI_COMM_WORLD);
-	MPI_Allreduce(&m,&mg,1,MPI_INT,MPI_SUM,MPI_COMM_WORLD);
-	MPI_Allreduce(&n,&ng,1,MPI_INT,MPI_SUM,MPI_COMM_WORLD);
-	sum2g = (double)(mg*ng);
+	MPI_Allreduce(&cnt,&cntg,1,MPI_LONG,MPI_SUM,MPI_COMM_WORLD); // number of entries over all ranks
+	sum2g = (double)cntg;
 	// Return
 	return sum1g/sum2g;
 }
@@ -184,7 +184,8 @@ float sr2(float *A, float *B, const int m, const int n) {
 
 		A(m,n), B(m,n)
 	*/
-	int ii, jj, mg, ng;
+	int ii, jj;
+	long cnt = (long)m*(long)n, cntg = 0;
 	float num = 0., den = 0., sum = 0., numg = 0., deng = 0., sumg = 0.;
 	// Compute the numerator
 	#ifdef USE_OMP
@@ -199,9 +200,8 @@ float sr2(float *A, float *B, const int m, const int n) {
 	// Reduce MPI parallel run
 	MPI_Allreduce(&num,&numg,1,MPI_FLOAT,MPI_SUM,MPI_COMM_WORLD);
 	MPI_Allreduce(&sum,&sumg,1,MPI_FLOAT,MPI_SUM,MPI_COMM_WORLD);
-	MPI_Allreduce(&m,&mg,1,MPI_INT,MPI_SUM,MPI_COMM_WORLD);
-	MPI_Allreduce(&n,&ng,1,MPI_INT,MPI_SUM,MPI_COMM_WORLD);
-	sumg /= (float)(mg*ng); // Sum now contains the average
+	MPI_Allreduce(&cnt,&cntg,1,MPI_LONG,MPI_SUM,MPI_COMM_WORLD); // number of entries over all ranks
+	sumg /= (float)cntg; // Sum now contains the average
 	// Compute the denominator
 	#ifdef USE_OMP
 	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
@@ -221,7 +221,8 @@ double dr2(double *A, double *B, const int m, const int n) {
 
 		A(m,n), B(m,n)
 	*/
-	int ii, jj, mg, ng;
+	int ii, jj;
+	long cnt = (long)m*(long)n, cntg = 0;
 	double num = 0., den = 0., sum = 0., numg = 0., deng = 0., sumg = 0.;
 	// Compute the numerator
 	#ifdef USE_OMP
@@ -236,9 +237,8 @@ double dr2(double *A, double *B, const int m, const int n) {
 	// Reduce MPI parallel run
 	MPI_Allreduce(&num,&numg,1,MPI_DOUBLE,MPI_SUM,MPI_COMM_WORLD);
 	MPI_Allreduce(&sum,&sumg,1,MPI_DOUBLE,MPI_SUM,MPI_COMM_WORLD);
-	MPI_Allreduce(&m,&mg,1,MPI_INT,MPI_SUM,MPI_COMM_WORLD);
-	MPI_Allreduce(&n,&ng,1,MPI_INT,MPI_SUM,MPI_COMM_WORLD);
-	sumg /= (double)(mg*ng); // Sum now contains the average
+	MPI_Allreduce(&cnt,&cntg,1,MPI_LONG,MPI_SUM,MPI_COMM_WORLD); // number of entries over all ranks
+	sumg /= (double)cntg; // Sum now contains the average
 	// Compute the denominator
 	#ifdef USE_OMP
 	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)

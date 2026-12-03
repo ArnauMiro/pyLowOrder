@@ -29,7 +29,7 @@ def RMSE(A:np.ndarray,B:np.ndarray,relative:bool=True) -> float:
 	p = cp if type(A) is cp.ndarray else np
 	diff  = (A-B)
 	sum1g = mpi_reduce(p.sum(diff*diff),op='sum',all=True)
-	sum2g = mpi_reduce(p.sum(A*A),op='sum',all=True) if relative else p.prod(mpi_reduce(p.array(A.shape),op='sum',all=True))
+	sum2g = mpi_reduce(p.sum(A*A),op='sum',all=True) if relative else mpi_reduce(A.size,op='sum',all=True)
 	rmse  = np.sqrt(sum1g/sum2g)
 	return rmse
 
@@ -48,7 +48,7 @@ def MAE(A:np.ndarray,B:np.ndarray) -> float:
 	p = cp if type(A) is cp.ndarray else np
 	diff  = p.abs(A-B)
 	sum1g = mpi_reduce(p.sum(diff),op='sum',all=True)
-	sum2g = p.prod(mpi_reduce(p.array(A.shape),op='sum',all=True))
+	sum2g = mpi_reduce(A.size,op='sum',all=True)
 	mae   = sum1g/sum2g
 	return mae
 
@@ -68,7 +68,7 @@ def r2(A:np.ndarray,B:np.ndarray) -> float:
 	num  = (A-B)
 	numg = mpi_reduce(p.sum(num*num),op='sum',all=True)
 	sumg = mpi_reduce(p.sum(A),op='sum',all=True)
-	sum2g = p.prod(mpi_reduce(p.array(A.shape),op='sum',all=True))
+	sum2g = mpi_reduce(A.size,op='sum',all=True)
 	den  = A - sumg/sum2g
 	deng = mpi_reduce(p.sum(den*den),op='sum',all=True)
 	r2   = 1. - numg/deng
