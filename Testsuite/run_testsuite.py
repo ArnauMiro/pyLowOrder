@@ -72,7 +72,7 @@ def runtest(name,nprocs,file,datafile,var,params,relTol=RELTOL,zeroTol=ZEROTOL,r
 
 	if resetRef:
 		print("  Saving new reference in file <%s>" % reference)
-		r   = mysystem(f"grep 'TSUITE' {output} > {reference}",echoi=False,echoo=False)
+		r   = mysystem(f"grep -w 'TSUITE' {output} > {reference}",echoi=False,echoo=False)
 		if r!=0: raise Exception('can''t set reference !')
 		r = mysystem(f"cat {reference}",echoi=False,echoo=True)
 		if r!=0: raise Exception('can''t cat reference !')
