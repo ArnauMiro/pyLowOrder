@@ -162,7 +162,8 @@ class MulticlassClassifier:
         if only_used_trees:
             best_it = getattr(self.model, "best_iteration", None)
             if best_it is not None:
-                df = df[df["Tree"] <= int(best_it) * self.n_classes]
+                # Each boosting round adds one tree per class
+                df = df[df["Tree"] < (int(best_it) + 1) * self.n_classes]
 
         n_leaves = int((df["Feature"] == "Leaf").sum())
         return n_leaves + (1 if include_intercept else 0)
