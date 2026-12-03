@@ -183,7 +183,7 @@ cdef double _dlocal_energy(double[:,::1] A, double[:,::1] B):
 	Ek = c_dlocal_energy(&A[0,0],&B[0,0],m,n)
 	return Ek
 
-@cr('math.energy')
+@cr('math.local_energy')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function

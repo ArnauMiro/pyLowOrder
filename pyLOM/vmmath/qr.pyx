@@ -270,7 +270,7 @@ def _dlocal_randomized_qr(double[:,::1] A, int r, int q, int seed):
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
 	return Q,B
 
-@cr('math.randomized_qr')
+@cr('math.local_randomized_qr')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
