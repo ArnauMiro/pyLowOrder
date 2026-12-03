@@ -275,6 +275,7 @@ def tsqr_svd(real_full[:,::1] Ai):
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the left singular vectors U (Mi,N), singular values S (N,) and right singular vectors VT (N,N), the last two the same on every rank.
 	'''
+	if Ai.shape[0] < Ai.shape[1]: raiseError(f'TSQR needs at least as many rows as columns on each rank, but this rank has {Ai.shape[0]} rows and {Ai.shape[1]} columns. Use svd instead, or fewer ranks.')
 	if real_full is np.complex128_t:
 		return _ztsqr_svd(Ai)
 	elif real_full is np.complex64_t:
@@ -341,7 +342,7 @@ def randomized_svd(real[:,::1] Ai, const int r, const int q, const int seed=-1):
 	A randomized QR factorization A ~ Q B is followed by the SVD of B.
 
 	Args:
-		Ai (np.ndarray): Local rows of matrix A (Mi,N).
+		Ai (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= r on every rank.
 		r (int): Target number of modes.
 		q (int): Number of power iterations.
 		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast (default: ``-1``).
@@ -349,6 +350,7 @@ def randomized_svd(real[:,::1] Ai, const int r, const int q, const int seed=-1):
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the left singular vectors U (Mi,r), singular values S (r,) and right singular vectors VT (r,N).
 	'''
+	if Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
 	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
 	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
 	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
