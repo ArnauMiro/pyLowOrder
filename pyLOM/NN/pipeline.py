@@ -446,7 +446,7 @@ class ClusteredPipeline:
 
         Args:
             evaluators_dict (Dict): Evaluators for each model, with the keys ``"classifier"``, ``"regressor_<cluster id>"`` and ``"full_model"``. A ``None`` entry skips that model.
-            scalers (List, optional): Input and output scalers used to scale the data back before computing the metrics (default: ``[None, None]``).
+            scalers (List, optional): Input and output scalers used to scale the data back before computing the metrics, ``None`` or ``[None, None]`` if the data is not scaled (default: ``[None, None]``).
             threshold (float, optional): Probability of cluster 1 above which a binary classifier assigns a sample to it, not used by a multiclass classifier (default: ``0.5``).
             set_to_use (str, optional): Dataset to evaluate, ``"train"``, ``"valid"`` or ``"test"`` (default: ``"test"``).
             deep (bool, optional): Whether to also evaluate the full model on the true and false positives and negatives of the classifier, binary classifier only (default: ``False``).
@@ -474,12 +474,14 @@ class ClusteredPipeline:
         if self.training_params_dict is None:
             raiseError("Training parameters not available, cannot evaluate models")
 
+        input_scaler, output_scaler_regressors = None, None
         if scalers is not None:
             if len(scalers) != 2:
                 raiseError("scalers must be a list of two elements: [input_scaler, output_scaler]")
             input_scaler, output_scaler = scalers
-            output_scaler_regressors = copy.deepcopy(output_scaler)
-            output_scaler_regressors.drop_columns([self.cluster_col_idx])
+            if output_scaler is not None:
+                output_scaler_regressors = copy.deepcopy(output_scaler)
+                output_scaler_regressors.drop_columns([self.cluster_col_idx])
 
         cluster_ids = self._get_cluster_ids()
 
