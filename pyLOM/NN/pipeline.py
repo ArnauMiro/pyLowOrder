@@ -177,7 +177,6 @@ class ClusteredPipeline:
     Args:
         train_dataset (Dataset): The training dataset.
         cluster_col_idx (int): the index of the column containing the cluster labels.
-        scalers (List): Input and output scalers ``[input_scaler, output_scaler]`` fitted over the dataset, if it was scaled before being passed in, else ``[None, None]`` or ``None``. The output scaler is used to unscale the cluster column.
         valid_dataset (Dataset, optional): The validation dataset (default: ``None``).
         test_dataset (Dataset, optional): The test dataset (default: ``None``).
         models_dict (Dict, optional): the dictionary of models to train for each cluster (default: ``None``).
@@ -185,12 +184,12 @@ class ClusteredPipeline:
         optimizers_dict (Dict[OptunaOptimizer], optional): the dictionary of optimizers to use for each cluster (default: ``None``).
         model_classes_dict (Dict, optional): the dictionary of model classes to use for each cluster (default: ``None``).
         models_outputs_dict (Dict, optional): the dictionary to store the outputs of each model's fit method (default: ``None``).
+        scalers (List, optional): Input and output scalers ``[input_scaler, output_scaler]`` fitted over the dataset, if it was scaled before being passed in. The output scaler is used to unscale the cluster column (default: ``None``).
     """
     def __init__(
         self,
         train_dataset,
         cluster_col_idx:        int,
-        scalers:                list,
         valid_dataset:          torch.utils.data.Dataset | None = None,
         test_dataset:           torch.utils.data.Dataset | None = None,
         models_dict:            Dict = None,
@@ -198,6 +197,7 @@ class ClusteredPipeline:
         optimizers_dict:        Dict = None,
         model_classes_dict:     Dict = None,
         models_outputs_dict:    Dict = None,
+        scalers:                List = None,
     ):
         ok_opt_pipeline = (optimizers_dict is not None) and (model_classes_dict is not None)
         ok_fixed_train = (models_dict is not None) and (training_params_dict is not None)
