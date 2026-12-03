@@ -22,7 +22,7 @@ float sRMSE_relative(float *A, float *B, const int m, const int n) {
 	float sum1 = 0., norm1 = 0., sum1g = 0.;
 	float sum2 = 0., norm2 = 0., sum2g = 0.;
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj,norm1,norm2) shared(A,B) firstprivate(m,n) reduction(+:sum1,sum2)
 	#endif
 	for(ii = 0; ii < m; ++ii) {
 		norm1 = 0.;
@@ -52,7 +52,7 @@ double dRMSE_relative(double *A, double *B, const int m, const int n) {
 	double sum1 = 0., norm1 = 0., sum1g = 0.;
 	double sum2 = 0., norm2 = 0., sum2g = 0.;
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj,norm1,norm2) shared(A,B) firstprivate(m,n) reduction(+:sum1,sum2)
 	#endif
 	for(ii = 0; ii < m; ++ii) {
 		norm1 = 0.;
@@ -83,7 +83,7 @@ float sRMSE(float *A, float *B, const int m, const int n) {
 	float sum1 = 0., norm1 = 0., sum1g = 0.;
 	float sum2g = 0.;
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj,norm1) shared(A,B) firstprivate(m,n) reduction(+:sum1)
 	#endif
 	for(ii = 0; ii < m; ++ii) {
 		norm1 = 0.;
@@ -112,7 +112,7 @@ double dRMSE(double *A, double *B, const int m, const int n) {
 	double sum1 = 0., norm1 = 0., sum1g = 0.;
 	double sum2g = 0.;
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj,norm1) shared(A,B) firstprivate(m,n) reduction(+:sum1)
 	#endif
 	for(ii = 0; ii < m; ++ii) {
 		norm1 = 0.;
@@ -140,7 +140,7 @@ float sMAE(float *A, float *B, const int m, const int n) {
 	long cnt = (long)m*(long)n, cntg = 0;
 	float sum1 = 0., sum1g = 0., sum2g = 0.;
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n) reduction(+:sum1)
 	#endif
 	for(ii = 0; ii < m; ++ii) 
 		for(jj = 0; jj < n; ++jj)
@@ -164,7 +164,7 @@ double dMAE(double *A, double *B, const int m, const int n) {
 	long cnt = (long)m*(long)n, cntg = 0;
 	double sum1 = 0., sum1g = 0., sum2g = 0.;
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n) reduction(+:sum1)
 	#endif
 	for(ii = 0; ii < m; ++ii) 
 		for(jj = 0; jj < n; ++jj)
@@ -189,7 +189,7 @@ float sr2(float *A, float *B, const int m, const int n) {
 	float num = 0., den = 0., sum = 0., numg = 0., deng = 0., sumg = 0.;
 	// Compute the numerator
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n) reduction(+:num,sum)
 	#endif
 	for(ii = 0; ii < m; ++ii) {
 		for(jj = 0; jj < n; ++jj) {
@@ -204,7 +204,7 @@ float sr2(float *A, float *B, const int m, const int n) {
 	sumg /= (float)cntg; // Sum now contains the average
 	// Compute the denominator
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n) reduction(+:den)
 	#endif
 	for(ii = 0; ii < m; ++ii)
 		for(jj = 0; jj < n; ++jj)
@@ -226,7 +226,7 @@ double dr2(double *A, double *B, const int m, const int n) {
 	double num = 0., den = 0., sum = 0., numg = 0., deng = 0., sumg = 0.;
 	// Compute the numerator
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n) reduction(+:num,sum)
 	#endif
 	for(ii = 0; ii < m; ++ii) {
 		for(jj = 0; jj < n; ++jj) {
@@ -241,7 +241,7 @@ double dr2(double *A, double *B, const int m, const int n) {
 	sumg /= (double)cntg; // Sum now contains the average
 	// Compute the denominator
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n) reduction(+:den)
 	#endif
 	for(ii = 0; ii < m; ++ii)
 		for(jj = 0; jj < n; ++jj)
