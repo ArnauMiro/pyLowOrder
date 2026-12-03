@@ -126,20 +126,20 @@ def run(X, r, remove_mean=True, randomized=False, q=3, seed=-1):
 	return muReal, muImag, Phi, bJov
 
 @cr('DMD.frequency_damping')
-def frequency_damping(real, imag, dt):
+def frequency_damping(muReal, muImag, dt):
 	r'''
 	Growth rate and angular frequency of the DMD modes.
 
 	Args:
-		real (np.ndarray): Real part of the eigenvalues (K,).
-		imag (np.ndarray): Imaginary part of the eigenvalues (K,).
+		muReal (np.ndarray): Real part of the eigenvalues (K,).
+		muImag (np.ndarray): Imaginary part of the eigenvalues (K,).
 		dt (float): Time step between snapshots.
 
 	Returns:
 		tuple[np.ndarray, np.ndarray]: Growth rate delta = log(abs(mu))/dt and angular frequency omega = arg(mu)/dt.
 	'''
-	p = cp if type(real) is cp.ndarray else np
-	mod, arg = polar(real, imag) #Create vmmath/complex.c?
+	p = cp if type(muReal) is cp.ndarray else np
+	mod, arg = polar(muReal, muImag) #Create vmmath/complex.c?
 	# Computation of the damping ratio of the mode
 	delta = p.log(mod)/dt
 	# Computation of the frequency of the mode
@@ -166,7 +166,7 @@ def mode_computation(X, V, S, W):
 	return matmul(XVS.astype(np.result_type(XVS.dtype, W.dtype)), W)
 
 @cr('DMD.reconstruction_jovanovic')
-def reconstruction_jovanovic(Phi, real, imag, t, bJov):
+def reconstruction_jovanovic(Phi, muReal, muImag, t, bJov):
 	r'''
 	Reconstruct the snapshots from the DMD modes, eigenvalues and amplitudes.
 
@@ -175,13 +175,13 @@ def reconstruction_jovanovic(Phi, real, imag, t, bJov):
 
 	Args:
 		Phi (np.ndarray): Local rows of the modes (M,K).
-		real (np.ndarray): Real part of the eigenvalues (K,).
-		imag (np.ndarray): Imaginary part of the eigenvalues (K,).
+		muReal (np.ndarray): Real part of the eigenvalues (K,).
+		muImag (np.ndarray): Imaginary part of the eigenvalues (K,).
 		t (np.ndarray): Instants to reconstruct, in time steps (Nt,).
 		bJov (np.ndarray): Amplitudes (K,).
 
 	Returns:
 		np.ndarray: Real part of the reconstructed snapshots (M,Nt).
 	'''
-	Vand = vandermondeTime(real, imag, real.shape[0], t)
+	Vand = vandermondeTime(muReal, muImag, muReal.shape[0], t)
 	return matmul(Phi, matmul(diag(bJov), Vand)).real

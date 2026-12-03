@@ -39,7 +39,7 @@ def svd_sign(U,VT):
 	return U*ph[None,:], VT*p.conj(ph)[:,None]
 
 @cr('math.svd')
-def svd(A,method='gesdd'):
+def svd(A,do_copy=True):
 	r'''
 	Thin singular value decomposition A = U S VT.
 
@@ -47,7 +47,7 @@ def svd(A,method='gesdd'):
 
 	Args:
 		A (np.ndarray): Matrix A (M,N).
-		method (str, optional): Not used, kept for compatibility (default: ``'gesdd'``).
+		do_copy (bool, optional): Whether to factorize a copy of A, so A is not overwritten. The numpy and cupy SVD never overwrite A, so in this build it changes nothing (default: ``True``).
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Left singular vectors U (M,K), singular values S (K,) and right singular vectors VT (K,N), with K = min(M,N).

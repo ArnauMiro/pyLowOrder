@@ -131,7 +131,7 @@ cdef double _denergy(double[:,::1] A, double[:,::1] B):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def energy(real[:,::1] A, real[:,::1] B):
+def energy(real[:,::1] original, real[:,::1] rec):
 	r'''
 	Fraction of the energy captured by a reconstruction, over all the ranks.
 
@@ -144,16 +144,16 @@ def energy(real[:,::1] A, real[:,::1] B):
 	doi: 10.1016/j.eswa.2022.117038.
 
 	Args:
-		A (np.ndarray): Local part of the original data.
-		B (np.ndarray): Local part of the reconstructed data, with the shape of original.
+		original (np.ndarray): Local part of the original data.
+		rec (np.ndarray): Local part of the reconstructed data, with the shape of original.
 
 	Returns:
 		float: Energy fraction E.
 	'''
 	if real is double:
-		return _denergy(A,B)
+		return _denergy(original,rec)
 	else:
-		return _senergy(A,B)
+		return _senergy(original,rec)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
@@ -189,7 +189,7 @@ cdef double _dlocal_energy(double[:,::1] A, double[:,::1] B):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def local_energy(real[:,::1] A, real[:,::1] B):
+def local_energy(real[:,::1] original, real[:,::1] rec):
 	r'''
 	Fraction of the energy captured by a reconstruction, on local data only.
 
@@ -202,13 +202,13 @@ def local_energy(real[:,::1] A, real[:,::1] B):
 	doi: 10.1016/j.eswa.2022.117038.
 
 	Args:
-		A (np.ndarray): Original data.
-		B (np.ndarray): Reconstructed data, with the shape of original.
+		original (np.ndarray): Original data.
+		rec (np.ndarray): Reconstructed data, with the shape of original.
 
 	Returns:
 		float: Energy fraction E.
 	'''
 	if real is double:
-		return _dlocal_energy(A,B)
+		return _dlocal_energy(original,rec)
 	else:
-		return _slocal_energy(A,B)
+		return _slocal_energy(original,rec)

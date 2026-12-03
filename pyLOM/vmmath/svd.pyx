@@ -261,7 +261,7 @@ def _ztsqr_svd(np.complex128_t[:,::1] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def tsqr_svd(real_full[:,::1] A):
+def tsqr_svd(real_full[:,::1] Ai):
 	r'''
 	Parallel singular value decomposition of a tall and skinny matrix.
 
@@ -270,19 +270,19 @@ def tsqr_svd(real_full[:,::1] A):
 	(Algorithm 2 of Sayadi and Schmid, 2016).
 
 	Args:
-		A (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= N on every rank.
+		Ai (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= N on every rank.
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the left singular vectors U (Mi,N), singular values S (N,) and right singular vectors VT (N,N), the last two the same on every rank.
 	'''
 	if real_full is np.complex128_t:
-		return _ztsqr_svd(A)
+		return _ztsqr_svd(Ai)
 	elif real_full is np.complex64_t:
-		return _ctsqr_svd(A)
+		return _ctsqr_svd(Ai)
 	elif real_full is double:
-		return _dtsqr_svd(A)
+		return _dtsqr_svd(Ai)
 	else:
-		return _stsqr_svd(A)
+		return _stsqr_svd(Ai)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
@@ -334,14 +334,14 @@ def _drandomized_svd(double[:,::1] A, int r, int q, int seed):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def randomized_svd(real[:,::1] A, const int r, const int q, const int seed=-1):
+def randomized_svd(real[:,::1] Ai, const int r, const int q, const int seed=-1):
 	r'''
 	Parallel randomized singular value decomposition.
 
 	A randomized QR factorization A ~ Q B is followed by the SVD of B.
 
 	Args:
-		A (np.ndarray): Local rows of matrix A (Mi,N).
+		Ai (np.ndarray): Local rows of matrix A (Mi,N).
 		r (int): Target number of modes.
 		q (int): Number of power iterations.
 		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast (default: ``-1``).
@@ -354,6 +354,6 @@ def randomized_svd(real[:,::1] A, const int r, const int q, const int seed=-1):
 	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
 	seed = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed
 	if real is double:
-		return _drandomized_svd(A,r,q,seed)
+		return _drandomized_svd(Ai,r,q,seed)
 	else:
-		return _srandomized_svd(A,r,q,seed)
+		return _srandomized_svd(Ai,r,q,seed)

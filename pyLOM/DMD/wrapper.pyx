@@ -679,22 +679,22 @@ def _dfrequency_damping(double[:] rreal, double[:] iimag, double dt):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def frequency_damping(real[:] rreal, real[:] iimag, real dt):
+def frequency_damping(real[:] muReal, real[:] muImag, real dt):
 	r'''
 	Growth rate and angular frequency of the DMD modes.
 
 	Args:
-		rreal (np.ndarray): Real part of the eigenvalues (K,).
-		iimag (np.ndarray): Imaginary part of the eigenvalues (K,).
+		muReal (np.ndarray): Real part of the eigenvalues (K,).
+		muImag (np.ndarray): Imaginary part of the eigenvalues (K,).
 		dt (float): Time step between snapshots.
 
 	Returns:
 		tuple[np.ndarray, np.ndarray]: Growth rate delta = log(abs(mu))/dt and angular frequency omega = arg(mu)/dt.
 	'''
 	if real is double:
-		return _dfrequency_damping(rreal,iimag,dt)
+		return _dfrequency_damping(muReal,muImag,dt)
 	else:
-		return _sfrequency_damping(rreal,iimag,dt)
+		return _sfrequency_damping(muReal,muImag,dt)
 
 
 ## Flow reconstruction
