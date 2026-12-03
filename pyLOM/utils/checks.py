@@ -1,0 +1,43 @@
+#!/usr/bin/env python
+#
+# pyLOM - Python Low Order Modeling.
+#
+# Utils - Input checks shared by the modules.
+#
+# Last rev: 03/12/2026
+from __future__ import print_function, division
+
+from .mpi    import MPI_SIZE
+from .errors import raiseError
+
+
+SVD_METHODS = ('tsqr_svd', 'svd', 'randomized')
+
+
+def check_svd_method(method:str, m:int, n:int, r:int=0, caller:str='SVD'):
+	r'''
+	Check the SVD method of a run and the shape of the local block.
+
+	The methods are ``'tsqr_svd'`` (parallel TSQR, needs at least as many rows
+	as columns on each rank), ``'svd'`` (LAPACK SVD, serial only, any shape)
+	and ``'randomized'`` (parallel randomized SVD, needs at least r rows on
+	each rank).
+
+	Args:
+		method (str): SVD method, one of ``'tsqr_svd'``, ``'svd'`` or ``'randomized'``.
+		m (int): Number of rows on this rank.
+		n (int): Number of columns.
+		r (int, optional): Number of modes of the randomized SVD (default: ``0``).
+		caller (str, optional): Name shown in the error message (default: ``'SVD'``).
+
+	Note:
+		Calls raiseError if the method is unknown, if ``'svd'`` runs on more than one rank, or if the local block is too small for ``'tsqr_svd'`` or ``'randomized'``.
+	'''
+	if method not in SVD_METHODS:
+		raiseError(f'{caller}: unknown SVD method "{method}". Available methods are {SVD_METHODS}.')
+	if method == 'svd' and MPI_SIZE > 1:
+		raiseError(f'{caller}: method="svd" is serial and the matrix is distributed over {MPI_SIZE} ranks. Use method="tsqr_svd" or run on a single rank.')
+	if method == 'tsqr_svd' and m < n:
+		raiseError(f'{caller}: method="tsqr_svd" needs at least as many rows as columns on each rank, but this rank has {m} rows and {n} columns. Use method="svd" for wide matrices, e.g. a latent space, or fewer ranks.')
+	if method == 'randomized' and m < r:
+		raiseError(f'{caller}: method="randomized" needs at least r rows on each rank, but this rank has {m} rows and r = {r}. Use a smaller r, method="svd" for wide matrices, or fewer ranks.')
