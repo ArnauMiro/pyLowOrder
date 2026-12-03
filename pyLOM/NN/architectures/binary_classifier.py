@@ -277,17 +277,6 @@ class BinaryClassifier:
         **kwargs,
     ):
         r"""
-        Predict class probabilities for the input data.
-        
-        Args:
-            X (torch.utils.data.Dataset): The dataset whose label class is to be predicted using the input data.
-            return_targets (bool, optional): If True, also return the ground-truth labels (default: False).
-
-        Returns:
-            np.ndarray or Tuple[np.ndarray, np.ndarray]:
-                - ``all_prob``: Array of shape ``(N, 1)`` with predicted probabilities for the positive class.
-                - ``all_targets``: Array of shape ``(N, 1)`` with ground-truth labels (only returned when ``return_targets=True``).
-
         Predict the probability of the positive class for the input data.
 
         Args:

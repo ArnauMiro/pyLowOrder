@@ -177,15 +177,7 @@ class ClusteredPipeline:
     Args:
         train_dataset (Dataset): The training dataset.
         cluster_col_idx (int): the index of the column containing the cluster labels.
-        scalers (List): the list of scalers fitted over the dataset, if the dataset was scaled before being passed in. Else, use ``[None, None]``.
-        valid_dataset (optional): the validation dataset. Default is ``None``.
-        test_dataset (optional): the test dataset. Default is ``None``.
-        models_dict (Dict, optional): the dictionary of models to train for each cluster. Default is ``None``.
-        training_params_dict (Dict, optional): the dictionary of training parameters for each cluster. Default is ``None``.
-        optimizers_dict (Dict[OptunaOptimizer], optional): the dictionary of optimizers to use for each cluster. Default is ``None``.
-        model_classes_dict (Dict, optional): the dictionary of model classes to use for each cluster. Default is ``None``.
-        models_outputs_dict (Dict, optional): the dictionary to store the outputs of each model's fit method. Default is ``None``.
-
+        scalers (List): Input and output scalers ``[input_scaler, output_scaler]`` fitted over the dataset, if it was scaled before being passed in, else ``[None, None]`` or ``None``. The output scaler is used to unscale the cluster column.
         valid_dataset (Dataset, optional): The validation dataset (default: ``None``).
         test_dataset (Dataset, optional): The test dataset (default: ``None``).
         models_dict (Dict, optional): the dictionary of models to train for each cluster (default: ``None``).
