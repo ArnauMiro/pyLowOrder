@@ -24,13 +24,19 @@ from libc.stdlib   cimport malloc, free
 from libc.string   cimport memcpy, memset
 from libc.math     cimport sqrt, atan2
 from .cfuncs       cimport real, real_complex, real_full
-from .cfuncs       cimport c_stranspose, c_svector_sum, c_svector_norm, c_svector_mean, c_smatmul, c_smatmulp, c_svecmat, c_svecmatT, c_sinv, c_ssort
-from .cfuncs       cimport c_dtranspose, c_dvector_sum, c_dvector_norm, c_dvector_mean, c_dmatmul, c_dmatmulp, c_dvecmat, c_dvecmatT, c_dinv, c_dsort
-from .cfuncs       cimport c_ctranspose, c_cmatmul, c_cmatmulp, c_cvecmat, c_cvecmatT, c_cinv, c_ceigen, c_ccholesky, c_cvandermonde, c_cvandermonde_time, c_csort
-from .cfuncs       cimport c_ztranspose, c_zmatmul, c_zmatmulp, c_zvecmat, c_zvecmatT,c_zinv, c_zeigen, c_zcholesky, c_zvandermonde, c_zvandermonde_time, c_zsort
+from .cfuncs       cimport c_stranspose, c_svector_sum, c_svector_norm, c_svector_mean, c_smatmul, c_smatmulp, c_svecmat, c_svecmatT, c_sinv, c_scholesky, c_ssort, c_sargsort, c_sflip, c_sdiag, c_sdiag2
+from .cfuncs       cimport c_dtranspose, c_dvector_sum, c_dvector_norm, c_dvector_mean, c_dmatmul, c_dmatmulp, c_dvecmat, c_dvecmatT, c_dinv, c_dcholesky, c_dsort, c_dargsort, c_dflip, c_ddiag, c_ddiag2
+from .cfuncs       cimport c_ctranspose, c_cmatmul, c_cmatmulp, c_cvecmat, c_cvecmatT, c_cinv, c_ceigen, c_ccholesky, c_cvandermonde, c_cvandermonde_time, c_csort, c_cargsort, c_cflip, c_cconj, c_cdagger, c_cdiag, c_cdiag2
+from .cfuncs       cimport c_ztranspose, c_zmatmul, c_zmatmulp, c_zvecmat, c_zvecmatT,c_zinv, c_zeigen, c_zcholesky, c_zvandermonde, c_zvandermonde_time, c_zsort, c_zargsort, c_zflip, c_zconj, c_zdagger, c_zdiag, c_zdiag2
 
 from ..utils.cr     import cr
 from ..utils.errors import raiseError
+
+ctypedef fused complexM:
+	np.complex64_t[::1]
+	np.complex128_t[::1]
+	np.complex64_t[:,::1]
+	np.complex128_t[:,::1]
 
 
 ## Cython functions
@@ -39,7 +45,7 @@ from ..utils.errors import raiseError
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.float32_t,ndim=2] _stranspose(float[:,:] A):
+cdef np.ndarray[np.float32_t,ndim=2] _stranspose(float[:,::1] A):
 	'''
 	Transposed of matrix A
 	'''
@@ -53,7 +59,7 @@ cdef np.ndarray[np.float32_t,ndim=2] _stranspose(float[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.double_t,ndim=2] _dtranspose(double[:,:] A):
+cdef np.ndarray[np.double_t,ndim=2] _dtranspose(double[:,::1] A):
 	'''
 	Transposed of matrix A
 	'''
@@ -67,7 +73,7 @@ cdef np.ndarray[np.double_t,ndim=2] _dtranspose(double[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex64_t,ndim=2] _ctranspose(np.complex64_t[:,:] A):
+cdef np.ndarray[np.complex64_t,ndim=2] _ctranspose(np.complex64_t[:,::1] A):
 	'''
 	Transposed of matrix A
 	'''
@@ -81,7 +87,7 @@ cdef np.ndarray[np.complex64_t,ndim=2] _ctranspose(np.complex64_t[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex128_t,ndim=2] _ztranspose(np.complex128_t[:,:] A):
+cdef np.ndarray[np.complex128_t,ndim=2] _ztranspose(np.complex128_t[:,::1] A):
 	'''
 	Transposed of matrix A
 	'''
@@ -96,15 +102,15 @@ cdef np.ndarray[np.complex128_t,ndim=2] _ztranspose(np.complex128_t[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def transpose(real_full[:,:] A):
+def transpose(real_full[:,::1] A):
 	r'''
-	Transposed of matrix A
+	Transpose of a matrix.
 
 	Args:
-		A (np.ndarray): Matrix to be transposed
-	
-	Results
-		np.ndarray: Transposed matrix
+		A (np.ndarray): Matrix A (M,N).
+
+	Returns:
+		np.ndarray: Transposed matrix (N,M).
 	'''
 	if real_full is np.complex128_t:
 		return _ztranspose(A)
@@ -120,7 +126,7 @@ def transpose(real_full[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef float _svector_sum(float[:] v, int start=0):
+cdef float _svector_sum(float[::1] v, int start=0):
 	'''
 	Sum of a vector
 	'''
@@ -134,7 +140,7 @@ cdef float _svector_sum(float[:] v, int start=0):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef double _dvector_sum(double[:] v, int start=0):
+cdef double _dvector_sum(double[::1] v, int start=0):
 	'''
 	Sum of a vector
 	'''
@@ -149,16 +155,16 @@ cdef double _dvector_sum(double[:] v, int start=0):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def vector_sum(real[:] v, int start=0):
+def vector_sum(real[::1] v, int start=0):
 	r'''
-	Sum of a vector
+	Sum of the entries of a vector.
 
 	Args:
-		v (np.ndarray): a vector
-		start (int): position of the vector where to start the sum
-	
-	Result:
-		float: sum of the vector
+		v (np.ndarray): Vector (N,).
+		start (int, optional): First position of the vector that is summed (default: ``0``).
+
+	Returns:
+		float: Sum of v[start:].
 	'''
 	if real is double:
 		return _dvector_sum(v,start)
@@ -170,7 +176,7 @@ def vector_sum(real[:] v, int start=0):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef float _svector_norm(float[:] v, int start=0):
+cdef float _svector_norm(float[::1] v, int start=0):
 	'''
 	L2 norm of a vector
 	'''
@@ -184,7 +190,7 @@ cdef float _svector_norm(float[:] v, int start=0):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef double _dvector_norm(double[:] v, int start=0):
+cdef double _dvector_norm(double[::1] v, int start=0):
 	'''
 	L2 norm of a vector
 	'''
@@ -199,16 +205,16 @@ cdef double _dvector_norm(double[:] v, int start=0):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def vector_norm(real[:] v, int start=0):
+def vector_norm(real[::1] v, int start=0):
 	r'''
-	L2 norm of a vector
-	
+	L2 norm of a vector.
+
 	Args:
-		v (np.ndarray): a vector
-		start (int): position of the vector where to start the norm
-	
-	Result:
-		float: norm of the vector
+		v (np.ndarray): Vector (N,).
+		start (int, optional): First position of the vector included in the norm (default: ``0``).
+
+	Returns:
+		float: L2 norm of v[start:].
 	'''
 	if real is double:
 		return _dvector_norm(v,start)
@@ -220,7 +226,7 @@ def vector_norm(real[:] v, int start=0):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef float _svector_mean(float[:] v, int start=0):
+cdef float _svector_mean(float[::1] v, int start=0):
 	'''
 	Sum of a vector
 	'''
@@ -234,7 +240,7 @@ cdef float _svector_mean(float[:] v, int start=0):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef double _dvector_mean(double[:] v, int start=0):
+cdef double _dvector_mean(double[::1] v, int start=0):
 	'''
 	Sum of a vector
 	'''
@@ -249,16 +255,16 @@ cdef double _dvector_mean(double[:] v, int start=0):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def vector_mean(real[:] v, int start=0):
+def vector_mean(real[::1] v, int start=0):
 	r'''
-	Mean of a vector
+	Mean of the entries of a vector.
 
 	Args:
-		v (np.ndarray): a vector
-		start (int): position of the vector where to start the mean
-	
-	Result:
-		float: mean of the vector
+		v (np.ndarray): Vector (N,).
+		start (int, optional): First position of the vector included in the mean (default: ``0``).
+
+	Returns:
+		float: Mean of v[start:].
 	'''
 	if real is double:
 		return _dvector_mean(v,start)
@@ -270,7 +276,7 @@ def vector_mean(real[:] v, int start=0):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.float32_t,ndim=2] _smatmul(float[:,:] A, float[:,:] B):
+cdef np.ndarray[np.float32_t,ndim=2] _smatmul(float[:,::1] A, float[:,::1] B):
 	'''
 	Matrix multiplication C = A x B
 	'''
@@ -284,7 +290,7 @@ cdef np.ndarray[np.float32_t,ndim=2] _smatmul(float[:,:] A, float[:,:] B):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.double_t,ndim=2] _dmatmul(double[:,:] A, double[:,:] B):
+cdef np.ndarray[np.double_t,ndim=2] _dmatmul(double[:,::1] A, double[:,::1] B):
 	'''
 	Matrix multiplication C = A x B
 	'''
@@ -298,7 +304,7 @@ cdef np.ndarray[np.double_t,ndim=2] _dmatmul(double[:,:] A, double[:,:] B):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex64_t,ndim=2] _cmatmul(np.complex64_t[:,:] A, np.complex64_t[:,:] B):
+cdef np.ndarray[np.complex64_t,ndim=2] _cmatmul(np.complex64_t[:,::1] A, np.complex64_t[:,::1] B):
 	'''
 	Matrix multiplication C = A x B
 	'''
@@ -312,7 +318,7 @@ cdef np.ndarray[np.complex64_t,ndim=2] _cmatmul(np.complex64_t[:,:] A, np.comple
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex128_t,ndim=2] _zmatmul(np.complex128_t[:,:] A, np.complex128_t[:,:] B):
+cdef np.ndarray[np.complex128_t,ndim=2] _zmatmul(np.complex128_t[:,::1] A, np.complex128_t[:,::1] B):
 	'''
 	Matrix multiplication C = A x B
 	'''
@@ -327,18 +333,20 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zmatmul(np.complex128_t[:,:] A, np.comp
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def matmul(real_full[:,:] A, real_full[:,:] B):
+def matmul(real_full[:,::1] A, real_full[:,::1] B):
 	r'''
-	Matrix multiplication 
-	C = A x B
+	Matrix product C = A B.
 
 	Args:
-		A (np.ndarray): Matrix A (M,Q)
-		B (np.ndarray): Matrix B (Q,N)
-	
-	Result:
-		np.ndarray: Resulting matrix C (M,N)
+		A (np.ndarray): Matrix A (M,Q).
+		B (np.ndarray): Matrix B (Q,N).
+
+	Returns:
+		np.ndarray: Matrix C (M,N).
 	'''
+	# The inner sizes must agree: the C routine reads B with the columns of A
+	if A.shape[1] != B.shape[0]:
+		raiseError(f'Matrix <A> is {A.shape[0]}x{A.shape[1]} and <B> is {B.shape[0]}x{B.shape[1]}: the inner sizes differ')
 	# Select type
 	if real_full is np.complex128_t:
 		return _zmatmul(A,B)
@@ -354,7 +362,7 @@ def matmul(real_full[:,:] A, real_full[:,:] B):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.float32_t,ndim=2] _smatmulp(float[:,:] A, float[:,:] B):
+cdef np.ndarray[np.float32_t,ndim=2] _smatmulp(float[:,::1] A, float[:,::1] B):
 	'''
 	Matrix multiplication C = A x B
 	'''
@@ -368,7 +376,7 @@ cdef np.ndarray[np.float32_t,ndim=2] _smatmulp(float[:,:] A, float[:,:] B):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.double_t,ndim=2] _dmatmulp(double[:,:] A, double[:,:] B):
+cdef np.ndarray[np.double_t,ndim=2] _dmatmulp(double[:,::1] A, double[:,::1] B):
 	'''
 	Matrix multiplication C = A x B
 	'''
@@ -382,7 +390,7 @@ cdef np.ndarray[np.double_t,ndim=2] _dmatmulp(double[:,:] A, double[:,:] B):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex64_t,ndim=2] _cmatmulp(np.complex64_t[:,:] A, np.complex64_t[:,:] B):
+cdef np.ndarray[np.complex64_t,ndim=2] _cmatmulp(np.complex64_t[:,::1] A, np.complex64_t[:,::1] B):
 	'''
 	Matrix multiplication C = A x B
 	'''
@@ -396,7 +404,7 @@ cdef np.ndarray[np.complex64_t,ndim=2] _cmatmulp(np.complex64_t[:,:] A, np.compl
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex128_t,ndim=2] _zmatmulp(np.complex128_t[:,:] A, np.complex128_t[:,:] B):
+cdef np.ndarray[np.complex128_t,ndim=2] _zmatmulp(np.complex128_t[:,::1] A, np.complex128_t[:,::1] B):
 	'''
 	Matrix multiplication C = A x B
 	'''
@@ -411,21 +419,23 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zmatmulp(np.complex128_t[:,:] A, np.com
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def matmulp(real_full[:,:] A, real_full[:,:] B):
+def matmulp(real_full[:,::1] A, real_full[:,::1] B):
 	r'''
-	Matrix multiplication in parallel
-	C = A x B 
+	Matrix product C = A B of two matrices distributed over the MPI ranks.
 
-	.. warning::
-	A and B are distributed along the processors and C is the same for all of them
+	Each rank holds some columns of A and the matching rows of B; the partial
+	products are summed over the ranks, so every rank gets the whole C.
 
 	Args:
-		A (np.ndarray): Matrix A (M,Q)
-		B (np.ndarray): Matrix B (Q,N)
-	
-	Result:
-		np.ndarray: Resulting matrix C (M,N)
+		A (np.ndarray): Local columns of matrix A (M,Q).
+		B (np.ndarray): Local rows of matrix B (Q,N).
+
+	Returns:
+		np.ndarray: Matrix C (M,N), the same on every rank.
 	'''
+	# The inner sizes must agree: the C routine reads B with the columns of A
+	if A.shape[1] != B.shape[0]:
+		raiseError(f'Matrix <A> is {A.shape[0]}x{A.shape[1]} and <B> is {B.shape[0]}x{B.shape[1]}: the inner sizes differ')
 	if real_full is np.complex128_t:
 		return _zmatmulp(A,B)
 	elif real_full is np.complex64_t:
@@ -440,7 +450,7 @@ def matmulp(real_full[:,:] A, real_full[:,:] B):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.float32_t,ndim=2] _svecmat(float[:] v, float[:,:] A):
+cdef np.ndarray[np.float32_t,ndim=2] _svecmat(float[::1] v, float[:,::1] A):
 	'''
 	Vector times a matrix C = v x A
 	'''
@@ -455,7 +465,7 @@ cdef np.ndarray[np.float32_t,ndim=2] _svecmat(float[:] v, float[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.double_t,ndim=2] _dvecmat(double[:] v, double[:,:] A):
+cdef np.ndarray[np.double_t,ndim=2] _dvecmat(double[::1] v, double[:,::1] A):
 	'''
 	Vector times a matrix C = v x A
 	'''
@@ -470,7 +480,7 @@ cdef np.ndarray[np.double_t,ndim=2] _dvecmat(double[:] v, double[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex64_t,ndim=2] _cvecmat(np.complex64_t[:] v, np.complex64_t[:,:] A):
+cdef np.ndarray[np.complex64_t,ndim=2] _cvecmat(np.complex64_t[::1] v, np.complex64_t[:,::1] A):
 	'''
 	Vector times a matrix C = v x A
 	'''
@@ -485,7 +495,7 @@ cdef np.ndarray[np.complex64_t,ndim=2] _cvecmat(np.complex64_t[:] v, np.complex6
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex128_t,ndim=2] _zvecmat(np.complex128_t[:] v, np.complex128_t[:,:] A):
+cdef np.ndarray[np.complex128_t,ndim=2] _zvecmat(np.complex128_t[::1] v, np.complex128_t[:,::1] A):
 	'''
 	Vector times a matrix C = v x A
 	'''
@@ -500,7 +510,7 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zvecmat(np.complex128_t[:] v, np.comple
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.float32_t,ndim=2] _svecmatT(float[:] v, float[:,:] A):
+cdef np.ndarray[np.float32_t,ndim=2] _svecmatT(float[::1] v, float[:,::1] A):
 	'''
 	Vector times a matrix C = v x A
 	'''
@@ -515,7 +525,7 @@ cdef np.ndarray[np.float32_t,ndim=2] _svecmatT(float[:] v, float[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.double_t,ndim=2] _dvecmatT(double[:] v, double[:,:] A):
+cdef np.ndarray[np.double_t,ndim=2] _dvecmatT(double[::1] v, double[:,::1] A):
 	'''
 	Vector times a matrix C = v x A
 	'''
@@ -530,7 +540,7 @@ cdef np.ndarray[np.double_t,ndim=2] _dvecmatT(double[:] v, double[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex64_t,ndim=2] _cvecmatT(np.complex64_t[:] v, np.complex64_t[:,:] A):
+cdef np.ndarray[np.complex64_t,ndim=2] _cvecmatT(np.complex64_t[::1] v, np.complex64_t[:,::1] A):
 	'''
 	Vector times a matrix C = v x A
 	'''
@@ -545,7 +555,7 @@ cdef np.ndarray[np.complex64_t,ndim=2] _cvecmatT(np.complex64_t[:] v, np.complex
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex128_t,ndim=2] _zvecmatT(np.complex128_t[:] v, np.complex128_t[:,:] A):
+cdef np.ndarray[np.complex128_t,ndim=2] _zvecmatT(np.complex128_t[::1] v, np.complex128_t[:,::1] A):
 	'''
 	Vector times a matrix C = v x A
 	'''
@@ -561,17 +571,20 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zvecmatT(np.complex128_t[:] v, np.compl
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def vecmat(real_full[:] v, real_full[:,:] A, transposed=False):
+def vecmat(real_full[::1] v, real_full[:,::1] A, transposed=False):
 	r'''
-	Vector times a matrix 
-	C = v x A
+	Product of a diagonal matrix, given by a vector, and a matrix.
+
+	Computes C = diag(v) A, which scales row i of A by v[i], or, when
+	transposed is True, C = A diag(v), which scales column i of A by v[i].
 
 	Args:
-		v (np.ndarray): Vector v (M,)
-		A (np.ndarray): Matrix A (M,N)
-	
-	Result:
-		np.ndarray: Resulting matrix C (M,N)
+		v (np.ndarray): Vector v (M,) or (N,) when transposed.
+		A (np.ndarray): Matrix A (M,N).
+		transposed (bool, optional): Scale the columns of A instead of its rows (default: ``False``).
+
+	Returns:
+		np.ndarray: Matrix C (M,N).
 	'''
 	if real_full is np.complex128_t:
 		return _zvecmat(v,A) if not transposed else _zvecmatT(v,A)
@@ -587,48 +600,48 @@ def vecmat(real_full[:] v, real_full[:,:] A, transposed=False):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef void _ssort(float[:] v, int[:] index):
+cdef void _sargsort(float[::1] v, int[::1] index):
 	'''
-	Sort a vector
+	Indices that sort a vector, ties in their original order
 	'''
 	cdef int n = v.shape[0]
-	c_ssort(&v[0],&index[0],n)
+	c_sargsort(&v[0],&index[0],n)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef void _dsort(double[:] v, int[:] index):
+cdef void _dargsort(double[::1] v, int[::1] index):
 	'''
-	Sort a vector
+	Indices that sort a vector, ties in their original order
 	'''
 	cdef int n = v.shape[0]
-	c_dsort(&v[0],&index[0],n)
+	c_dargsort(&v[0],&index[0],n)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef void _csort(np.complex64_t[:] v, int[:] index):
+cdef void _cargsort(np.complex64_t[::1] v, int[::1] index):
 	'''
-	Sort a vector
+	Indices that sort a vector, ties in their original order
 	'''
 	cdef int n = v.shape[0]
-	c_csort(&v[0],&index[0],n)
+	c_cargsort(&v[0],&index[0],n)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef void _zsort(np.complex128_t[:] v, int[:] index):
+cdef void _zargsort(np.complex128_t[::1] v, int[::1] index):
 	'''
-	Sort a vector
+	Indices that sort a vector, ties in their original order
 	'''
 	cdef int n = v.shape[0]
-	c_zsort(&v[0],&index[0],n)
+	c_zargsort(&v[0],&index[0],n)
 
 @cr('math.argsort')
 @cython.initializedcheck(False)
@@ -636,33 +649,37 @@ cdef void _zsort(np.complex128_t[:] v, int[:] index):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def argsort(real_full[:] v):
+def argsort(real_full[::1] v):
 	r'''
-	Returns the indices that sort a vector
+	Indices that sort a vector in ascending order.
+
+	The sort is stable: equal values keep their order. Complex values are sorted
+	by their real part and then by their imaginary part.
 
 	Args:
-		v (np.ndarray): Vector v (M,)
-	
-	Result:
-		np.ndarray: Indices that sort v (M,)
+		v (np.ndarray): Vector v (N,).
+
+	Returns:
+		np.ndarray: Indices that sort v (N,).
 	'''
 	cdef int n = v.shape[0]
 	cdef np.ndarray[np.int32_t,ndim=1] index = np.zeros((n,),dtype=np.int32)
 	if real_full is np.complex128_t:
-		return _zsort(v,index)
+		_zargsort(v,index)
 	elif real_full is np.complex64_t:
-		return _csort(v,index)
+		_cargsort(v,index)
 	elif real_full is double:
-		return _dsort(v,index)
+		_dargsort(v,index)
 	else:
-		return _ssort(v,index)
+		_sargsort(v,index)
+	return index
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _ceigen(float[:,:] A):
+def _ceigen(float[:,::1] A):
 	'''
 	Eigenvalues and eigenvectors using Lapack.
 		real(n)   are the real eigenvalues.
@@ -674,6 +691,8 @@ def _ceigen(float[:,:] A):
 	cdef np.ndarray[np.float32_t,ndim=1]   imag = np.zeros((n,),dtype=np.float32)
 	cdef np.ndarray[np.complex64_t,ndim=2] vecs = np.zeros((n,n),dtype=np.complex64)
 	# Compute eigenvalues and eigenvectors
+	# LAPACK overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_ceigen(&real[0],&imag[0],&vecs[0,0],&A[0,0],m,n)
 	if not retval == 0: raiseError('Problems computing eigenvalues!')
 	return real,imag,vecs
@@ -683,7 +702,7 @@ def _ceigen(float[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _zeigen(double[:,:] A):
+def _zeigen(double[:,::1] A):
 	'''
 	Eigenvalues and eigenvectors using Lapack.
 		real(n)   are the real eigenvalues.
@@ -695,6 +714,8 @@ def _zeigen(double[:,:] A):
 	cdef np.ndarray[np.double_t,ndim=1] imag = np.zeros((n,),dtype=np.double)
 	cdef np.ndarray[np.complex128_t,ndim=2] vecs = np.zeros((n,n),dtype=np.complex128)
 	# Compute eigenvalues and eigenvectors
+	# LAPACK overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_zeigen(&real[0],&imag[0],&vecs[0,0],&A[0,0],m,n)
 	if not retval == 0: raiseError('Problems computing eigenvalues!')
 	return real,imag,vecs
@@ -705,22 +726,23 @@ def _zeigen(double[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def eigen(real[:,:] A):
+def eigen(real[:,::1] A):
 	r'''
-	Eigenvalues and eigenvectors.
+	Eigenvalues and right eigenvectors of a square matrix.
+
+	The entry of largest magnitude of each eigenvector is made real and positive,
+	so the result does not depend on the LAPACK build. The eigenvectors of a
+	conjugate pair of eigenvalues stay conjugate.
 
 	.. warning::
-	GPU implementation of this algoritm is still slow and
-	thus will be executed purely on CPU level until
-	cupy implements linalg.eig
+		The computation always runs on the CPU, also for GPU arrays, until cupy
+		implements linalg.eig.
 
 	Args:
-		A (np.ndarray): Matrix A (M,N)
-	
-	Result:
-		np.ndarray: the real eigenvalues, real(M)
-		np.ndarray: the imaginary eigenvalues, imag(M)
-		np.ndarray: the right eigenvectors, vecs(M,M)
+		A (np.ndarray): Matrix A (M,M).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Real part of the eigenvalues (M,), imaginary part of the eigenvalues (M,) and right eigenvectors (M,M), one per column.
 	'''
 	if real is double:
 		return _zeigen(A)
@@ -769,15 +791,14 @@ def _dpolar(double[:] rreal, double[:] iimag):
 @cython.cdivision(True)    # turn off zero division check
 def polar(real[:] rreal, real[:] iimag):
 	r'''
-	Present a complex number in its polar form given its real and imaginary part
+	Polar form of complex numbers given by their real and imaginary parts.
 
 	Args:
-		real (np.ndarray): the real component
-		imag (np.ndarray): the imaginary component
+		rreal (np.ndarray): Real parts.
+		iimag (np.ndarray): Imaginary parts.
 
-	Result:
-		np.ndarray: the modulus
-		np.ndarray: the argument
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Modulus and argument (in radians).
 	'''
 	if real is double:
 		return _dpolar(rreal,iimag)
@@ -789,11 +810,45 @@ def polar(real[:] rreal, real[:] iimag):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex64_t,ndim=2] _ccholesky(np.complex64_t[:,:] A):
+cdef np.ndarray[np.float32_t,ndim=2] _scholesky(float[:,::1] A):
 	'''
-	Compute the Lower Cholesky decomposition of matrix A. The C routine modifies directly the matrix!
+	Compute the Lower Cholesky decomposition of matrix A.
 	'''
 	cdef int n = A.shape[0]
+	# The C routine overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
+	retval = c_scholesky(&A[0,0], n)
+	if not retval == 0: raiseError('Problems computing Cholesky factorization!')
+	return np.asarray(A)
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.double_t,ndim=2] _dcholesky(double[:,::1] A):
+	'''
+	Compute the Lower Cholesky decomposition of matrix A.
+	'''
+	cdef int n = A.shape[0]
+	# The C routine overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
+	retval = c_dcholesky(&A[0,0], n)
+	if not retval == 0: raiseError('Problems computing Cholesky factorization!')
+	return np.asarray(A)
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.complex64_t,ndim=2] _ccholesky(np.complex64_t[:,::1] A):
+	'''
+	Compute the Lower Cholesky decomposition of matrix A.
+	'''
+	cdef int n = A.shape[0]
+	# The C routine overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_ccholesky(&A[0,0], n)
 	if not retval == 0: raiseError('Problems computing Cholesky factorization!')
 	return np.asarray(A)
@@ -803,11 +858,13 @@ cdef np.ndarray[np.complex64_t,ndim=2] _ccholesky(np.complex64_t[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex128_t,ndim=2] _zcholesky(np.complex128_t[:,:] A):
+cdef np.ndarray[np.complex128_t,ndim=2] _zcholesky(np.complex128_t[:,::1] A):
 	'''
-	Compute the Lower Cholesky decomposition of matrix A. The C routine modifies directly the matrix!
+	Compute the Lower Cholesky decomposition of matrix A.
 	'''
 	cdef int n = A.shape[0]
+	# The C routine overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_zcholesky(&A[0,0], n)
 	if not retval == 0: raiseError('Problems computing Cholesky factorization!')
 	return np.asarray(A)
@@ -818,27 +875,31 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zcholesky(np.complex128_t[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def cholesky(real_complex[:,:] A):
+def cholesky(real_full[:,::1] A):
 	r'''
-	Conjugates complex number A
+	Lower Cholesky factor of a Hermitian positive definite matrix.
 
 	Args:
-		A (np.ndarray): Vector, matrix or number A
-	
-	Result:
-		np.ndarray: Conjugate of A
+		A (np.ndarray): Matrix A (M,M).
+
+	Returns:
+		np.ndarray: Lower triangular matrix L (M,M) such that A = L L^H.
 	'''
-	if real_complex is np.complex128_t:
+	if real_full is np.complex128_t:
 		return _zcholesky(A)
-	else:
+	elif real_full is np.complex64_t:
 		return _ccholesky(A)
+	elif real_full is double:
+		return _dcholesky(A)
+	else:
+		return _scholesky(A)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex64_t,ndim=2] _cvandermonde(float[:] rreal, float[:] iimag, int m, int n):
+cdef np.ndarray[np.complex64_t,ndim=2] _cvandermonde(float[::1] rreal, float[::1] iimag, int m, int n):
 	'''
 	Builds a Vandermonde matrix of (m x n) with the real and
 	imaginary parts of the eigenvalues
@@ -852,7 +913,7 @@ cdef np.ndarray[np.complex64_t,ndim=2] _cvandermonde(float[:] rreal, float[:] ii
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex128_t,ndim=2] _zvandermonde(double[:] rreal, double[:] iimag, int m, int n):
+cdef np.ndarray[np.complex128_t,ndim=2] _zvandermonde(double[::1] rreal, double[::1] iimag, int m, int n):
 	'''
 	Builds a Vandermonde matrix of (m x n) with the real and
 	imaginary parts of the eigenvalues
@@ -867,19 +928,20 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zvandermonde(double[:] rreal, double[:]
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def vandermonde(real[:] rreal, real[:] iimag, int m, int n):
+def vandermonde(real[::1] rreal, real[::1] iimag, int m, int n):
 	r'''
-	Builds a Vandermonde matrix of (m x n) with the real and
-	imaginary parts of the eigenvalues
+	Vandermonde matrix of the eigenvalues mu = real + i imag.
+
+	Column j holds mu**j.
 
 	Args:
-		real (np.ndarray): the real component
-		imag (np.ndarray): the imaginary component
-		m (int): number of rows for the Vandermode matrix
-		n (int): number of columns for the Vandermode matrix
+		rreal (np.ndarray): Real parts of the eigenvalues (M,).
+		iimag (np.ndarray): Imaginary parts of the eigenvalues (M,).
+		m (int): Number of rows (the number of eigenvalues).
+		n (int): Number of columns.
 
-	Result:
-		np.ndarray: the Vandermonde matrix
+	Returns:
+		np.ndarray: Complex Vandermonde matrix (m,n).
 	'''
 	if real is double:
 		return _zvandermonde(rreal,iimag,m,n)
@@ -891,7 +953,7 @@ def vandermonde(real[:] rreal, real[:] iimag, int m, int n):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex64_t,ndim=2] _cvandermondeTime(float[:] rreal, float[:] iimag, int m, float[:] t):
+cdef np.ndarray[np.complex64_t,ndim=2] _cvandermondeTime(float[::1] rreal, float[::1] iimag, int m, float[::1] t):
 	'''
 	Builds a Vandermonde matrix of (m x n) with the real and
 	imaginary parts of the eigenvalues for a certain timesteps
@@ -906,7 +968,7 @@ cdef np.ndarray[np.complex64_t,ndim=2] _cvandermondeTime(float[:] rreal, float[:
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex128_t,ndim=2] _zvandermondeTime(double[:] rreal, double[:] iimag, int m, double[:] t):
+cdef np.ndarray[np.complex128_t,ndim=2] _zvandermondeTime(double[::1] rreal, double[::1] iimag, int m, double[::1] t):
 	'''
 	Builds a Vandermonde matrix of (m x n) with the real and
 	imaginary parts of the eigenvalues for a certain timesteps
@@ -922,40 +984,39 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zvandermondeTime(double[:] rreal, doubl
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def vandermondeTime(real[:] rreal, real[:] iimag, int m, real[:] t):
+def vandermondeTime(real[::1] rreal, real[::1] iimag, int m, real[::1] time):
 	r'''
-	Builds a Vandermonde matrix of (m x n) with the real and
-	imaginary parts of the eigenvalues
+	Vandermonde matrix of the eigenvalues mu = real + i imag at given instants.
 
+	Column j holds mu**time[j]; time counts time steps.
 
 	Args:
-		real (np.ndarray): the real component
-		imag (np.ndarray): the imaginary component
-		m (int): number of rows for the Vandermode matrix
-		time (np.ndarray): the time vector
+		rreal (np.ndarray): Real parts of the eigenvalues (M,).
+		iimag (np.ndarray): Imaginary parts of the eigenvalues (M,).
+		m (int): Number of rows (the number of eigenvalues).
+		time (np.ndarray): Instants, in time steps (N,).
 
-	Result:
-		np.ndarray: the Vandermonde matrix
+	Returns:
+		np.ndarray: Complex Vandermonde matrix (m,N).
 	'''
 	if real is double:
-		return _zvandermondeTime(rreal,iimag,m,t)
+		return _zvandermondeTime(rreal,iimag,m,time)
 	else:
-		return _cvandermondeTime(rreal,iimag,m,t)
+		return _cvandermondeTime(rreal,iimag,m,time)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.float32_t,ndim=1] _sdiag(float[:,:] A):
+cdef np.ndarray[np.float32_t,ndim=1] _sdiag(float[:,::1] A):
 	'''
 	Returns the diagonal of A (A is a square matrix)
 	'''
 	cdef int m = A.shape[0]
 	cdef int ii
 	cdef np.ndarray[np.float32_t,ndim=1] B = np.zeros((m,),dtype=np.float32)
-	for ii in range(m):
-			B[ii] = A[ii][ii]
+	c_sdiag(&A[0,0], &B[0], m)
 	return B
 
 @cython.initializedcheck(False)
@@ -963,15 +1024,14 @@ cdef np.ndarray[np.float32_t,ndim=1] _sdiag(float[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.double_t,ndim=1] _ddiag(double[:,:] A):
+cdef np.ndarray[np.double_t,ndim=1] _ddiag(double[:,::1] A):
 	'''
 	Returns the diagonal of A (A is a square matrix)
 	'''
 	cdef int m = A.shape[0]
 	cdef int ii
 	cdef np.ndarray[np.double_t,ndim=1] B = np.zeros((m,),dtype=np.double)
-	for ii in range(m):
-			B[ii] = A[ii][ii]
+	c_ddiag(&A[0,0], &B[0], m)
 	return B
 
 @cython.initializedcheck(False)
@@ -979,7 +1039,37 @@ cdef np.ndarray[np.double_t,ndim=1] _ddiag(double[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.float32_t,ndim=2] _sdiag2(float[:] A):
+cdef np.ndarray[np.complex64_t,ndim=1] _cdiag(np.complex64_t[:,::1] A):
+	'''
+	Returns the diagonal of A (A is a square matrix)
+	'''
+	cdef int m = A.shape[0]
+	cdef int ii
+	cdef np.ndarray[np.complex64_t,ndim=1] B = np.zeros((m,),dtype=np.complex64)
+	c_cdiag(&A[0,0], &B[0], m)
+	return B
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.complex128_t,ndim=1] _zdiag(np.complex128_t[:,::1] A):
+	'''
+	Returns the diagonal of A (A is a square matrix)
+	'''
+	cdef int m = A.shape[0]
+	cdef int ii
+	cdef np.ndarray[np.complex128_t,ndim=1] B = np.zeros((m,),dtype=np.complex128)
+	c_zdiag(&A[0,0], &B[0], m)
+	return B
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.float32_t,ndim=2] _sdiag2(float[::1] A):
 	'''
 	Returns a matrix with A in its diagonal
 	'''
@@ -987,8 +1077,7 @@ cdef np.ndarray[np.float32_t,ndim=2] _sdiag2(float[:] A):
 	cdef int ii
 	cdef int jj
 	cdef np.ndarray[np.float32_t,ndim=2] B = np.zeros((m,m),dtype=np.float32)
-	for ii in range(m):
-			B[ii,ii] = A[ii]
+	c_sdiag2(&A[0], &B[0,0], m)
 	return B
 
 @cython.initializedcheck(False)
@@ -996,15 +1085,45 @@ cdef np.ndarray[np.float32_t,ndim=2] _sdiag2(float[:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.double_t,ndim=2] _ddiag2(double[:] A):
+cdef np.ndarray[np.double_t,ndim=2] _ddiag2(double[::1] A):
 	'''
 	Returns a matrix with A in its diagonal
 	'''
 	cdef int m = A.shape[0]
 	cdef int ii
 	cdef np.ndarray[np.double_t,ndim=2] B = np.zeros((m,m),dtype=np.double)
-	for ii in range(m):
-			B[ii,ii] = A[ii]
+	c_ddiag2(&A[0], &B[0,0], m)
+	return B
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.complex64_t,ndim=2] _cdiag2(np.complex64_t[::1] A):
+	'''
+	Returns a matrix with A in its diagonal
+	'''
+	cdef int m = A.shape[0]
+	cdef int ii
+	cdef int jj
+	cdef np.ndarray[np.complex64_t,ndim=2] B = np.zeros((m,m),dtype=np.complex64)
+	c_cdiag2(&A[0], &B[0,0], m)
+	return B
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.complex128_t,ndim=2] _zdiag2(np.complex128_t[::1] A):
+	'''
+	Returns a matrix with A in its diagonal
+	'''
+	cdef int m = A.shape[0]
+	cdef int ii
+	cdef np.ndarray[np.complex128_t,ndim=2] B = np.zeros((m,m),dtype=np.complex128)
+	c_zdiag2(&A[0], &B[0,0], m)
 	return B
 
 @cr('math.diag')
@@ -1015,22 +1134,30 @@ cdef np.ndarray[np.double_t,ndim=2] _ddiag2(double[:] A):
 @cython.cdivision(True)    # turn off zero division check
 def diag(np.ndarray A):
 	r'''
-	If A is a matrix it returns its diagonal
+	Diagonal of a matrix, or diagonal matrix built from a vector.
 
 	Args:
-		A (np.ndarray): Matrix A (M,N)
-	
-	Result:
-		np.ndarray: Diagonal of A (M,)
+		A (np.ndarray): Matrix (M,M) or vector (M,).
+
+	Returns:
+		np.ndarray: Diagonal of A (M,) if A is a matrix, or a matrix (M,M) with A on its diagonal if A is a vector.
 	'''
 	if A.ndim == 1:
 		if A.dtype in [np.float64,np.double]:
 			return _ddiag2(A)
+		elif A.dtype == np.complex64:
+			return _cdiag2(A)
+		elif A.dtype == np.complex128:
+			return _zdiag2(A)
 		else:
 			return _sdiag2(A)
 	else:
 		if A.dtype in [np.float64,np.double]:
 			return _ddiag(A)
+		elif A.dtype == np.complex64:
+			return _cdiag(A)
+		elif A.dtype == np.complex128:
+			return _zdiag(A)
 		else:
 			return _sdiag(A)		
 
@@ -1039,7 +1166,7 @@ def diag(np.ndarray A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex64_t,ndim=2] _cconj(np.complex64_t[:,:] A):
+cdef np.ndarray[np.complex64_t,ndim=2] _cconj(np.complex64_t[:,::1] A):
 	'''
 	Returns the pointwise conjugate of A
 	'''
@@ -1048,9 +1175,7 @@ cdef np.ndarray[np.complex64_t,ndim=2] _cconj(np.complex64_t[:,:] A):
 	cdef int ii
 	cdef int jj
 	cdef np.ndarray[np.complex64_t,ndim=2] B = np.zeros((m,n),dtype=np.complex64)
-	for ii in range(m):
-		for jj in range(n):
-			B[ii, jj] = crealf(A[ii][jj]) - cimagf(A[ii][jj])*I
+	c_cconj(&A[0,0], &B[0,0], m, n)
 	return B
 
 @cython.initializedcheck(False)
@@ -1058,7 +1183,7 @@ cdef np.ndarray[np.complex64_t,ndim=2] _cconj(np.complex64_t[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex128_t,ndim=2] _zconj(np.complex128_t[:,:] A):
+cdef np.ndarray[np.complex128_t,ndim=2] _zconj(np.complex128_t[:,::1] A):
 	'''
 	Returns the pointwise conjugate of A
 	'''
@@ -1067,9 +1192,7 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zconj(np.complex128_t[:,:] A):
 	cdef int ii
 	cdef int jj
 	cdef np.ndarray[np.complex128_t,ndim=2] B = np.zeros((m,n),dtype=np.complex128)
-	for ii in range(m):
-		for jj in range(n):
-			B[ii, jj] = creal(A[ii][jj]) - cimag(A[ii][jj])*J
+	c_zconj(&A[0,0], &B[0,0], m, n)
 	return B
 
 @cr('math.conj')
@@ -1078,31 +1201,40 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zconj(np.complex128_t[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def conj(real_complex[:,:] A):
+def conj(complexM A):
 	r'''
-	Conjugates complex number A
+	Complex conjugate.
 
 	Args:
-		A (np.ndarray): Vector, matrix or number A
-	
-	Result:
-		np.ndarray: Conjugate of A
+		A (np.ndarray): Number, vector or matrix.
+
+	Returns:
+		np.ndarray: Conjugate of A, with the shape of A.
 	'''
-	if real_complex is np.complex128_t:
+	# A vector is conjugated as a single row (1,N) and returned as a vector (N)
+	if complexM is np.complex128_t[:,::1]:
 		return _zconj(A)
-	else:
+	elif complexM is np.complex64_t[:,::1]:
 		return _cconj(A)
+	elif complexM is np.complex128_t[::1]:
+		return _zconj(np.asarray(A).reshape(1,-1)).reshape(-1)
+	else:
+		return _cconj(np.asarray(A).reshape(1,-1)).reshape(-1)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.float32_t,ndim=2] _sinv(float[:,:] A):
+cdef np.ndarray[np.float32_t,ndim=2] _sinv(float[:,::1] A):
 	'''
 	Returns the inverse of A
 	'''
+	# LAPACK overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_sinv(&A[0,0], A.shape[0], A.shape[1])
+	# A singular matrix has no inverse (the Python version raises too)
+	if not retval == 0: raiseError('Problems computing the inverse!')
 	return np.asarray(A)
 
 @cython.initializedcheck(False)
@@ -1110,11 +1242,15 @@ cdef np.ndarray[np.float32_t,ndim=2] _sinv(float[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.double_t,ndim=2] _dinv(double[:,:] A):
+cdef np.ndarray[np.double_t,ndim=2] _dinv(double[:,::1] A):
 	'''
 	Returns the inverse of A
 	'''
+	# LAPACK overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_dinv(&A[0,0], A.shape[0], A.shape[1])
+	# A singular matrix has no inverse (the Python version raises too)
+	if not retval == 0: raiseError('Problems computing the inverse!')
 	return np.asarray(A)
 
 @cython.initializedcheck(False)
@@ -1122,11 +1258,15 @@ cdef np.ndarray[np.double_t,ndim=2] _dinv(double[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex64_t,ndim=2] _cinv(np.complex64_t[:,:] A):
+cdef np.ndarray[np.complex64_t,ndim=2] _cinv(np.complex64_t[:,::1] A):
 	'''
 	Returns the inverse of A
 	'''
+	# LAPACK overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_cinv(&A[0,0], A.shape[0], A.shape[1])
+	# A singular matrix has no inverse (the Python version raises too)
+	if not retval == 0: raiseError('Problems computing the inverse!')
 	return np.asarray(A)
 
 @cython.initializedcheck(False)
@@ -1134,11 +1274,15 @@ cdef np.ndarray[np.complex64_t,ndim=2] _cinv(np.complex64_t[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.complex128_t,ndim=2] _zinv(np.complex128_t[:,:] A):
+cdef np.ndarray[np.complex128_t,ndim=2] _zinv(np.complex128_t[:,::1] A):
 	'''
 	Returns the inverse of A
 	'''
+	# LAPACK overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
 	retval = c_zinv(&A[0,0], A.shape[0], A.shape[1])
+	# A singular matrix has no inverse (the Python version raises too)
+	if not retval == 0: raiseError('Problems computing the inverse!')
 	return np.asarray(A)
 
 @cr('math.inv')
@@ -1147,15 +1291,15 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zinv(np.complex128_t[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def inv(real_full[:,:] A):
+def inv(real_full[:,::1] A):
 	r'''
-	Computes the inverse matrix of A
+	Inverse of a square matrix.
 
 	Args:
-		A (np.ndarray): Matrix A (M,N)
-	
-	Result:
-		np.ndarray: Inverse of A (M,N)
+		A (np.ndarray): Matrix A (M,M).
+
+	Returns:
+		np.ndarray: Inverse of A (M,M).
 	'''
 	if real_full is np.complex128_t:
 		return _zinv(A)
@@ -1166,24 +1310,142 @@ def inv(real_full[:,:] A):
 	else:
 		return _sinv(A)
 
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.float32_t,ndim=2] _sflip(float[:,::1] A):
+	'''
+	Returns A with the order of its entries reversed along both axes
+	'''
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.float32_t,ndim=2] B = np.zeros((m,n),dtype=np.float32)
+	c_sflip(&B[0,0],&A[0,0],m,n)
+	return B
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.double_t,ndim=2] _dflip(double[:,::1] A):
+	'''
+	Returns A with the order of its entries reversed along both axes
+	'''
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.double_t,ndim=2] B = np.zeros((m,n),dtype=np.double)
+	c_dflip(&B[0,0],&A[0,0],m,n)
+	return B
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.complex64_t,ndim=2] _cflip(np.complex64_t[:,::1] A):
+	'''
+	Returns A with the order of its entries reversed along both axes
+	'''
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.complex64_t,ndim=2] B = np.zeros((m,n),dtype=np.complex64)
+	c_cflip(&B[0,0],&A[0,0],m,n)
+	return B
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.complex128_t,ndim=2] _zflip(np.complex128_t[:,::1] A):
+	'''
+	Returns A with the order of its entries reversed along both axes
+	'''
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.complex128_t,ndim=2] B = np.zeros((m,n),dtype=np.complex128)
+	c_zflip(&B[0,0],&A[0,0],m,n)
+	return B
+
 @cr('math.flip')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def flip(real[:,:] A):
+def flip(real_full[:,::1] A):
 	r'''
-	Returns the pointwise conjugate of A
-
-	.. warning::
-	This function is not implemented in the
-	compiled layer and will raise an error if used
+	Reverse the order of the entries of an array along every axis.
 
 	Args:
-		A (np.ndarray): Matrix A (M,N)
-	
-	Result:
-		np.ndarray: Flipped version of A (M,N)
+		A (np.ndarray): Matrix A (M,N).
+
+	Returns:
+		np.ndarray: Flipped A (M,N).
 	'''
-	raiseError('Function not implemented in Cython!')
+	if real_full is np.complex128_t:
+		return _zflip(A)
+	elif real_full is np.complex64_t:
+		return _cflip(A)
+	elif real_full is double:
+		return _dflip(A)
+	else:
+		return _sflip(A)
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.complex64_t,ndim=2] _cdagger(np.complex64_t[:,::1] A):
+	'''
+	Returns the dagger of A
+	'''
+	cdef int m = A.shape[0]
+	cdef int n = A.shape[1]
+	cdef int ii
+	cdef int jj
+	cdef np.ndarray[np.complex64_t,ndim=2] B = np.zeros((n,m),dtype=np.complex64)
+	c_cdagger(&A[0,0], &B[0,0], m, n)
+	return B
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.complex128_t,ndim=2] _zdagger(np.complex128_t[:,::1] A):
+	'''
+	Returns the dagger of A
+	'''
+	cdef int m = A.shape[0]
+	cdef int n = A.shape[1]
+	cdef int ii
+	cdef int jj
+	cdef np.ndarray[np.complex128_t,ndim=2] B = np.zeros((n,m),dtype=np.complex128)
+	c_zdagger(&A[0,0], &B[0,0], m, n)
+	return B
+
+@cr('math.dagger')
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def dagger(real_full[:,::1] A):
+	r'''
+	Conjugate transpose of a matrix.
+
+	Args:
+		A (np.ndarray): Matrix A (M,N).
+
+	Returns:
+		np.ndarray: Conjugate transpose of A (N,M).
+	'''
+	if real_full is np.complex128_t:
+		return _zdagger(A)
+	elif real_full is np.complex64_t:
+		return _cdagger(A)
+	elif real_full is double:
+		return _dtranspose(A)
+	else:
+		return _stranspose(A)

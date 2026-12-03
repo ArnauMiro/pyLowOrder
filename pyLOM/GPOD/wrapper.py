@@ -18,8 +18,7 @@ from ..POD       import run, truncate
 
 class GappyPOD:
 	"""
-	This class implements the Gappy POD algorithm. Gappy POD model for reconstructing 
-	incomplete data using POD basis modes.
+	Gappy POD model for reconstructing incomplete data using POD basis modes.
 
 	Attributes:
 		centered (bool): If True, subtract the mean from inputs.
@@ -30,7 +29,7 @@ class GappyPOD:
 		mean (np.ndarray or cp.ndarray): Mean vector computed during fitting.
 		U_truncated (np.ndarray or cp.ndarray): Truncated POD modes.
 		S_truncated (np.ndarray or cp.ndarray): Corresponding singular values.
-		U_truncated_scaled (np.ndarray or cp.ndarray or cp.ndarray): Modes scaled by singular values.
+		U_truncated_scaled (np.ndarray or cp.ndarray): Modes scaled by singular values.
 	"""
 	def __init__(
 		self,
@@ -44,20 +43,16 @@ class GappyPOD:
 		Initialize a Gappy POD instance.
 
 		Args:
-			centered (bool): Whether to subtract the mean from data.
-			apply_truncation (bool): Whether to truncate POD modes.
-			truncation_param (float or int): Parameter controlling truncation (r):
-				If r >= 1, it is treated as the number of modes.
-				If r < 1 and r > 0 it is treated as the residual target.
-				If r < 1 and r < 0 it is treated as the fraction of cumulative energy to retain.
-				Note:  must be in (0,-1] and r = -1 is valid
-			reconstruction_method (str): 
-				"standard" for least squares.
-				"ridge" for ridge regression.
-			ridge_lambda (float): Regularization parameter for ridge solver.
+			centered (bool, optional): Whether to subtract the mean from data (default: ``False``).
+			apply_truncation (bool, optional): Whether to truncate POD modes (default: ``False``).
+			truncation_param (float or int, optional): Truncation parameter r, as in ``pyLOM.POD.truncate``: the number of modes if r >= 1,
+				the target residual if 0 < r < 1, and the fraction of the cumulative sum of the singular values to retain, abs(r),
+				if -1 <= r < 0 (default: ``-0.99``).
+			reconstruction_method (str, optional): ``"standard"`` for least squares or ``"ridge"`` for ridge regression (default: ``"standard"``).
+			ridge_lambda (float, optional): Regularization parameter for ridge solver (default: ``0.01``).
 
-		Raises:
-			ValueError: If `reconstruction_method` is not "standard" or "ridge".
+		Note:
+			The run is aborted with ``raiseError`` if ``reconstruction_method`` is not "standard" or "ridge".
 		"""
 		# Validate reconstruction method
 		if not reconstruction_method.lower() in ["standard", "ridge"]:
@@ -81,16 +76,12 @@ class GappyPOD:
 		the data and truncates modes.
 
 		Args:
-			snapshot_matrix (np.ndarray or cp.ndarray):
-				Array of shape (n_features, n_samples) containing training snapshots.
-			**kwargs: Additional keyword arguments forwarded to the POD `run` function.
-
-		Returns:
-			None
+			snapshot_matrix (np.ndarray or cp.ndarray): Array of shape (n_features, n_samples) containing training snapshots.
+			**kwargs: Additional keyword arguments forwarded to the POD ``run`` function.
 		"""
 		cnp = cp if type(snapshot_matrix) is cp.ndarray else np
 		# Center data if required
-		self.mean = temporal_mean(snapshot_matrix) if self.centered else cnp.zeros(snapshot_matrix.shape[0])
+		self.mean = temporal_mean(snapshot_matrix) if self.centered else cnp.zeros(snapshot_matrix.shape[0],dtype=snapshot_matrix.dtype)
 		X = subtract_mean(snapshot_matrix,self.mean)
 
 		# Compute SVD through POD this way we can reuse some nice features
@@ -111,15 +102,13 @@ class GappyPOD:
 		Uses the fitted POD basis to estimate missing values in the input vector.
 
 		Args:
-			gappy_vector (np.ndarray or cp.ndarray):
-				Input vector of length n_features where missing entries are zeroed.
+			gappy_vector (np.ndarray or cp.ndarray): Input vector of length n_features where missing entries are zeroed.
 
 		Returns:
-			np.ndarray or cp.ndarray:
-				Full reconstructed vector of length n_features.
+			np.ndarray or cp.ndarray: Full reconstructed vector of length n_features.
 
-		Raises:
-			RuntimeError: If the model has not been fitted prior to prediction.
+		Note:
+			The run is aborted with ``raiseError`` if the model has not been fitted prior to prediction.
 		"""
 		if self.U_truncated_scaled is None:
 			raiseError("The model must be fitted before calling predict.")
@@ -147,20 +136,14 @@ class GappyPOD:
 		updating missing entries based on previous reconstructions.
 
 		Args:
-			incomplete_snapshot (np.ndarray or cp.ndarray):
-				Array of shape (n_features, n_samples) with zeros indicating missing values.
+			incomplete_snapshot (np.ndarray or cp.ndarray): Array of shape (n_features, n_samples) with zeros indicating missing values.
 			iter_num (int): Number of iterations to perform.
 
 		Returns:
-			tuple:
-				- reconstructed (np.ndarray or cp.ndarray):
-					Reconstructed snapshot matrix of same shape as input.
-				- eig_spec_iter (np.ndarray or cp.ndarray):
-					Eigenvalue spectrum (normalized squared singular values)
-					at each iteration, shape (n_samples, iter_num).
-				- cumulative_energy (np.ndarray or cp.ndarray):
-					Cumulative energy content of modes per iteration,
-					shape (n_modes, iter_num).
+			tuple[np.ndarray, np.ndarray, np.ndarray]: Reconstructed snapshot matrix of same shape as input,
+			eigenvalue spectrum (normalized squared singular values) at each iteration, shape (n_samples, iter_num),
+			and cumulative energy content of modes per iteration, shape (n_modes, iter_num).
+			Arrays are cupy arrays for a cupy input.
 		"""
 		cnp = cp if type(incomplete_snapshot) is cp.ndarray else np
 		# Step 1: Create mask for missing values

@@ -30,7 +30,6 @@ if pyLOM.utils.is_rank_or_serial(root=0):
 	fig.savefig(f'{OUTDIR}/residuals.png',dpi=300)
 # Truncate according to a residual
 PSI,S,V = pyLOM.POD.truncate(PSI,S,V,r=PARAMS['r_trunc'])
-print("KKK",PSI.shape)
 pyLOM.POD.save(f'{OUTDIR}/results.h5',PSI,S,V,d.partition_table,nvars=len(VARIABLES),pointData=d.point)
 # Reconstruct the flow
 X_POD = pyLOM.POD.reconstruct(PSI,S,V)

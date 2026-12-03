@@ -37,41 +37,64 @@ mpi_nansum = mpi_create_op(lambda v1,v2,dtype : np.nansum([v1,v2]),commute=True)
 
 
 def mpi_barrier():
-	'''
-	Implements the barrier
-	'''
+	r'''Wait until every rank reaches this point.'''
 	MPI_COMM.Barrier()
 
 
 @nvtxp('mpi_send',color='red')
 def mpi_send(f,dest,tag=0):
-	'''
-	Implements the send operation
+	r'''
+	Send a Python object to another rank.
+
+	Args:
+		f (object): Object to send.
+		dest (int): Destination rank.
+		tag (int, optional): Message tag (default: ``0``).
 	'''
 	MPI_COMM.send(f,dest,tag=tag)
 
 
 @nvtxp('mpi_recv',color='red')
 def mpi_recv(**kwargs):
-	'''
-	Implements the recieve operation
+	r'''
+	Receive a Python object from another rank.
+
+	Args:
+		**kwargs: Passed to mpi4py's recv, for example ``source`` and ``tag``.
+
+	Returns:
+		object: The received object.
 	'''
 	return MPI_COMM.recv(**kwargs)
 
 
 @nvtxp('mpi_sendrecv',color='red')
 def mpi_sendrecv(buff,**kwargs):
-	'''
-	Implements the sendrecv operation
+	r'''
+	Send a Python object and receive another one in a single call.
+
+	Args:
+		buff (object): Object to send.
+		**kwargs: Passed to mpi4py's sendrecv, for example ``dest`` and ``source``.
+
+	Returns:
+		object: The received object.
 	'''
 	return MPI_COMM.sendrecv(buff,**kwargs)
 
 
 @nvtxp('mpi_scatter',color='red')
 def mpi_scatter(sendbuff,root=0,do_split=False):
-	'''
-	Send an array among the processors and split
-	if necessary.
+	r'''
+	Scatter a list of objects (one per rank) from a root rank.
+
+	Args:
+		sendbuff (object): List with one object per rank, or an array to split by rows when do_split is True; only read on root.
+		root (int, optional): Rank that sends (default: ``0``).
+		do_split (bool, optional): Split an array by rows with worksplit before scattering it (default: ``False``).
+
+	Returns:
+		object: The object of this rank; sendbuff itself in serial.
 	'''
 	if MPI_SIZE > 1:
 		return MPI_COMM.scatter(split(sendbuff,root=root),root=root) if do_split else MPI_COMM.scatter(sendbuff,root=root)
@@ -80,8 +103,16 @@ def mpi_scatter(sendbuff,root=0,do_split=False):
 
 @nvtxp('mpi_gather',color='red')
 def mpi_gather(sendbuff,root=0,all=False):
-	'''
-	Gather an array from all the processors.
+	r'''
+	Gather arrays or values of all the ranks, joined along the first axis.
+
+	Args:
+		sendbuff (np.ndarray or object): Local array, list or value.
+		root (int, optional): Rank that receives (default: ``0``).
+		all (bool, optional): Give the result to every rank (default: ``False``).
+
+	Returns:
+		np.ndarray: The joined arrays on root (or on every rank when all is True), None on the other ranks; sendbuff itself in serial.
 	'''
 	if MPI_SIZE > 1:
 		if not isinstance(sendbuff,np.ndarray) and not isinstance(sendbuff,list): sendbuff = [sendbuff]
@@ -96,8 +127,17 @@ def mpi_gather(sendbuff,root=0,all=False):
 
 @nvtxp('mpi_reduce',color='red')
 def mpi_reduce(sendbuff,root=0,op='sum',all=False):
-	'''
-	Reduce an array from all the processors.
+	r'''
+	Reduce a value or array over all the ranks.
+
+	Args:
+		sendbuff (object): Local value or array.
+		root (int, optional): Rank that receives (default: ``0``).
+		op (str or MPI.Op, optional): Operation: ``'sum'``, ``'max'``, ``'min'``, ``'nansum'``, ``'nanmax'``, ``'nanmin'``, ``'argmax'``, ``'argmin'`` (on (value, rank) pairs) or an MPI operation (default: ``'sum'``).
+		all (bool, optional): Give the result to every rank (default: ``False``).
+
+	Returns:
+		object: The reduced value on root (or on every rank when all is True); the local value on the other ranks and in serial.
 	'''
 	if MPI_SIZE > 1:
 		if isinstance(op,str):
@@ -122,7 +162,14 @@ def mpi_reduce(sendbuff,root=0,op='sum',all=False):
 
 @nvtxp('mpi_bcast',color='red')
 def mpi_bcast(sendbuff,root=0):
-	'''
-	Implements the broadcast operation
+	r'''
+	Broadcast a Python object from a root rank.
+
+	Args:
+		sendbuff (object): Object to broadcast; only read on root.
+		root (int, optional): Rank that sends (default: ``0``).
+
+	Returns:
+		object: The broadcast object.
 	'''
 	return MPI_COMM.bcast(sendbuff,root=root)
