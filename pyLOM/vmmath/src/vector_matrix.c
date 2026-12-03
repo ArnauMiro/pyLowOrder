@@ -673,7 +673,7 @@ int ccholesky(scomplex_t *A, int N){
 	);
 	// Zero upper size part
 	#ifdef USE_OMP
-	#pragma omp parallel for collapse(2) private(ii,jj) shared(A) firstprivate(N)
+	#pragma omp parallel for private(ii,jj) shared(A) firstprivate(N)
 	#endif
 	for(ii = 0; ii < N; ++ii)
 		for(jj = ii+1; jj < N; ++jj)
@@ -695,7 +695,7 @@ int zcholesky(dcomplex_t *A, int N){
 	);
 	// Zero upper size part
 	#ifdef USE_OMP
-	#pragma omp parallel for collapse(2) private(ii,jj) shared(A) firstprivate(N)
+	#pragma omp parallel for private(ii,jj) shared(A) firstprivate(N)
 	#endif
 	for(ii = 0; ii < N; ++ii)
 		for(jj = ii+1; jj < N; ++jj)
