@@ -87,7 +87,7 @@ def run_python(name,nprocs,file,datafile,var,params,OUTROOT='/tmp',grepStats=Fal
 		raise Exception("Run ended unexpectedly, check output files !")
 
 	if grepStats:
-		cmd = "grep 'TSUITE' %s > %s" % (output,summary)
+		cmd = "grep -w 'TSUITE' %s > %s" % (output,summary) # -w: not the TESTSUITE of the output paths
 		r   = mysystem(cmd,echoi=False,echoo=False)
 		if r!=0: raise Exception('grep summary failed !')
 
