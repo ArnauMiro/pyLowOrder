@@ -41,7 +41,7 @@
 		"file"   : "runs/tsuite_POD.py",
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],
-		"params" : {"run":{"remove_mean":false,"randomized":true,"r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
+		"params" : {"run":{"remove_mean":false,"method":"randomized","r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
 		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true
@@ -63,7 +63,7 @@
 		"file"   : "runs/tsuite_POD.py",
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],
-		"params" : {"run":{"remove_mean":false,"randomized":true,"r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
+		"params" : {"run":{"remove_mean":false,"method":"randomized","r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
 		"nprocs" : 4,
 		"reset"  : false,
 		"active" : true
@@ -107,7 +107,7 @@
 		"file"   : "runs/tsuite_POD.py",
 		"data"   : "DATA/JET.h5",
 		"var"    : ["PRESS"],
-		"params" : {"run":{"remove_mean":false,"randomized":true,"r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
+		"params" : {"run":{"remove_mean":false,"method":"randomized","r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
 		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true
@@ -129,7 +129,7 @@
 		"file"   : "runs/tsuite_POD.py",
 		"data"   : "DATA/JET.h5",
 		"var"    : ["PRESS"],
-		"params" : {"run":{"remove_mean":false,"randomized":true,"r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
+		"params" : {"run":{"remove_mean":false,"method":"randomized","r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
 		"nprocs" : 4,
 		"reset"  : false,
 		"active" : true
@@ -151,7 +151,7 @@
 		"file"   : "runs/tsuite_POD.py",
 		"data"   : "DATA/TENSOR280.h5",
 		"var"    : ["VELOX"],
-		"params" : {"run":{"remove_mean":false,"randomized":true,"r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
+		"params" : {"run":{"remove_mean":false,"method":"randomized","r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
 		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true
@@ -173,7 +173,7 @@
 		"file"   : "runs/tsuite_POD.py",
 		"data"   : "DATA/TENSOR280.h5",
 		"var"    : ["VELOX"],
-		"params" : {"run":{"remove_mean":false,"randomized":true,"r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
+		"params" : {"run":{"remove_mean":false,"method":"randomized","r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
 		"nprocs" : 4,
 		"reset"  : false,
 		"active" : true

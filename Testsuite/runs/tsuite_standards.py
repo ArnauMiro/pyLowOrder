@@ -112,7 +112,7 @@ pyLOM.pprint(0,'TSUITE truncation    =',pyLOM.POD.truncate(np.eye(6),S,np.eye(6)
 ## columns than S (randomized POD) or fewer (one dataset of runMulti). The residual keeps
 ## fewer modes than both, so the check fails if the count stops at either
 Jt     = local(lowrank(npoints,nt,30,0.8))
-Ut,St,Vt = pyLOM.POD.run(Jt,remove_mean=False,randomized=True,r=20,seed=SEED)
+Ut,St,Vt = pyLOM.POD.run(Jt,remove_mean=False,method='randomized',r=20,seed=SEED)
 Nr     = pyLOM.math.compute_truncation_residual(St,5e-2)
 Um,Sm,Vm = pyLOM.POD.runMulti([np.ascontiguousarray(Jt[:,:10]),np.ascontiguousarray(Jt[:,10:])],1,remove_mean=False,method='gram')
 Nm     = pyLOM.math.compute_truncation_residual(Sm,5e-2)
