@@ -24,8 +24,9 @@ device = pyLOM.NN.select_device('cpu')
 beta        = 0.008
 beta_start  = 0.008
 beta_wmup   = 0
-hidden_layer_sizes_enc = [1024, 512, 256, 128, 64]
-hidden_layer_sizes_dec = [64, 128, 256, 512, 1024]
+# Small layers: the first one has in_size*hidden_layer_sizes_enc[0] weights and the output only checks the data
+hidden_layer_sizes_enc = [128, 64, 32, 16, 8]
+hidden_layer_sizes_dec = [8, 16, 32, 64, 128]
 lat_dim                = 2
 activations            = [pyLOM.NN.elu()]*len(hidden_layer_sizes_enc)
 
@@ -70,7 +71,7 @@ pipeline = pyLOM.NN.Pipeline(
     model=model,
     training_params={
         "batch_size": 4,
-        "epochs": 10,
+        "epochs": 2,
         "lr": 1e-4,
         "betasch": betasch,
         "BASEDIR":RESUDIR

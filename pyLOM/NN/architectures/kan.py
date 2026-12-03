@@ -33,13 +33,13 @@ class KAN(nn.Module):
         n_layers (int): The number of hidden layers.
         hidden_size (int): The number of neurons in the hidden layers.
         layer_type (nn.Module): The type of layer to use in the model. It can be one of the following: ``JacobiLayer``, ``ChebyshevLayer``.
-        degree (int, Optional): The degree of the polynomial for the layers. It is only used if the layer type is ``JacobiLayer`` or ``ChebyshevLayer`` (default: ``5``).
-        p_dropouts (float, Optional): The dropout probability (default: ``0.0``).
-        device (torch.device, Optional): The device where the model is loaded (default: gpu if available).
-        seed (int, Optional): The random seed for reproducibility (default: ``None``).
-        model_name (str, Optional): The name of the model (default: ``"kan"``).
-        verbose (bool, Optional): Whether to print the model information (default: ``True``).
-        **layer_kwargs: Additional keyword arguments to pass to the layer type. For example, the order of the Taylor series or the degree of the Chebyshev polynomial.
+        degree (int, optional): The degree of the polynomial for the layers. It is only used if the layer type is ``JacobiLayer`` or ``ChebyshevLayer`` (default: ``5``).
+        p_dropouts (float, optional): The dropout probability (default: ``0.0``).
+        device (torch.device, optional): The device where the model is loaded (default: ``DEVICE``, CUDA if available).
+        seed (int, optional): The random seed for reproducibility (default: ``None``).
+        model_name (str, optional): The name of the model (default: ``"kan"``).
+        verbose (bool, optional): Whether to print the model information (default: ``True``).
+        **kwargs: Not used.
     """
 
     def __init__(
@@ -103,6 +103,15 @@ class KAN(nn.Module):
             )
 
     def forward(self, x):
+        r"""
+        Do a forward evaluation of the data.
+
+        Args:
+            x (torch.Tensor): Input data to the neural network.
+
+        Returns:
+            torch.Tensor: Prediction of the neural network.
+        """
         x = self.input(x)
         for layer in self.kan_layers:
             x = layer(x)
@@ -111,6 +120,7 @@ class KAN(nn.Module):
 
     @property
     def model_name(self) -> str:
+        r"""str: Name of the model, a non empty string."""
         return self._model_name
     
     @model_name.setter
@@ -148,21 +158,25 @@ class KAN(nn.Module):
 
         Args:
             train_dataset (torch.utils.data.Dataset): The training dataset.
-            eval_dataset (torch.utils.data.Dataset): The evaluation dataset.
-            batch_size (int): The batch size. (default: ``32``).
-            epochs (int): The number of epochs to train the model. (default: ``100``).
-            lr (float): The learning rate for the Adam optimizer. (default: ``0.001``).
-            optimizer_class (torch.optim, Optional): The optimizer to use. Available all optimizers from PyTorch except AdaDelta. (default: ``optim.Adam``).
+            eval_dataset (torch.utils.data.Dataset, optional): The evaluation dataset (default: ``None``).
+            batch_size (int, optional): The batch size (default: ``32``).
+            epochs (int, optional): The number of epochs to train the model (default: ``100``).
+            lr (float, optional): The learning rate for the Adam optimizer (default: ``0.001``).
+            optimizer_class (torch.optim, optional): The optimizer to use. Available all optimizers from PyTorch except AdaDelta (default: ``optim.Adam``).
             scheduler_class (torch.optim.lr_scheduler._LRScheduler, optional): Learning rate scheduler class to use. If ``None``, no scheduler will be used (default: ``None``).
             opti_kwargs (dict, optional): Additional keyword arguments to pass to the optimizer (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/optim.html#torch.optim.Optimizer.
             scheduler_kwargs (dict, optional): Additional keyword arguments to pass to the scheduler (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/optim.html#torch.optim.lr_scheduler._LRScheduler.
-            dataloader_kwargs (dict, optional): Additional keyword arguments to pass to the dataloader (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader. Overrides the following defaults: ``batch_size`` (taken from the ``batch_size`` argument),``shuffle=True``, ``num_workers=0``, ``pin_memory=PIN_MEMORY`` (default: ``False``).
-            scheduler_step_on_epoch (bool, Optional): Whether to step the scheduler every epoch (default: ``True``). If ``False``, the scheduler will be stepped every batch.
-            print_eval_rate (int, Optional): The model will be evaluated every ``print_eval_rate`` epochs and the losses will be printed. If set to 0, nothing will be printed (default: ``2``).
-            loss_fn (torch.nn.Module, Optional): The loss function (default: ``nn.MSELoss()``).
-            save_logs_path (str, Optional): Path to save the training and evaluation losses (default: ``None``).
-            verbose (bool, Optional): Whether to print the training information (default: ``True``).
-            max_norm_grad (float, Optional): The maximum norm of the gradients (default: ``float('inf')``).
+            dataloader_kwargs (dict, optional): Additional keyword arguments to pass to the dataloader (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader. Overrides the following defaults: ``batch_size`` (taken from the ``batch_size`` argument),``shuffle=True``, ``num_workers=0``, ``pin_memory=PIN_MEMORY`` (``True`` if CUDA is available).
+            scheduler_step_on_epoch (bool, optional): Whether to step the scheduler every epoch (default: ``True``). If ``False``, the scheduler will be stepped every batch.
+            print_eval_rate (int, optional): The model will be evaluated every ``print_eval_rate`` epochs and the losses will be printed. If set to 0, nothing will be printed (default: ``2``).
+            loss_fn (torch.nn.Module, optional): The loss function (default: ``nn.MSELoss()``).
+            save_logs_path (str, optional): Path to save the training and evaluation losses (default: ``None``).
+            verbose (bool, optional): Whether to print the training information (default: ``True``).
+            max_norm_grad (float, optional): The maximum norm of the gradients (default: ``float('inf')``).
+            **kwargs: Not used.
+
+        Returns:
+            Dict[str, np.ndarray]: Training history, with the keys ``"train_loss"``, ``"test_loss"``, ``"lr"``, ``"loss_iterations_train"``, ``"loss_iterations_test"``, ``"grad_norms"`` and ``"check"``.
         """
         _dataloader_kwargs = {
             "batch_size": batch_size,
@@ -361,17 +375,19 @@ class KAN(nn.Module):
         **kwargs,
     ):
         r"""
-        Predict the target values for the input data. The dataset is loaded into a DataLoader with the provided keyword arguments.
-        The model is set to evaluation mode and the predictions are made using the input data. The output can be rescaled using
-        the dataset scaler.
+        Predict the target values for the input data.
+
+        The dataset is loaded into a DataLoader with the provided keyword arguments,
+        the model is set to evaluation mode and the predictions are made using the input data.
 
         Args:
             X (torch.utils.data.Dataset): The dataset whose target values are to be predicted using the input data.
-            rescale_output (bool): Whether to rescale the output with the scaler of the dataset (default: ``True``).
-            dataloader_kwargs (dict, optional): Additional keyword arguments to pass to the dataloader (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader. Overrides the following defaults: ``batch_size=256`` ,``shuffle=False``, ``num_workers=0``, ``pin_memory=PIN_MEMORY`` (default: ``False``).
+            return_targets (bool, optional): Whether to also return the true target values (default: ``False``).
+            dataloader_kwargs (dict, optional): Additional keyword arguments to pass to the dataloader (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader. Overrides the following defaults: ``batch_size=256``, ``shuffle=False``, ``num_workers=0``, ``pin_memory=PIN_MEMORY`` (``True`` if CUDA is available).
+            **kwargs: Only ``batch_size`` is used, as the default batch size of the dataloader.
 
         Returns:
-            Tuple[np.ndarray, np.ndarray]: The predictions and the true target values.
+            np.ndarray or tuple[np.ndarray, np.ndarray]: The predictions, and the true target values if ``return_targets`` is ``True``.
         """
 
         _dataloader_kwargs = {
@@ -427,7 +443,7 @@ class KAN(nn.Module):
         Args:
             path (str): Path to save the model. It can be either a path to a directory or a file name.
             If it is a directory, the model will be saved with a filename that includes the number of epochs trained.
-            save_only_model (bool, Optional): Whether to only save the model, or also the optimizer and scheduler. Note that when this is true, you won't be able to resume training from checkpoint.(default: ``False``).
+            save_only_model (bool, optional): Whether to only save the model, or also the optimizer and scheduler. Note that when this is true, you won't be able to resume training from checkpoint.(default: ``False``).
         """
         checkpoint = self._define_checkpoint()
 
@@ -448,10 +464,10 @@ class KAN(nn.Module):
 
         Args:
             path (str): Path to the checkpoint file.
-            device (torch.device): Device where the model is loaded (default: cpu).
+            device (torch.device, optional): Device where the model is loaded (default: ``torch.device('cpu')``).
 
         Returns:
-            model (KAN): The loaded KAN model with the trained weights.
+            KAN: The loaded KAN model with the trained weights.
         """
 
         pprint(0, "Loading model...")
@@ -500,9 +516,9 @@ class KAN(nn.Module):
 
         Args:
             train_dataset (torch.utils.data.Dataset): The training dataset.
-            eval_dataset (torch.utils.data.Dataset): The evaluation dataset.
+            eval_dataset (torch.utils.data.Dataset, optional): The evaluation dataset (default: ``None``).
             optuna_optimizer (OptunaOptimizer): The optimizer to use for optimization.
-            kwargs: Additional keyword arguments.
+            **kwargs: Additional keyword arguments.
 
         Returns:
             Tuple [KAN, Dict]: The optimized model and the optimization parameters.
@@ -642,7 +658,7 @@ class KAN_SIN(KAN):
     
     Args:
         nneuron_sin (int): The number of neurons in the sine layer.
-        sigma (float): The sigma (standard deviation of the weights) parameter for the sine layer. Default is ``1.0``.
+        sigma (float, optional): The sigma (standard deviation of the weights) parameter for the sine layer (default: ``1.0``).
         *args: Additional positional arguments to pass to the KAN class.
         **kwargs: Additional keyword arguments to pass to the KAN class.
     
@@ -686,6 +702,7 @@ class ChebyshevLayer(nn.Module):
         input_dim (int): The number of input features.
         output_dim (int): The number of output features.
         degree (int): The degree of the Chebyshev polynomial.
+        **kwargs: Not used.
     """
 
     def __init__(self, input_dim, output_dim, degree, **kwargs):
@@ -698,6 +715,15 @@ class ChebyshevLayer(nn.Module):
         nn.init.normal_(self.cheby_coeffs, mean=0.0, std=1 / (input_dim * (degree + 1)))
 
     def forward(self, x):
+        r"""
+        Evaluate the Chebyshev layer.
+
+        Args:
+            x (torch.Tensor): Input, reshaped to (batch_size, input_dim).
+
+        Returns:
+            torch.Tensor: Output, shape (batch_size, output_dim).
+        """
         x = torch.reshape(x, (-1, self.inputdim))  # shape = (batch_size, inputdim)
         # Initialize Chebyshev polynomial tensors
         cheby = torch.ones(x.shape[0], self.inputdim, self.degree + 1, device=x.device)
@@ -723,8 +749,8 @@ class JacobiLayer(nn.Module):
         input_dim (int): The number of input features.
         output_dim (int): The number of output features.
         degree (int): The degree of the Jacobi polynomial.
-        a (float, Optional): The first parameter of the Jacobi polynomial (default: ``1.0``).
-        b (float, Optional): The second parameter of the Jacobi polynomial (default: ``1.0``).
+        a (float, optional): The first parameter of the Jacobi polynomial (default: ``1.0``).
+        b (float, optional): The second parameter of the Jacobi polynomial (default: ``1.0``).
     """
 
     def __init__(self, input_dim, output_dim, degree, a=1.0, b=1.0):
@@ -744,6 +770,15 @@ class JacobiLayer(nn.Module):
         )
 
     def forward(self, x):
+        r"""
+        Evaluate the Jacobi layer.
+
+        Args:
+            x (torch.Tensor): Input, reshaped to (batch_size, input_dim).
+
+        Returns:
+            torch.Tensor: Output, shape (batch_size, output_dim).
+        """
         x = torch.reshape(x, (-1, self.inputdim))  # shape = (batch_size, inputdim)
         # Initialize Jacobian polynomial tensors
         jacobi = torch.ones(x.shape[0], self.inputdim, self.degree + 1, device=x.device)
@@ -783,7 +818,7 @@ class SineLayer(nn.Module):
     Args:
         input_size (int): The number of input features.
         output_size (int): The number of output features.
-        sigma (float, Optional): The standard deviation of the weights (default: ``1.0``).
+        sigma (float, optional): The standard deviation of the weights (default: ``1.0``).
     """
 
     def __init__(self, input_size, output_size, sigma=1.0):
@@ -793,8 +828,20 @@ class SineLayer(nn.Module):
         self.init_weights()
  
     def init_weights(self):
+        r"""
+        Initialize the weights with a normal distribution of standard deviation ``sigma`` and the biases with zeros.
+        """
         nn.init.normal_(self.linear.weight, mean=0.0, std=self.sigma)
         nn.init.zeros_(self.linear.bias)
  
     def forward(self, x):
+        r"""
+        Evaluate the sine layer, ``sin(W x + b)``.
+
+        Args:
+            x (torch.Tensor): Input, shape (batch_size, input_size).
+
+        Returns:
+            torch.Tensor: Output, shape (batch_size, output_size).
+        """
         return torch.sin( self.linear(x))

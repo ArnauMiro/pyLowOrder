@@ -29,6 +29,9 @@ class betaLinearScheduler:
 
         Args:
             epoch (int): current epoch
+
+        Returns:
+            float: Value of beta.
         """
         if epoch < self.start_epoch:
             return self.start_value

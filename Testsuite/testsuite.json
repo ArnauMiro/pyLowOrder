@@ -1,4 +1,28 @@
 {	
+	"comment": "Core standards tests",
+	"STANDARDS": {
+		"name"   : "Core standards",
+		"module" : "STANDARDS",
+		"file"   : "runs/tsuite_standards.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"STANDARDS1": {
+		"name"   : "Core standards (parallel)",
+		"module" : "STANDARDS",
+		"file"   : "runs/tsuite_standards.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+
 	"comment": "POD tests",
 	"POD_Cylinder": {
 		"name"   : "POD Cylinder 2D",
@@ -17,7 +41,7 @@
 		"file"   : "runs/tsuite_POD.py",
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],
-		"params" : {"run":{"remove_mean":false,"randomized":true,"r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
+		"params" : {"run":{"remove_mean":false,"method":"randomized","r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
 		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true
@@ -39,7 +63,7 @@
 		"file"   : "runs/tsuite_POD.py",
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],
-		"params" : {"run":{"remove_mean":false,"randomized":true,"r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
+		"params" : {"run":{"remove_mean":false,"method":"randomized","r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
 		"nprocs" : 4,
 		"reset"  : false,
 		"active" : true
@@ -83,7 +107,7 @@
 		"file"   : "runs/tsuite_POD.py",
 		"data"   : "DATA/JET.h5",
 		"var"    : ["PRESS"],
-		"params" : {"run":{"remove_mean":false,"randomized":true,"r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
+		"params" : {"run":{"remove_mean":false,"method":"randomized","r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
 		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true
@@ -105,7 +129,7 @@
 		"file"   : "runs/tsuite_POD.py",
 		"data"   : "DATA/JET.h5",
 		"var"    : ["PRESS"],
-		"params" : {"run":{"remove_mean":false,"randomized":true,"r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
+		"params" : {"run":{"remove_mean":false,"method":"randomized","r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
 		"nprocs" : 4,
 		"reset"  : false,
 		"active" : true
@@ -127,7 +151,7 @@
 		"file"   : "runs/tsuite_POD.py",
 		"data"   : "DATA/TENSOR280.h5",
 		"var"    : ["VELOX"],
-		"params" : {"run":{"remove_mean":false,"randomized":true,"r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
+		"params" : {"run":{"remove_mean":false,"method":"randomized","r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
 		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true
@@ -149,7 +173,7 @@
 		"file"   : "runs/tsuite_POD.py",
 		"data"   : "DATA/TENSOR280.h5",
 		"var"    : ["VELOX"],
-		"params" : {"run":{"remove_mean":false,"randomized":true,"r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
+		"params" : {"run":{"remove_mean":false,"method":"randomized","r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3]},
 		"nprocs" : 4,
 		"reset"  : false,
 		"active" : true
@@ -172,6 +196,50 @@
 		"data"   : "DATA/CHANNEL.h5",
 		"var"    : ["VELOX","VELOY","VELOZ"],
 		"params" : {"run":{"remove_mean":false},"r_trunc":5e-6,"modes":[1,4,6,2,5,3]},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"POD_Jet_multi": {
+		"name"   : "POD Jet 2D, 3 datasets (gram)",
+		"module" : "POD",
+		"file"   : "runs/tsuite_POD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":10,"method":"gram"},"splits":[80,90,80],"nmodes":10},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"POD_Jet_multi1": {
+		"name"   : "POD Jet 2D, 3 datasets (parallel, gram)",
+		"module" : "POD",
+		"file"   : "runs/tsuite_POD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":10,"method":"gram"},"splits":[80,90,80],"nmodes":10},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"POD_Jet_multi_rand": {
+		"name"   : "POD Jet 2D, 3 datasets (randomized, global mean)",
+		"module" : "POD",
+		"file"   : "runs/tsuite_POD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":10,"method":"randomized","mean":"global","seed":25},"splits":[80,90,80],"nmodes":10},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"POD_Jet_multi_rand1": {
+		"name"   : "POD Jet 2D, 3 datasets (parallel, randomized, global mean)",
+		"module" : "POD",
+		"file"   : "runs/tsuite_POD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":10,"method":"randomized","mean":"global","seed":25},"splits":[80,90,80],"nmodes":10},
 		"nprocs" : 4,
 		"reset"  : false,
 		"active" : true
@@ -243,6 +311,61 @@
 		"var"    : ["PRESS"],
 		"params" : {},
 		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_Jet_multi": {
+		"name"   : "DMD Jet 2D, 3 datasets (padding)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":40,"remove_mean":false,"method":"padding"},"splits":[80,90,80]},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_Jet_multi1": {
+		"name"   : "DMD Jet 2D, 3 datasets (parallel, padding)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":40,"remove_mean":false,"method":"padding"},"splits":[80,90,80]},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_Jet_multi_rand": {
+		"name"   : "DMD Jet 2D, 3 datasets (randomized)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":20,"remove_mean":false,"method":"randomized","seed":25},"splits":[80,90,80]},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_Jet_multi_rand1": {
+		"name"   : "DMD Jet 2D, 3 datasets (parallel, randomized)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":20,"remove_mean":false,"method":"randomized","seed":25},"splits":[80,90,80]},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_latent": {
+		"name"   : "DMD wide latent space (svd, delays, forecast)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_latent.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {},
+		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true
 	},
