@@ -7,6 +7,7 @@
 # Last rev: 14/02/2025
 
 from .errors      import raiseError, raiseWarning, round
+from .checks      import SVD_METHODS, check_svd_method
 from .cr          import cr, cr_nvtx, cr_block, cr_nvtx_block, cr_start, cr_stop, cr_info
 from .nvtxp       import nvtxp
 from .mem         import mem, mem_start, mem_stop, mem_info

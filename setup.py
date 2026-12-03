@@ -311,6 +311,7 @@ Module_Math += [Module_geometric]  if 'math.geometric'  in options['MODULES_COMP
 Module_Math += [Module_truncation] if 'math.truncation' in options['MODULES_COMPILED'] else []
 Module_Math += [Module_stats]      if 'math.stats'      in options['MODULES_COMPILED'] else []
 Module_Math += [Module_regression] if 'math.regression' in options['MODULES_COMPILED'] else []
+
 # ROM module
 Module_ROM   = [Module_POD]  if 'rom.pod'  in options['MODULES_COMPILED'] else []
 Module_ROM  += [Module_DMD]  if 'rom.dmd'  in options['MODULES_COMPILED'] else []

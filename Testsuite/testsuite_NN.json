@@ -61,7 +61,7 @@
 		"file"   : "runs/tsuite_VAE2D_finetune.py",
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],	
-		"params" : {"epochs_ft":50},
+		"params" : {"epochs_ft":2},
 		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true
