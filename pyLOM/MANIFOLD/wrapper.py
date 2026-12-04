@@ -63,7 +63,8 @@ def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True
     if verbose:
         pprint(0,"Computing shortest paths...",flush=True)
 
-    G = shortest_path(D, method='FW', directed=False, unweighted=False)
+    # scipy computes the paths in double precision, the result keeps the precision of X
+    G = shortest_path(D, method='FW', directed=False, unweighted=False).astype(D.dtype,copy=False)
 
     # Step 3: Identify connected components
     # (points that cannot reach each other have an infinite geodesic distance)
@@ -88,7 +89,7 @@ def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True
     N = len(index)
 
     # Step 4: Construct low-dimensional embeddings using Classical MDS
-    H = np.eye(N) - np.ones((N, N)) / N
+    H = np.eye(N,dtype=G.dtype) - np.ones((N, N),dtype=G.dtype) / N
     B = -0.5 * H @ (G**2) @ H  # Centering the matrix
     
     eigenvalues, eigenvectors = eigh(B, subset_by_index=[N - dims, N - 1])
@@ -139,7 +140,7 @@ def mds(X:np.ndarray, dims:int, verbose:bool = True):
 
     # Step 2: Apply the custom centering formula to get matrix B
     n = D.shape[0]
-    C = np.eye(n) - np.ones((n,n))/n
+    C = np.eye(n,dtype=D.dtype) - np.ones((n,n),dtype=D.dtype)/n
     B = -0.5*np.matmul(np.matmul(C,D),C)
 
     # Step 3: Compute eigen-decomposition
@@ -157,7 +158,7 @@ def mds(X:np.ndarray, dims:int, verbose:bool = True):
     threshold = np.max(np.abs(eigenvalues)) * np.finfo(eigenvalues.dtype).eps**(3 / 4)
     keep = eigenvalues > threshold
     if not np.any(keep):
-        Y = np.zeros((n, 1))
+        Y = np.zeros((n, 1),dtype=D.dtype)
     else:
         # Compute the embedding with kept eigenvalues and corresponding eigenvectors
         Y = eigenvectors[:, keep] * np.sqrt(eigenvalues[keep])
