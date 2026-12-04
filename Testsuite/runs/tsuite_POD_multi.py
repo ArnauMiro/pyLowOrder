@@ -18,12 +18,13 @@ VARIABLES = eval(sys.argv[2])
 OUTDIR    = sys.argv[3]
 PARAMS    = json.loads(str(sys.argv[4]).replace("'",'"').lower())
 NMODES    = PARAMS['nmodes'] # modes used for the reconstruction
+DTYPE     = np.dtype(PARAMS.get('dtype','float64')) # precision of the data and of every input
 
 
 ## Data loading
 m = pyLOM.Mesh.load(DATAFILE)
 d = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table)
-X = d.X(*VARIABLES)
+X = d.X(*VARIABLES,dtype=DTYPE)
 # Split the snapshots into datasets, the columns must be contiguous for the compiled routines
 bounds = np.cumsum([0]+PARAMS['splits'])
 Xs     = [np.ascontiguousarray(X[:,i0:i1]) for i0,i1 in zip(bounds[:-1],bounds[1:])]
@@ -48,7 +49,7 @@ recs = [pyLOM.math.matmul(Ur,np.ascontiguousarray(S[:NMODES,None]*Vi[:NMODES])) 
 rmse = [pyLOM.math.RMSE(rec,Yi) for rec,Yi in zip(recs,Ys)]
 ener = [pyLOM.math.energy(Yi,rec) for rec,Yi in zip(recs,Ys)]
 # Orthonormality of the modes, U^T U = I
-orth = np.abs(pyLOM.math.matmulp(pyLOM.math.transpose(Ur),Ur)-np.eye(NMODES)).max()
+orth = np.abs(pyLOM.math.matmulp(pyLOM.math.transpose(Ur),Ur)-np.eye(NMODES,dtype=DTYPE)).max()
 # Share of each mode in each dataset, |V_i|^2 by rows: it adds up to 1 over the datasets
 share = np.array([np.sum(Vi[:NMODES]**2,axis=1) for Vi in V])
 
@@ -60,6 +61,7 @@ pyLOM.pprint(0,'TSUITE RMSE   =',*rmse)
 pyLOM.pprint(0,'TSUITE energy =',*ener)
 pyLOM.pprint(0,'TSUITE orth   =',orth)
 pyLOM.pprint(0,'TSUITE share  =',share.min(),share.max(),share.sum(axis=0).mean())
+pyLOM.pprint(0,'TSUITE bits   =',*[np.finfo(a.dtype).bits for a in (U,S,V[0],recs[0])])
 
 
 ## Show and print timings
