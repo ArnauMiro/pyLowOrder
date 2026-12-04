@@ -1232,6 +1232,8 @@ def h5_append_dset_resizable_serial(fname,mode,xyz,varDict,fieldDict,ordering,po
 	'''
 	file = h5py.File(fname,mode)
 	h5_append_dset_resizable_file(file,xyz,varDict,fieldDict,ordering,point,ptable,nopartition,block_size,requested_capacity)
+	# A serial file has no repeated points, so any number of ranks can read it
+	file['DATASET'].attrs['NOPARTITION'] = True
 	file.close()
 
 
