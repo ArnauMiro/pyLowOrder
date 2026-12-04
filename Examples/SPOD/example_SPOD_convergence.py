@@ -45,9 +45,9 @@ nolap = nDFT//2  #Number of overlapping snapshots between windows
 #last FRAC fraction of the snapshots. The complex modes are kept so that
 #the convergence below is measured with the phase-matched cosine.
 i75      = int(FRAC*N)
-Lr, Pr, fr = pyLOM.SPOD.run(X,          t,          nDFT=nDFT, nolap=nolap, remove_mean=True, complex=True)
-L1, P1, f1 = pyLOM.SPOD.run(X[:, :i75], t[:i75],    nDFT=nDFT, nolap=nolap, remove_mean=True, complex=True)
-L2, P2, f2 = pyLOM.SPOD.run(X[:, N-i75:], t[N-i75:], nDFT=nDFT, nolap=nolap, remove_mean=True, complex=True)
+Lr, Pr, fr, Ar = pyLOM.SPOD.run(X,          t,          nDFT=nDFT, nolap=nolap, remove_mean=True, complex=True)
+L1, P1, f1, A1 = pyLOM.SPOD.run(X[:, :i75], t[:i75],    nDFT=nDFT, nolap=nolap, remove_mean=True, complex=True)
+L2, P2, f2, A2 = pyLOM.SPOD.run(X[:, N-i75:], t[N-i75:], nDFT=nDFT, nolap=nolap, remove_mean=True, complex=True)
 
 
 ## Extract the leading block of modes
