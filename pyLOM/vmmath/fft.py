@@ -56,3 +56,17 @@ def fft(t:np.ndarray,y:np.ndarray,equispaced:bool=True) -> np.ndarray:
 		yf = nfft.nfft_adjoint(x,y,len(t))
 	ps = np.real(yf*conj(yf))/y.shape[0] # np.abs(yf)/y.shape[0]
 	return f, ps
+
+@cr('math.ifft')
+def ifft(y:np.ndarray) -> np.ndarray:
+	r'''
+	Compute the inverse FFT of a complex signal y, normalized as in
+	numpy.fft.ifft.
+
+	Args:
+		y (numpy.ndarray): complex signal vector.
+
+	Returns:
+		numpy.ndarray: inverse discrete Fourier transform of y.
+	'''
+	return scipy.fft.ifft(y)

@@ -144,11 +144,13 @@ cdef extern from "fft.h" nogil:
 	# Single precision
 	cdef void c_shammwin             "shammwin"(float *out, const int N)
 	cdef void c_sfft1D               "sfft1D"(np.complex64_t *out, float *y, const int n)
+	cdef void c_cifft1D              "cifft1D"(np.complex64_t *out, np.complex64_t *y, const int n)
 	cdef void c_sfft                 "sfft"(float *psd, float *y, const float dt, const int n)
 	cdef void c_snfft                "snfft"(float *psd, float *t, float* y, const int n)
 	# Double precision
 	cdef void c_dhammwin             "dhammwin"(double *out, const int N)
 	cdef void c_dfft1D               "dfft1D"(np.complex128_t *out, double *y, const int n)
+	cdef void c_zifft1D              "zifft1D"(np.complex128_t *out, np.complex128_t *y, const int n)
 	cdef void c_dfft                 "dfft"(double *psd, double *y, const double dt, const int n)
 	cdef void c_dnfft                "dnfft"(double *psd, double *t, double* y, const int n)
 cdef extern from "geometric.h" nogil:
