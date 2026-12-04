@@ -60,6 +60,7 @@ def fft(t:np.ndarray,y:np.ndarray,equispaced:bool=True) -> np.ndarray:
 		# Compute sampling frequency, from -ne/2/T to (ne/2-1)/T
 		f  = ((np.arange(ne) - ne//2)/T).astype(y.dtype)
 		# Compute power spectra using nfft
-		yf = nfft.nfft_adjoint(x,np.append(y,np.zeros((ne-n,),dtype=y.dtype)),ne)
+		# nfft computes in double precision, the result keeps the precision of y
+		yf = nfft.nfft_adjoint(x,np.append(y,np.zeros((ne-n,),dtype=y.dtype)),ne).astype(np.result_type(y.dtype,np.complex64),copy=False)
 	ps = np.real(yf*conj(yf))/yf.shape[0] # np.abs(yf)/yf.shape[0]
 	return f, ps

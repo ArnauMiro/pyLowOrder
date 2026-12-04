@@ -17,13 +17,14 @@ DATAFILE  = sys.argv[1]
 VARIABLES = eval(sys.argv[2])
 OUTDIR    = sys.argv[3]
 PARAMS    = json.loads(str(sys.argv[4]).replace("'",'"').lower())
+DTYPE     = np.dtype(PARAMS.get('dtype','float64')) # precision of the data and of every input
 
 
 ## Data loading
 m  = pyLOM.Mesh.load(DATAFILE)
 d  = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table)
-X  = d.X(*VARIABLES)
-t  = d.get_variable('time')
+X  = d.X(*VARIABLES,dtype=DTYPE)
+t  = d.get_variable('time').astype(DTYPE)
 dt = t[1] - t[0]
 # Split the snapshots into datasets, the columns must be contiguous for the compiled routines
 bounds = np.cumsum([0]+PARAMS['splits'])
@@ -52,6 +53,7 @@ pyLOM.pprint(0,'TSUITE omega  =',omega.min(),omega.max(),np.abs(omega).mean())
 pyLOM.pprint(0,'TSUITE amp    =',amp.min(),amp.max(),amp.mean())
 pyLOM.pprint(0,'TSUITE absPhi =',pyLOM.utils.mpi_reduce(np.abs(Phi).min(),op='min',all=True),pyLOM.utils.mpi_reduce(np.abs(Phi).max(),op='max',all=True))
 pyLOM.pprint(0,'TSUITE RMSE   =',*rmse)
+pyLOM.pprint(0,'TSUITE bits   =',*[np.finfo(a.dtype).bits for a in (muReal,Phi,bJov[0],delta,recs[0])])
 
 
 ## Show and print timings

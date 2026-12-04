@@ -244,6 +244,72 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"POD_Cylinder_float": {
+		"name"   : "POD Cylinder 2D float32",
+		"module" : "POD",
+		"file"   : "runs/tsuite_POD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"run":{"remove_mean":false},"r_trunc":5e-06,"modes":[1,4,6,2,5,3],"dtype":"float32"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"POD_Cylinder_rand_float": {
+		"name"   : "POD randomized Cylinder 2D float32",
+		"module" : "POD",
+		"file"   : "runs/tsuite_POD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"run":{"remove_mean":false,"method":"randomized","r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3],"dtype":"float32"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"POD_Cylinder_float1": {
+		"name"   : "POD Cylinder 2D float32 (parallel)",
+		"module" : "POD",
+		"file"   : "runs/tsuite_POD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"run":{"remove_mean":false},"r_trunc":5e-06,"modes":[1,4,6,2,5,3],"dtype":"float32"},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"POD_Cylinder_rand_float1": {
+		"name"   : "POD randomized Cylinder 2D float32 (parallel)",
+		"module" : "POD",
+		"file"   : "runs/tsuite_POD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"run":{"remove_mean":false,"method":"randomized","r":8,"q":3,"seed":25},"r_trunc":6,"modes":[1,4,6,2,5,3],"dtype":"float32"},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"POD_Jet_multi_rand_float": {
+		"name"   : "POD Jet 2D, 3 datasets (randomized, global mean) float32",
+		"module" : "POD",
+		"file"   : "runs/tsuite_POD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":10,"method":"randomized","mean":"global","seed":25},"splits":[80,90,80],"nmodes":10,"dtype":"float32"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"POD_Jet_multi_rand_float1": {
+		"name"   : "POD Jet 2D, 3 datasets (parallel, randomized, global mean) float32",
+		"module" : "POD",
+		"file"   : "runs/tsuite_POD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":10,"method":"randomized","mean":"global","seed":25},"splits":[80,90,80],"nmodes":10,"dtype":"float32"},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
 
 	"comment": "PCA tests",
 	"PCA_Cylinder": {
@@ -264,6 +330,28 @@
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],
 		"params" : {"run":{"divide_variance":true}},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"PCA_Cylinder_float": {
+		"name"   : "PCA Cylinder 2D float32",
+		"module" : "PCA",
+		"file"   : "runs/tsuite_PCA.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"run":{"divide_variance":true},"dtype":"float32"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"PCA_Cylinder_float1": {
+		"name"   : "PCA Cylinder 2D float32",
+		"module" : "PCA",
+		"file"   : "runs/tsuite_PCA.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"run":{"divide_variance":true},"dtype":"float32"},
 		"nprocs" : 4,
 		"reset"  : false,
 		"active" : true
@@ -369,6 +457,50 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"DMD_Cylinder_float": {
+		"name"   : "DMD Cylinder 2D float32",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"r_trunc":0.0001,"dtype":"float32"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_Cylinder_float1": {
+		"name"   : "DMD Cylinder 2D float32 (parallel)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"r_trunc":0.0001,"dtype":"float32"},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_Jet_multi_rand_float": {
+		"name"   : "DMD Jet 2D, 3 datasets (randomized) float32",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":20,"remove_mean":false,"method":"randomized","seed":25},"splits":[80,90,80],"dtype":"float32"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_Jet_multi_rand_float1": {
+		"name"   : "DMD Jet 2D, 3 datasets (parallel, randomized) float32",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":20,"remove_mean":false,"method":"randomized","seed":25},"splits":[80,90,80],"dtype":"float32"},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
 
 	"comment": "SPOD tests",
 	"SPOD_Cylinder": {
@@ -437,6 +569,28 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"SPOD_Cylinder_float": {
+		"name"   : "SPOD Cylinder 2D float32",
+		"module" : "SPOD",
+		"file"   : "runs/tsuite_SPOD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"npwin":10,"nolap":2,"dtype":"float32"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"SPOD_Cylinder_float1": {
+		"name"   : "SPOD Cylinder 2D float32 (parallel)",
+		"module" : "SPOD",
+		"file"   : "runs/tsuite_SPOD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"npwin":10,"nolap":2,"dtype":"float32"},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
 	
 	"comment": "MANIFOLD tests",
 	"ISOMAP_Cylinder": {
@@ -483,6 +637,50 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"ISOMAP_Cylinder_float": {
+		"name"   : "ISOMAP cylinder data float32",
+		"module" : "MANIFOLD",
+		"file"   : "runs/tsuite_ISOMAP.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOC"],
+		"params" : {"K":12,"dtype":"float32"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"ISOMAP_Cylinder_float1": {
+		"name"   : "ISOMAP cylinder data float32 (parallel)",
+		"module" : "MANIFOLD",
+		"file"   : "runs/tsuite_ISOMAP.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOC"],
+		"params" : {"K":12,"dtype":"float32"},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"MDS_Cylinder_float": {
+		"name"   : "MDS cylinder data float32",
+		"module" : "MANIFOLD",
+		"file"   : "runs/tsuite_MDS.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOC"],
+		"params" : {"dtype":"float32"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"MDS_Cylinder_float1": {
+		"name"   : "MDS cylinder data float32 (parallel)",
+		"module" : "MANIFOLD",
+		"file"   : "runs/tsuite_MDS.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOC"],
+		"params" : {"dtype":"float32"},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
 
 	"comment": "GPR tests",
 	"GPR_airfoil": {
@@ -516,6 +714,28 @@
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],
 		"params" : {"gpod":{"centered":false,"apply_truncation":true,"truncation_param":-0.98,"reconstruction_method":"ridge","ridge_lambda":0.1},"missing_percentage":0.15,"num_iter":20},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"GPOD_Cylinder_float": {
+		"name"   : "GPOD vector 2D float32",
+		"module" : "GPOD",
+		"file"   : "runs/tsuite_GPOD_vector.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"gpod":{"centered":false,"apply_truncation":true,"truncation_param":-0.99,"reconstruction_method":"ridge","ridge_lambda":0.01},"snap":15,"dtype":"float32"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"GPOD_Cylinder1_float": {
+		"name"   : "GPOD full 2D float32",
+		"module" : "GPOD",
+		"file"   : "runs/tsuite_GPOD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"gpod":{"centered":false,"apply_truncation":true,"truncation_param":-0.98,"reconstruction_method":"ridge","ridge_lambda":0.1},"missing_percentage":0.15,"num_iter":20,"dtype":"float32"},
 		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true
