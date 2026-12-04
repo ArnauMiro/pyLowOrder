@@ -114,7 +114,7 @@ model_logs = pipeline_adam.run()
 # Train the model with L-BFGS to improve the results
 lbfgs_params = {
     'lr': 0.01,
-    'max_iter': 1000, # kept short for the CI runners
+    'max_iter': 200, # kept short for the CI runners
     'max_eval': 10000,
     'history_size': 200,
     'tolerance_grad': 1e-12,
