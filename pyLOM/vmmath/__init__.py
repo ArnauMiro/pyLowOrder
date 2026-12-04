@@ -19,7 +19,7 @@ from .qr             import qr, tsqr, randomized_qr, init_qr_streaming, update_q
 # SVD routines
 from .svd            import svd, tsqr_svd, randomized_svd
 # FFT routines
-from .fft            import hammwin, fft
+from .fft            import hammwin, fft, ifft
 # Geometry and mesh routines
 from .geometric      import cellCenters, normals, euclidean_d, wall_normals, edge_to_cells, cell_adjacency, fix_normals_coherence
 # Regression routines
