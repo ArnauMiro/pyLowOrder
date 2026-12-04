@@ -1,3 +1,17 @@
+#!/usr/bin/env python
+#
+# pyLOM - Python Low Order Modeling.
+#
+# PINN (Physics-Informed Neural Network) classes.
+#
+# Last rev: 24/11/2026
+#
+# Precision: a Dataset keeps the precision it was given, and the data is converted to
+# the model's own dtype when it enters the model. The model's dtype is the dtype of the
+# network's weights, next(self.model.parameters()).dtype: float32 by default, float64 if
+# the model is converted after building (.double() or .to(torch.float64)) or built after
+# torch.set_default_dtype(torch.float64).
+
 from abc import ABC, abstractmethod
 from pathlib import Path
 
@@ -68,8 +82,8 @@ class PINN(ABC):
 
         Args:
             x (torch.Tensor): The input tensor.
-            y (torch.Tensor, optional): The target tensor. Defaults to None.
-            batch_size (int, optional): The batch size. Defaults to None.
+            y (torch.Tensor, optional): The target tensor (default: ``None``).
+            batch_size (int, optional): The batch size (default: ``None``).
 
         Returns:
             Union[torch.utils.data.DataLoader, List[torch.Tensor]]: The data loaders.
@@ -89,7 +103,7 @@ class PINN(ABC):
             pred (torch.Tensor): The predicted output tensor.
             y (torch.Tensor): The target tensor.
             boundary_conditions (List[BoundaryCondition]): The list of boundary conditions.
-            use_bfloat16 (bool, optional): Whether to use bfloat16 precision. Defaults to False.
+            use_bfloat16 (bool, optional): Whether to use bfloat16 precision (default: ``False``).
 
         Returns:
             List[torch.Tensor]: The list of loss tensors.
@@ -114,7 +128,7 @@ class PINN(ABC):
             x (torch.Tensor): The input tensor.
             y (torch.Tensor): The target tensor.
             boundary_conditions (List[BoundaryCondition]): The list of boundary conditions.
-            use_bfloat16 (bool, optional): Whether to use bfloat16 precision. Defaults to False.
+            use_bfloat16 (bool, optional): Whether to use bfloat16 precision (default: ``False``).
 
         Returns:
             List[torch.Tensor]: The list of loss tensors.
@@ -153,17 +167,17 @@ class PINN(ABC):
 
         Args:
             train_dataset (Dataset): The training dataset. If the dataset returns a tuple, the first element is the input and the second element is the target. If not, the PINN is trained without simulation data.
-            optimizer_class (torch.optim.Optimizer, optional): The optimizer class. Defaults to ``torch.optim.Adam``.
-            optimizer_params (dict, optional): The optimizer parameters. Defaults to ``{}``.
-            lr_scheduler_class (torch.optim.lr_scheduler._LRScheduler, optional): The learning rate scheduler class. Defaults to ``None``.
-            lr_scheduler_params (dict, optional): The learning rate scheduler parameters. Defaults to ``{}``.
-            epochs (int, optional): The number of epochs to train for. Defaults to ``1000``.
-            boundary_conditions (List[BoundaryCondition], optional): The list of boundary conditions. Defaults to ``[]``.
-            update_logs_steps (int, optional): The interval for updating the progress. Defaults to ``100``.
-            loaded_logs (dict, optional): Loaded training logs to be used as initial logs. Defaults to ``None``.
-            batch_size (int, optional): The batch size. If none, the batch size will be equal to the number of collocation points given on `train_dataset`. Defaults to ``None``.
-            eval_dataset (BaseDataset, optional): The evaluation dataset. Defaults to ``None``.
-            use_bfloat16 (bool, optional): Whether to use bfloat16 precision. Defaults to ``False``.
+            optimizer_class (torch.optim.Optimizer, optional): The optimizer class (default: ``torch.optim.Adam``).
+            optimizer_params (dict, optional): The optimizer parameters (default: ``{}``).
+            lr_scheduler_class (torch.optim.lr_scheduler._LRScheduler, optional): The learning rate scheduler class (default: ``None``).
+            lr_scheduler_params (dict, optional): The learning rate scheduler parameters (default: ``{}``).
+            epochs (int, optional): The number of epochs to train for (default: ``1000``).
+            boundary_conditions (List[BoundaryCondition], optional): The list of boundary conditions (default: ``[]``).
+            update_logs_steps (int, optional): The interval for updating the progress (default: ``1``).
+            loaded_logs (dict, optional): Loaded training logs to be used as initial logs (default: ``None``).
+            batch_size (int, optional): The batch size. If none, the batch size will be equal to the number of collocation points given on `train_dataset` (default: ``None``).
+            eval_dataset (BaseDataset, optional): The evaluation dataset (default: ``None``).
+            use_bfloat16 (bool, optional): Whether to use bfloat16 precision (default: ``False``).
             **kwargs: Additional keyword arguments.
 
         Returns:
@@ -191,9 +205,11 @@ class PINN(ABC):
         if lr_scheduler_class is not None:
             lr_scheduler = lr_scheduler_class(optimizer, **lr_scheduler_params)
 
+        # Batches keep the dataset precision, the model works in its own dtype
+        dtype = next(self.model.parameters()).dtype
         def closure():
-            x_batch = batch[0].to(self.device)
-            y_batch = batch[1].to(self.device) if len(batch) == 2 else None
+            x_batch = batch[0].to(self.device, dtype=dtype)
+            y_batch = batch[1].to(self.device, dtype=dtype) if len(batch) == 2 else None
 
             optimizer.zero_grad()
             losses = self.compute_loss(x_batch, y_batch, boundary_conditions, use_bfloat16)
@@ -231,8 +247,8 @@ class PINN(ABC):
                 self.model.eval()
                 test_loss = 0
                 for batch in test_data_loader:
-                    x_batch = batch[0].to(self.device)
-                    y_batch = batch[1].to(self.device) if len(batch) == 2 else None
+                    x_batch = batch[0].to(self.device, dtype=dtype)
+                    y_batch = batch[1].to(self.device, dtype=dtype) if len(batch) == 2 else None
                     losses = self.compute_loss(x_batch, y_batch, boundary_conditions)
                     test_loss += sum(losses).item()
                 logs["test_loss"].append(test_loss / len(test_data_loader))
@@ -247,6 +263,7 @@ class PINN(ABC):
 
         Args:
             X (Dataset): The input dataset.
+            **kwargs: Not used.
 
         Returns:
             np.ndarray: The predictions of the model.
@@ -255,7 +272,7 @@ class PINN(ABC):
         self.model.eval()
         data = X[:]
         input_data = data[0] # keep only the input data
-        return self.model(input_data.to(self.device)).detach().cpu().numpy()
+        return self.model(input_data.to(self.device, dtype=next(self.model.parameters()).dtype)).detach().cpu().numpy()
 
     def __repr__(self):
         """
@@ -328,8 +345,7 @@ class PINN(ABC):
 
         Args:
             path (str): The path to load the model.
-            neural_net (torch.nn.Module): The neural network model.
-            device (str, optional): The device to run the model on. Defaults to 'cpu'.
+            device (str, optional): The device to run the model on (default: ``'cpu'``).
 
         Returns:
             PINN: The loaded PINN model.
@@ -367,6 +383,7 @@ class BoundaryCondition(ABC):
 
     @property
     def points(self):
+        r"""torch.Tensor: The points where the boundary condition is defined."""
         return self._points
 
 
@@ -375,7 +392,7 @@ class DirichletCondition(BoundaryCondition):
     This class represents a Dirichlet boundary condition.
 
     Args:
-        points (Tensor): The predicted values on the points where the boundary condition is defined.
+        points (Tensor): The points where the boundary condition is defined.
         values (Tensor): The values of the boundary condition.
     """
     def __init__(self, points, values):
@@ -383,6 +400,15 @@ class DirichletCondition(BoundaryCondition):
         self._values = values
 
     def loss(self, pred):
+        r"""
+        Compute the mean squared difference between the prediction and the values of the boundary condition.
+
+        Args:
+            pred (torch.Tensor): The predicted values on the points where the boundary condition is defined.
+
+        Returns:
+            torch.Tensor: The loss value.
+        """
         return torch.mean((pred - self._values) ** 2)
 
 class BurgersPINN(PINN):
@@ -396,13 +422,23 @@ class BurgersPINN(PINN):
     Args:
         neural_net (torch.nn.Module): The neural network model.
         device (str): The device to run the model on (e.g., 'cpu', 'cuda').
-        viscosity (float): The viscosity coefficient.
+        viscosity (float, optional): The viscosity coefficient (default: ``0.01``).
     """
     def __init__(self, neural_net, device, viscosity=0.01):
         super().__init__(neural_net, device)
         self.viscosity = viscosity
 
     def pde_loss(self, pred, *input_variables):
+        r"""
+        Compute the residual loss of the Burgers' equation.
+
+        Args:
+            pred (torch.Tensor): The predicted output tensor.
+            *input_variables (torch.Tensor): The input variables t and x.
+
+        Returns:
+            torch.Tensor: Mean squared residual of the equations.
+        """
         t, x = input_variables
         u = pred
         u_t = torch.autograd.grad(u, t, grad_outputs=torch.ones_like(u), create_graph=True)[0]
@@ -428,7 +464,7 @@ class NavierStokesIncompressible2DPINN(PINN):
     Args:
         neural_net (torch.nn.Module): The neural network model.
         device (str): The device to run the model on (e.g., 'cpu', 'cuda').
-        Re (float): The Reynolds number.
+        Re (float, optional): The Reynolds number (default: ``50``).
     """
 
     def __init__(self, neural_net, device, Re=50):
@@ -437,6 +473,17 @@ class NavierStokesIncompressible2DPINN(PINN):
     
     def pde_loss(self, pred , x, y):
 
+        r"""
+        Compute the residual loss of the incompressible Navier-Stokes equations.
+
+        Args:
+            pred (torch.Tensor): The predicted output tensor.
+            x (torch.Tensor): The x coordinates.
+            y (torch.Tensor): The y coordinates.
+
+        Returns:
+            torch.Tensor: Mean squared residual of the equations.
+        """
         u, v, p= pred[:, 0:1], pred[:, 1:2], pred[:, 2:3]        
 
         # Spatial gradients
@@ -494,6 +541,16 @@ class Euler2DPINN(PINN):
 
     def pde_loss(self, pred, *input_variables):
 
+        r"""
+        Compute the residual loss of the Euler equations.
+
+        Args:
+            pred (torch.Tensor): The predicted output tensor.
+            *input_variables (torch.Tensor): The input variables x and y (steady equations).
+
+        Returns:
+            torch.Tensor: Mean squared residual of the equations.
+        """
         x_coord = input_variables[0]
         y_coord = input_variables[1]
         rho, u, v, E = pred[:, 0:1], pred[:, 1:2], pred[:, 2:3], pred[:, 3:4]

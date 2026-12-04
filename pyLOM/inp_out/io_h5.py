@@ -145,11 +145,11 @@ def h5_resizable_append_layout_hash(xyz,ordering):
 
 def h5_save_partition(file,ptable):
 	r'''
-	Save a partition table inside an HDF5 file.
+	Write a partition table in an open HDF5 file.
 
 	Args:
-		file (string): file name
-		ptable (PartitionTable): partition table to be saved
+		file (h5py.Group): Open file or group.
+		ptable (PartitionTable): Partition table to save.
 	'''
 	# Create a group for the mesh
 	group = file.create_group('PARTITIONS')
@@ -160,13 +160,13 @@ def h5_save_partition(file,ptable):
 
 def h5_load_partition(file):
 	r'''
-	Load a partition table inside an HDF5 file.
+	Read a partition table from an open HDF5 file.
 
 	Args:
-		file (string): file name to load the partition from
+		file (h5py.Group): Open file or group.
 
 	Returns:
-		PartitionTable
+		PartitionTable: The stored partition table.
 	'''
 	# Load file
 	if not 'PARTITIONS' in file.keys(): raiseError('No partition table stored in dataset!')
@@ -177,19 +177,50 @@ def h5_load_partition(file):
 	# Return partition class
 	return PartitionTable(nparts,ids,elements,points)
 
-def h5_save_meshes(file,mtype,xyz,conec,eltype,cellO,pointO,ptable):
+def h5_save_partition_table(fname,ptable,*,mode='w'):
 	r'''
-	Save the mesh inside the HDF5 file
+	Save a partition table to an HDF5 file.
 
 	Args:
-		file (string): file name to load the partition from
-		mtype
-		xyz (np.ndarray): coordinates
-		conec (np.ndarray): connectivity
-		eltype (np.ndarray): type of element
-		cellO (np.ndarray): cell order
-		pointO (np.ndarray): point order
-		ptable (PartitionTable): partition table
+		fname (str): Path of the file.
+		ptable (PartitionTable): Partition table to save.
+		mode (str, optional): Mode to open the file (default: ``'w'``).
+	'''
+	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,mode)
+	h5_save_partition(file,ptable)
+	file.close()
+
+def h5_load_partition_table(fname):
+	r'''
+	Load a partition table from an HDF5 file.
+
+	Args:
+		fname (str): Path of the file.
+
+	Returns:
+		PartitionTable: The stored partition table.
+	'''
+	file   = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,'r')
+	ptable = h5_load_partition(file)
+	file.close()
+	return ptable
+
+def h5_save_meshes(file,mtype,xyz,conec,eltype,cellO,pointO,ptable):
+	r'''
+	Write a mesh in an open HDF5 group, each rank its own partition (repeated points kept).
+
+	Args:
+		file (h5py.Group): Open file or group.
+		mtype (str): Mesh type, ``'STRUCT2D'``, ``'STRUCT3D'`` or ``'UNSTRUCT'``.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		conec (np.ndarray): Local connectivity (ncells,nnodcell).
+		eltype (np.ndarray): Element type of each local cell (ncells,).
+		cellO (np.ndarray): Global index of each local cell (ncells,).
+		pointO (np.ndarray): Global index of each local point (npoints,).
+		ptable (PartitionTable): Partition table of the mesh.
+
+	Returns:
+		tuple: (None, None, None) on a master rank, which writes no data; nothing otherwise.
 	'''
 	# Save attributes
 	file.attrs['NOPARTITION'] = False # Either nopartition=False or serial
@@ -228,17 +259,22 @@ def h5_save_meshes(file,mtype,xyz,conec,eltype,cellO,pointO,ptable):
 
 def h5_save_meshes_nopartition(file,mtype,xyz,conec,eltype,cellO,pointO,ptable):
 	r'''
-	Save the mesh inside the HDF5 file removing the repeated points so that we can change the partition while running the POD.
+	Write a mesh in an open HDF5 group without repeated points, so any number of ranks can read it.
+
+	The connectivity is stored with global point indices.
 
 	Args:
-		file (string): file name to load the partition from
-		mtype
-		xyz (np.ndarray): coordinates
-		conec (np.ndarray): connectivity
-		eltype (np.ndarray): type of element
-		cellO (np.ndarray): cell order
-		pointO (np.ndarray): point order
-		ptable (PartitionTable): partition table
+		file (h5py.Group): Open file or group.
+		mtype (str): Mesh type, ``'STRUCT2D'``, ``'STRUCT3D'`` or ``'UNSTRUCT'``.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		conec (np.ndarray): Local connectivity (ncells,nnodcell).
+		eltype (np.ndarray): Element type of each local cell (ncells,).
+		cellO (np.ndarray): Global index of each local cell (ncells,).
+		pointO (np.ndarray): Global index of each local point (npoints,).
+		ptable (PartitionTable): Partition table of the mesh.
+
+	Returns:
+		tuple: (None, None, None) on a master rank, which writes no data; nothing otherwise.
 	'''
 	# Save attributes
 	file.attrs['NOPARTITION'] = True
@@ -274,13 +310,13 @@ def h5_save_meshes_nopartition(file,mtype,xyz,conec,eltype,cellO,pointO,ptable):
 
 def h5_load_meshes_size(file):
 	r'''
-	Load only the number of cells and points for the partition
+	Number of points and cells of a mesh stored in an HDF5 group.
 
 	Args:
-		file (string): file where the mesh is stored
-	
-	Returns
-		int, int: number of points and number of cells
+		file (h5py.Group): Open file or group.
+
+	Returns:
+		tuple[int, int]: Number of points and number of cells.
 	'''
 	# If the mesh is present read the size
 	npoints = int(file['npoints'][0])
@@ -289,15 +325,15 @@ def h5_load_meshes_size(file):
 
 def h5_load_meshes(file,ptable,repart):
 	r'''
-	Load the mesh inside the HDF5 file
+	Read the local part of a mesh from an HDF5 group.
 
 	Args:
-		file (string): file where the mesh is stored
-		ptable (PartitionTable): partition table which the mesh will be loaded
-		repart (Bool): whether the mesh has to be repartitioned or not
+		file (h5py.Group): Open file or group.
+		ptable (PartitionTable): Partition table to read the mesh with.
+		repart (bool): Repartition the mesh: each rank reads its cells and the points they use.
 
-	Returns
-		_, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray: mesh type, coordinates, connectivity, element type, cell order and point order
+	Returns:
+		tuple: Mesh type, local coordinates, local connectivity, element types, global cell indices and global point indices.
 	'''
 	# Check how the mesh was stored
 	nopartition = file.attrs.get('NOPARTITION',True)
@@ -318,7 +354,7 @@ def h5_load_meshes(file,ptable,repart):
 		# Warning! Repartition will only work if the input file is serial
 		# i.e., it does not have any repeated nodes, otherwise it wont work
 		ptable.create_partition_points(conec)
-		inods  = ptable.partition_points(1)
+		inods  = ptable.partition_points()
 		if not nopartition: raiseWarning(f'Repartition of mesh will only work if the input file is serial!')
 	else:
 		istart, iend = ptable.partition_bounds(MPI_RANK,points=True)
@@ -334,8 +370,18 @@ def h5_load_meshes(file,ptable,repart):
 	return mtype, xyz, conec, eltype, cellO, pointO
 
 def h5_save_points(file,xyz,order,ptable,point):
-	'''
-	Save the points inside the HDF5 file
+	r'''
+	Write the points of a dataset in an HDF5 group, each rank its own partition.
+
+	Args:
+		file (h5py.Group): Open file or group.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		order (np.ndarray): Global index of each local point (npoints,).
+		ptable (PartitionTable): Partition table of the data.
+		point (bool): Whether the data is on points (True) or cells (False).
+
+	Returns:
+		tuple: Rows of the file, rows of the local arrays, and global number of points; None values on a master rank or an empty partition.
 	'''
 	# Save attributes
 	file.attrs['NOPARTITION'] = False # Either nopartition=False or serial
@@ -362,8 +408,18 @@ def h5_save_points(file,xyz,order,ptable,point):
 	return inods, idx, npointG
 
 def h5_save_points_nopartition(file,xyz,order,ptable,point):
-	'''
-	Save the points inside the HDF5 file
+	r'''
+	Write the points of a dataset in an HDF5 group without repeated points.
+
+	Args:
+		file (h5py.Group): Open file or group.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		order (np.ndarray): Global index of each local point (npoints,).
+		ptable (PartitionTable): Partition table of the data.
+		point (bool): Whether the data is on points (True) or cells (False).
+
+	Returns:
+		tuple: Rows of the file, rows of the local arrays, and global number of points; None values on a master rank or an empty partition.
 	'''
 	# Save attributes
 	file.attrs['NOPARTITION'] = True
@@ -388,8 +444,14 @@ def h5_save_points_nopartition(file,xyz,order,ptable,point):
 	return inods,idx,npointG
 
 def h5_load_dset_size(file):
-	'''
-	Load only the number of points for the dataset
+	r'''
+	Number of points of a dataset stored in an HDF5 group and whether they are points or cells.
+
+	Args:
+		file (h5py.Group): Open file or group.
+
+	Returns:
+		tuple[int, int]: Number of points and the point flag (1 points, 0 cells).
 	'''
 	# Crash if mesh is not present
 	if not 'xyz' in file.keys():
@@ -400,8 +462,16 @@ def h5_load_dset_size(file):
 	return npoints, point
 
 def h5_load_points(file,ptable,point):
-	'''
-	Load the mesh inside the HDF5 file
+	r'''
+	Read the local points of a dataset from an HDF5 group.
+
+	Args:
+		file (h5py.Group): Open file or group.
+		ptable (PartitionTable): Partition table to read the points with; its nodes are set if they were not.
+		point (bool): Whether the data is on points (True) or cells (False).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local coordinates and global index of each local point.
 	'''
 	nopartition = file.attrs.get('NOPARTITION',True)
 	parts       = file.attrs.get('PARTS',1)
@@ -418,8 +488,17 @@ def h5_load_points(file,ptable,point):
 	return xyz, order
 
 def h5_create_variable_datasets(file,varDict,ptable,ipart=-1):
-	'''
-	Create the variable datasets inside an HDF5 file
+	r'''
+	Create the datasets of the variables in an HDF5 group.
+
+	Args:
+		file (h5py.Group): Open file or group.
+		varDict (dict): Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		ptable (PartitionTable): Partition table of the data.
+		ipart (int, optional): Part of an appended dataset; -1 for a dataset in one part (default: ``-1``).
+
+	Returns:
+		dict: The created h5py datasets of each variable.
 	'''
 	# Create group for variables
 	group = file.create_group('VARIABLES_%d'%ipart if ipart >= 0 else 'VARIABLES')
@@ -434,8 +513,12 @@ def h5_create_variable_datasets(file,varDict,ptable,ipart=-1):
 	return dsetDict
 
 def h5_fill_variable_datasets(dsetDict,varDict):
-	'''
-	Fill in the variable datasets inside an HDF5 file
+	r'''
+	Write the variables in the datasets created by h5_create_variable_datasets.
+
+	Args:
+		dsetDict (dict): Datasets of each variable.
+		varDict (dict): Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``.
 	'''
 	for var in dsetDict.keys():
 		# Fill dataset
@@ -443,8 +526,14 @@ def h5_fill_variable_datasets(dsetDict,varDict):
 		dsetDict[var]['value'][:] = varDict[var]['value']
 
 def h5_load_variables_single(file):
-	'''
-	Load the variables inside the HDF5 file
+	r'''
+	Read the variables of a dataset stored in one part.
+
+	Args:
+		file (h5py.Group): Open file or group.
+
+	Returns:
+		dict: Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``.
 	'''
 	cursor  = h5_resizable_append_cursor(file)
 	varDict = {}
@@ -458,8 +547,15 @@ def h5_load_variables_single(file):
 	return varDict
 
 def h5_load_variables_multi(file,npart):
-	'''
-	Load the variables inside the HDF5 file
+	r'''
+	Read the variables of a dataset stored in several appended parts, joined in order.
+
+	Args:
+		file (h5py.Group): Open file or group.
+		npart (int): Number of parts.
+
+	Returns:
+		dict: Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``.
 	'''
 	# Scan for variables in first partition and build variable dictionary
 	varDict = {}
@@ -473,26 +569,36 @@ def h5_load_variables_multi(file,npart):
 		varDict[v] = {'idim':idim,'value':value}
 	# Read variables per partition
 	for ipart in range(1,npart):
-		# Compute start and end of my partition in time
-		vargroup = file['VARIABLES_%d'%ipart][v]
-		value    =  np.array(vargroup['value'])
-		varDict[v]['value'] = np.concatenate((varDict[v]['value'],value))
+		# Append the values of every variable, not only the last one scanned
+		for v in varDict.keys():
+			vargroup = file['VARIABLES_%d'%ipart][v]
+			value    =  np.array(vargroup['value'])
+			varDict[v]['value'] = np.concatenate((varDict[v]['value'],value))
 	# Return
 	return varDict
 
 def h5_create_field_datasets(file,fieldDict,ptable,ipart=-1):
-	'''
-	Create the variable datasets inside an HDF5 file
+	r'''
+	Create the datasets of the fields in an HDF5 group.
+
+	Args:
+		file (h5py.Group): Open file or group.
+		fieldDict (dict): Fields, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		ptable (PartitionTable): Partition table of the data.
+		ipart (int, optional): Part of an appended dataset; -1 for a dataset in one part (default: ``-1``).
+
+	Returns:
+		dict: The created h5py datasets of each field.
 	'''
 	# Create group for variables
 	group = file.create_group('FIELDS_%d'%ipart if ipart >= 0 else 'FIELDS')
 	dsetDict = {}
 	for var in fieldDict.keys():
 		vargroup = group.create_group(var)
-		n     = mpi_reduce(fieldDict[var]['value'].shape[0] if not np.any(np.isnan(fieldDict[var]['value'])) else 0,op='sum',all=True) if ptable.n_partitions > 1 else fieldDict[var]['value'].shape[0]
-		if ptable.has_master: n -= 1
+		# Every point stores ndim rows. ndim comes from the field: the rows summed over the
+		# partitions would count twice the points that several partitions share
 		npoin = int(file['xyz'].shape[0])
-		ndim  = n//npoin
+		ndim  = fieldDict[var]['ndim']
 		dims  = tuple([ndim*npoin] + [fieldDict[var]['value'].shape[ivar+1] for ivar in range(len(fieldDict[var]['value'].shape) - 1)])
 		dsetDict[var] = {
 			'ndim'  : vargroup.create_dataset('ndim' ,(1,),dtype='i4'),
@@ -503,8 +609,16 @@ def h5_create_field_datasets(file,fieldDict,ptable,ipart=-1):
 	return dsetDict
 
 def h5_fill_field_datasets(dsetDict,fieldDict,ptable,point,inods,idx):
-	'''
-	Fill in the variable datasets inside an HDF5 file
+	r'''
+	Write the local rows of the fields in the datasets created by h5_create_field_datasets.
+
+	Args:
+		dsetDict (dict): Datasets of each field.
+		fieldDict (dict): Fields, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		ptable (PartitionTable): Partition table of the data.
+		point (bool): Whether the data is on points (True) or cells (False).
+		inods (np.ndarray): Rows of the file of each local point, or None to write the contiguous rows of the partition.
+		idx (np.ndarray): Local point of each entry of inods, or None.
 	'''
 	# Skip master if needed
 	if ptable.has_master and MPI_RANK == 0: return
@@ -518,8 +632,11 @@ def h5_fill_field_datasets(dsetDict,fieldDict,ptable,point,inods,idx):
 			istart, iend = ptable.partition_bounds(MPI_RANK,ndim=fieldDict[var]['ndim'],points=point)
 			dsetDict[var]['value'][istart:iend,:] = fieldDict[var]['value']
 		else:
-			if fieldDict[var]['ndim'] > 1: raiseError('Cannot deal with multi-dimensional arrays when inods are provided!')
-			dsetDict[var]['value'][inods,:] = fieldDict[var]['value'][idx,:]
+			# Rows of each point in the file (global) and in the field (local): with ndim
+			# components, point p stores them in rows ndim*p, ..., ndim*p + ndim-1
+			ndim = fieldDict[var]['ndim']
+			rows = np.arange(ndim,dtype=np.int64)
+			dsetDict[var]['value'][(ndim*np.asarray(inods,np.int64)[:,None]+rows).ravel(),:] = fieldDict[var]['value'][(ndim*np.asarray(idx,np.int64)[:,None]+rows).ravel(),:]
 
 
 def h5_create_resizable_variable_datasets(file,varDict,capacity,block_size):
@@ -782,8 +899,18 @@ def h5_fill_resizable_append_datasets(file,varDict,fieldDict,ordering,point,ptab
 			dset[istart:iend,cursor:end] = value
 
 def h5_load_fields_single(file,npoints,ptable,varDict,point):
-	'''
-	Load the fields inside the HDF5 file
+	r'''
+	Read the local rows of the fields of a dataset stored in one part.
+
+	Args:
+		file (h5py.Group): Open file or group.
+		npoints (int): Number of local points.
+		ptable (PartitionTable): Partition table to read the data with.
+		varDict (dict): Variables of the dataset.
+		point (bool): Whether the data is on points (True) or cells (False).
+
+	Returns:
+		dict: Fields, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
 	'''
 	# Read variables
 	cursor    = h5_resizable_append_cursor(file)
@@ -797,7 +924,7 @@ def h5_load_fields_single(file,npoints,ptable,varDict,point):
 		value = np.zeros(dims,fieldgroup['value'].dtype)
 		# Select which points to load
 		if point:
-			inods = ptable.partition_points(npoints,ndim=ndim)
+			inods = ptable.partition_points(ndim=ndim)
 		else:
 			# Use the partition bounds to recover the array
 			istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=False)
@@ -811,8 +938,22 @@ def h5_load_fields_single(file,npoints,ptable,varDict,point):
 	return fieldDict
 
 def h5_load_fields_multi(file,npoints,ptable,varDict,point,npart):
-	'''
-	Load the fields inside the HDF5 file
+	r'''
+	Read the local rows of the fields of a dataset stored in several appended parts.
+
+	Each part may have its own size; the parts are placed one after the other
+	along the axes of the variables.
+
+	Args:
+		file (h5py.Group): Open file or group.
+		npoints (int): Number of local points.
+		ptable (PartitionTable): Partition table to read the data with.
+		varDict (dict): Variables of the dataset.
+		point (bool): Whether the data is on points (True) or cells (False).
+		npart (int): Number of parts.
+
+	Returns:
+		dict: Fields, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
 	'''
 	# Scan for variables in first partition and build variable dictionary
 	fieldDict = {}
@@ -825,14 +966,13 @@ def h5_load_fields_multi(file,npoints,ptable,varDict,point,npart):
 		value = np.zeros(dims,fieldgroup['value'].dtype)	
 		# Generate dictionary
 		fieldDict[v] = {'ndim':ndim,'value':value}
-	# Generate the partition size
-	psize = [len(varDict[vv]['value'])//npart for vv in varDict.keys()]
-	# Read variables per partition
+	# Read variables per partition. The partitions may differ in size, so each
+	# one starts where the previous one ended and spans the sizes it stored
+	pstart = np.zeros((len(fieldDict[v]['value'].shape)-1,),np.int64)
 	for ipart in range(npart):
-		# Compute start and end of my partition in time
-		pname  = 'FIELDS_%d'%ipart
-		pstart = [ipart*p for p in psize]
-		pend   = [(ipart+1)*p for p in psize]
+		pname = 'FIELDS_%d'%ipart
+		psize = np.array(file[pname][v]['vars'],np.int64)
+		pend  = pstart + psize
 		# Read the partition
 		for v in file[pname].keys():
 			fieldgroup = file[pname][v]
@@ -841,21 +981,34 @@ def h5_load_fields_multi(file,npoints,ptable,varDict,point,npart):
 			sliced = tuple([np.s_[:]] + [np.s_[i:j] for (i,j) in zip(pstart,pend)])
 			# Select which points to load
 			if point:
-				inods = ptable.partition_points(npoints,ndim=ndim)
+				inods = ptable.partition_points(ndim=ndim)
 			else:
 				# Use the partition bounds to recover the array
 				istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=False)
 				inods = np.arange(istart,iend,dtype=np.int32)
 			# Read the values
 			fieldDict[v]['value'][sliced] = np.array(fieldgroup['value'][inods])
+		pstart = pend
 	# Return
 	return fieldDict
 
 
 @cr('h5IO.save_dset')
 def h5_save_dset(fname,xyz,varDict,fieldDict,ordering,point,ptable,mode='w',mpio=True,nopartition=False):
-	'''
-	Save a Dataset in HDF5
+	r'''
+	Save a dataset to an HDF5 file, in serial or in parallel.
+
+	Args:
+		fname (str): Path of the file.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		varDict (dict): Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		fieldDict (dict): Fields, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		ordering (np.ndarray): Global index of each local point (npoints,).
+		point (bool): Whether the data is on points (True) or cells (False).
+		ptable (PartitionTable): Partition table of the data.
+		mode (str, optional): Mode to open the file (default: ``'w'``).
+		mpio (bool, optional): Use parallel IO when running on several ranks (default: ``True``).
+		nopartition (bool, optional): Save without repeated points, so any number of ranks can read the file; parallel IO only (default: ``False``).
 	'''
 	if mpio and not MPI_SIZE == 1:
 		h5_save_dset_mpio(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable,nopartition)
@@ -863,8 +1016,18 @@ def h5_save_dset(fname,xyz,varDict,fieldDict,ordering,point,ptable,mode='w',mpio
 		h5_save_dset_serial(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable)
 
 def h5_save_dset_serial(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable):
-	'''
-	Save a Dataset in HDF5 in serial mode
+	r'''
+	Save a dataset to an HDF5 file in serial; the file can be read on any number of ranks.
+
+	Args:
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		varDict (dict): Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		fieldDict (dict): Fields, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		ordering (np.ndarray): Global index of each local point (npoints,).
+		point (bool): Whether the data is on points (True) or cells (False).
+		ptable (PartitionTable): Partition table of the data.
 	'''
 	# Open file for writing
 	file = h5py.File(fname,mode)
@@ -877,11 +1040,24 @@ def h5_save_dset_serial(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable):
 	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict,ptable),varDict)
 	# Store the fields
 	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable),fieldDict,ptable,point,None,None)
+	# A serial file has no repeated points, so any number of ranks can read it
+	group.attrs['NOPARTITION'] = True
 	file.close()
 
 def h5_save_dset_mpio(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable,nopartition):
-	'''
-	Save a Dataset in HDF5 in parallel mode
+	r'''
+	Save a dataset to an HDF5 file in parallel.
+
+	Args:
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		varDict (dict): Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		fieldDict (dict): Fields, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		ordering (np.ndarray): Global index of each local point (npoints,).
+		point (bool): Whether the data is on points (True) or cells (False).
+		ptable (PartitionTable): Partition table of the data.
+		nopartition (bool): Save without repeated points, so any number of ranks can read the file.
 	'''
 	# Open file
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM)
@@ -899,82 +1075,103 @@ def h5_save_dset_mpio(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable,nop
 
 @cr('h5IO.append_dset')
 def h5_append_dset(fname,xyz,varDict,fieldDict,ordering,point,ptable,mode='a',mpio=True,nopartition=False):
-	'''
-	Save a Dataset in HDF5
+	r'''
+	Append the variables and fields of a dataset as a new part of an HDF5 file.
+
+	The file is created if it has no dataset yet. The part number is read from
+	the file, so several files can be appended in the same run and a file written
+	by an earlier run can be continued.
+
+	Args:
+		fname (str): Path of the file.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		varDict (dict): Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		fieldDict (dict): Fields, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		ordering (np.ndarray): Global index of each local point (npoints,).
+		point (bool): Whether the data is on points (True) or cells (False).
+		ptable (PartitionTable): Partition table of the data.
+		mode (str, optional): Mode to open the file (default: ``'a'``).
+		mpio (bool, optional): Use parallel IO when running on several ranks (default: ``True``).
+		nopartition (bool, optional): Save without repeated points, so any number of ranks can read the file; parallel IO only (default: ``False``).
 	'''
 	if mpio and not MPI_SIZE == 1:
 		h5_append_dset_mpio(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable,nopartition)
 	else:
 		h5_append_dset_serial(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable)
 
-def h5_append_dset_serial(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable):
+def _h5_append_point_indices(xyz,order,ptable,point,nopartition):
 	'''
-	Save a dataset in HDF5 in serial mode
+	Rows of the file (inods) and of the local arrays (idx) of each point,
+	the same values that h5_save_points or h5_save_points_nopartition return
+	when the file is created
 	'''
-	file = h5py.File(fname,mode)
-	if not hasattr(h5_append_dset_serial,'ipart'):
-		# Input file does not exist, we create it with the whole structure
+	if ptable.has_master and MPI_RANK == 0: return None, None
+	if order.shape[0] == 0: return None, None
+	if nopartition: return np.unique(order,return_index=True)
+	istart, iend = ptable.partition_bounds(MPI_RANK,points=point)
+	return np.arange(istart,iend,dtype=np.int32), np.arange(0,xyz.shape[0],dtype=np.int32)
+
+def _h5_append_dset(file,xyz,varDict,fieldDict,ordering,point,ptable,nopartition):
+	'''
+	Append a part to the dataset of an open file. Everything is read from the file,
+	so several files can be appended in the same run, and a file written by an
+	earlier run can be continued
+	'''
+	if not 'DATASET' in file.keys():
+		# The file has no dataset yet, we create it with the whole structure
 		file.attrs['Version'] = PYLOM_H5_VERSION
-		# Create dataset group
 		group = file.create_group('DATASET')
-		# Save points
-		inods,idx,npoints = h5_save_points(group,xyz,ordering,ptable,point)
-		# Start the partition counter
-		h5_append_dset_serial.ipart   = 0
-		h5_append_dset_serial.inods   = inods
-		h5_append_dset_serial.idx     = idx
-		h5_append_dset_serial.npoints = npoints
+		h5_save_points(group,xyz,ordering,ptable,point) if not nopartition else h5_save_points_nopartition(group,xyz,ordering,ptable,point)
 	# Check the file version
 	version = tuple(file.attrs['Version'])
 	if not version == PYLOM_H5_VERSION:
 		raiseError('File version <%s> not matching the tool version <%s>!'%(str(file.attrs['Version']),str(PYLOM_H5_VERSION)))
-	# Obtain from function
-	group   = file['DATASET']
-	ipart   = h5_append_dset_serial.ipart
-	inods   = h5_append_dset_serial.inods
-	idx     = h5_append_dset_serial.idx
-	npoints = h5_append_dset_serial.npoints 
+	group = file['DATASET']
+	# The new part follows the ones already in the file
+	ipart = int(np.sum([key.startswith('VARIABLES_') for key in group.keys()]))
+	inods, idx = _h5_append_point_indices(xyz,ordering,ptable,point,nopartition)
 	# Store the variables
 	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict,ptable,ipart=ipart),varDict)
 	# Store the fields
 	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable,ipart=ipart),fieldDict,ptable,point,inods,idx)
-	# Increase the partition counter
-	h5_append_dset_serial.ipart += 1
+
+def h5_append_dset_serial(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable):
+	r'''
+	Append a part to a dataset in an HDF5 file, in serial.
+
+	Args:
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		varDict (dict): Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		fieldDict (dict): Fields, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		ordering (np.ndarray): Global index of each local point (npoints,).
+		point (bool): Whether the data is on points (True) or cells (False).
+		ptable (PartitionTable): Partition table of the data.
+	'''
+	file = h5py.File(fname,mode)
+	_h5_append_dset(file,xyz,varDict,fieldDict,ordering,point,ptable,False)
+	# A serial file has no repeated points, so any number of ranks can read it
+	file['DATASET'].attrs['NOPARTITION'] = True
 	file.close()
 
 def h5_append_dset_mpio(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable,nopartition):
-	'''
-	Save a dataset in HDF5 in parallel mode
+	r'''
+	Append a part to a dataset in an HDF5 file, in parallel.
+
+	Args:
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		varDict (dict): Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		fieldDict (dict): Fields, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		ordering (np.ndarray): Global index of each local point (npoints,).
+		point (bool): Whether the data is on points (True) or cells (False).
+		ptable (PartitionTable): Partition table of the data.
+		nopartition (bool): Save without repeated points.
 	'''
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM)
-	if not hasattr(h5_append_dset_mpio,'ipart'):
-		# Input file does not exist, we create it with the whole structure
-		file.attrs['Version'] = PYLOM_H5_VERSION
-		# Create dataset group
-		group = file.create_group('DATASET')
-		# Save points
-		inods,idx,npoints = h5_save_points(group,xyz,ordering,ptable,point) if not nopartition else h5_save_points_nopartition(group,xyz,ordering,ptable,point)
-		# Start the partition counter
-		h5_append_dset_mpio.ipart   = 0
-		h5_append_dset_mpio.inods   = inods
-		h5_append_dset_mpio.idx     = idx
-		h5_append_dset_mpio.npoints = npoints
-	# Check the file version
-	version = tuple(file.attrs['Version'])
-	if not version == PYLOM_H5_VERSION:
-		raiseError('File version <%s> not matching the tool version <%s>!'%(str(file.attrs['Version']),str(PYLOM_H5_VERSION)))
-	# Obtain from function
-	group   = file['DATASET']
-	ipart   = h5_append_dset_mpio.ipart
-	inods   = h5_append_dset_mpio.inods
-	idx     = h5_append_dset_mpio.idx
-	npoints = h5_append_dset_mpio.npoints 
-	# Store the variables
-	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict,ptable,ipart=ipart),varDict)
-	# Store the fields
-	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable,ipart=ipart),fieldDict,ptable,point,inods,idx)
-	# Increase the partition counter
-	h5_append_dset_mpio.ipart += 1
+	_h5_append_dset(file,xyz,varDict,fieldDict,ordering,point,ptable,nopartition)
 	file.close()
 
 
@@ -1119,8 +1316,16 @@ def h5_append_dset_resizable_file(file,xyz,varDict,fieldDict,ordering,point,ptab
 
 @cr('h5IO.load_dset')
 def h5_load_dset(fname,ptable=None,mpio=True):
-	'''
-	Load a dataset in HDF5
+	r'''
+	Load a dataset from an HDF5 file, in serial or in parallel.
+
+	Args:
+		fname (str): Path of the file.
+		ptable (PartitionTable, optional): Partition table to read the data with; a new even split when None or when it does not match the number of ranks (default: ``None``).
+		mpio (bool, optional): Use parallel IO when running on several ranks (default: ``True``).
+
+	Returns:
+		tuple: Local coordinates xyz, global index of each local point, whether the data is on points, partition table, variables and fields.
 	'''
 	if mpio and not MPI_SIZE == 1:
 		return h5_load_dset_mpio(fname,ptable)
@@ -1128,8 +1333,15 @@ def h5_load_dset(fname,ptable=None,mpio=True):
 		return h5_load_dset_serial(fname,ptable)
 
 def h5_load_dset_serial(fname,ptable):
-	'''
-	Load a dataset in HDF5 in serial
+	r'''
+	Load a dataset from an HDF5 file in serial.
+
+	Args:
+		fname (str): Path of the file.
+		ptable (PartitionTable): Partition table to read the data with, or None.
+
+	Returns:
+		tuple: Local coordinates xyz, global index of each local point, whether the data is on points, partition table, variables and fields.
 	'''
 	# Open file for writing
 	file = h5py.File(fname,'r')
@@ -1156,8 +1368,15 @@ def h5_load_dset_serial(fname,ptable):
 	return xyz, order, point, ptable, varDict, fieldDict
 
 def h5_load_dset_mpio(fname,ptable):
-	'''
-	Load a field in HDF5 in parallel
+	r'''
+	Load a dataset from an HDF5 file in parallel.
+
+	Args:
+		fname (str): Path of the file.
+		ptable (PartitionTable): Partition table to read the data with, or None.
+
+	Returns:
+		tuple: Local coordinates xyz, global index of each local point, whether the data is on points, partition table, variables and fields.
 	'''
 	# Open file for reading
 	file = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM)
@@ -1187,8 +1406,21 @@ def h5_load_dset_mpio(fname,ptable):
 
 @cr('h5IO.save_mesh')
 def h5_save_mesh(fname,mtype,xyz,conec,eltype,cellO,pointO,ptable,mode='w',mpio=True,nopartition=False):
-	'''
-	Save a Mesh in HDF5
+	r'''
+	Save a mesh to an HDF5 file, in serial or in parallel.
+
+	Args:
+		fname (str): Path of the file.
+		mtype (str): Mesh type, ``'STRUCT2D'``, ``'STRUCT3D'`` or ``'UNSTRUCT'``.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		conec (np.ndarray): Local connectivity (ncells,nnodcell).
+		eltype (np.ndarray): Element type of each local cell (ncells,).
+		cellO (np.ndarray): Global index of each local cell (ncells,).
+		pointO (np.ndarray): Global index of each local point (npoints,).
+		ptable (PartitionTable): Partition table of the mesh.
+		mode (str, optional): Mode to open the file (default: ``'w'``).
+		mpio (bool, optional): Use parallel IO when running on several ranks (default: ``True``).
+		nopartition (bool, optional): Save without repeated points, so any number of ranks can read the file; parallel IO only (default: ``False``).
 	'''
 	if mpio and not MPI_SIZE == 1:
 		h5_save_mesh_mpio(fname,mode,mtype,xyz,conec,eltype,cellO,pointO,ptable,nopartition)
@@ -1196,8 +1428,19 @@ def h5_save_mesh(fname,mtype,xyz,conec,eltype,cellO,pointO,ptable,mode='w',mpio=
 		h5_save_mesh_serial(fname,mode,mtype,xyz,conec,eltype,cellO,pointO,ptable)
 
 def h5_save_mesh_serial(fname,mode,mtype,xyz,conec,eltype,cellO,pointO,ptable):
-	'''
-	Save a Mesh in HDF5 in serial mode
+	r'''
+	Save a mesh to an HDF5 file in serial; the file can be read on any number of ranks.
+
+	Args:
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		mtype (str): Mesh type, ``'STRUCT2D'``, ``'STRUCT3D'`` or ``'UNSTRUCT'``.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		conec (np.ndarray): Local connectivity (ncells,nnodcell).
+		eltype (np.ndarray): Element type of each local cell (ncells,).
+		cellO (np.ndarray): Global index of each local cell (ncells,).
+		pointO (np.ndarray): Global index of each local point (npoints,).
+		ptable (PartitionTable): Partition table of the mesh.
 	'''
 	# Open file for writing
 	file = h5py.File(fname,mode)
@@ -1206,15 +1449,29 @@ def h5_save_mesh_serial(fname,mode,mtype,xyz,conec,eltype,cellO,pointO,ptable):
 	h5_save_partition(file,ptable)
 	# Create dataset group
 	group = file.create_group('MESH')
-	group.attrs['NOPARTITION'] = True 
-	group.attrs['PARTS']       = ptable.n_partitions
 	# Save mesh
 	h5_save_meshes(group,mtype,xyz,conec,eltype,cellO,pointO,ptable)
+	# A serial file has no repeated points, so any number of ranks can read it
+	# (set after h5_save_meshes, which marks the file as partitioned)
+	group.attrs['NOPARTITION'] = True
+	group.attrs['PARTS']       = ptable.n_partitions
 	file.close()
 
 def h5_save_mesh_mpio(fname,mode,mtype,xyz,conec,eltype,cellO,pointO,ptable,nopartition):
-	'''
-	Save a dataset in HDF5 in parallel mode
+	r'''
+	Save a mesh to an HDF5 file in parallel.
+
+	Args:
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		mtype (str): Mesh type, ``'STRUCT2D'``, ``'STRUCT3D'`` or ``'UNSTRUCT'``.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		conec (np.ndarray): Local connectivity (ncells,nnodcell).
+		eltype (np.ndarray): Element type of each local cell (ncells,).
+		cellO (np.ndarray): Global index of each local cell (ncells,).
+		pointO (np.ndarray): Global index of each local point (npoints,).
+		ptable (PartitionTable): Partition table of the mesh.
+		nopartition (bool): Save without repeated points, so any number of ranks can read the file.
 	'''
 	# Open file
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM)
@@ -1232,8 +1489,18 @@ def h5_save_mesh_mpio(fname,mode,mtype,xyz,conec,eltype,cellO,pointO,ptable,nopa
 
 @cr('h5IO.load_mesh')
 def h5_load_mesh(fname,mpio=True):
-	'''
-	Load a mesh in HDF5
+	r'''
+	Load a mesh from an HDF5 file, in serial or in parallel.
+
+	A file saved in serial, or in parallel without repeated points, is
+	repartitioned for the current number of ranks.
+
+	Args:
+		fname (str): Path of the file.
+		mpio (bool, optional): Use parallel IO when running on several ranks (default: ``True``).
+
+	Returns:
+		tuple: Mesh type, local coordinates, local connectivity, element types, global cell indices, global point indices and partition table.
 	'''
 	if mpio and not MPI_SIZE == 1:
 		return h5_load_mesh_mpio(fname)
@@ -1241,8 +1508,14 @@ def h5_load_mesh(fname,mpio=True):
 		return h5_load_mesh_serial(fname)
 
 def h5_load_mesh_serial(fname):
-	'''
-	Load a mesh in HDF5 in serial
+	r'''
+	Load a mesh from an HDF5 file in serial.
+
+	Args:
+		fname (str): Path of the file.
+
+	Returns:
+		tuple: Mesh type, local coordinates, local connectivity, element types, global cell indices, global point indices and partition table.
 	'''
 	# Open file for writing
 	file = h5py.File(fname,'r')
@@ -1253,6 +1526,7 @@ def h5_load_mesh_serial(fname):
 	# Read partition table
 	ptable = h5_load_partition(file)
 	repart = False
+	if not 'MESH' in file.keys(): raiseError('Mesh not present in dataset!')
 	# Are we reading for the same number of partitions?
 	group = file['MESH']
 	if not ptable.check_split():
@@ -1263,15 +1537,20 @@ def h5_load_mesh_serial(fname):
 		ptable = PartitionTable.new(MPI_SIZE,ncells,npoints)
 		repart = True
 	# Read the mesh
-	if not 'MESH' in file.keys(): raiseError('Mesh not present in dataset!')
 	mtype,xyz,conec,eltype,cellO,pointO = h5_load_meshes(group,ptable,repart)
 	# Close the file
 	file.close()
 	return mtype, xyz, conec, eltype, cellO, pointO, ptable
 
 def h5_load_mesh_mpio(fname):
-	'''
-	Load a mesh in HDF5 in parallel
+	r'''
+	Load a mesh from an HDF5 file in parallel.
+
+	Args:
+		fname (str): Path of the file.
+
+	Returns:
+		tuple: Mesh type, local coordinates, local connectivity, element types, global cell indices, global point indices and partition table.
 	'''
 	# Open file for reading
 	file = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM)
@@ -1282,10 +1561,13 @@ def h5_load_mesh_mpio(fname):
 	# Read partition table
 	ptable = h5_load_partition(file)
 	repart = False
+	if not 'MESH' in file.keys(): raiseError('Mesh not present in dataset!')
 	# Are we reading for the same number of partitions?
 	group = file['MESH']
 	nopartition = group.attrs.get('NOPARTITION',True)
-	if nopartition and not ptable.check_split():
+	# A file without repeated points does not follow the stored partition table (its
+	# point counts include the repeated points), so it is always repartitioned
+	if nopartition:
 		# Read the number of elements and points to compute
 		# the new partition table
 		npoints, ncells = h5_load_meshes_size(group)
@@ -1293,7 +1575,6 @@ def h5_load_mesh_mpio(fname):
 		ptable = PartitionTable.new(MPI_SIZE,ncells,npoints)
 		repart = True
 	# Read the mesh
-	if not 'MESH' in file.keys(): raiseError('Mesh not present in dataset!')
 	mtype,xyz,conec,eltype,cellO,pointO = h5_load_meshes(group,ptable,repart)
 	# Close the file
 	file.close()
@@ -1302,17 +1583,17 @@ def h5_load_mesh_mpio(fname):
 @cr('h5IO.save_QR')
 def h5_save_QR(fname,Q,Y,B,ptable,nvars=1,pointData=True,mode='w'):
 	r'''
-	Store QR variables into an HDF5 file. Can be appended to another HDF by setting the mode to 'a'. Then no partition table will be saved.
+	Save the matrices of a QR factorization to an HDF5 file.
 
 	Args:
-		fname (string): file name
-		Q (np.ndarray): Q matrix
-		Y (np.ndarray): Randomized matrix before QR
-		B (np.ndarray): R upper triangular matrix or B in case of doing randomized QR
-		ptable (PartitionTable): partition table
-		nvars (int, optional): number of variables analyzed jointly (default=1)
-		pointData(bool, optional): whether is point data or cell data (default=True)
-		Writing mode (string, optional): the h5 will be written again or appended.
+		fname (str): Path of the file.
+		Q (np.ndarray): Local rows of Q, or None to skip it.
+		Y (np.ndarray): Local rows of the randomized sketch, or None to skip it.
+		B (np.ndarray): R, or B of a randomized QR, or None to skip it; the same on every rank.
+		ptable (PartitionTable): Partition table of the data.
+		nvars (int, optional): Number of variables stacked in the data (default: ``1``).
+		pointData (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
+		mode (str, optional): Mode to open the file, ``'w'`` to overwrite it or ``'a'`` to add to it; in append mode the version and partition table are not written again (default: ``'w'``).
 	'''
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,mode)
 	# Store attributes and partition table
@@ -1343,15 +1624,15 @@ def h5_save_QR(fname,Q,Y,B,ptable,nvars=1,pointData=True,mode='w'):
 @cr('h5IO.load_QR')
 def h5_load_QR(fname,vars,ptable=None):
 	r'''
-	Load QR variables from an HDF5 file.
-	
+	Load matrices of a QR factorization from an HDF5 file.
+
 	Args:
-		fname (string): file name
-		vars (list): variables to load, it must be any of Q, B, Y.
-		ptable (PartitionTable, optional): partition table used to load the data (default, None)
-	
+		fname (str): Path of the file.
+		vars (list): Matrices to load, any of ``'Q'``, ``'Y'`` and ``'B'``.
+		ptable (PartitionTable, optional): Partition table to read the distributed array with; the one in the file when None (default: ``None``).
+
 	Returns:
-		list: list of the np.ndarray requested to load.
+		list: The requested matrices, in the order Q, Y, B.
 	'''
 	file = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,'r')
 	# Check the file version
@@ -1383,10 +1664,18 @@ def h5_load_QR(fname,vars,ptable=None):
 
 @cr('h5IO.save_POD')
 def h5_save_POD(fname,U,S,V,ptable,nvars=1,pointData=True,mode='w'):
-	'''
-	Store POD variables into an HDF5 file.
-	Can be appended to another HDF by setting the
-	mode to 'a'. Then no partition table will be saved.
+	r'''
+	Save POD results to an HDF5 file.
+
+	Args:
+		fname (str): Path of the file.
+		U (np.ndarray): Local rows of the spatial modes, or None to skip them.
+		S (np.ndarray): Singular values, or None to skip them.
+		V (np.ndarray): Temporal coefficients, or None to skip them.
+		ptable (PartitionTable): Partition table of the data.
+		nvars (int, optional): Number of variables stacked in the data (default: ``1``).
+		pointData (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
+		mode (str, optional): Mode to open the file, ``'w'`` to overwrite it or ``'a'`` to add to it; in append mode the version and partition table are not written again (default: ``'w'``).
 	'''
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,mode)
 	# Store attributes and partition table
@@ -1415,8 +1704,17 @@ def h5_save_POD(fname,U,S,V,ptable,nvars=1,pointData=True,mode='w'):
 
 @cr('h5IO.load_POD')
 def h5_load_POD(fname,vars,nmod,ptable=None):
-	'''
-	Load POD variables from an HDF5 file.
+	r'''
+	Load POD results from an HDF5 file.
+
+	Args:
+		fname (str): Path of the file.
+		vars (list): Arrays to load, any of ``'U'``, ``'S'`` and ``'V'``.
+		nmod (int): Number of modes to load; -1 loads them all.
+		ptable (PartitionTable, optional): Partition table to read the distributed array with; the one in the file when None (default: ``None``).
+
+	Returns:
+		list: The requested arrays, in the order U, S, V.
 	'''
 	file = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,'r')
 	# Check the file version
@@ -1442,10 +1740,19 @@ def h5_load_POD(fname,vars,nmod,ptable=None):
 
 @cr('h5IO.save_DMD')
 def h5_save_DMD(fname,muReal,muImag,Phi,bJov,ptable,nvars=1,pointData=True,mode='w'):
-	'''
-	Store DMD variables into an HDF5 file.
-	Can be appended to another HDF by setting the
-	mode to 'a'. Then no partition table will be saved.
+	r'''
+	Save DMD results to an HDF5 file.
+
+	Args:
+		fname (str): Path of the file.
+		muReal (np.ndarray): Real part of the eigenvalues (K,).
+		muImag (np.ndarray): Imaginary part of the eigenvalues (K,).
+		Phi (np.ndarray): Local rows of the modes (M,K).
+		bJov (np.ndarray): Amplitudes (K,).
+		ptable (PartitionTable): Partition table of the data.
+		nvars (int, optional): Number of variables stacked in the data (default: ``1``).
+		pointData (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
+		mode (str, optional): Mode to open the file, ``'w'`` to overwrite it or ``'a'`` to add to it; in append mode the version and partition table are not written again (default: ``'w'``).
 	'''
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,mode)
 	# Store attributes and partition table
@@ -1475,8 +1782,17 @@ def h5_save_DMD(fname,muReal,muImag,Phi,bJov,ptable,nvars=1,pointData=True,mode=
 
 @cr('h5IO.load_DMD')
 def h5_load_DMD(fname,vars,nmod,ptable=None):
-	'''
-	Load DMD variables from an HDF5 file.
+	r'''
+	Load DMD results from an HDF5 file.
+
+	Args:
+		fname (str): Path of the file.
+		vars (list): Arrays to load, any of ``'Phi'``, ``'mu'`` (real and imaginary parts) and ``'bJov'``.
+		nmod (int): Number of modes to load; -1 loads them all.
+		ptable (PartitionTable, optional): Partition table to read the distributed array with; the one in the file when None (default: ``None``).
+
+	Returns:
+		list: The requested arrays, in the order Phi, muReal, muImag, bJov.
 	'''
 	file = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,'r')
 	# Check the file version
@@ -1492,37 +1808,53 @@ def h5_load_DMD(fname,vars,nmod,ptable=None):
 		nvars = int(file['DMD']['n_variables'][0])
 		point = bool(file['DMD']['pointData'][0])
 		istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars,points=point)
-		varList.append( np.array(file['DMD']['Phi'][istart:iend,:]) )
+		varList.append( np.array(file['DMD']['Phi'][istart:iend,:]) if nmod < 0 else np.array(file['DMD']['Phi'][istart:iend,:nmod]) )
 	if 'mu' in vars: 
-		varList.append( np.array(file['DMD']['Mu'][:,0]) ) # Real
-		varList.append( np.array(file['DMD']['Mu'][:,1]) ) # Imag
-	if 'bJov' in vars: varList.append( np.array(file['DMD']['bJov'][:]) )
+		varList.append( np.array(file['DMD']['Mu'][:,0]) if nmod < 0 else np.array(file['DMD']['Mu'][:nmod,0]) ) # Real
+		varList.append( np.array(file['DMD']['Mu'][:,1]) if nmod < 0 else np.array(file['DMD']['Mu'][:nmod,1]) ) # Imag
+	if 'bJov' in vars: varList.append( np.array(file['DMD']['bJov'][:]) if nmod < 0 else np.array(file['DMD']['bJov'][:nmod]) )
 	# Return
 	file.close()
 	return varList
 
 @cr('h5IO.save_VAE')
 def h5_save_VAE(fname, kld, mse, val_loss, train_loss_avg, corrcoef, mode='w'):
+	r'''
+	Save the training history of a variational autoencoder to an HDF5 file.
+
+	Args:
+		fname (str): Path of the file.
+		kld (np.ndarray): Kullback-Leibler divergence per epoch.
+		mse (np.ndarray): Mean squared error per epoch.
+		val_loss (np.ndarray): Validation loss per epoch.
+		train_loss_avg (np.ndarray): Average training loss per epoch.
+		corrcoef (np.ndarray): Correlation coefficients.
+		mode (str, optional): Mode to open the file (default: ``'w'``).
 	'''
-	Store VAE results.
-	'''
-	file = h5py.File('%s.h5'%fname,mode,driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,mode)
+	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,mode)
 	# Now create a VAE group
 	group = file.create_group('VAE')
-	# Create the datasets for U, S and V
-	
-	group.create_dataset('kld',(kld.shape[0],),dtype='u1',data=kld)
-	group.create_dataset('mse',(mse.shape[0],),dtype='u1',data=mse)
-	group.create_dataset('val_loss',(val_loss.shape[0],),dtype='u1',data=val_loss)
-	group.create_dataset('train_loss_avg',(train_loss_avg.shape[0],),dtype='u1',data=train_loss_avg)
-	group.create_dataset('correlation',(corrcoef.shape[0],),dtype='u1',data=corrcoef)
+	# Store the losses in their own precision (an unsigned byte truncates them)
+	group.create_dataset('kld',data=np.asarray(kld))
+	group.create_dataset('mse',data=np.asarray(mse))
+	group.create_dataset('val_loss',data=np.asarray(val_loss))
+	group.create_dataset('train_loss_avg',data=np.asarray(train_loss_avg))
+	group.create_dataset('correlation',data=np.asarray(corrcoef))
 	file.close()
 
 def h5_save_SPOD(fname,L,P,f,ptable,nvars=1,pointData=True,mode='w'):
-	'''
-	Store SPOD variables into an HDF5 file.
-	Can be appended to another HDF by setting the
-	mode to 'a'. Then no partition table will be saved.
+	r'''
+	Save SPOD results to an HDF5 file.
+
+	Args:
+		fname (str): Path of the file.
+		L (np.ndarray): Modal energy (nf,nBlks).
+		P (np.ndarray): Local rows of the modes (M*nBlks,nf).
+		f (np.ndarray): Frequencies (nf,).
+		ptable (PartitionTable): Partition table of the data.
+		nvars (int, optional): Number of variables stacked in the data (default: ``1``).
+		pointData (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
+		mode (str, optional): Mode to open the file, ``'w'`` to overwrite it or ``'a'`` to add to it; in append mode the version and partition table are not written again (default: ``'w'``).
 	'''
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,mode)
 	# Store attributes and partition table
@@ -1537,7 +1869,7 @@ def h5_save_SPOD(fname,L,P,f,ptable,nvars=1,pointData=True,mode='w'):
 	# Create the datasets for U, S and V
 	group.create_dataset('pointData',(1,),dtype='u1',data=pointData)
 	group.create_dataset('n_variables',(1,),dtype='u1',data=nvars)
-	group.create_dataset('n_blocks',(1,),dtype='u1',data=nblocks)
+	group.create_dataset('n_blocks',(1,),dtype='i4',data=nblocks)
 	Psz = (mpi_reduce(P.shape[0],op='sum',all=True),P.shape[1])
 	dsP = group.create_dataset('P',Psz,dtype=P.dtype)
 	dsL = group.create_dataset('L',L.shape,dtype=L.dtype)
@@ -1553,8 +1885,17 @@ def h5_save_SPOD(fname,L,P,f,ptable,nvars=1,pointData=True,mode='w'):
 	file.close()
 
 def h5_load_SPOD(fname,vars,nmod,ptable=None):
-	'''
-	Load SPOD variables from an HDF5 file.
+	r'''
+	Load SPOD results from an HDF5 file.
+
+	Args:
+		fname (str): Path of the file.
+		vars (list): Arrays to load, any of ``'P'``, ``'L'`` and ``'f'``.
+		nmod (int): Number of modes (frequencies) of P to load; -1 loads them all.
+		ptable (PartitionTable, optional): Partition table to read the distributed array with; the one in the file when None (default: ``None``).
+
+	Returns:
+		list: The requested arrays, in the order L, P, f.
 	'''
 	file = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,'r')
 	# Check the file version
@@ -1562,7 +1903,10 @@ def h5_load_SPOD(fname,vars,nmod,ptable=None):
 	if not version == PYLOM_H5_VERSION:
 		raiseError('File version <%s> not matching the tool version <%s>!'%(str(file.attrs['Version']),str(PYLOM_H5_VERSION)))
 	# Read the requested variables S, V
+	# Same order as SPOD.run and SPOD.save: L, P, f
 	varList = []
+	if 'L' in vars: 
+		varList.append( np.array(file['SPOD']['L'][:,:]) )
 	if 'P' in vars:
 		# Check if we need to read the partition table
 		if ptable is None: ptable = h5_load_partition(file)
@@ -1570,10 +1914,8 @@ def h5_load_SPOD(fname,vars,nmod,ptable=None):
 		nvars   = int(file['SPOD']['n_variables'][0])
 		nblocks = int(file['SPOD']['n_blocks'][0])
 		point   = bool(file['SPOD']['pointData'][0])
-		istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars*nblocks,point=point)
-		varList.append( np.array(file['SPOD']['P'][istart:iend,:nmod]) )
-	if 'L' in vars: 
-		varList.append( np.array(file['SPOD']['L'][:,:]) )
+		istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars*nblocks,points=point)
+		varList.append( np.array(file['SPOD']['P'][istart:iend,:]) if nmod < 0 else np.array(file['SPOD']['P'][istart:iend,:nmod]) )
 	if 'f' in vars: 
 		varList.append( np.array(file['SPOD']['f'][:]) )
 	# Return
@@ -1583,29 +1925,31 @@ def h5_load_SPOD(fname,vars,nmod,ptable=None):
 @cr('io.create_compressed')
 def h5_create_compressed(fname:str,basedir:str,r:int,nmod:int,nvars:int,nlayers:int,conv_chan:int,kernel:int,nAEsG:int,nptxAE:int,dtype:np.dtype):
 	r'''
-	Function to create the groups of the decoders, the latent spaces and the scalers when the Q matrix from a randomized QR factorization is compressed using GAVI:
+	Create the HDF5 file of a Q matrix compressed with GAVI.
 
-	AFEGIR LA CITA DELS PROCEEDINGS DE MADRID
+	The file holds the scalers (``STATS``), the decoder parameters (``DECODER``)
+	and the factorized latent spaces (``LATENTS``) of every autoencoder; the
+	datasets are filled later with h5_flush_compressed. The compression method is described in the paper below.
+
+	Eiximeno, B., Miró, A., Kumar, V., Encinar, M. P., Rodríguez, I., & Lehmkuhl, O. (2026).
+	Towards a co-processing strategy for data compression of turbulent flows using geometry
+	agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
+	https://doi.org/10.1088/1742-6596/3230/1/012016
 
 	Args:
-		fname (str): name of the file
-		basedir (str): folder in which the file will be saved
-		r (int): truncation modes of the latent space
-		nmod (int): number of modes being compressed
-		nvars (int): number of variables being compressed
-		nlayers (int): number of convolutional layers in the decoder
-		conv_channels (int): number of convolutional channels that has each layer of the decoder
-		kernel (int): kernel size of the convolutions
-		nAEsG (int): total number of autoencoders used to compress the matrix
-		nptxAE (int): number of points per autoencoder in the matrix
-		dtype (np.dtype): precision in which to save the arrays
-
-	Returns
-		h5py.File the file is not closed and once this function creates it, it returns its pointer to be used during the compression. 
-		Note: The file must be closed at the end of the compression using file.close()
-
+		fname (str): Name of the file, without the .h5 extension.
+		basedir (str): Directory of the file.
+		r (int): Truncation of the latent space.
+		nmod (int): Number of modes being compressed.
+		nvars (int): Number of variables being compressed.
+		nlayers (int): Number of convolutional layers of the decoder.
+		conv_chan (int): Number of convolutional channels of each layer of the decoder.
+		kernel (int): Kernel size of the convolutions.
+		nAEsG (int): Total number of autoencoders.
+		nptxAE (int): Number of points of each autoencoder.
+		dtype (np.dtype): Precision of the stored arrays.
 	'''
-	file  = h5py.File('%s/%s.h5' % (basedir, fname), mode="w", driver='mpio', comm=MPI_COMM)
+	file  = h5py.File('%s/%s.h5' % (basedir, fname), mode="w", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File('%s/%s.h5' % (basedir, fname), mode="w")
 	stats = file.create_group("STATS")
 	stats.create_dataset("mean", shape=(nAEsG,nvars), dtype=dtype)
 	stats.create_dataset("std",  shape=(nAEsG,nvars), dtype=dtype)
@@ -1621,27 +1965,26 @@ def h5_create_compressed(fname:str,basedir:str,r:int,nmod:int,nvars:int,nlayers:
 @cr('io.flush_compressed')
 def h5_flush_compressed(fname:str,basedir:str,ist:int,ien:int,means:np.ndarray,stds:np.ndarray,weights:np.ndarray,biases:np.ndarray,Q:np.ndarray,B:np.ndarray):
 	r'''
-	Function to save the data into the hdf5 file created with the h5_create_compressed function so that at every compression iteration the scalers, decoder parameters and the factorization of the latent space are properly saved
+	Write the results of some autoencoders in a file created by h5_create_compressed. The compression method is described in the paper below.
 
-	AFEGIR LA CITA DELS PROCEEDINGS DE MADRID
+	Eiximeno, B., Miró, A., Kumar, V., Encinar, M. P., Rodríguez, I., & Lehmkuhl, O. (2026).
+	Towards a co-processing strategy for data compression of turbulent flows using geometry
+	agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
+	https://doi.org/10.1088/1742-6596/3230/1/012016
 
 	Args:
-		fname (str): file in which the data has to be saved
-		basedir (str): folder in which the file will be saved
-		ist (int): ID of the first element to be compressed by the current core
-		ien (int): ID of the last element
-		means (np.ndarray): array containing the mean of the compressed data
-		stds (np.ndarray): array containing the std of the compressed data
-		weights (np.ndarray): array containing the weights of the decoders
-		biases (np.ndarray): array containing the biases of the decoders
-		Q (np.ndarray): Q matrix of the factorization of the latent vectors
-		B (np.ndarray): B matrix of the factorization of the latent vectors
-		r (int): truncation value of the factorized latent vectors
-
-	Returns;
-		h5py.File file in which the data has been saved. It must be closed when all cores finish compressing their data
+		fname (str): Name of the file, without the .h5 extension.
+		basedir (str): Directory of the file.
+		ist (int): First autoencoder of this rank.
+		ien (int): Last autoencoder of this rank (excluded).
+		means (np.ndarray): Means of the compressed data.
+		stds (np.ndarray): Standard deviations of the compressed data.
+		weights (np.ndarray): Weights of the decoders.
+		biases (np.ndarray): Biases of the decoders.
+		Q (np.ndarray): Q matrices of the factorized latent vectors.
+		B (np.ndarray): B matrices of the factorized latent vectors.
 	'''
-	file  = h5py.File('%s/%s.h5' % (basedir, fname), mode="a", driver='mpio', comm=MPI_COMM)
+	file  = h5py.File('%s/%s.h5' % (basedir, fname), mode="a", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File('%s/%s.h5' % (basedir, fname), mode="a")
 	file['STATS/mean'][ist:ien,:] = means
 	file['STATS/std'][ist:ien,:]  = stds
 	file['DECODER/weights'][ist:ien,:,:,:] = weights
@@ -1654,23 +1997,26 @@ def h5_flush_compressed(fname:str,basedir:str,ist:int,ien:int,means:np.ndarray,s
 
 @cr('io.load_compressed')
 def h5_load_compressed(fname:str, basedir:str, ptable:PartitionTable, nelxAE:int):
-	r"""
-	Load the necessary information to decompress the Q matrix atre using GAVI:
-	
-	CITA PROCEEDINGS MADRID
-	
+	r'''
+	Load the data needed to decompress a Q matrix compressed with GAVI. The compression method is described in the paper below.
+
+	Eiximeno, B., Miró, A., Kumar, V., Encinar, M. P., Rodríguez, I., & Lehmkuhl, O. (2026).
+	Towards a co-processing strategy for data compression of turbulent flows using geometry
+	agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
+	https://doi.org/10.1088/1742-6596/3230/1/012016
+
 	Args:
-		fname (str): name of the file to load
-		basedir (str): directory where the file is located
-		ptable (PartitionTable): partition of the mesh in which the data will be represented after decompression:
-		nelxAE (int): number of elements in each autoencoder
-		
+		fname (str): Name of the file, with its extension.
+		basedir (str): Directory of the file.
+		ptable (PartitionTable): Partition of the mesh where the data is decompressed.
+		nelxAE (int): Number of cells of each autoencoder.
+
 	Returns:
-		[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray] The 6 arrays saved in the compressed file: the mean and standard deviation of the inputs, the decoder parameters and the factorized latent spaces	
-	"""
+		tuple: Means and standard deviations of the inputs, weights and biases of the decoders, and the Q and B matrices of the factorized latent spaces of the autoencoders of this rank.
+	'''
 	ist,ien = ptable.partition_bounds(MPI_RANK,points=False)
 	ist,ien = int(ist/nelxAE), int(ien/nelxAE)
-	file    = h5py.File('%s/%s' % (basedir,fname), mode="r", driver='mpio', comm=MPI_COMM)
+	file    = h5py.File('%s/%s' % (basedir,fname), mode="r", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File('%s/%s' % (basedir,fname), mode="r")
 	Qmeans  = np.array(file['/STATS/mean'][ist:ien,:])
 	Qstds   = np.array(file['/STATS/std'][ist:ien,:])
 	weights = np.array(file['/DECODER/weights'][ist:ien,:,:,:])
@@ -1684,28 +2030,26 @@ def h5_load_compressed(fname:str, basedir:str, ptable:PartitionTable, nelxAE:int
 
 def _h5_prep_numeric_features(features_dict):
 	"""
-	Validate graph feature dictionary and cast numeric arrays to float32.
+	Validate graph feature dictionary, numeric arrays keep their own precision.
 	"""
 	out = {}
 	for name, arr in features_dict.items():
 		a = np.asarray(arr)
 		if a.dtype == np.dtype('O') or a.dtype.kind in ('U', 'S'):
 			raiseError(f"Feature '{name}' has non-numeric dtype={a.dtype}. Move it to METADATA or drop it.")
-		if a.dtype.kind not in ('f', 'c'):
-			a = a.astype('float32', copy=False)
-		else:
-			a = a.astype('float32', copy=False)
 		out[name] = a
 	return out
 
 def _h5_decode_bytes_list(values):
-	"""
+	r'''
 	Decode a list of bytes or strings to a list of strings. This is used to decode the feature names stored as byte strings in HDF5 attributes.
+
 	Args:
-		values: list of bytes or strings
+		values (list): Bytes or strings.
+
 	Returns:
-		list of strings
-	"""
+		list: The strings.
+	'''
 	out = []
 	for v in values:
 		if isinstance(v, (bytes, bytearray)):
@@ -1725,23 +2069,24 @@ def h5_save_graph_serial(
 	edge_features_dict,
 	mode='w',
 ):
-	"""
-	Save a Graph in HDF5 (serial mode), strict flat schema with ordering.
+	r'''
+	Save a graph to an HDF5 file in serial, with a flat schema.
 
-	Schema
-	------
-	/GRAPH
-	  attrs['schema']     = "graph_flat_v2"
-	  numNodes            : i4[1]
-	  numEdges            : i4[1]
-	  edgeIndex           : i4[2,E]
-	  NODEFEATRS (group)
-		attrs['feature_names'] : S[]
-		<feat_name>            : float32[N, k_i]
-	  EDGEFEATRS (group)
-		attrs['feature_names'] : S[]
-		<feat_name>            : float32[E, k_i]
-	"""
+	The file holds a group ``/GRAPH`` with the attribute ``schema = 'graph_flat_v2'``
+	and the datasets ``numNodes`` (i4[1]), ``numEdges`` (i4[1]) and ``edgeIndex``
+	(i4[2,E]), plus the groups ``NODEFEATRS`` and ``EDGEFEATRS`` with one dataset per
+	feature, (N,k) or (E,k) in the precision of the graph, and their names, in
+	order, in the attribute ``feature_names``.
+
+	Args:
+		fname (str): Path of the file.
+		num_nodes (int): Number of nodes.
+		num_edges (int): Number of edges.
+		edge_index (np.ndarray): Edges as (2,E) or (E,2) node indices.
+		node_features_dict (dict): Node features, name to array (N,k).
+		edge_features_dict (dict): Edge features, name to array (E,k).
+		mode (str, optional): Mode to open the file (default: ``'w'``).
+	'''
 
 	if node_features_dict is None or edge_features_dict is None:
 		raiseError("Both node and edge feature dictionaries are required.")
@@ -1752,7 +2097,7 @@ def h5_save_graph_serial(
 		edge_index = edge_index.T  # Ensure shape (2, E)
 	edge_index = edge_index.astype('int32', copy=False)
 
-	# Validate that features are numeric and cast to float32
+	# Validate that features are numeric, they are saved in their own precision
 	node_features_dict = _h5_prep_numeric_features(node_features_dict)
 	edge_features_dict = _h5_prep_numeric_features(edge_features_dict)
 
@@ -1789,17 +2134,15 @@ def h5_save_graph_serial(
 
 @cr('io.load_graph_serial')
 def h5_load_graph_serial(fname):
-	"""
-	Load a Graph from HDF5 (serial mode), strict flat schema.
+	r'''
+	Load a graph saved by h5_save_graph_serial.
 
-	Returns
-	-------
-	num_nodes : int
-	num_edges : int
-	edge_index : np.ndarray, shape (2, E), dtype=int64
-	node_features_dict : OrderedDict[str, np.ndarray]  # float32 arrays
-	edge_features_dict : OrderedDict[str, np.ndarray]  # float32 arrays
-	"""
+	Args:
+		fname (str): Path of the file.
+
+	Returns:
+		tuple: Number of nodes, number of edges, edge index (2,E) as int64, node features and edge features, as ordered dictionaries in the stored order and precision.
+	'''
 	f  = h5py.File(fname, mode='r')
 	if 'GRAPH' not in f:
 		raiseError("Missing /GRAPH group in HDF5 file.")
@@ -1834,13 +2177,9 @@ def h5_load_graph_serial(fname):
 	node_features_dict = OrderedDict()
 	for name in node_names:
 		arr = np.array(node_grp[name])
-		# Enforce numeric and float32
+		# Enforce numeric, keep the stored precision
 		if arr.dtype == np.dtype('O') or arr.dtype.kind in ('U', 'S'):
 			raiseError(f"Node feature '{name}' has non-numeric dtype={arr.dtype}.")
-		if arr.dtype.kind not in ('f', 'c'):
-			arr = arr.astype('float32', copy=False)
-		else:
-			arr = arr.astype('float32', copy=False)
 		node_features_dict[name] = arr
 
 	# Edge features in stored order
@@ -1854,12 +2193,9 @@ def h5_load_graph_serial(fname):
 	edge_features_dict = OrderedDict()
 	for name in edge_names:
 		arr = np.array(edge_grp[name])
+		# Enforce numeric, keep the stored precision
 		if arr.dtype == np.dtype('O') or arr.dtype.kind in ('U', 'S'):
 			raiseError(f"Edge feature '{name}' has non-numeric dtype={arr.dtype}.")
-		if arr.dtype.kind not in ('f', 'c'):
-			arr = arr.astype('float32', copy=False)
-		else:
-			arr = arr.astype('float32', copy=False)
 		edge_features_dict[name] = arr
 
 	f.close()
