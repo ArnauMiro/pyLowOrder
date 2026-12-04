@@ -20,13 +20,16 @@ cdef extern from "<complex.h>" nogil:
 	float crealf(float complex z)
 	double cimag(double complex z)
 	double creal(double complex z)
+	# Conjugating complex values
+	float  complex conjf(float complex z)
+	double complex conj(double complex z)
 cdef double complex J = 1j
 from libc.stdlib     cimport malloc, free
 from libc.string     cimport memcpy, memset
 from libc.math       cimport pow, floor, ceil, log2, sqrt
 from ..vmmath.cfuncs cimport real, real_complex
-from ..vmmath.cfuncs cimport c_ssort, c_svector_mean, c_stemporal_mean, c_ssubtract_mean, c_shammwin, c_sfft1D, c_ctsqr_svd
-from ..vmmath.cfuncs cimport c_dsort, c_dvector_mean, c_dtemporal_mean, c_dsubtract_mean, c_dhammwin, c_dfft1D, c_ztsqr_svd
+from ..vmmath.cfuncs cimport c_ssort, c_svector_mean, c_stemporal_mean, c_ssubtract_mean, c_shammwin, c_sfft1D, c_cifft1D, c_ctsqr_svd, c_cvecmat
+from ..vmmath.cfuncs cimport c_dsort, c_dvector_mean, c_dtemporal_mean, c_dsubtract_mean, c_dhammwin, c_dfft1D, c_zifft1D, c_ztsqr_svd, c_zvecmat
 
 from ..utils.cr       import cr, cr_start, cr_stop
 from ..utils.errors   import raiseError
@@ -72,13 +75,14 @@ cdef void _dfft(np.complex128_t *out, double *Xf, double winWeight, int nDFT, in
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef void _ssort(float *L, float *P, float *f, int M, int nBlks, int nf):
+cdef void _ssort(float *L, float *P, np.complex64_t *A, float *f, int M, int nBlks, int nf):
 	cdef int ii, jj, r, i, j, k, icyc, ncyc
 	cdef float *v
 	cdef int *sigma
 	cdef int *start
 	cdef float *tmpl
 	cdef float tmp, tmp2
+	cdef np.complex64_t tmpac, tmp2ac
 	v     = <float*>malloc(nf*sizeof(float))
 	sigma = <int*>malloc(nf*sizeof(int))
 	start = <int*>malloc(nf*sizeof(int))
@@ -150,6 +154,23 @@ cdef void _ssort(float *L, float *P, float *f, int M, int nBlks, int nf):
 				tmp       = tmp2
 				j         = k
 			P[nf*r+i] = tmp
+	# Reorder A in place: the same permutation acts on the (complex) columns
+	# of each of the nBlks*nBlks rows of A (contiguous arrays of nf
+	# elements), which are rotated cycle by cycle using a single temporary
+	# element
+	for r in range(nBlks*nBlks):
+		for icyc in range(ncyc):
+			i     = start[icyc]
+			j     = i
+			tmpac = A[nf*r+i]
+			while True:
+				k = sigma[j]
+				if k == i: break # cycle closed
+				tmp2ac    = A[nf*r+k]
+				A[nf*r+k] = tmpac
+				tmpac     = tmp2ac
+				j         = k
+			A[nf*r+i] = tmpac
 	free(start)
 	free(tmpl)
 	free(sigma)
@@ -158,13 +179,14 @@ cdef void _ssort(float *L, float *P, float *f, int M, int nBlks, int nf):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef void _dsort(double *L, double *P, double *f, int M, int nBlks, int nf):
+cdef void _dsort(double *L, double *P, np.complex128_t *A, double *f, int M, int nBlks, int nf):
 	cdef int ii, jj, r, i, j, k, icyc, ncyc
 	cdef double *v
 	cdef int *sigma
 	cdef int *start
 	cdef double *tmpl
 	cdef double tmp, tmp2
+	cdef np.complex128_t tmpac, tmp2ac
 	v     = <double*>malloc(nf*sizeof(double))
 	sigma = <int*>malloc(nf*sizeof(int))
 	start = <int*>malloc(nf*sizeof(int))
@@ -236,6 +258,23 @@ cdef void _dsort(double *L, double *P, double *f, int M, int nBlks, int nf):
 				tmp       = tmp2
 				j         = k
 			P[nf*r+i] = tmp
+	# Reorder A in place: the same permutation acts on the (complex) columns
+	# of each of the nBlks*nBlks rows of A (contiguous arrays of nf
+	# elements), which are rotated cycle by cycle using a single temporary
+	# element
+	for r in range(nBlks*nBlks):
+		for icyc in range(ncyc):
+			i     = start[icyc]
+			j     = i
+			tmpac = A[nf*r+i]
+			while True:
+				k = sigma[j]
+				if k == i: break # cycle closed
+				tmp2ac    = A[nf*r+k]
+				A[nf*r+k] = tmpac
+				tmpac     = tmp2ac
+				j         = k
+			A[nf*r+i] = tmpac
 	free(start)
 	free(tmpl)
 	free(sigma)
@@ -244,7 +283,7 @@ cdef void _dsort(double *L, double *P, double *f, int M, int nBlks, int nf):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef void _csort(float *L, np.complex64_t *P, float *f, int M, int nBlks, int nf):
+cdef void _csort(float *L, np.complex64_t *P, np.complex64_t *A, float *f, int M, int nBlks, int nf):
 	cdef int ii, jj, r, i, j, k, icyc, ncyc
 	cdef float *v
 	cdef int *sigma
@@ -323,6 +362,23 @@ cdef void _csort(float *L, np.complex64_t *P, float *f, int M, int nBlks, int nf
 				tmpc       = tmp2c
 				j         = k
 			P[nf*r+i] = tmpc
+	# Reorder A in place: the same permutation acts on the (complex) columns
+	# of each of the nBlks*nBlks rows of A (contiguous arrays of nf
+	# elements), which are rotated cycle by cycle using a single temporary
+	# element
+	for r in range(nBlks*nBlks):
+		for icyc in range(ncyc):
+			i     = start[icyc]
+			j     = i
+			tmpc  = A[nf*r+i]
+			while True:
+				k = sigma[j]
+				if k == i: break # cycle closed
+				tmp2c     = A[nf*r+k]
+				A[nf*r+k] = tmpc
+				tmpc      = tmp2c
+				j         = k
+			A[nf*r+i] = tmpc
 	free(start)
 	free(tmpl)
 	free(sigma)
@@ -331,7 +387,7 @@ cdef void _csort(float *L, np.complex64_t *P, float *f, int M, int nBlks, int nf
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef void _zsort(double *L, np.complex128_t *P, double *f, int M, int nBlks, int nf):
+cdef void _zsort(double *L, np.complex128_t *P, np.complex128_t *A, double *f, int M, int nBlks, int nf):
 	cdef int ii, jj, r, i, j, k, icyc, ncyc
 	cdef double *v
 	cdef int *sigma
@@ -410,6 +466,23 @@ cdef void _zsort(double *L, np.complex128_t *P, double *f, int M, int nBlks, int
 				tmpc       = tmp2c
 				j         = k
 			P[nf*r+i] = tmpc
+	# Reorder A in place: the same permutation acts on the (complex) columns
+	# of each of the nBlks*nBlks rows of A (contiguous arrays of nf
+	# elements), which are rotated cycle by cycle using a single temporary
+	# element
+	for r in range(nBlks*nBlks):
+		for icyc in range(ncyc):
+			i     = start[icyc]
+			j     = i
+			tmpc  = A[nf*r+i]
+			while True:
+				k = sigma[j]
+				if k == i: break # cycle closed
+				tmp2c     = A[nf*r+k]
+				A[nf*r+k] = tmpc
+				tmpc      = tmp2c
+				j         = k
+			A[nf*r+i] = tmpc
 	free(start)
 	free(tmpl)
 	free(sigma)
@@ -437,9 +510,11 @@ def _srun(float[:,:] X, float[:] t, int nDFT, int nolap, int remove_mean, float[
 		- L:  modal energy spectra.
 		- P:  SPOD modes (complex if complex_out, real otherwise), whose spatial dimensions are identical to those of X.
 		- f:  frequency vector.
+		- A:  block-wise SPOD expansion coefficients, complex, of shape (nBlks*nBlks,nf); row r*nBlks+b pairs mode rank r+1
+		      with block b+1 at each frequency (columns sorted by decreasing modal energy, as in P).
 	''' 
-	cdef int i, iblk, ifreq, ip, i0, nBlks, nf, M = X.shape[0], N = X.shape[1]
-	cdef float winWeight, dt = t[1] - t[0]
+	cdef int i, iblk, ifreq, ip, i0, r, nBlks, nf, M = X.shape[0], N = X.shape[1]
+	cdef float winWeight, sqnBlks, dt = t[1] - t[0]
 
 	cdef float *window
 	cdef float *X_mean
@@ -451,6 +526,7 @@ def _srun(float[:,:] X, float[:] t, int nDFT, int nolap, int remove_mean, float[
 	cdef np.complex64_t *U
 	cdef np.complex64_t *V
 	cdef np.complex64_t *qf
+	cdef np.complex64_t *cS
 	cdef bint weighted
 	cdef float *W_sqrt
 
@@ -459,6 +535,7 @@ def _srun(float[:,:] X, float[:] t, int nDFT, int nolap, int remove_mean, float[
 	cdef np.ndarray[np.float32_t,ndim=2] P
 	cdef np.ndarray[np.complex64_t,ndim=2] Pc
 	cdef np.ndarray[np.float32_t,ndim=1] f
+	cdef np.ndarray[np.complex64_t,ndim=2] A
 
 	# Deal with the window gain
 	if nDFT == 0: 
@@ -475,6 +552,10 @@ def _srun(float[:,:] X, float[:] t, int nDFT, int nolap, int remove_mean, float[
 		nolap = <int>(floor(nDFT/2))
 
 	nBlks = <int>(floor((N-nolap)/(nDFT-nolap)))
+
+	# At least one block must fit in the record
+	if nBlks < 1:
+		raiseError('SPOD.run: number of blocks (%d) is lower than 1! At least nDFT (%d) snapshots are needed to fit one window, but the record has %d. Reduce nDFT/nolap.'%(nBlks,nDFT,N))
 
 	# The block SVD (TSQR) requires nBlks <= M (spatial points)
 	if nBlks > M:
@@ -515,6 +596,7 @@ def _srun(float[:,:] X, float[:] t, int nDFT, int nolap, int remove_mean, float[
 
 	f = np.zeros((nf,)       ,dtype=np.float32)
 	L = np.zeros((nf,nBlks)  ,dtype=np.float32)
+	A = np.zeros((nBlks*nBlks,nf),dtype=np.complex64)
 	if complex_out:
 		Pc = np.zeros((M*nBlks,nf),dtype=np.complex64)
 	else:
@@ -555,6 +637,8 @@ def _srun(float[:,:] X, float[:] t, int nDFT, int nolap, int remove_mean, float[
 	U  = <np.complex64_t*>malloc(M*nBlks*sizeof(np.complex64_t))
 	S  = <float*>malloc(nBlks*sizeof(float))
 	V  = <np.complex64_t*>malloc(nBlks*nBlks*sizeof(np.complex64_t))
+	cS = <np.complex64_t*>malloc(nBlks*sizeof(np.complex64_t))
+	sqnBlks = <float>sqrt(<double>nBlks)
 
 	cr_start('SPOD.SVD',0)
 	for ifreq in range(nf):
@@ -576,6 +660,15 @@ def _srun(float[:,:] X, float[:] t, int nDFT, int nolap, int remove_mean, float[
 		# Store L
 		for iblk in range(nBlks):
 			L[ifreq,iblk] = S[iblk]*S[iblk]
+		# Store the block-wise expansion coefficients A = sqrt(nBlks)*diag(S)*VT,
+		# so that the Fourier realizations verify Q = P*A (per frequency).
+		# The rows of V are scaled by sqrt(nBlks)*S (vecmat) and the
+		# result is stored as the column ifreq of A
+		for r in range(nBlks):
+			cS[r] = sqnBlks*S[r]
+		c_cvecmat(cS,V,nBlks,nBlks)
+		for i in range(nBlks*nBlks):
+			A[i,ifreq] = V[i]
 	cr_stop('SPOD.SVD',0)
 
 	free(qf)
@@ -583,6 +676,7 @@ def _srun(float[:,:] X, float[:] t, int nDFT, int nolap, int remove_mean, float[
 	free(U)
 	free(S)
 	free(V)
+	free(cS)
 
 	# Recover the physical, W-orthonormal modes from the transformed ones
 	if weighted:
@@ -601,12 +695,12 @@ def _srun(float[:,:] X, float[:] t, int nDFT, int nolap, int remove_mean, float[
 	# Sort
 	cr_start('SPOD.sort',0)
 	if complex_out:
-		_csort(&L[0,0],&Pc[0,0],&f[0],M,nBlks,nf)
+		_csort(&L[0,0],&Pc[0,0],&A[0,0],&f[0],M,nBlks,nf)
 	else:
-		_ssort(&L[0,0],&P[0,0],&f[0],M,nBlks,nf)
+		_ssort(&L[0,0],&P[0,0],&A[0,0],&f[0],M,nBlks,nf)
 	cr_stop('SPOD.sort',0)
 
-	return L, (Pc if complex_out else P), f
+	return L, (Pc if complex_out else P), f, A
 
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
@@ -629,9 +723,11 @@ def _drun(double[:,:] X, double[:] t, int nDFT, int nolap, int remove_mean, doub
 		- L:  modal energy spectra.
 		- P:  SPOD modes (complex if complex_out, real otherwise), whose spatial dimensions are identical to those of X.
 		- f:  frequency vector.
+		- A:  block-wise SPOD expansion coefficients, complex, of shape (nBlks*nBlks,nf); row r*nBlks+b pairs mode rank r+1
+		      with block b+1 at each frequency (columns sorted by decreasing modal energy, as in P).
 	''' 
-	cdef int i, iblk, ifreq, ip, i0, nBlks, nf, M = X.shape[0], N = X.shape[1]
-	cdef double winWeight, dt = t[1] - t[0]
+	cdef int i, iblk, ifreq, ip, i0, r, nBlks, nf, M = X.shape[0], N = X.shape[1]
+	cdef double winWeight, sqnBlks, dt = t[1] - t[0]
 
 	cdef double *window
 	cdef double *X_mean
@@ -643,6 +739,7 @@ def _drun(double[:,:] X, double[:] t, int nDFT, int nolap, int remove_mean, doub
 	cdef double *S
 	cdef np.complex128_t *V
 	cdef np.complex128_t *qf
+	cdef np.complex128_t *cS
 	cdef bint weighted
 	cdef double *W_sqrt
 
@@ -651,6 +748,7 @@ def _drun(double[:,:] X, double[:] t, int nDFT, int nolap, int remove_mean, doub
 	cdef np.ndarray[np.double_t,ndim=2] P
 	cdef np.ndarray[np.complex128_t,ndim=2] Pc
 	cdef np.ndarray[np.double_t,ndim=1] f
+	cdef np.ndarray[np.complex128_t,ndim=2] A
 
 	# Deal with the window gain
 	if nDFT == 0: 
@@ -667,6 +765,10 @@ def _drun(double[:,:] X, double[:] t, int nDFT, int nolap, int remove_mean, doub
 		nolap = <int>(floor(nDFT/2))
 
 	nBlks = <int>(floor((N-nolap)/(nDFT-nolap)))
+
+	# At least one block must fit in the record
+	if nBlks < 1:
+		raiseError('SPOD.run: number of blocks (%d) is lower than 1! At least nDFT (%d) snapshots are needed to fit one window, but the record has %d. Reduce nDFT/nolap.'%(nBlks,nDFT,N))
 
 	# The block SVD (TSQR) requires nBlks <= M (spatial points)
 	if nBlks > M:
@@ -707,6 +809,7 @@ def _drun(double[:,:] X, double[:] t, int nDFT, int nolap, int remove_mean, doub
 
 	f = np.zeros((nf,)       ,dtype=np.double)
 	L = np.zeros((nf,nBlks)  ,dtype=np.double)
+	A = np.zeros((nBlks*nBlks,nf),dtype=np.complex128)
 	if complex_out:
 		Pc = np.zeros((M*nBlks,nf),dtype=np.complex128)
 	else:
@@ -747,6 +850,8 @@ def _drun(double[:,:] X, double[:] t, int nDFT, int nolap, int remove_mean, doub
 	U  = <np.complex128_t*>malloc(M*nBlks*sizeof(np.complex128_t))
 	S  = <double*>malloc(nBlks*sizeof(double))
 	V  = <np.complex128_t*>malloc(nBlks*nBlks*sizeof(np.complex128_t))
+	cS = <np.complex128_t*>malloc(nBlks*sizeof(np.complex128_t))
+	sqnBlks = sqrt(<double>nBlks)
 
 	cr_start('SPOD.SVD',0)
 	for ifreq in range(nf):
@@ -768,6 +873,15 @@ def _drun(double[:,:] X, double[:] t, int nDFT, int nolap, int remove_mean, doub
 		# Store L
 		for iblk in range(nBlks):
 			L[ifreq,iblk] = S[iblk]*S[iblk]
+		# Store the block-wise expansion coefficients A = sqrt(nBlks)*diag(S)*VT,
+		# so that the Fourier realizations verify Q = P*A (per frequency).
+		# The rows of V are scaled by sqrt(nBlks)*S (vecmat) and the
+		# result is stored as the column ifreq of A
+		for r in range(nBlks):
+			cS[r] = sqnBlks*S[r]
+		c_zvecmat(cS,V,nBlks,nBlks)
+		for i in range(nBlks*nBlks):
+			A[i,ifreq] = V[i]
 	cr_stop('SPOD.SVD',0)
 
 	free(qf)
@@ -775,6 +889,7 @@ def _drun(double[:,:] X, double[:] t, int nDFT, int nolap, int remove_mean, doub
 	free(U)
 	free(S)
 	free(V)
+	free(cS)
 
 	# Recover the physical, W-orthonormal modes from the transformed ones
 	if weighted:
@@ -793,12 +908,12 @@ def _drun(double[:,:] X, double[:] t, int nDFT, int nolap, int remove_mean, doub
 	# Sort
 	cr_start('SPOD.sort',0)
 	if complex_out:
-		_zsort(&L[0,0],&Pc[0,0],&f[0],M,nBlks,nf)
+		_zsort(&L[0,0],&Pc[0,0],&A[0,0],&f[0],M,nBlks,nf)
 	else:
-		_dsort(&L[0,0],&P[0,0],&f[0],M,nBlks,nf)
+		_dsort(&L[0,0],&P[0,0],&A[0,0],&f[0],M,nBlks,nf)
 	cr_stop('SPOD.sort',0)
 
-	return L, (Pc if complex_out else P), f
+	return L, (Pc if complex_out else P), f, A
 
 @cr('SPOD.run')
 @cython.boundscheck(False) # turn off bounds-checking for entire function
@@ -819,7 +934,7 @@ def run(real[:,:] X, real[:] t, int nDFT=0, int nolap=0, remove_mean=True, W=Non
 		complex (bool, optional): if ``True`` the modes are returned in their complex form, if ``False`` only their real part is stored (default, ``False``)
 
 	Returns:
-		[(np.ndarray), (np.ndarray), (np.ndarray)]: where the first array is L, the modal energy spectra, the second array is  P, SPOD modes (complex if ``complex`` is true, real otherwise), whose spatial dimensions are identical to those of X and finally f is the frequency vectors
+		[(np.ndarray), (np.ndarray), (np.ndarray), (np.ndarray)]: where the first array is L, the modal energy spectra, the second array is  P, SPOD modes (complex if ``complex`` is true, real otherwise), whose spatial dimensions are identical to those of X, the third array is f, the frequency vectors and the fourth array is A, the block-wise SPOD expansion coefficients (complex, of shape ``(nBlks*nBlks,nf)``; row ``r*nBlks+b`` pairs mode rank ``r+1`` with block ``b+1`` at each frequency, with the columns sorted by decreasing modal energy as in ``P``). ``A`` is required to reconstruct the flow with :func:`SPOD.reconstruct`.
 	''' 
 	# Ensure C-contiguous input (C routines assume a dense layout)
 	X = np.ascontiguousarray(X)
@@ -833,3 +948,301 @@ def run(real[:,:] X, real[:] t, int nDFT=0, int nolap=0, remove_mean=True, W=Non
 		X = np.ascontiguousarray(X,dtype=np.float32)
 		W = None if W is None else np.ascontiguousarray(W,dtype=np.float32)
 		return _srun(X,t,nDFT,nolap,remove_mean,W,complex)
+
+
+## SPOD reconstruct method
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _creconstruct(np.complex64_t[:,:] P, np.complex64_t[:,:] A, np.int64_t[:] idx, int nBlks, int nDFT, int nolap, int nmod):
+	'''
+	Reconstruct the flow given the SPOD decomposition matrices P and A
+	returned by run with complex=True.
+
+	Inputs:
+		- P(M*nBlks,nf)     are the complex SPOD modes (mode rank r+1 occupies rows M*r to M*(r+1)-1).
+		- A(nBlks*nBlks,nf) are the block-wise expansion coefficients (row r*nBlks+b pairs mode rank r+1 with block b+1).
+		- idx(nf)           natural frequency bin of each column of P and A (sorted by decreasing modal energy in run).
+		- nBlks             number of blocks (temporal windows).
+		- nDFT              number of points in each window.
+		- nolap             number of overlapping snapshots between windows.
+		- nmod              number of modes (ranks) used in the reconstruction.
+
+	Outputs:
+		- X(M,nt)  is the reconstructed flow, nt = nDFT*nBlks-(nBlks-1)*nolap.
+	'''
+	cdef int i0, j, k, r, b, ip, jb, nf, M, nt
+	cdef float winWeight, xval
+	cdef float *window
+	cdef float *wGlob
+	cdef float *alpha
+	cdef np.complex64_t *qb
+	cdef np.complex64_t *qo
+	cdef np.ndarray[np.float32_t,ndim=2] X
+
+	nf  = P.shape[1]
+	M   = P.shape[0]//nBlks
+	nt  = nDFT*nBlks - (nBlks-1)*nolap
+
+	# Hamming window and gain, recomputed exactly as in run
+	window = <float*>malloc(nDFT*sizeof(float))
+	c_shammwin(window,nDFT)
+	winWeight = 1.0/c_svector_mean(window,0,nDFT)
+
+	# Output and work arrays
+	X     = np.zeros((M,nt),dtype=np.float32)
+	wGlob = <float*>malloc(nt*sizeof(float))
+	alpha = <float*>malloc(nDFT*sizeof(float))
+	qb    = <np.complex64_t*>malloc(nDFT*sizeof(np.complex64_t))
+	qo    = <np.complex64_t*>malloc(nDFT*sizeof(np.complex64_t))
+	memset(wGlob,0,nt*sizeof(float))
+
+	for b in range(nBlks):
+		# Time index for present block
+		i0 = b*(nDFT - nolap)
+		if i0 + nDFT > nt: i0 = nt - nDFT
+		# Weight of the present block in the window-weighted average of the
+		# overlapping segments (eq. A1 in Nekkanti & Schmidt, JFM 926, A26, 2021)
+		for k in range(nDFT):
+			alpha[k] = window[k]/(wGlob[i0+k] + window[k]) if wGlob[i0+k] != 0 else 1.0
+		for ip in range(M):
+			# Reconstruct the Fourier realization of the block: Q = P*A.
+			# The columns of P and A are sorted by decreasing modal energy,
+			# so each column j is scattered to its natural frequency bin idx[j]
+			for j in range(nDFT):
+				qb[j] = 0
+			for r in range(nmod):
+				for j in range(nf):
+					jb = idx[j]
+					qb[jb] = qb[jb] + P[ip + M*r,j]*A[r*nBlks + b,j]
+			# Undo the doubling of the interior bins of the one-sided spectrum
+			for j in range(1,nf-1):
+				qb[j] *= <float>(0.5)
+			# Complete the spectrum by conjugate symmetry (real signal)
+			for j in range(nf,nDFT):
+				qb[j] = conjf(qb[nDFT-j])
+			# Inverse FFT and window division: since the forward transform
+			# computes Q = (winWeight/nDFT)*FFT(window*x), the backward
+			# transform verifies window*x = BFFT(Q)/winWeight
+			c_cifft1D(qo,qb,nDFT)
+			for k in range(nDFT):
+				xval     = crealf(qo[k])/(winWeight*window[k])
+				X[ip,i0+k] = alpha[k]*xval + (1.0-alpha[k])*X[ip,i0+k]
+		# Accumulate the window weight of the present block
+		for k in range(nDFT):
+			wGlob[i0+k] = wGlob[i0+k] + window[k]
+
+	# Free memory
+	free(window)
+	free(wGlob)
+	free(alpha)
+	free(qb)
+	free(qo)
+	# Return
+	return X
+
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _zreconstruct(np.complex128_t[:,:] P, np.complex128_t[:,:] A, np.int64_t[:] idx, int nBlks, int nDFT, int nolap, int nmod):
+	'''
+	Reconstruct the flow given the SPOD decomposition matrices P and A
+	returned by run with complex=True.
+
+	Inputs:
+		- P(M*nBlks,nf)     are the complex SPOD modes (mode rank r+1 occupies rows M*r to M*(r+1)-1).
+		- A(nBlks*nBlks,nf) are the block-wise expansion coefficients (row r*nBlks+b pairs mode rank r+1 with block b+1).
+		- idx(nf)           natural frequency bin of each column of P and A (sorted by decreasing modal energy in run).
+		- nBlks             number of blocks (temporal windows).
+		- nDFT              number of points in each window.
+		- nolap             number of overlapping snapshots between windows.
+		- nmod              number of modes (ranks) used in the reconstruction.
+
+	Outputs:
+		- X(M,nt)  is the reconstructed flow, nt = nDFT*nBlks-(nBlks-1)*nolap.
+	'''
+	cdef int i0, j, k, r, b, ip, jb, nf, M, nt
+	cdef double winWeight, xval
+	cdef double *window
+	cdef double *wGlob
+	cdef double *alpha
+	cdef np.complex128_t *qb
+	cdef np.complex128_t *qo
+	cdef np.ndarray[np.double_t,ndim=2] X
+
+	nf  = P.shape[1]
+	M   = P.shape[0]//nBlks
+	nt  = nDFT*nBlks - (nBlks-1)*nolap
+
+	# Hamming window and gain, recomputed exactly as in run
+	window = <double*>malloc(nDFT*sizeof(double))
+	c_dhammwin(window,nDFT)
+	winWeight = 1.0/c_dvector_mean(window,0,nDFT)
+
+	# Output and work arrays
+	X     = np.zeros((M,nt),dtype=np.double)
+	wGlob = <double*>malloc(nt*sizeof(double))
+	alpha = <double*>malloc(nDFT*sizeof(double))
+	qb    = <np.complex128_t*>malloc(nDFT*sizeof(np.complex128_t))
+	qo    = <np.complex128_t*>malloc(nDFT*sizeof(np.complex128_t))
+	memset(wGlob,0,nt*sizeof(double))
+
+	for b in range(nBlks):
+		# Time index for present block
+		i0 = b*(nDFT - nolap)
+		if i0 + nDFT > nt: i0 = nt - nDFT
+		# Weight of the present block in the window-weighted average of the
+		# overlapping segments (eq. A1 in Nekkanti & Schmidt, JFM 926, A26, 2021)
+		for k in range(nDFT):
+			alpha[k] = window[k]/(wGlob[i0+k] + window[k]) if wGlob[i0+k] != 0 else 1.0
+		for ip in range(M):
+			# Reconstruct the Fourier realization of the block: Q = P*A.
+			# The columns of P and A are sorted by decreasing modal energy,
+			# so each column j is scattered to its natural frequency bin idx[j]
+			for j in range(nDFT):
+				qb[j] = 0
+			for r in range(nmod):
+				for j in range(nf):
+					jb = idx[j]
+					qb[jb] = qb[jb] + P[ip + M*r,j]*A[r*nBlks + b,j]
+			# Undo the doubling of the interior bins of the one-sided spectrum
+			for j in range(1,nf-1):
+				qb[j] *= 0.5
+			# Complete the spectrum by conjugate symmetry (real signal)
+			for j in range(nf,nDFT):
+				qb[j] = conj(qb[nDFT-j])
+			# Inverse FFT and window division: since the forward transform
+			# computes Q = (winWeight/nDFT)*FFT(window*x), the backward
+			# transform verifies window*x = BFFT(Q)/winWeight
+			c_zifft1D(qo,qb,nDFT)
+			for k in range(nDFT):
+				xval     = creal(qo[k])/(winWeight*window[k])
+				X[ip,i0+k] = alpha[k]*xval + (1.0-alpha[k])*X[ip,i0+k]
+		# Accumulate the window weight of the present block
+		for k in range(nDFT):
+			wGlob[i0+k] = wGlob[i0+k] + window[k]
+
+	# Free memory
+	free(window)
+	free(wGlob)
+	free(alpha)
+	free(qb)
+	free(qo)
+	# Return
+	return X
+
+@cr('SPOD.reconstruct')
+def reconstruct(P, A, f, nDFT:int=0, nolap:int=0, nmod:int=-1, freqs=None, fmin=None, fmax=None):
+	r'''
+	Reconstruct the flow given the SPOD decomposition matrices P and A
+	returned by :func:`SPOD.run` with ``complex=True``. The reconstruction
+	inverts the windowed Fourier transform block by block, using the
+	window-weighted average of equation (A1) in Nekkanti & Schmidt,
+	JFM 926, A26, 2021 in the overlapping regions.
+
+	Args:
+		P (np.ndarray): of size (M*nBlks,nf), the complex SPOD modes.
+		A (np.ndarray): of size (nBlks*nBlks,nf), the block-wise SPOD expansion coefficients.
+		f (np.ndarray): of size (nf,), the frequency vector returned by ``run``, in the same (energy-sorted) column order as P and A; it is used to recover the natural frequency bin of each column.
+		nDFT (int, optional): number of points in each window (0 will infer it from the number of frequencies, assuming an even window size as used by ``run``).
+		nolap (int, optional): number of overlapping snapshots between windows (0 will set the default value of ``run``: 50% nDFT).
+		nmod (int, optional): number of modes (ranks) used in the reconstruction; by default all modes are used (default, ``-1``).
+		freqs (list, optional): 1-based positions of the frequencies to reconstruct, in the order of the frequency vector ``f`` (i. e. decreasing modal energy), as in :func:`SPOD.extract_modes`; a physical frequency f0 can be located with ``int(np.argmin(np.abs(f - f0))) + 1``. The band given by ``fmin``/``fmax`` and these positions are intersected (default ``None``, i. e. all frequencies).
+		fmin (float, optional): minimum frequency of the band to reconstruct, in the same units as ``f``; the bound is inclusive, with a tiny tolerance absorbing the roundoff of the frequency axis (default ``None``, i. e. no lower bound).
+		fmax (float, optional): maximum frequency of the band to reconstruct, in the same units as ``f``; the bound is inclusive, with a tiny tolerance absorbing the roundoff of the frequency axis (default ``None``, i. e. no upper bound).
+
+	Returns:
+		(np.ndarray): Reconstructed flow of size (M,nt), with nt = nDFT*nBlks-(nBlks-1)*nolap, with the temporal mean removed (as in ``run``).
+
+	Note:
+		The frequency selection is applied by zeroing the columns of A of the frequencies that are not selected, which is equivalent to a band-pass filter of the reconstructed field.
+	'''
+	# The complex modes are needed to retain the phase of the Fourier realizations
+	if not np.iscomplexobj(P) or not np.iscomplexobj(A):
+		raiseError('SPOD.reconstruct: P and A must be complex! Re-run SPOD.run with complex=True.')
+	# Ensure C-contiguous input (C routines assume a dense layout)
+	P = np.ascontiguousarray(P)
+	A = np.ascontiguousarray(A)
+	if P.dtype != A.dtype:
+		raiseError('SPOD.reconstruct: P (%s) and A (%s) must have the same dtype!'%(str(P.dtype),str(A.dtype)))
+	if P.ndim != 2 or A.ndim != 2:
+		raiseError('SPOD.reconstruct: P and A must be 2D arrays!')
+	if A.shape[1] != P.shape[1]:
+		raiseError('SPOD.reconstruct: P (%s) and A (%s) must have the same number of frequencies!'%(str(P.shape),str(A.shape)))
+	# Number of blocks from the (square) expansion-coefficient matrix
+	nBlks = int(round(np.sqrt(A.shape[0])))
+	if nBlks < 1 or nBlks*nBlks != A.shape[0]:
+		raiseError('SPOD.reconstruct: A must have a square number of rows (nBlks*nBlks), got %d!'%A.shape[0])
+	if P.shape[0] % nBlks != 0:
+		raiseError('SPOD.reconstruct: the number of rows of P (%d) must be a multiple of the number of blocks (%d)!'%(P.shape[0],nBlks))
+	# Number of frequencies
+	nf = P.shape[1]
+	# Recover the natural frequency bin of each column of P and A from the
+	# frequency axis: run sorts the frequencies by decreasing modal energy,
+	# and the smallest positive frequency is 1/(dt*nDFT), so that the natural
+	# bin of a column is round(f/df)
+	if np.iscomplexobj(f):
+		raiseError('SPOD.reconstruct: f must be a real array!')
+	f = np.ascontiguousarray(f,dtype=np.float64)
+	if f.ndim != 1 or f.shape[0] != nf:
+		raiseError('SPOD.reconstruct: f must be a 1D array with %d frequencies!'%nf)
+	fpos = f[f>0]
+	if fpos.size == 0:
+		raiseError('SPOD.reconstruct: f must contain at least one positive frequency!')
+	idx = np.rint(f/fpos.min()).astype(np.int64)
+	if not np.array_equal(np.sort(idx),np.arange(nf,dtype=np.int64)):
+		raiseError('SPOD.reconstruct: f is not a valid frequency axis!')
+	# Number of points in each window
+	if nDFT == 0:
+		nDFT = 2*(nf-1)
+	if nDFT % 2 != 0:
+		raiseError('SPOD.reconstruct: nDFT (%d) must be even!'%nDFT)
+	if nf != nDFT//2 + 1:
+		raiseError('SPOD.reconstruct: the number of frequencies (%d) is not consistent with nDFT (%d)!'%(nf,nDFT))
+	# Number of overlapping snapshots
+	if nolap == 0:
+		nolap = nDFT//2
+	if nolap < 0 or nolap >= nDFT:
+		raiseError('SPOD.reconstruct: nolap (%d) must be within 0 and nDFT-1 (%d)!'%(nolap,nDFT-1))
+	# Number of modes
+	if nmod <= 0 or nmod > nBlks:
+		nmod = nBlks
+	# Frequency selection: positions are 1-based, as in extract_modes. The
+	# selection is applied by zeroing the columns of A of the frequencies
+	# that are not selected, which is equivalent to a band-pass filter of
+	# the reconstructed field; the full frequency axis f is still needed to
+	# recover the natural frequency bin of each column
+	if freqs is not None or fmin is not None or fmax is not None:
+		sel = np.ones(nf,dtype=bool)
+		if freqs is not None:
+			fq = np.asarray(freqs,dtype=np.float64).ravel()
+			if fq.size > 0:
+				if not np.array_equal(np.rint(fq),fq):
+					raiseError('SPOD.reconstruct: freqs must contain integer frequency positions!')
+				fqi = fq.astype(np.int64)
+				if fqi.min() < 1 or fqi.max() > nf:
+					raiseError('SPOD.reconstruct: freqs positions must be within 1 and %d!'%nf)
+				fsel = np.zeros(nf,dtype=bool)
+				fsel[np.unique(fqi)-1] = True
+				sel &= fsel
+		if fmin is not None or fmax is not None:
+			if fmin is not None and fmax is not None and fmin > fmax:
+				raiseError('SPOD.reconstruct: fmin (%g) must not be larger than fmax (%g)!'%(fmin,fmax))
+			# Inclusive bounds with a tiny relative tolerance, absorbing the
+			# roundoff of the frequency axis (e.g. a stored 10.000000000000002)
+			if fmin is not None: sel &= f >= fmin - 1e-9*np.abs(fmin)
+			if fmax is not None: sel &= f <= fmax + 1e-9*np.abs(fmax)
+		if not np.any(sel):
+			raiseError('SPOD.reconstruct: the frequency selection does not match any frequency!')
+		if not np.all(sel):
+			# Zeroing a column of A is exactly equivalent to dropping the
+			# frequency from the reconstruction (P*0 = 0); the product
+			# creates a new array, so the input A is left untouched
+			A = A*sel
+
+	if P.dtype == np.complex128:
+		return _zreconstruct(P,A,idx,nBlks,nDFT,nolap,nmod)
+	else:
+		return _creconstruct(P,A,idx,nBlks,nDFT,nolap,nmod)

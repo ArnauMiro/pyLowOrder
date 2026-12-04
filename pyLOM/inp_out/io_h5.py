@@ -993,7 +993,7 @@ def h5_save_VAE(fname, kld, mse, val_loss, train_loss_avg, corrcoef, mode='w'):
 	group.create_dataset('correlation',(corrcoef.shape[0],),dtype='u1',data=corrcoef)
 	file.close()
 
-def h5_save_SPOD(fname,L,P,f,ptable,nvars=1,pointData=True,mode='w'):
+def h5_save_SPOD(fname,L,P,f,ptable,nvars=1,pointData=True,mode='w',A=None):
 	'''
 	Store SPOD variables into an HDF5 file.
 	Can be appended to another HDF by setting the
@@ -1017,11 +1017,13 @@ def h5_save_SPOD(fname,L,P,f,ptable,nvars=1,pointData=True,mode='w'):
 	dsP = group.create_dataset('P',Psz,dtype=P.dtype)
 	dsL = group.create_dataset('L',L.shape,dtype=L.dtype)
 	dsf = group.create_dataset('f',f.shape,dtype=f.dtype)
-	# Store L and f that are repeated across the ranks (nblocks,nfreq)
+	dsA = group.create_dataset('A',A.shape,dtype=A.dtype) if not A is None else None
+	# Store L, f and A that are repeated across the ranks (nblocks,nfreq)
 	# So it is enough that one rank stores them
 	if is_rank_or_serial(0):
 		dsL[:,:] = L
 		dsf[:]   = f
+		if not A is None: dsA[:,:] = A
 	# Store P in parallel (nblocks*nvars*npoints,nfreq)
 	istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars*nblocks,points=pointData)
 	dsP[istart:iend,:] = P
@@ -1051,6 +1053,12 @@ def h5_load_SPOD(fname,vars,nmod,ptable=None):
 		varList.append( np.array(file['SPOD']['L'][:,:]) )
 	if 'f' in vars: 
 		varList.append( np.array(file['SPOD']['f'][:]) )
+	if 'A' in vars and 'A' in file['SPOD']:
+		Adata = np.array(file['SPOD']['A'][:,:])
+		# Truncate to the leading nmod ranks (rows r*nblocks+b with r<nmod)
+		# and the leading nmod frequencies (columns)
+		if nmod > 0: Adata = Adata[:nmod*int(file['SPOD']['n_blocks'][0]),:nmod]
+		varList.append( Adata )
 	# Return
 	file.close()
 	return varList

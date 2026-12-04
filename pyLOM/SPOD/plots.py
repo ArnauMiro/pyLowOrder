@@ -58,6 +58,14 @@ def plotSpectra(f:np.ndarray, L:np.ndarray, fig:plt.figure=None, ax:plt.axes=Non
 	r'''
 	Plot the frequency-enegy spectrum
 
+	The f = 0 bin is not plotted: it is not representable on the
+	logarithmic axis, and with remove_mean=True it carries no
+	physical content.
+
+	In addition to the per-block spectra (colored lines with
+	markers), a thick black dashed line without markers shows the
+	sum of all the blocks at each frequency.
+
 	Args:
 		f (np.ndarray): frequencies at which the modes are computed
 		L (np.ndarray): energy of each frequency
@@ -74,9 +82,16 @@ def plotSpectra(f:np.ndarray, L:np.ndarray, fig:plt.figure=None, ax:plt.axes=Non
 		fig = plt.figure(figsize=(8,6),dpi=100)
 	if ax is None:
 		ax = fig.add_subplot(1,1,1)
-	# Plot
-	for ii in range(L.shape[1]):
-		ax.loglog(np.sort(f), L[np.argsort(f),ii], 'o-')
+	# Sort by frequency and drop the f = 0 bin (not representable on a log axis)
+	order = np.argsort(f)
+	mask  = f[order] > 0
+	f_s   = f[order][mask]
+	L_s   = L[order][mask]
+	# Plot the per-block spectra and their sum
+	for ii in range(L_s.shape[1]):
+		ax.loglog(f_s, L_s[:,ii], 'o-')
+	ax.loglog(f_s, L_s.sum(axis=1),'o--',color='black',label='sum of blocks')
+	ax.legend()
 	ax.set_xlabel('St')
 	ax.set_ylabel(r'$\lambda_i$')
 	return fig, ax
