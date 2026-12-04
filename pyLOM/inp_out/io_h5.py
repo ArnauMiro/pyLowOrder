@@ -722,10 +722,6 @@ def h5_validate_resizable_append_input(xyz,varDict,fieldDict,ordering,point,ptab
 	if not master:
 		for var in sorted(fieldDict.keys()):
 			ndim = int(fieldDict[var]['ndim'])
-			if point and ndim > 1:
-				raiseError('Resizable append point fields must be one-dimensional!')
-			if nopartition and ndim > 1:
-				raiseError('Cannot deal with multi-dimensional arrays in no partition mode!')
 			if not np.asarray(fieldDict[var]['value']).shape[0] == ndim*ordering.shape[0]:
 				raiseError('Resizable append field <%s> has an invalid spatial size!'%var)
 			if not nopartition:
@@ -1201,8 +1197,7 @@ def h5_append_dset_resizable(fname,xyz,varDict,fieldDict,ordering,point,ptable,a
 
 	Notes:
 		Every block must have the same length, names, dtypes, and dimensions as
-		the first. Point fields and ``nopartition`` fields currently require
-		``ndim=1``. Serial HDF5 cannot safely be used by multiple MPI ranks and
+		the first. Serial HDF5 cannot safely be used by multiple MPI ranks and
 		is therefore rejected for this append mode. With MPI ``nopartition``,
 		repeated global point IDs must contain identical coordinates and field
 		values on every rank that owns them. Files with reserved capacity must be
