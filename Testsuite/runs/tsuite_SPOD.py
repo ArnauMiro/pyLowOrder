@@ -27,7 +27,7 @@ nolap = PARAMS['nolap'] #Number of overlapping snapshots between windows
 
 
 ## Run SPOD
-L, P, f = pyLOM.SPOD.run(X,t,nDFT=npwin,nolap=nolap,remove_mean=True)
+L, P, f, A = pyLOM.SPOD.run(X,t,nDFT=npwin,nolap=nolap,remove_mean=True)
 if pyLOM.utils.is_rank_or_serial(root=0): 
     fig,_ = pyLOM.SPOD.plotSpectra(f, L)
     os.makedirs(OUTDIR,exist_ok=True)
