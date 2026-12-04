@@ -12,7 +12,7 @@ cimport numpy as np
 import numpy as np
 
 from libc.string cimport memcpy
-from .cfuncs     cimport real, USE_FFTW3, c_sfft, c_dfft, c_snfft, c_dnfft, c_dhammwin
+from .cfuncs     cimport real, real_complex, USE_FFTW3, c_sfft, c_dfft, c_snfft, c_dnfft, c_dhammwin, c_cifft1D, c_zifft1D
 from ..utils.cr   import cr
 
 @cr('math.hammwin')
@@ -100,6 +100,67 @@ def _dfft(double[:] t, double[:] y, int equispaced):
 			yf  = nfft.nfft_adjoint(x,y,len(t))
 			PSD = np.real(yf*np.conj(yf))/y.shape[0]
 	return f, PSD
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _cifft(np.complex64_t[:] y):
+	'''
+	Compute the inverse fft of a complex signal y
+	'''
+	cdef int n = y.shape[0]
+	cdef np.ndarray[np.complex64_t,ndim=1] out = np.zeros((n,), dtype=np.complex64)
+	cdef int ii
+	c_cifft1D(&out[0],&y[0],n)
+	# Normalize the backward transform to match numpy's ifft
+	for ii in range(n):
+		out[ii] = out[ii]/n
+	return out
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _zifft(np.complex128_t[:] y):
+	'''
+	Compute the inverse fft of a complex signal y
+	'''
+	cdef int n = y.shape[0]
+	cdef np.ndarray[np.complex128_t,ndim=1] out = np.zeros((n,), dtype=np.complex128)
+	cdef int ii
+	c_zifft1D(&out[0],&y[0],n)
+	# Normalize the backward transform to match numpy's ifft
+	for ii in range(n):
+		out[ii] = out[ii]/n
+	return out
+
+@cr('math.ifft')
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def ifft(real_complex[:] y):
+	r'''
+	Compute the inverse FFT of a complex signal y, normalized as in
+	numpy.fft.ifft.
+
+	Args:
+		y (numpy.ndarray): complex signal vector.
+
+	Returns:
+		numpy.ndarray: inverse discrete Fourier transform of y.
+	'''
+	# Ensure C-contiguous input (C routines assume a dense layout)
+	y = np.ascontiguousarray(y)
+
+	if real_complex is np.complex128_t:
+		return _zifft(y)
+	else:
+		return _cifft(y)
 
 @cr('math.fft')
 @cython.initializedcheck(False)

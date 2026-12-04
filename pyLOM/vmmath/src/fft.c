@@ -3,12 +3,14 @@
 */
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <complex.h>
 #include <math.h>
 typedef float  _Complex fcomplex_t;
 typedef double _Complex dcomplex_t;
 
 // External FFT dependences
+#undef USE_MKL
 #ifdef USE_MKL
 	#define MKL_Complex8  scomplex_t
 	#define MKL_Complex16 dcomplex_t
@@ -134,6 +136,98 @@ void dfft1D(double complex *out, double *y, const int n) {
 		kiss_fftr_cfg cfg = kiss_fftr_alloc(n,0,NULL,NULL);
 		kiss_fftr(cfg,y,(kiss_fft_cpx*)out);
 		kiss_fftr_free(cfg);
+	#endif
+}
+
+
+void cifft1D(scomplex_t *out, scomplex_t *y, const int n) {
+	/*
+		Compute the inverse FFT (backward, unnormalized transform) of a
+		complex array y of size n.
+		Uses MKL or FFTW libraries depending on compilation settings.
+
+		y(n)    is the vector where to compute the inverse FFT.
+
+		out(n)  is the inverse FFT of y and must come preallocated. It must
+		        not be the same buffer as y.
+	*/
+	#ifdef USE_MKL
+		// Copy y to out and transform in place
+		memcpy(out,y,n*sizeof(scomplex_t));
+		// Create descriptor
+		DFTI_DESCRIPTOR_HANDLE handle;
+		DftiCreateDescriptor(&handle,DFTI_SINGLE,DFTI_COMPLEX,1,n);
+		DftiSetValue(handle,DFTI_PLACEMENT,DFTI_INPLACE);
+		DftiCommitDescriptor(handle);
+		DftiComputeBackward(handle,out);
+		DftiFreeDescriptor(&handle);
+	#elif USE_FFTW3
+		// Use FFTW libraries
+		fftwf_plan     p;
+		// Create the FFT plan
+		p = fftwf_plan_dft_1d(n,(fftwf_complex*)y,(fftwf_complex*)out,FFTW_BACKWARD,FFTW_ESTIMATE);
+		// Execute the plan
+		fftwf_execute(p);
+		// Clean-up
+		fftwf_destroy_plan(p);
+	#else
+		// Use KISSFFT libraries
+		// KISSFFT does not support single precision, we operate in double precision
+		// and convert back to single
+		dcomplex_t *yin; yin = (dcomplex_t *)malloc(n*sizeof(dcomplex_t));
+		dcomplex_t *yout; yout = (dcomplex_t *)malloc(n*sizeof(dcomplex_t));
+		kiss_fft_cfg cfg = kiss_fft_alloc(n,1,NULL,NULL);
+		for (int ii=0; ii<n; ++ii)
+			yin[ii] = (double)creal(y[ii]) + (double)cimag(y[ii])*I;
+		kiss_fft(cfg,(const kiss_fft_cpx*)yin,(kiss_fft_cpx*)yout);
+		kiss_fft_free(cfg);
+		for (int ii=0; ii<n; ++ii)
+			out[ii] = (float)creal(yout[ii]) + (float)cimag(yout[ii])*I;
+		free(yin);
+		free(yout);
+	#endif
+}
+
+
+void zifft1D(double complex *out, double complex *y, const int n) {
+	/*
+		Compute the inverse FFT (backward, unnormalized transform) of a
+		complex array y of size n.
+		Uses MKL or FFTW libraries depending on compilation settings.
+
+		y(n)    is the vector where to compute the inverse FFT.
+
+		out(n)  is the inverse FFT of y and must come preallocated. It must
+		        not be the same buffer as y.
+	*/
+	#ifdef USE_MKL
+		// Copy y to out and transform in place
+		memcpy(out,y,n*sizeof(dcomplex_t));
+		// Create descriptor
+		DFTI_DESCRIPTOR_HANDLE handle;
+		DftiCreateDescriptor(&handle,DFTI_DOUBLE,DFTI_COMPLEX,1,n);
+		DftiSetValue(handle,DFTI_PLACEMENT,DFTI_INPLACE);
+		DftiCommitDescriptor(handle);
+		DftiComputeBackward(handle,out);
+		DftiFreeDescriptor(&handle);
+	#elif USE_FFTW3
+		// Use FFTW libraries
+		fftw_plan     p;
+		// Create the FFT plan
+		p = fftw_plan_dft_1d(n,(fftw_complex*)y,(fftw_complex*)out,FFTW_BACKWARD,FFTW_ESTIMATE);
+		// Execute the plan
+		fftw_execute(p);
+		// Clean-up
+		fftw_destroy_plan(p);
+	#else
+		// Use KISSFFT libraries
+		dcomplex_t *yout; yout = (dcomplex_t *)malloc(n*sizeof(dcomplex_t));
+		kiss_fft_cfg cfg = kiss_fft_alloc(n,1,NULL,NULL);
+		kiss_fft(cfg,(const kiss_fft_cpx*)y,(kiss_fft_cpx*)yout);
+		kiss_fft_free(cfg);
+		for (int ii=0; ii<n; ++ii)
+			out[ii] = yout[ii];
+		free(yout);
 	#endif
 }
 
