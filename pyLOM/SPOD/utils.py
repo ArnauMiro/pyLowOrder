@@ -66,7 +66,7 @@ def extract_modes(L:np.ndarray,P:np.ndarray,ivar:int,npoints:int,iblock:int=1,mo
 
 
 @cr('SPOD.save')
-def save(fname:str,L:np.ndarray,P:np.ndarray,f:np.ndarray,ptable:PartitionTable,nvars:int=1,pointData:bool=True,mode:str='w'):
+def save(fname:str,L:np.ndarray,P:np.ndarray,f:np.ndarray,ptable:PartitionTable,nvars:int=1,pointData:bool=True,mode:str='w',A:np.ndarray=None):
 	r'''
 	Store SPOD results in serial or parallel according to the partition used to compute the SPOD. It will be saved on a h5 file.
 
@@ -79,9 +79,10 @@ def save(fname:str,L:np.ndarray,P:np.ndarray,f:np.ndarray,ptable:PartitionTable,
 		nvars (int, optional): number of concatenated variables when computing the SPOD (default ``1``)
 		pointData (bool, optional): bool to specify if the SPOD was performed either on point data or cell data (default ``True``)
 		mode (str, optional): mode in which the HDF5 file is opened, 'w' stands for write mode and 'a' stands for append mode. Write mode will overwrite the file and append mode will add the informaiton at the end of the current file, choose with great care what to do in your case (default ``w``).
+		A (np.ndarray, optional): block-wise SPOD expansion coefficients, required to reconstruct the flow with :func:`SPOD.reconstruct` (default ``None``, i. e. not saved).
 
 	'''
-	io.h5_save_SPOD(fname,gpu_to_cpu(L),gpu_to_cpu(P),gpu_to_cpu(f),ptable,nvars=nvars,pointData=pointData,mode=mode)
+	io.h5_save_SPOD(fname,gpu_to_cpu(L),gpu_to_cpu(P),gpu_to_cpu(f),ptable,nvars=nvars,pointData=pointData,mode=mode,A=gpu_to_cpu(A) if A is not None else None)
 
 
 @cr('SPOD.load')
@@ -95,7 +96,8 @@ def load(fname:str,vars:list=['L','P','f'],nmod:int=-1,ptable:PartitionTable=Non
 			'L': modes energy
 			'P': spatial modes
 			'f': modes frequency
-		the default option is to load them all, but it is not recommended to load the spatial modes if they are not going to be used during the rest of the script.
+			'A': block-wise expansion coefficients (only present if they were saved)
+		the default option is to load L, P and f, but it is not recommended to load the spatial modes if they are not going to be used during the rest of the script.
 		nmod (int, optional): number of modes to load. By default it will load all the saved modes (default, ``-1``)
 		ptable (PartitionTable, optional): partition table to use when loading the data (default ``None``).
 	'''
