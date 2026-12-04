@@ -4,7 +4,7 @@
 #
 # NN utility routines.
 #
-# Last rev:
+# Last rev: 25/11/2026
 
 # Built-in modules
 import os
@@ -92,62 +92,83 @@ def _as_float(block):
 
 
 class ScalerProtocol(Protocol):
-    r"""
-    Abstract protocol for scalers used in NN pipelines.
+    r'''
+    Protocol of the scalers used in the NN pipelines.
 
-    Requirements:
-        - is_fitted: Whether the scaler has been fitted.
-        - fit: Fit the scaler to the data.
-        - transform: Transform the data using the fitted scaler.
-        - fit_transform: Fit the scaler to the data and transform it.
-        - inverse_transform: Inverse the transformation.
-
-    All methods must accept either:
-        - A 2D array/tensor of shape (n_samples, n_features), or
-        - A list of 2D arrays/tensors, one block per "channel" (each of shape (n_samples, 1)).
-    """
+    A scaler provides is_fitted, fit, transform, fit_transform and
+    inverse_transform. The data is either a 2D array or tensor (n_samples,n_features)
+    or a list of 2D blocks, one per variable.
+    '''
 
     @property
     def is_fitted(self) -> bool:
+        r'''bool: Whether the scaler has been fitted.'''
         ...
 
     def fit(self, X: InputLike, y: Optional[ArrayLike] = None) -> "ScalerProtocol":
-        r"""Fit the scaler to the data."""
+        r'''
+        Fit the scaler to the data.
+
+        Args:
+            X (np.ndarray, torch.Tensor or list): Data.
+            y (np.ndarray, optional): Not used; kept for compatibility with scikit-learn (default: ``None``).
+
+        Returns:
+            ScalerProtocol: The fitted scaler.
+        '''
         ...
 
     def transform(self, X: InputLike) -> InputLike:
-        r"""Transform the data using the fitted scaler."""
+        r'''
+        Scale the data with the fitted parameters.
+
+        Args:
+            X (np.ndarray, torch.Tensor or list): Data.
+
+        Returns:
+            np.ndarray, torch.Tensor or list: Scaled data.
+        '''
         ...
 
     def fit_transform(self, X: InputLike, y: Optional[ArrayLike] = None) -> InputLike:
-        r"""Fit the scaler to the data and transform it."""
+        r'''
+        Fit the scaler and scale the data.
+
+        Args:
+            X (np.ndarray, torch.Tensor or list): Data.
+            y (np.ndarray, optional): Not used; kept for compatibility with scikit-learn (default: ``None``).
+
+        Returns:
+            np.ndarray, torch.Tensor or list: Scaled data.
+        '''
         ...
 
     def inverse_transform(self, X: InputLike) -> InputLike:
-        r"""Inverse the transformation on the given data."""
+        r'''
+        Undo the scaling.
+
+        Args:
+            X (np.ndarray, torch.Tensor or list): Scaled data.
+
+        Returns:
+            np.ndarray, torch.Tensor or list: Data in the original units.
+        '''
         ...
 
 
 class MinMaxScaler:
-    r"""
-    Min-max scaling to scale variables to a desired range.
+    r'''
+    Min-max scaling of each variable to a target range.
 
-    By default (blocks=None), each column is treated as an independent variable
-    (fully backward-compatible with previous behavior).
-
-    If `blocks` is provided, it defines groups of columns (blocks) that are scaled
-    together sharing the same (min, max). This is ideal when each "variable"
-    is actually a vector quantity with multiple components.
+    By default each column is a variable. With blocks, groups of columns are
+    scaled together with a shared minimum and maximum, for variables with several
+    components. A list of arrays is also accepted, with one variable per item.
 
     Args:
-        feature_range (Tuple): Desired range of transformed data. Default: (0, 1).
-        column (bool): Scale over column or row space. Default: False.
-        blocks (Optional[List[Union[slice, Sequence[int]]]]): Column groupings.
-            - None (default): each column is its own variable (old behavior).
-            - List of slices or list of index lists. E.g.:
-                blocks=[slice(0,1), slice(1,3), slice(3,6)]
-              or   blocks=[[0], [1,2], [3,4,5]]
-    """
+        feature_range (tuple, optional): Target range (default: ``(0, 1)``).
+        column (bool, optional): The variables are the rows instead of the columns (default: ``False``).
+        blocks (list, optional): Groups of columns scaled together, as slices or lists of indices, for example ``[slice(0,1), slice(1,3)]`` or ``[[0], [1,2]]``; None makes each column a variable (default: ``None``).
+    '''
 
     def __init__(self, feature_range=(0, 1), column=False, blocks=None):
         self.feature_range = feature_range
@@ -157,9 +178,10 @@ class MinMaxScaler:
 
     @property
     def is_fitted(self):
+        r'''bool: Whether the scaler has been fitted.'''
         return self._is_fitted
 
-    # ---------- internal helpers (robustos y retrocompatibles) ----------
+    # ---------- internal helpers ----------
     def _ensure_2d(self, x):
         """Return x as a 2D array/tensor. A 1D input is promoted to a single
         variable: a column when column=False, a row when column=True."""
@@ -208,16 +230,77 @@ class MinMaxScaler:
         else:
             return np.hstack(blocks)
 
+    def _reindex_blocks(self, kept_positions):
+        """
+        Recompute self.blocks after dropping/keeping variables, so that the
+        new blocks are contiguous slices matching the widths of the kept
+        original blocks, in the given order.
+        """
+        if self.blocks is None:
+            return None
+
+        def _width(b):
+            if isinstance(b, slice):
+                start, step = b.start or 0, b.step or 1
+                return len(range(start, b.stop, step))
+            return len(b)
+
+        new_blocks, offset = [], 0
+        for i in kept_positions:
+            w = _width(self.blocks[i])
+            new_blocks.append(slice(offset, offset + w))
+            offset += w
+        return new_blocks
+
+    def drop_columns(self, indices):
+        r'''
+        Remove the parameters of some variables.
+
+        The indices count variables (blocks) as fitted, not raw columns.
+
+        Args:
+            indices (int or list): Variables to remove, from 0.
+        '''
+        if not self.is_fitted:
+            raiseError("Scaler must be fitted before dropping columns.")
+        if isinstance(indices, int):
+            indices = [indices]
+        idx_set = set(indices)
+        kept_positions = [i for i in range(len(self.variable_scaling_params)) if i not in idx_set]
+        if len(kept_positions) == len(self.variable_scaling_params):
+            raiseError(f"No matching indices to drop: {indices}")
+        self.variable_scaling_params = [self.variable_scaling_params[i] for i in kept_positions]
+        self.blocks = self._reindex_blocks(kept_positions)
+
+    def keep_columns(self, indices):
+        r'''
+        Keep only the parameters of some variables.
+
+        Args:
+            indices (int or list): Variables to keep, from 0.
+        '''
+        if not self.is_fitted:
+            raiseError("Scaler must be fitted before keeping columns.")
+        if isinstance(indices, int):
+            indices = [indices]
+        idx_set = set(indices)
+        kept_positions = [i for i in range(len(self.variable_scaling_params)) if i in idx_set]
+        if not kept_positions:
+            raiseError("Keeping zero columns would leave the scaler unusable.")
+        self.variable_scaling_params = [self.variable_scaling_params[i] for i in kept_positions]
+        self.blocks = self._reindex_blocks(kept_positions)
+
     # ------------------------------ API ------------------------------
-    def fit(self, variables: Union[List[Union[np.ndarray, torch.tensor]], np.ndarray, torch.tensor]):
-        """
-        Compute the min and max per variable.
-        - If `blocks is None`:
-            - Backward compatible: if `variables` is array/tensor, split by columns.
-            - If `variables` is a list, each item is treated as an independent variable.
-        - If `blocks` provided and `variables` is array/tensor:
-            - Group by the blocks for min/max.
-        """
+    def fit(self, variables: Union[List[Union[np.ndarray, torch.Tensor]], np.ndarray, torch.Tensor]):
+        r'''
+        Compute the minimum and maximum of each variable.
+
+        Args:
+            variables (np.ndarray, torch.Tensor or list): Matrix or tensor (n_samples,n_features), with one variable per column, or list of blocks, one variable each.
+
+        Returns:
+            MinMaxScaler: The fitted scaler, so calls can be chained.
+        '''
         # Normalize inputs to a single 2D matrix for easier handling
         is_array  = isinstance(variables, np.ndarray)
         is_tensor = isinstance(variables, torch.Tensor)
@@ -245,16 +328,20 @@ class MinMaxScaler:
         # When fitting from a single 2D matrix, we remember how to split/stack later.
         # If a list is passed, we know we should return a list on transform if a list was passed.
         self._fit_from_list = not (is_array or is_tensor)
+        return self
 
     def transform(
-        self, variables: Union[List[Union[np.ndarray, torch.tensor]], np.ndarray, torch.tensor]
+        self, variables: Union[List[Union[np.ndarray, torch.Tensor]], np.ndarray, torch.Tensor]
     ):
-        """
-        Scale variables using min-max.
+        r'''
+        Scale the variables.
+
+        Args:
+            variables (np.ndarray, torch.Tensor or list): Matrix or tensor (n_samples,n_features), with one variable per column, or list of blocks, one variable each.
+
         Returns:
-            - If input was np.ndarray/torch.Tensor: returns same type (2D), preserving shape.
-            - If input was list: returns list of same length with each block scaled.
-        """
+            np.ndarray, torch.Tensor or list: Data of the same type and shape as the input.
+        '''
         if not self._is_fitted:
             raiseError("Scaler must be fitted before transform")
 
@@ -265,6 +352,11 @@ class MinMaxScaler:
         if is_array or is_tensor:
             X = self._orient(self._ensure_2d(variables))
             blocks = self._split_into_blocks(X)
+
+            if len(blocks) != len(self.variable_scaling_params):
+                raiseError(
+                    f"Number of variables to transform ({len(blocks)}) does not match the number fitted ({len(self.variable_scaling_params)})"
+                )
 
             if is_tensor:
                 scaled_blocks = [
@@ -280,6 +372,10 @@ class MinMaxScaler:
                 return out.T if self._column else out
 
         # --- Case 2: list input (backward-compatible) ---
+        if len(variables) != len(self.variable_scaling_params):
+            raiseError(
+                f"Number of variables to transform ({len(variables)}) does not match the number fitted ({len(self.variable_scaling_params)})"
+            )
         scaled_list = []
         for i, v in enumerate(variables):
             v2d = self._ensure_2d(v)
@@ -288,13 +384,28 @@ class MinMaxScaler:
         return scaled_list
 
     def fit_transform(self, variables):
+        r'''
+        Fit the scaler and scale the variables.
+
+        Args:
+            variables (np.ndarray, torch.Tensor or list): Matrix or tensor (n_samples,n_features), with one variable per column, or list of blocks, one variable each.
+
+        Returns:
+            np.ndarray, torch.Tensor or list: Data of the same type and shape as the input.
+        '''
         self.fit(variables)
         return self.transform(variables)
 
     def inverse_transform(self, variables):
-        """
-        Inverse transformation. Mirrors `transform` rules on input/output typing.
-        """
+        r'''
+        Undo the scaling.
+
+        Args:
+            variables (np.ndarray, torch.Tensor or list): Matrix or tensor (n_samples,n_features), with one variable per column, or list of blocks, one variable each.
+
+        Returns:
+            np.ndarray, torch.Tensor or list: Data of the same type and shape as the input.
+        '''
         if not self._is_fitted:
             raiseError("Scaler must be fitted before inverse_transform")
 
@@ -335,9 +446,16 @@ class MinMaxScaler:
         return inv_list
 
     def save(self, filepath: str) -> None:
+        r'''
+        Save the fitted parameters to a JSON file.
+
+        Args:
+            filepath (str): Path of the file.
+        '''
         if not self.is_fitted:
             raiseError("Scaler must be fitted before it can be saved")
         save_dict = {
+            "type": "minmax",
             "feature_range": self.feature_range,
             "variable_scaling_params": self.variable_scaling_params,
             "column": self._column,
@@ -348,6 +466,15 @@ class MinMaxScaler:
 
     @staticmethod
     def load(filepath: str) -> 'MinMaxScaler':
+        r'''
+        Load a scaler saved with save.
+
+        Args:
+            filepath (str): Path of the file.
+
+        Returns:
+            MinMaxScaler: The fitted scaler.
+        '''
         if not os.path.exists(filepath):
             raiseError(f"No file found at {filepath}")
         with open(filepath, 'r') as f:
@@ -364,19 +491,30 @@ class MinMaxScaler:
 
 
 class StandardScaler:
-    r"""
-    Standardization scaler: z = (x - mean) / std.
+    r'''
+    Standardization of each variable, z = (x - mean)/std.
 
-    Supports both matrix/tensor input and list-of-blocks input, mirroring
-    MinMaxScaler behavior used by Dataset.
-    """
+    Each column of a matrix or tensor, or each item of a list, is one variable.
+    Unlike MinMaxScaler there is no column or blocks option: to scale variables
+    stored by rows, pass the data transposed.
+
+    Args:
+        eps (float, optional): Standard deviations below eps are replaced by 1 (default: ``1e-12``).
+    '''
 
     def __init__(self, eps: float = 1e-12):
+        r'''
+        Build the scaler.
+
+        Args:
+            eps (float, optional): Standard deviations below eps are replaced by 1 (default: ``1e-12``).
+        '''
         self.eps = eps
         self._is_fitted = False
 
     @property
     def is_fitted(self):
+        r'''bool: Whether the scaler has been fitted.'''
         return self._is_fitted
 
     def _ensure_2d(self, x):
@@ -385,7 +523,20 @@ class StandardScaler:
         x = np.asarray(x)
         return x[:, None] if x.ndim == 1 else x
 
+    def _orient(self, X2d):
+        # No row/column toggle in this scaler (unlike MinMaxScaler), so this is a no-op.
+        return X2d
+
     def fit(self, variables: Union[List[Union[np.ndarray, torch.Tensor]], np.ndarray, torch.Tensor]):
+        r'''
+        Compute the mean and standard deviation of each variable.
+
+        Args:
+            variables (np.ndarray, torch.Tensor or list): Matrix or tensor (n_samples,n_features), with one variable per column, or list of blocks, one variable each.
+
+        Returns:
+            StandardScaler: The fitted scaler, so calls can be chained.
+        '''
         is_array  = isinstance(variables, np.ndarray)
         is_tensor = isinstance(variables, torch.Tensor)
 
@@ -398,7 +549,8 @@ class StandardScaler:
         params = []
         for b in blocks:
             mean = float(b.mean())
-            std  = float(b.std())
+            # Divide by n for both inputs: torch divides by n-1 unless told otherwise
+            std  = float(b.std(correction=0)) if isinstance(b, torch.Tensor) else float(b.std())
             if std < self.eps:
                 std = 1.0
             params.append({"mean": mean, "std": std})
@@ -406,8 +558,18 @@ class StandardScaler:
         self.variable_scaling_params = params
         self._fit_from_list = not (is_array or is_tensor)
         self._is_fitted = True
+        return self
 
     def transform(self, variables: Union[List[Union[np.ndarray, torch.Tensor]], np.ndarray, torch.Tensor]):
+        r'''
+        Scale the variables.
+
+        Args:
+            variables (np.ndarray, torch.Tensor or list): Matrix or tensor (n_samples,n_features), with one variable per column, or list of blocks, one variable each.
+
+        Returns:
+            np.ndarray, torch.Tensor or list: Data of the same type and shape as the input.
+        '''
         if not self._is_fitted:
             raiseError("Scaler must be fitted before transform")
 
@@ -438,10 +600,28 @@ class StandardScaler:
         return out
 
     def fit_transform(self, variables):
+        r'''
+        Fit the scaler and scale the variables.
+
+        Args:
+            variables (np.ndarray, torch.Tensor or list): Matrix or tensor (n_samples,n_features), with one variable per column, or list of blocks, one variable each.
+
+        Returns:
+            np.ndarray, torch.Tensor or list: Data of the same type and shape as the input.
+        '''
         self.fit(variables)
         return self.transform(variables)
 
     def inverse_transform(self, variables: Union[List[Union[np.ndarray, torch.Tensor]], np.ndarray, torch.Tensor]):
+        r'''
+        Undo the scaling.
+
+        Args:
+            variables (np.ndarray, torch.Tensor or list): Matrix or tensor (n_samples,n_features), with one variable per column, or list of blocks, one variable each.
+
+        Returns:
+            np.ndarray, torch.Tensor or list: Data of the same type and shape as the input.
+        '''
         if not self._is_fitted:
             raiseError("Scaler must be fitted before inverse_transform")
 
@@ -472,6 +652,12 @@ class StandardScaler:
         return out
 
     def save(self, filepath: str) -> None:
+        r'''
+        Save the fitted parameters to a JSON file.
+
+        Args:
+            filepath (str): Path of the file.
+        '''
         if not self.is_fitted:
             raiseError("Scaler must be fitted before it can be saved")
         save_dict = {
@@ -484,6 +670,15 @@ class StandardScaler:
 
     @staticmethod
     def load(filepath: str) -> "StandardScaler":
+        r'''
+        Load a scaler saved with save.
+
+        Args:
+            filepath (str): Path of the file.
+
+        Returns:
+            StandardScaler: The fitted scaler.
+        '''
         if not os.path.exists(filepath):
             raiseError(f"No file found at {filepath}")
         with open(filepath, "r") as f:
@@ -499,14 +694,25 @@ class RobustScaler:
     Robust scaler using median and IQR: z = (x - median) / IQR.
 
     Supports both matrix/tensor input and list-of-blocks input.
+
+    Each column of a matrix or tensor, or each item of a list, is one variable.
+    Unlike MinMaxScaler there is no ``column`` or ``blocks`` option: to scale
+    variables stored by rows, pass the data transposed.
     """
 
     def __init__(self, eps: float = 1e-12):
+        r'''
+        Build the scaler.
+
+        Args:
+            eps (float, optional): Interquartile ranges below eps are replaced by 1 (default: ``1e-12``).
+        '''
         self.eps = eps
         self._is_fitted = False
 
     @property
     def is_fitted(self):
+        r'''bool: Whether the scaler has been fitted.'''
         return self._is_fitted
 
     def _ensure_2d(self, x):
@@ -514,6 +720,10 @@ class RobustScaler:
             return x.unsqueeze(1) if x.ndim == 1 else x
         x = np.asarray(x)
         return x[:, None] if x.ndim == 1 else x
+
+    def _orient(self, X2d):
+        # No row/column toggle in this scaler (unlike MinMaxScaler), so this is a no-op.
+        return X2d
 
     def _quantiles(self, block):
         arr = block.detach().cpu().numpy() if isinstance(block, torch.Tensor) else np.asarray(block)
@@ -526,6 +736,15 @@ class RobustScaler:
         return q2, iqr
 
     def fit(self, variables: Union[List[Union[np.ndarray, torch.Tensor]], np.ndarray, torch.Tensor]):
+        r'''
+        Compute the median and interquartile range of each variable.
+
+        Args:
+            variables (np.ndarray, torch.Tensor or list): Matrix or tensor (n_samples,n_features), with one variable per column, or list of blocks, one variable each.
+
+        Returns:
+            RobustScaler: The fitted scaler, so calls can be chained.
+        '''
         is_array  = isinstance(variables, np.ndarray)
         is_tensor = isinstance(variables, torch.Tensor)
 
@@ -543,8 +762,18 @@ class RobustScaler:
         self.variable_scaling_params = params
         self._fit_from_list = not (is_array or is_tensor)
         self._is_fitted = True
+        return self
 
     def transform(self, variables: Union[List[Union[np.ndarray, torch.Tensor]], np.ndarray, torch.Tensor]):
+        r'''
+        Scale the variables.
+
+        Args:
+            variables (np.ndarray, torch.Tensor or list): Matrix or tensor (n_samples,n_features), with one variable per column, or list of blocks, one variable each.
+
+        Returns:
+            np.ndarray, torch.Tensor or list: Data of the same type and shape as the input.
+        '''
         if not self._is_fitted:
             raiseError("Scaler must be fitted before transform")
 
@@ -575,10 +804,28 @@ class RobustScaler:
         return out
 
     def fit_transform(self, variables):
+        r'''
+        Fit the scaler and scale the variables.
+
+        Args:
+            variables (np.ndarray, torch.Tensor or list): Matrix or tensor (n_samples,n_features), with one variable per column, or list of blocks, one variable each.
+
+        Returns:
+            np.ndarray, torch.Tensor or list: Data of the same type and shape as the input.
+        '''
         self.fit(variables)
         return self.transform(variables)
 
     def inverse_transform(self, variables: Union[List[Union[np.ndarray, torch.Tensor]], np.ndarray, torch.Tensor]):
+        r'''
+        Undo the scaling.
+
+        Args:
+            variables (np.ndarray, torch.Tensor or list): Matrix or tensor (n_samples,n_features), with one variable per column, or list of blocks, one variable each.
+
+        Returns:
+            np.ndarray, torch.Tensor or list: Data of the same type and shape as the input.
+        '''
         if not self._is_fitted:
             raiseError("Scaler must be fitted before inverse_transform")
 
@@ -609,6 +856,12 @@ class RobustScaler:
         return out
 
     def save(self, filepath: str) -> None:
+        r'''
+        Save the fitted parameters to a JSON file.
+
+        Args:
+            filepath (str): Path of the file.
+        '''
         if not self.is_fitted:
             raiseError("Scaler must be fitted before it can be saved")
         save_dict = {
@@ -621,6 +874,15 @@ class RobustScaler:
 
     @staticmethod
     def load(filepath: str) -> "RobustScaler":
+        r'''
+        Load a scaler saved with save.
+
+        Args:
+            filepath (str): Path of the file.
+
+        Returns:
+            RobustScaler: The fitted scaler.
+        '''
         if not os.path.exists(filepath):
             raiseError(f"No file found at {filepath}")
         with open(filepath, "r") as f:
@@ -629,3 +891,35 @@ class RobustScaler:
         scaler.variable_scaling_params = loaded["variable_scaling_params"]
         scaler._is_fitted = True
         return scaler
+
+
+_SCALER_TYPES = {
+    "minmax":   MinMaxScaler,
+    "standard": StandardScaler,
+    "robust":   RobustScaler,
+}
+
+
+def load_scaler(filepath: str) -> ScalerProtocol:
+    r'''
+    Load a scaler saved with save, of the class given by its ``type`` field.
+
+    Files without ``type`` (saved by older versions of MinMaxScaler) are read as
+    min-max.
+
+    Args:
+        filepath (str): Path of the file.
+
+    Returns:
+        ScalerProtocol: The loaded scaler.
+    '''
+    if not os.path.exists(filepath):
+        raiseError(f"No file found at {filepath}")
+    with open(filepath, "r") as f:
+        loaded = json.load(f)
+
+    scaler_type = loaded.get("type", "minmax")
+    if scaler_type not in _SCALER_TYPES:
+        raiseError(f"Unknown scaler type '{scaler_type}' in {filepath}")
+
+    return _SCALER_TYPES[scaler_type].load(filepath)

@@ -4,7 +4,13 @@
 #
 # Autoencoder architecture for NN Module
 #
-# Last rev: 09/10/2024
+# Last rev: 25/11/2026
+#
+# Precision: a Dataset keeps the precision it was given, and the data is converted to
+# the model's own dtype when it enters the model. The model's dtype is the dtype of its
+# weights, read by the _dtype property (next(self.parameters()).dtype): float32 by
+# default, float64 if the model is converted after building (.double() or
+# .to(torch.float64)) or built after torch.set_default_dtype(torch.float64).
 
 import torch
 import torch.nn            as nn
@@ -14,13 +20,12 @@ import numpy               as np
 from   torch.utils.data        import DataLoader
 from   torch.amp               import GradScaler, autocast
 from   torch.utils.tensorboard import SummaryWriter
-from   torchsummary            import summary
 
 from   functools               import reduce
 from   operator                import mul
 
 from   ..                      import DEVICE, PIN_MEMORY
-from   ...utils                import cr, pprint
+from   ...utils                import cr, pprint, raiseError
 
 
 ## Wrapper of a variational autoencoder
@@ -33,9 +38,9 @@ class Autoencoder(nn.Module):
         input_channels (int): Number of input channels.
         encoder (torch.nn.Module): Encoder model.
         decoder (torch.nn.Module): Decoder model.
-        device (str): Device to run the model. Default is 'cuda' if available, otherwise 'cpu'.
-        verbose (bool, optional): print outputs and save torch events for the losses (default=``True``)
-        save (bool, optional): save the model weights when finishing the training (default=``True``)
+        device (torch.device, optional): Device to run the model (default: ``DEVICE``, CUDA if available, otherwise CPU).
+        verbose (bool, optional): print outputs and save torch events for the losses (default: ``True``)
+        save (bool, optional): save the model weights when finishing the training (default: ``True``)
     """
 
     def __init__(
@@ -60,16 +65,34 @@ class Autoencoder(nn.Module):
         encoder.to(self._device)
         decoder.to(self._device)
         self.to(self._device)
+        # Diagnostic print of the model, valid for any dtype and device
         if self._verb:
-            summary(self, input_size=(self.inp_chan, *self.in_shape),device=device)
+            pprint(0, self, flush=True)
+            pprint(0, 'Total parameters: %d' % sum(p.numel() for p in self.parameters()), flush=True)
       
     def _lossfunc(self, x, recon_x, reduction):
-        return  F.mse_loss(recon_x.view(-1, self.N), x.view(-1, self.N),reduction=reduction)
+        return  F.mse_loss(recon_x.reshape(-1, self.N), x.reshape(-1, self.N),reduction=reduction)
     
     def forward(self, x):
+        r"""
+        Encode and decode a batch.
+
+        Args:
+            x (torch.Tensor): Input batch.
+
+        Returns:
+            tuple[torch.Tensor, torch.Tensor]: Reconstruction and latent vector.
+        """
         z     = self.encoder(x)
         recon = self.decoder(z)
         return recon, z
+
+    @property
+    def _dtype(self):
+        r'''
+        Dtype of the model's parameters; data is converted to it when it enters the model.
+        '''
+        return next(self.parameters()).dtype
 
     @cr('AE.fit')
     def fit(
@@ -93,18 +116,18 @@ class Autoencoder(nn.Module):
 
         Args:
             train_dataset (torch.utils.data.Dataset): Training dataset.
-            eval_dataset (torch.utils.data.Dataset): Evaluation dataset.
-            epochs (int): Number of epochs to train the model. Default is ``100``.
-            callback: Callback object. Default is ``None``.
-            lr (float): Learning rate. Default is ``1e-3``.
-            BASEDIR (str): Directory to save the model. Default is ``"./"``.
-            reduction (str): Reduction method for the loss function. Default is ``"mean"``.
-            lr_decay (float): Learning rate decay. Default is ``0.999``.
-            batch_size (int): Batch size. Default is ``32``.
-            shuffle (bool): Whether to shuffle the dataset or not. Default is ``True``.
-            num_workers (int): Number of workers for the Dataloader. Default is ``0``.
-            pin_memory (bool): Pin memory for Dataloader. Default is ``True``.
-            conv_loss (float): Training loss at which we consider the training is converged enough. Default is ``1e-8``.
+            eval_dataset (torch.utils.data.Dataset, optional): Evaluation dataset (default: ``None``).
+            epochs (int, optional): Number of epochs to train the model (default: ``100``).
+            callback (object, optional): Early stopping object, its ``early_stop`` method decides when to stop training (default: ``None``).
+            lr (float, optional): Learning rate (default: ``1e-3``).
+            BASEDIR (str, optional): Directory to save the model (default: ``"./"``).
+            reduction (str, optional): Reduction method for the loss function (default: ``"mean"``).
+            lr_decay (float, optional): Learning rate decay (default: ``0.999``).
+            batch_size (int, optional): Batch size (default: ``32``).
+            shuffle (bool, optional): Whether to shuffle the dataset or not (default: ``True``).
+            num_workers (int, optional): Number of workers for the Dataloader (default: ``0``).
+            pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
+            conv_loss (float, optional): Training loss at which the training is considered converged (default: ``1e-8``).
         """
         dataloader_params = {
             "batch_size": batch_size,
@@ -125,7 +148,7 @@ class Autoencoder(nn.Module):
             num_batches = 0
             tr_loss = 0
             for batch0 in train_data:
-                batch = batch0.to(self._device)
+                batch = batch0.to(self._device, dtype=self._dtype)
                 recon, _ = self(batch)
                 loss = self._lossfunc(batch, recon, reduction)
                 optimizer.zero_grad()
@@ -142,7 +165,7 @@ class Autoencoder(nn.Module):
                 with torch.no_grad():
                     val_batches = 0
                     for val_batch0 in eval_data:
-                        val_batch = val_batch0.to(self._device)
+                        val_batch = val_batch0.to(self._device, dtype=self._dtype)
                         val_recon, _ = self(val_batch)
                         vali_loss = self._lossfunc(val_batch, val_recon, reduction)
                         va_loss += vali_loss.item()
@@ -191,7 +214,7 @@ class Autoencoder(nn.Module):
         with torch.no_grad():
             ## Energy recovered in reconstruction
             for energy_batch in loader:
-                energy_batch = energy_batch.to(self._device)
+                energy_batch = energy_batch.to(self._device, dtype=self._dtype)
                 x_recon,_ = self(energy_batch)
 
                 for i in range(num_samples):
@@ -227,28 +250,36 @@ class Autoencoder(nn.Module):
         with torch.no_grad():
             instant  = iter(loader)
             batch    = next(instant)
-            batch    = batch.to(self._device)
+            batch    = batch.to(self._device, dtype=self._dtype)
             _,z = self(batch)
         return z
 
     def decode(self, z):
         r"""
         Decode the latent space to the original space.
+        Output shape matches ``reconstruct``: (inp_chan, N, num_samples).
+
+        For a nonlinear decoder, decoding a mean latent state does not give the mean
+        field: D(E[z]) is not E[D(z)]. To estimate an expected field, decode samples of
+        the latent space and average the decoded outputs instead.
 
         Args:
-            z (np.ndarray): Element of the latent space.
+            z (np.ndarray or torch.Tensor): Element(s) of the latent space, shape (num_samples, latent_dim).
 
         Returns:
-            np.ndarray: Decoded latent space.
+            np.ndarray: Decoded data, shape (inp_chan, N, num_samples).
         """
-        zt  = torch.tensor(z, dtype=torch.float32)
-        var = self.decoder(zt)
-        var = var.cpu()
-        varr = np.zeros((self.N,var.shape[0]),dtype=float)
-        for it in range(var.shape[0]):
-            varaux = var[it,0,:,:].detach().numpy()
-            varr[:,it] = varaux.reshape((self.N,), order='C')
-        return varr 
+        zt = torch.as_tensor(z, dtype=self._dtype, device=self._device)
+        was_training = self.training
+        self.eval()
+        with torch.no_grad():
+            var = self.decoder(zt)
+        if was_training:
+            self.train()
+        var_np = var.cpu().numpy()
+        # Reshape to (num_samples, inp_chan, N) then transpose to (inp_chan, N, num_samples)
+        var_flat = var_np.reshape(var_np.shape[0], self.inp_chan, self.N)
+        return np.transpose(var_flat, (1, 2, 0))
 
 
 class FullyConnectedAutoencoder(nn.Module):
@@ -259,7 +290,7 @@ class FullyConnectedAutoencoder(nn.Module):
         in_size (int): Size of the input data.
         encoder (torch.nn.Module): Encoder model.
         decoder (torch.nn.Module): Decoder model.
-        device (str): Device to run the model. Default is 'cuda' if available, otherwise 'cpu'.
+        device (torch.device, optional): Device to run the model (default: ``DEVICE``, CUDA if available, otherwise CPU).
     """
 
     def __init__(
@@ -277,16 +308,34 @@ class FullyConnectedAutoencoder(nn.Module):
         encoder.to(self._device)
         decoder.to(self._device)
         self.to(self._device)
-        summary(self, input_size=(self.in_size,),device=device)
+        # Diagnostic print of the model, valid for any dtype and device
+        pprint(0, self, flush=True)
+        pprint(0, 'Total parameters: %d' % sum(p.numel() for p in self.parameters()), flush=True)
         return None
 
     def _lossfunc(self, x, recon_x, reduction):
         return  F.mse_loss(recon_x, x, reduction=reduction)
     
     def forward(self, x):
+        r"""
+        Encode and decode a batch.
+
+        Args:
+            x (torch.Tensor): Input batch.
+
+        Returns:
+            tuple[torch.Tensor, torch.Tensor]: Reconstruction and latent vector.
+        """
         z     = self.encoder(x)
         recon = self.decoder(z)
         return recon, z
+
+    @property
+    def _dtype(self):
+        r'''
+        Dtype of the model's parameters; data is converted to it when it enters the model.
+        '''
+        return next(self.parameters()).dtype
 
     def fit(
         self,
@@ -308,17 +357,17 @@ class FullyConnectedAutoencoder(nn.Module):
 
         Args:
             train_dataset (torch.utils.data.Dataset): Training dataset.
-            eval_dataset (torch.utils.data.Dataset): Evaluation dataset.
-            epochs (int): Number of epochs to train the model. Default is ``100``.
-            callback: Callback object. Default is ``None``.
-            lr (float): Learning rate. Default is ``1e-3``.
-            BASEDIR (str): Directory to save the model. Default is ``"./"``.
-            reduction (str): Reduction method for the loss function. Default is ``"mean"``.
-            lr_decay (float): Learning rate decay. Default is ``0.999``.
-            batch_size (int): Batch size. Default is ``32``.
-            shuffle (bool): Whether to shuffle the dataset or not. Default is ``True``.
-            num_workers (int): Number of workers for the Dataloader. Default is ``0``.
-            pin_memory (bool): Pin memory for Dataloader. Default is ``True``.
+            eval_dataset (torch.utils.data.Dataset, optional): Evaluation dataset (default: ``None``).
+            epochs (int, optional): Number of epochs to train the model (default: ``100``).
+            callback (object, optional): Early stopping object, its ``early_stop`` method decides when to stop training (default: ``None``).
+            lr (float, optional): Learning rate (default: ``1e-3``).
+            BASEDIR (str, optional): Directory to save the model (default: ``"./"``).
+            reduction (str, optional): Reduction method for the loss function (default: ``"mean"``).
+            lr_decay (float, optional): Learning rate decay (default: ``0.999``).
+            batch_size (int, optional): Batch size (default: ``32``).
+            shuffle (bool, optional): Whether to shuffle the dataset or not (default: ``True``).
+            num_workers (int, optional): Number of workers for the Dataloader (default: ``0``).
+            pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
         """
         dataloader_params = {
             "batch_size": batch_size,
@@ -339,7 +388,7 @@ class FullyConnectedAutoencoder(nn.Module):
             num_batches = 0
             tr_loss = 0
             for batch0 in train_data:
-                batch = batch0.to(self._device)
+                batch = batch0.to(self._device, dtype=self._dtype)
                 recon, _ = self(batch)
                 loss = self._lossfunc(batch, recon, reduction)
                 optimizer.zero_grad()
@@ -354,7 +403,7 @@ class FullyConnectedAutoencoder(nn.Module):
                 with torch.no_grad():
                     val_batches = 0
                     for val_batch0 in eval_data:
-                        val_batch = val_batch0.to(self._device)
+                        val_batch = val_batch0.to(self._device, dtype=self._dtype)
                         val_recon, _ = self(val_batch)
                         vali_loss = self._lossfunc(val_batch, val_recon, reduction)
                         va_loss += vali_loss.item()
@@ -399,7 +448,7 @@ class FullyConnectedAutoencoder(nn.Module):
         with torch.no_grad():
             ## Energy recovered in reconstruction
             for energy_batch in loader:
-                energy_batch = energy_batch.to(self._device)
+                energy_batch = energy_batch.to(self._device, dtype=self._dtype)
                 x_recon,_ = self(energy_batch)
 
                 for i in range(num_samples):
@@ -436,7 +485,7 @@ class FullyConnectedAutoencoder(nn.Module):
         with torch.no_grad():
             instant  = iter(loader)
             batch    = next(instant)
-            batch    = batch.to(self._device)
+            batch    = batch.to(self._device, dtype=self._dtype)
             _,z = self(batch)
         return z
 
@@ -444,15 +493,24 @@ class FullyConnectedAutoencoder(nn.Module):
         r"""
         Decode the latent space to the original space.
 
+        For a nonlinear decoder, decoding a mean latent state does not give the mean
+        field: D(E[z]) is not E[D(z)]. To estimate an expected field, decode samples of
+        the latent space and average the decoded outputs instead.
+
         Args:
-            z (np.ndarray): Element of the latent space.
+            z (np.ndarray or torch.Tensor): Element(s) of the latent space, shape (num_samples, latent_dim).
 
         Returns:
-            np.ndarray: Decoded latent space.
+            np.ndarray: Decoded data, shape (num_samples, in_size).
         """
-        zt  = torch.tensor(z, dtype=torch.float32)
-        var = self.decoder(zt)
-        return var.cpu().detach().numpy()
+        zt = torch.as_tensor(z, dtype=self._dtype, device=self._device)
+        was_training = self.training
+        self.eval()
+        with torch.no_grad():
+            var = self.decoder(zt)
+        if was_training:
+            self.train()
+        return var.cpu().numpy()
 
 
 ## Wrapper of a variational autoencoder
@@ -466,7 +524,7 @@ class VariationalAutoencoder(Autoencoder):
         input_channels (int): Number of input channels.
         encoder (torch.nn.Module): Encoder model.
         decoder (torch.nn.Module): Decoder model.
-        device (str): Device to run the model. Default is 'cuda' if available, otherwise 'cpu'.
+        device (torch.device, optional): Device to run the model (default: ``DEVICE``, CUDA if available, otherwise CPU).
 
     """
     def __init__(self, latent_dim, in_shape, input_channels, encoder, decoder, device=DEVICE):
@@ -480,11 +538,29 @@ class VariationalAutoencoder(Autoencoder):
         return  sample
              
     def _kld(self, mu, logvar):
+        r'''
+        KL term of the loss, which ``fit`` subtracts as ``mse - beta*kld``.
+
+        This is a batch-level term on purpose, not the per-sample KL divergence
+        to N(0, I): the mu term uses the batch mean of ``mu``, so it only pulls
+        the mean of the batch to zero, and the variance term uses the exponential
+        of the batch mean of ``logvar``. The sum runs over the batch and the
+        latent dimensions, like the reconstruction error.
+        '''
         mum     = torch.mean(mu, axis=0)
         logvarm = torch.mean(logvar, axis=0)
         return 0.5*torch.sum(1 + logvar - mum**2 - logvarm.exp())
     
     def forward(self, x):
+        r"""
+        Encode, sample the latent space and decode a batch.
+
+        Args:
+            x (torch.Tensor): Input batch.
+
+        Returns:
+            tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]: Reconstruction, mean and log variance of the latent distribution, and the sampled latent vector.
+        """
         mu, logvar = self.encoder(x)
         z = self._reparamatrizate(mu, logvar)
         recon = self.decoder(z)
@@ -500,6 +576,7 @@ class VariationalAutoencoder(Autoencoder):
         callback=None,
         lr=1e-4,
         BASEDIR="./",
+        MODELSTR="model_state",
         batch_size=32,
         shuffle=True,
         num_workers=0,
@@ -508,19 +585,21 @@ class VariationalAutoencoder(Autoencoder):
         r"""
         Train the variational autoencoder model. The logs are stored in the directory specified by BASEDIR with tensorboard format.
 
+        The learning rate follows a cosine annealing schedule down to ``lr*1e-3``.
+
         Args:
             train_dataset (torch.utils.data.Dataset): Training dataset.
-            eval_dataset (torch.utils.data.Dataset): Evaluation dataset.
-            epochs (int): Number of epochs to train the model. Default is ``100``.
-            callback: Callback object to change the value of beta during training. Default is ``None``.
-            lr (float): Learning rate. Default is ``1e-3``.
-            BASEDIR (str): Directory to save the model. Default is ``"./"``.
-            reduction (str): Reduction method for the loss function. Default is ``"mean"``.
-            lr_decay (float): Learning rate decay. Default is ``0.999``.
-            batch_size (int): Batch size. Default is ``32``.
-            shuffle (bool): Whether to shuffle the dataset or not. Default is ``True``.
-            num_workers (int): Number of workers for the Dataloader. Default is ``0``.
-            pin_memory (bool): Pin memory for Dataloader. Default is ``True``.
+            eval_dataset (torch.utils.data.Dataset, optional): Evaluation dataset (default: ``None``).
+            betasch (object, optional): Scheduler that gives the value of beta, the weight of the KL term, at each epoch (e.g. ``betaLinearScheduler``). When ``None`` beta is ``1`` (default: ``None``).
+            epochs (int, optional): Number of epochs to train the model (default: ``1000``).
+            callback (object, optional): Early stopping object, its ``early_stop`` method decides when to stop training (default: ``None``).
+            lr (float, optional): Learning rate (default: ``1e-4``).
+            BASEDIR (str, optional): Directory to save the model (default: ``"./"``).
+            MODELSTR (str, optional): File name, without extension, of the saved model state (default: ``"model_state"``).
+            batch_size (int, optional): Batch size (default: ``32``).
+            shuffle (bool, optional): Whether to shuffle the dataset or not (default: ``True``).
+            num_workers (int, optional): Number of workers for the Dataloader (default: ``0``).
+            pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
         """
 
         dataloader_params = {
@@ -544,13 +623,13 @@ class VariationalAutoencoder(Autoencoder):
             kld     = 0
             beta    = betasch.getBeta(epoch) if betasch is not None else 1
             for batch0 in train_data:
-                batch = batch0.to(self._device)
+                batch = batch0.to(self._device, dtype=self._dtype)
                 optimizer.zero_grad()
                 with autocast(device_type=self._device):
                     recon, mu, logvar, _ = self(batch)
                     mse_i = self._lossfunc(batch, recon, reduction='sum')
                     kld_i = self._kld(mu,logvar)
-                    loss  = mse_i - beta/2*kld_i
+                    loss  = mse_i - beta*kld_i
                 scaler.scale(loss).backward()
                 scaler.step(optimizer)
                 scaler.update()
@@ -568,7 +647,7 @@ class VariationalAutoencoder(Autoencoder):
             if eval_dataset is not None:
                 with torch.no_grad():
                     for val_batch0 in eval_data:
-                        val_batch = val_batch0.to(self._device)
+                        val_batch = val_batch0.to(self._device, dtype=self._dtype)
                         with autocast(device_type=self._device):
                             val_recon, val_mu, val_logvar, _ = self(val_batch)
                             mse_i     = self._lossfunc(val_batch, val_recon, reduction='sum')
@@ -594,7 +673,7 @@ class VariationalAutoencoder(Autoencoder):
 
         writer.flush()
         writer.close()
-        torch.save(self.state_dict(), '%s/model_state' % BASEDIR)
+        torch.save(self.state_dict(), '%s/%s.pth' % (BASEDIR, MODELSTR))
 
     @cr('VAE.reconstruct')
     def reconstruct(self, dataset):
@@ -619,7 +698,7 @@ class VariationalAutoencoder(Autoencoder):
         with torch.no_grad():
             ## Energy recovered in reconstruction
             for energy_batch in loader:
-                energy_batch = energy_batch.to(self._device)
+                energy_batch = energy_batch.to(self._device, dtype=self._dtype)
                 x_recon,_,_,_ = self(energy_batch)
 
                 for i in range(num_samples):
@@ -640,69 +719,105 @@ class VariationalAutoencoder(Autoencoder):
 
         return rec.cpu().numpy()
   
-    def correlation(self, dataset):
+    def correlation(self,dataset,savepath:str=None):
         r"""
         Compute the correlation between the latent variables of the given dataset.
 
+        It uses the encoder means (``latent_space(dataset, sample=False)``), so the
+        result is repeatable. Sampled latent vectors add independent noise, which
+        hides the correlation between the latent variables and raises ``detR``.
+
         Args:
             dataset (torch.utils.data.Dataset): Dataset to compute the correlation.
+            savepath (str, optional): If given, the latent coordinates (the means) are saved
+                there as a ``.npy``. Nothing is written when ``None`` (default: ``None``).
 
         Returns:
-            np.ndarray: Correlation between the latent variables.
+            tuple[np.ndarray, float]: Correlation matrix and 100*det(corr).
         """
-        ##  Compute correlation between latent variables
-        loader = torch.utils.data.DataLoader(dataset, batch_size=len(dataset), shuffle=False)
-        with torch.no_grad():
-            instant  = iter(loader)
-            batch    = next(instant)
-            batch    = batch.to(self._device)
-            _,_,_, z = self(batch)
-            np.save('z.npy',z.cpu())
-            corr = np.corrcoef(z.cpu(),rowvar=False)
-        detR = np.linalg.det(corr)*100
-        pprint(0,'Orthogonality between modes %.2f' % (detR), flush=True)
-        return corr, detR#.reshape((self.lat_dim*self.lat_dim,))
-    
-    def modes(self):
+        z = self.latent_space(dataset, sample=False).cpu().numpy()
+        if savepath is not None:
+            np.save(savepath, z)
+        corr = np.corrcoef(z, rowvar=False)
+        detR = np.linalg.det(corr) * 100
+        pprint(0, 'Orthogonality between modes %.2f' % (detR), flush=True)
+        return corr, detR
+
+    def modes(self,ivar:int=1):
         r"""
-        Compute the modes of the latent space.
+        Compute the modes of the latent space for one channel, in the flattened
+        layout of ``pyLOM.POD.extract_modes`` (with ``reshape=True``), so the result
+        can be added to a pyLOM Dataset in the same way as POD, SPOD or DMD modes.
+
+        Mode 1 is D(0), the decoder output at the origin of the latent space, and
+        mode i+1 is D(e_i) - D(0), the change produced by a unit step along latent
+        direction i (one standard deviation of the prior). This parallels a POD run
+        without removing the mean: its first mode carries the mean-like content and
+        the rest carry the fluctuations. The data is already mean-subtracted before
+        it enters the autoencoder, so D(0) is not the data mean; it is the offset of
+        the decoder. For a nonlinear decoder these modes are not orthogonal, are not
+        ordered by energy and have no singular values.
+
+        Args:
+            ivar (int, optional): channel to return, counted from 1 like
+                ``pyLOM.POD.extract_modes`` (default: ``1``).
 
         Returns:
-            np.ndarray: Modes of the latent space.
+            np.ndarray: modes of channel ``ivar``, shape (N*(latent_dim+1),), where the
+            value of point p in mode m (counted from 1) is at p*(latent_dim+1) + m-1.
         """
-        zmode = np.diag(np.ones((self.lat_dim,),dtype=float))
-        zmodt = torch.tensor(zmode, dtype=torch.float32)
-        zmodt = zmodt.to(self._device)
-        modes = self.decoder(zmodt)
-        mymod = np.zeros((self.N,self.lat_dim),dtype=float)
-        modes = modes.cpu()
-        for imode in range(self.lat_dim):
-            modesr = modes[imode,0,:,:].detach().numpy()
-            mymod[:,imode] = modesr.reshape((self.N,), order='C')
-        return mymod.reshape((self.N*self.lat_dim,),order='C')
+        if ivar < 1 or ivar > self.inp_chan:
+            raiseError('ivar=%d is out of range, the model has %d channels (counted from 1)' % (ivar, self.inp_chan))
+        # Latent vectors 0, e_1, ..., e_L, decoded in eval mode to (inp_chan, N, latent_dim+1)
+        z    = np.vstack((np.zeros((1, self.lat_dim)), np.eye(self.lat_dim)))
+        dmod = self.decode(z)[ivar-1]
+        dmod[:,1:] -= dmod[:,:1]
+        return dmod.reshape((self.N*(self.lat_dim+1),), order='C')
 
-    def latent_space(self, dataset):
+    def latent_space(self,dataset:torch.utils.data.Dataset,sample:bool=True):
         r"""
         Compute the latent space of the elements of a given dataset.
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to compute the latent space.
+            sample (bool, optional): If ``True`` return a reparameterised
+                draw ``mu + sigma*eps``; if ``False`` return the posterior mean ``mu``,
+                which is deterministic and is what downstream surrogates should be
+                trained against (default: ``True``).
 
         Returns:
-            np.ndarray: Latent space of the dataset elements.
+            torch.Tensor: Latent coordinates, shape (num_samples, latent_dim).
         """
-        # Compute latent vectors
         loader = torch.utils.data.DataLoader(dataset, batch_size=len(dataset), shuffle=False)
+        was_training = self.training
+        self.eval()
         with torch.no_grad():
-            instant  = iter(loader)
-            batch    = next(instant)
-            batch    = batch.to(self._device)
-            _,_,_, z = self(batch)
+            batch      = next(iter(loader)).to(self._device, dtype=self._dtype)
+            mu, logvar = self.encoder(batch)
+            z          = self._reparamatrizate(mu, logvar) if sample else mu
+        if was_training:
+            self.train()
         return z
 
     def fine_tune(self, train_dataset, shape_, eval_dataset=None, epochs=1000, callback=None, lr=1e-4, BASEDIR='./', **dataloader_params):
-        train_data = DataLoader(torch.from_numpy(train_dataset).to(torch.float32), **dataloader_params)
-        eval_data  = DataLoader(torch.from_numpy(eval_dataset).to(torch.float32), **dataloader_params)
+        r"""
+        Fine-tune the decoder only, on pairs of latent vectors and targets.
+
+        Args:
+            train_dataset (np.ndarray): Training rows, each holding a latent vector followed by its flattened target, shape (num_samples, latent_dim + inp_chan*N).
+            shape\_ (object): Not used.
+            eval_dataset (np.ndarray, optional): Validation rows with the same layout. ``None`` skips validation and reports a validation loss of 0 (default: ``None``).
+            epochs (int, optional): Number of training epochs (default: ``1000``).
+            callback (object, optional): Early stopping callback (default: ``None``).
+            lr (float, optional): Learning rate (default: ``1e-4``).
+            BASEDIR (str, optional): Folder for the TensorBoard logs and ``decoder_state.pth`` (default: ``'./'``).
+            **dataloader_params: Arguments passed to the DataLoaders.
+
+        Returns:
+            int: 0.
+        """
+        train_data = DataLoader(torch.from_numpy(train_dataset), **dataloader_params)
+        eval_data  = DataLoader(torch.from_numpy(eval_dataset), **dataloader_params) if eval_dataset is not None else None
         prev_train_loss = 1e99
         writer    = SummaryWriter(BASEDIR)
         decoder_model = self.decoder
@@ -715,7 +830,7 @@ class VariationalAutoencoder(Autoencoder):
             decoder_model.train()
             tr_loss = 0
             for batch0 in train_data:
-                batch = batch0.to(self._device)
+                batch = batch0.to(self._device, dtype=self._dtype)
                 optimizer.zero_grad()
                 with autocast(device_type=self._device):
                     in_data = batch[:, :self.lat_dim]
@@ -733,18 +848,19 @@ class VariationalAutoencoder(Autoencoder):
             ## Validation
             decoder_model.eval()
             va_loss     = 0
-            with torch.no_grad():
-                for val_batch0 in eval_data:
-                    val_batch = val_batch0.to(self._device)
-                    with autocast(device_type=self._device):
-                        val_in_data   = val_batch[:, :self.lat_dim]
-                        val_recon     = decoder_model(val_in_data)
-                        vali_loss     = self._lossfunc(torch.reshape(batch[:, self.lat_dim:], val_recon.shape), val_recon, reduction='mean')
+            if eval_data is not None:
+                with torch.no_grad():
+                    for val_batch0 in eval_data:
+                        val_batch = val_batch0.to(self._device, dtype=self._dtype)
+                        with autocast(device_type=self._device):
+                            val_in_data   = val_batch[:, :self.lat_dim]
+                            val_recon     = decoder_model(val_in_data)
+                            vali_loss     = self._lossfunc(torch.reshape(val_batch[:, self.lat_dim:], val_recon.shape), val_recon, reduction='mean')
                         
-                    va_loss  += vali_loss.item()
+                        va_loss  += vali_loss.item()
 
-            num_batches = len(eval_data)
-            va_loss    /=num_batches
+                num_batches = len(eval_data)
+                va_loss    /=num_batches
             writer.add_scalar("Ft/Loss/train",tr_loss,epoch+1)
             writer.add_scalar("Ft/Loss/vali", va_loss,epoch+1)
             
@@ -759,30 +875,11 @@ class VariationalAutoencoder(Autoencoder):
 
         writer.flush()
         writer.close()
-        torch.save(decoder_model.state_dict(), '%s/decoder_state' % BASEDIR)
+        torch.save(decoder_model.state_dict(), '%s/decoder_state.pth' % BASEDIR)
         
-        self.decoder.load_state_dict(torch.load('%s/decoder_state' % BASEDIR, weights_only=True))
+        self.decoder.load_state_dict(torch.load('%s/decoder_state.pth' % BASEDIR, weights_only=True))
 
         return 0
-
-    def decode(self, z):
-        r"""
-        Decode a latent space element to the original space.
-
-        Args:
-            z (np.ndarray): Element of the latent space.
-
-        Returns:
-            np.ndarray: Decoded latent space.
-        """
-        zt  = torch.tensor(z, dtype=torch.float32)
-        var = self.decoder(zt)
-        var = var.cpu()
-        varr = np.zeros((self.N,var.shape[0]),dtype=float)
-        for it in range(var.shape[0]):
-            varaux = var[it,0,:,:].detach().numpy()
-            varr[:,it] = varaux.reshape((self.N,), order='C')
-        return varr 
 
 
 class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
@@ -794,7 +891,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         in_size (int): Size of the input data.
         encoder (torch.nn.Module): Encoder model.
         decoder (torch.nn.Module): Decoder model.
-        device (str): Device to run the model. Default is 'cuda' if available, otherwise 'cpu'.
+        device (torch.device, optional): Device to run the model (default: ``DEVICE``, CUDA if available, otherwise CPU).
     """
     def __init__(self, latent_dim, in_size, encoder, decoder, device=DEVICE):
         super(FullyConnectedVariationalAutoencoder, self).__init__(in_size, encoder, decoder, device)
@@ -807,11 +904,29 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         return sample
              
     def _kld(self, mu, logvar):
+        r'''
+        KL term of the loss, which ``fit`` subtracts as ``mse - beta*kld``.
+
+        This is a batch-level term on purpose, not the per-sample KL divergence
+        to N(0, I): the mu term uses the batch mean of ``mu``, so it only pulls
+        the mean of the batch to zero, and the variance term uses the exponential
+        of the batch mean of ``logvar``. The sum runs over the batch and the
+        latent dimensions, like the reconstruction error.
+        '''
         mum     = torch.mean(mu, axis=0)
         logvarm = torch.mean(logvar, axis=0)
         return 0.5*torch.sum(1 + logvar - mum**2 - logvarm.exp())
     
     def forward(self, x):
+        r"""
+        Encode, sample the latent space and decode a batch.
+
+        Args:
+            x (torch.Tensor): Input batch.
+
+        Returns:
+            tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]: Reconstruction, mean and log variance of the latent distribution, and the sampled latent vector.
+        """
         mu, logvar = self.encoder(x)
         z = self._reparamatrizate(mu, logvar)
         recon = self.decoder(z)
@@ -835,19 +950,20 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         r"""
         Train the variational autoencoder model. The logs are stored in the directory specified by BASEDIR with tensorboard format.
 
+        The learning rate follows a cosine annealing schedule down to ``lr*1e-3``.
+
         Args:
             train_dataset (torch.utils.data.Dataset): Training dataset.
-            eval_dataset (torch.utils.data.Dataset): Evaluation dataset.
-            epochs (int): Number of epochs to train the model. Default is ``100``.
-            callback: Callback object to change the value of beta during training. Default is ``None``.
-            lr (float): Learning rate. Default is ``1e-3``.
-            BASEDIR (str): Directory to save the model. Default is ``"./"``.
-            reduction (str): Reduction method for the loss function. Default is ``"mean"``.
-            lr_decay (float): Learning rate decay. Default is ``0.999``.
-            batch_size (int): Batch size. Default is ``32``.
-            shuffle (bool): Whether to shuffle the dataset or not. Default is ``True``.
-            num_workers (int): Number of workers for the Dataloader. Default is ``0``.
-            pin_memory (bool): Pin memory for Dataloader. Default is ``True``.
+            eval_dataset (torch.utils.data.Dataset, optional): Evaluation dataset (default: ``None``).
+            betasch (object, optional): Scheduler that gives the value of beta, the weight of the KL term, at each epoch (e.g. ``betaLinearScheduler``). When ``None`` beta is ``1`` (default: ``None``).
+            epochs (int, optional): Number of epochs to train the model (default: ``1000``).
+            callback (object, optional): Early stopping object, its ``early_stop`` method decides when to stop training (default: ``None``).
+            lr (float, optional): Learning rate (default: ``1e-4``).
+            BASEDIR (str, optional): Directory to save the model (default: ``"./"``).
+            batch_size (int, optional): Batch size (default: ``32``).
+            shuffle (bool, optional): Whether to shuffle the dataset or not (default: ``True``).
+            num_workers (int, optional): Number of workers for the Dataloader (default: ``0``).
+            pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
         """
 
         dataloader_params = {
@@ -869,9 +985,9 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
             tr_loss = 0
             mse     = 0
             kld     = 0
-            beta    = betasch.getBeta(epoch) if betasch is not None else 0
+            beta    = betasch.getBeta(epoch) if betasch is not None else 1
             for batch0 in train_data:
-                batch = batch0.to(self._device)
+                batch = batch0.to(self._device, dtype=self._dtype)
                 optimizer.zero_grad()
                 with autocast(device_type=self._device):
                     recon, mu, logvar, _ = self(batch)
@@ -895,7 +1011,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
             if eval_dataset is not None:
                 with torch.no_grad():
                     for val_batch0 in eval_data:
-                        val_batch = val_batch0.to(self._device)
+                        val_batch = val_batch0.to(self._device, dtype=self._dtype)
                         with autocast(device_type=self._device):
                             val_recon, val_mu, val_logvar, _ = self(val_batch)
                             mse_i     = self._lossfunc(val_batch, val_recon, reduction='sum')
@@ -921,7 +1037,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
 
         writer.flush()
         writer.close()
-        torch.save(self.state_dict(), '%s/model_state' % BASEDIR)
+        torch.save(self.state_dict(), '%s/model_state.pth' % BASEDIR)
 
     @cr('VAEfc.reconstruct')
     def reconstruct(self, dataset):
@@ -943,7 +1059,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         with torch.no_grad():
             ## Energy recovered in reconstruction
             for energy_batch in loader:
-                energy_batch = energy_batch.to(self._device)
+                energy_batch = energy_batch.to(self._device, dtype=self._dtype)
                 x_recon,_,_,_ = self(energy_batch)
 
                 for i in range(num_samples):
@@ -965,28 +1081,50 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
 
         return rec.cpu().numpy()
           
-    def latent_space(self, dataset):
+    def latent_space(self,dataset:torch.utils.data.Dataset,sample:bool=True):
         r"""
         Compute the latent space of the elements of a given dataset.
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to compute the latent space.
+            sample (bool, optional): If ``True`` return a reparameterised
+                draw ``mu + sigma*eps``; if ``False`` return the posterior mean ``mu``,
+                which is deterministic and is what downstream surrogates should be
+                trained against (default: ``True``).
 
         Returns:
-            np.ndarray: Latent space of the dataset elements.
+            torch.Tensor: Latent coordinates, shape (num_samples, latent_dim).
         """
-        # Compute latent vectors
         loader = torch.utils.data.DataLoader(dataset, batch_size=len(dataset), shuffle=False)
+        was_training = self.training
+        self.eval()
         with torch.no_grad():
-            instant  = iter(loader)
-            batch    = next(instant)
-            batch    = batch.to(self._device)
-            _,_,_, z = self(batch)
+            batch      = next(iter(loader)).to(self._device, dtype=self._dtype)
+            mu, logvar = self.encoder(batch)
+            z          = self._reparamatrizate(mu, logvar) if sample else mu
+        if was_training:
+            self.train()
         return z
 
     def fine_tune(self, train_dataset, shape_, eval_dataset=None, epochs=1000, callback=None, lr=1e-4, BASEDIR='./', **dataloader_params):
-        train_data = DataLoader(torch.from_numpy(train_dataset).to(torch.float32), **dataloader_params)
-        eval_data  = DataLoader(torch.from_numpy(eval_dataset).to(torch.float32), **dataloader_params)
+        r"""
+        Fine-tune the decoder only, on pairs of latent vectors and targets.
+
+        Args:
+            train_dataset (np.ndarray): Training rows, each holding a latent vector followed by its flattened target, shape (num_samples, latent_dim + inp_chan*N).
+            shape\_ (object): Not used.
+            eval_dataset (np.ndarray, optional): Validation rows with the same layout. ``None`` skips validation and reports a validation loss of 0 (default: ``None``).
+            epochs (int, optional): Number of training epochs (default: ``1000``).
+            callback (object, optional): Early stopping callback (default: ``None``).
+            lr (float, optional): Learning rate (default: ``1e-4``).
+            BASEDIR (str, optional): Folder for the TensorBoard logs and ``decoder_state.pth`` (default: ``'./'``).
+            **dataloader_params: Arguments passed to the DataLoaders.
+
+        Returns:
+            int: 0.
+        """
+        train_data = DataLoader(torch.from_numpy(train_dataset), **dataloader_params)
+        eval_data  = DataLoader(torch.from_numpy(eval_dataset), **dataloader_params) if eval_dataset is not None else None
         prev_train_loss = 1e99
         writer    = SummaryWriter(BASEDIR)
         decoder_model = self.decoder
@@ -999,7 +1137,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
             decoder_model.train()
             tr_loss = 0
             for batch0 in train_data:
-                batch = batch0.to(self._device)
+                batch = batch0.to(self._device, dtype=self._dtype)
                 optimizer.zero_grad()
                 with autocast(device_type=self._device):
                     in_data = batch[:, :, :self.lat_dim]
@@ -1017,18 +1155,19 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
             ## Validation
             decoder_model.eval()
             va_loss     = 0
-            with torch.no_grad():
-                for val_batch0 in eval_data:
-                    val_batch = val_batch0.to(self._device)
-                    with autocast(device_type=self._device):
-                        val_in_data   = val_batch[:, :, :self.lat_dim]
-                        val_recon     = decoder_model(val_in_data)
-                        vali_loss     = self._lossfunc(val_batch[:, :, self.lat_dim:], val_recon, reduction='sum')
+            if eval_data is not None:
+                with torch.no_grad():
+                    for val_batch0 in eval_data:
+                        val_batch = val_batch0.to(self._device, dtype=self._dtype)
+                        with autocast(device_type=self._device):
+                            val_in_data   = val_batch[:, :, :self.lat_dim]
+                            val_recon     = decoder_model(val_in_data)
+                            vali_loss     = self._lossfunc(val_batch[:, :, self.lat_dim:], val_recon, reduction='sum')
                         
-                    va_loss  += vali_loss.item()
+                        va_loss  += vali_loss.item()
 
-            num_batches = len(eval_data)
-            va_loss    /=num_batches
+                num_batches = len(eval_data)
+                va_loss    /=num_batches
             writer.add_scalar("Ft/Loss/train",tr_loss,epoch+1)
             writer.add_scalar("Ft/Loss/vali", va_loss,epoch+1)
             
@@ -1043,22 +1182,8 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
 
         writer.flush()
         writer.close()
-        torch.save(decoder_model.state_dict(), '%s/decoder_state' % BASEDIR)
+        torch.save(decoder_model.state_dict(), '%s/decoder_state.pth' % BASEDIR)
         
-        self.decoder.load_state_dict(torch.load('%s/decoder_state' % BASEDIR, weights_only=True))
+        self.decoder.load_state_dict(torch.load('%s/decoder_state.pth' % BASEDIR, weights_only=True))
 
         return 0
-
-    def decode(self, z):
-        r"""
-        Decode a latent space element to the original space.
-
-        Args:
-            z (np.ndarray): Element of the latent space.
-
-        Returns:
-            np.ndarray: Decoded latent space.
-        """
-        zt  = torch.tensor(z, dtype=torch.float32)
-        var = self.decoder(zt)
-        return var.cpu().detach().numpy()
