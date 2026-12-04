@@ -6,7 +6,7 @@
 # Last revision: 27/01/2023
 from __future__ import print_function, division
 
-import sys, os, numpy as np
+import sys, os, json, numpy as np
 import pyLOM
 
 
@@ -14,19 +14,22 @@ import pyLOM
 DATAFILE  = sys.argv[1]
 VARIABLES = eval(sys.argv[2])
 OUTDIR    = sys.argv[3]
+PARAMS    = json.loads(str(sys.argv[4]).replace("'",'"').lower())
+DTYPE     = np.dtype(PARAMS.get('dtype','float64')) # precision of the data and of every input
+RTRUNC    = PARAMS.get('r_trunc',1e-6) # truncation of the DMD
 
 
 ## Data loading
 m  = pyLOM.Mesh.load(DATAFILE)
 d  = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table)
-X = d.X(*VARIABLES)
-t  = d.get_variable('time')
+X  = d.X(*VARIABLES,dtype=DTYPE)
+t  = d.get_variable('time').astype(DTYPE)
 dt = t[1] - t[0]
 
 
 ## Run DMD
 Y = X[:,:100].copy() # Grab the first 100 and run DMD
-muReal,muImag,Phi,bJov = pyLOM.DMD.run(Y,1e-6,remove_mean=False)
+muReal,muImag,Phi,bJov = pyLOM.DMD.run(Y,RTRUNC,remove_mean=False)
 # Compute frequency and damping ratio of the modes
 delta, omega = pyLOM.DMD.frequency_damping(muReal,muImag,dt)
 os.makedirs(OUTDIR,exist_ok=True)
@@ -53,6 +56,7 @@ pyLOM.pprint(0,'TSUITE Y      =',Y.min(),Y.max(),Y.mean())
 pyLOM.pprint(0,'TSUITE X_DMD  =',X_DMD.min(),X_DMD.max(),X_DMD.mean())
 pyLOM.pprint(0,'TSUITE M_real =',M_real.min(),M_real.max(),M_real.mean())
 pyLOM.pprint(0,'TSUITE M_imag =',M_imag.min(),M_imag.max(),M_imag.mean())
+pyLOM.pprint(0,'TSUITE bits   =',*[np.finfo(a.dtype).bits for a in (muReal,Phi,bJov,delta,X_DMD,M_real)])
 
 
 ## DMD plots
