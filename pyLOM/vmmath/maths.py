@@ -41,7 +41,7 @@ def vector_sum(v:np.ndarray,start:int=0) -> float:
 		float: Sum of v[start:].
 	'''
 	p = cp if type(v) is cp.ndarray else np
-	return p.sum(v[start:])
+	return float(p.sum(v[start:])) # python float, as the compiled build
 
 @cr('math.vector_norm')
 def vector_norm(v:np.ndarray,start:int=0) -> float:
@@ -56,7 +56,7 @@ def vector_norm(v:np.ndarray,start:int=0) -> float:
 		float: L2 norm of v[start:].
 	'''
 	p = cp if type(v) is cp.ndarray else np
-	return p.linalg.norm(v[start:],2)
+	return float(p.linalg.norm(v[start:],2)) # python float, as the compiled build
 
 @cr('math.vector_mean')
 def vector_mean(v:np.ndarray,start:int=0) -> float:
@@ -71,7 +71,7 @@ def vector_mean(v:np.ndarray,start:int=0) -> float:
 		float: Mean of v[start:].
 	'''
 	p = cp if type(v) is cp.ndarray else np
-	return p.mean(v[start:])
+	return float(p.mean(v[start:])) # python float, as the compiled build
 
 @cr('math.matmul')
 def matmul(A:np.ndarray,B:np.ndarray) -> np.ndarray:
