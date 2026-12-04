@@ -68,7 +68,7 @@ def local_energy(original, rec):
 	local_den = p.sum(original ** 2)
 
 	# Compute Ek (this will be identical on all ranks)
-	return 1 - local_num / local_den
+	return float(1 - local_num / local_den) # python float, as the compiled build
 
 @cr('math.energy')
 def energy(original, rec):
@@ -100,4 +100,4 @@ def energy(original, rec):
 	global_den = mpi_reduce(local_den,op='sum',all=True)
 
 	# Compute Ek (this will be identical on all ranks)
-	return 1 - global_num / global_den
+	return float(1 - global_num / global_den) # python float, as the compiled build

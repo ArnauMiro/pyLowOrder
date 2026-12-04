@@ -31,7 +31,7 @@ def RMSE(A:np.ndarray,B:np.ndarray,relative:bool=True) -> float:
 	sum1g = mpi_reduce(p.sum(diff*diff),op='sum',all=True)
 	sum2g = mpi_reduce(p.sum(A*A),op='sum',all=True) if relative else mpi_reduce(A.size,op='sum',all=True)
 	rmse  = np.sqrt(sum1g/sum2g)
-	return rmse
+	return float(rmse) # python float, as the compiled build
 
 @cr('math.MAE')
 def MAE(A:np.ndarray,B:np.ndarray) -> float:
@@ -50,7 +50,7 @@ def MAE(A:np.ndarray,B:np.ndarray) -> float:
 	sum1g = mpi_reduce(p.sum(diff),op='sum',all=True)
 	sum2g = mpi_reduce(A.size,op='sum',all=True)
 	mae   = sum1g/sum2g
-	return mae
+	return float(mae) # python float, as the compiled build
 
 @cr('math.r2')
 def r2(A:np.ndarray,B:np.ndarray) -> float:
@@ -72,7 +72,7 @@ def r2(A:np.ndarray,B:np.ndarray) -> float:
 	den  = A - sumg/sum2g
 	deng = mpi_reduce(p.sum(den*den),op='sum',all=True)
 	r2   = 1. - numg/deng
-	return r2
+	return float(r2) # python float, as the compiled build
 
 @cr('math.MRE_array')
 def MRE_array(A:np.ndarray, B:np.ndarray, axis:int=1) -> np.ndarray:
