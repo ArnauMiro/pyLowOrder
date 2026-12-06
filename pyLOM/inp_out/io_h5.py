@@ -471,6 +471,20 @@ def h5_load_dset_size(file):
 	point   = int(file['pointData'][0])
 	return npoints, point
 
+def h5_rows(rows):
+	r'''
+	Rows to read from an HDF5 dataset: a slice when they are a contiguous increasing range, which h5py reads much faster than an index array.
+
+	Args:
+		rows (np.ndarray): Rows to read, increasing.
+
+	Returns:
+		slice or np.ndarray: A slice for a contiguous range, otherwise rows.
+	'''
+	if rows.shape[0] == 0: return np.s_[0:0]
+	if rows[-1] - rows[0] + 1 == rows.shape[0] and np.all(np.diff(rows) == 1): return np.s_[int(rows[0]):int(rows[-1])+1]
+	return rows
+
 def h5_load_points(file,ptable,point):
 	r'''
 	Read the local points of a dataset from an HDF5 group.
@@ -491,7 +505,7 @@ def h5_load_points(file,ptable,point):
 		istart, iend = ptable.partition_bounds(MPI_RANK,points=point)
 		ptable.nodes = np.arange(istart,iend,dtype=np.int32)
 		if not nopartition and parts != ptable.n_partitions: raiseWarning(f'Repartition of dataset will only work if the input file is serial!')
-	inods = ptable.nodes
+	inods = h5_rows(ptable.nodes)
 	xyz   = np.array(file['xyz'][inods,:])
 	order = np.array(file['order'][inods])
 	# Return
@@ -898,11 +912,11 @@ def h5_load_fields_single(file,npoints,ptable,varDict,point):
 		value = np.zeros(dims,fieldgroup['value'].dtype)
 		# Select which points to load
 		if point:
-			inods = ptable.partition_points(ndim=ndim)
+			inods = h5_rows(ptable.partition_points(ndim=ndim))
 		else:
 			# Use the partition bounds to recover the array
 			istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=False)
-			inods = np.arange(istart,iend,dtype=np.int32)
+			inods = np.s_[istart:iend]
 		# Read only the committed part of a preallocated append dataset
 		sliced  = tuple([inods] + [np.s_[:dim] for dim in dims[1:]])
 		value[:] = np.array(fieldgroup['value'][sliced])
@@ -955,11 +969,11 @@ def h5_load_fields_multi(file,npoints,ptable,varDict,point,npart):
 			sliced = tuple([np.s_[:]] + [np.s_[i:j] for (i,j) in zip(pstart,pend)])
 			# Select which points to load
 			if point:
-				inods = ptable.partition_points(ndim=ndim)
+				inods = h5_rows(ptable.partition_points(ndim=ndim))
 			else:
 				# Use the partition bounds to recover the array
 				istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=False)
-				inods = np.arange(istart,iend,dtype=np.int32)
+				inods = np.s_[istart:iend]
 			# Read the values
 			fieldDict[v]['value'][sliced] = np.array(fieldgroup['value'][inods])
 		pstart = pend
