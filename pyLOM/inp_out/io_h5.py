@@ -7,7 +7,7 @@
 # Last rev: 31/07/2021
 from __future__ import print_function, division
 
-import hashlib, numpy as np, h5py
+import numpy as np, h5py
 
 from typing import Optional, Mapping, Union
 from collections import OrderedDict
@@ -23,10 +23,8 @@ H5_APPEND_MODE         = 'appendMode'
 H5_APPEND_CURSOR       = 'appendCursor'
 H5_APPEND_BLOCK_SIZE   = 'appendBlockSize'
 H5_APPEND_NOPARTITION  = 'appendNoPartition'
-H5_APPEND_LAYOUT_HASH  = 'appendLayoutHash'
 H5_RESIZABLE_APPEND    = 'resizable'
 H5_APPEND_CHUNK_BYTES  = 1024**2
-H5_APPEND_HASH_ROWS    = 65536
 
 
 def h5_resizable_append_cursor(file):
@@ -111,36 +109,6 @@ def h5_resizable_append_capacity(block_size,append_total_size):
 	if append_total_size < 1:
 		raiseError('append_total_size must be a positive integer!')
 	return max(block_size,int(append_total_size))
-
-
-def h5_resizable_append_layout_hash(xyz,ordering):
-	r'''
-	Return a stable MPI-wide fingerprint of a partitioned spatial layout.
-
-	The hash includes each rank's coordinate and ordering shapes, dtypes, and raw
-	values. Arrays are processed in bounded row chunks to avoid large temporary
-	copies when an input is not C-contiguous.
-
-	Args:
-		xyz (np.ndarray): local point coordinates.
-		ordering (np.ndarray): global ordering of local points.
-
-	Returns:
-		np.ndarray: MPI-wide SHA-256 digest with shape ``(32,)``.
-	'''
-	digest = hashlib.sha256()
-	for array in [np.asarray(xyz),np.asarray(ordering)]:
-		digest.update(array.dtype.str.encode('ascii'))
-		digest.update(np.asarray(array.shape,dtype='<i8').tobytes())
-		for istart in range(0,array.shape[0],H5_APPEND_HASH_ROWS):
-			chunk = np.ascontiguousarray(array[istart:istart+H5_APPEND_HASH_ROWS])
-			digest.update(memoryview(chunk).cast('B'))
-	local_hash = np.frombuffer(digest.digest(),dtype=np.uint8).copy()
-	if MPI_SIZE > 1:
-		digest = hashlib.sha256()
-		for rank_hash in MPI_COMM.allgather(local_hash): digest.update(rank_hash.tobytes())
-		return np.frombuffer(digest.digest(),dtype=np.uint8).copy()
-	return local_hash
 
 
 def h5_save_partition(file,ptable):
@@ -739,7 +707,7 @@ def h5_create_resizable_field_datasets(file,fieldDict,capacity,block_size):
 
 def h5_validate_resizable_append_input(xyz,varDict,fieldDict,ordering,point,ptable,nopartition):
 	r'''
-	Validate local input and MPI-wide schema for a resizable append.
+	Validate the local input of a resizable append (cheap shape checks only).
 
 	Args:
 		xyz (np.ndarray): local point coordinates.
@@ -761,10 +729,8 @@ def h5_validate_resizable_append_input(xyz,varDict,fieldDict,ordering,point,ptab
 		raiseError('Resizable append coordinates must be a two-dimensional array!')
 	if not ordering.ndim == 1 or not ordering.shape[0] == xyz.shape[0]:
 		raiseError('Resizable append ordering must contain one entry per point!')
-	if not np.issubdtype(ordering.dtype,np.integer) or np.any(ordering < 0):
-		raiseError('Resizable append ordering must contain non-negative integers!')
-	if h5_resizable_append_npoints(xyz,ordering,ptable,nopartition) < 1:
-		raiseError('Resizable append requires at least one spatial point!')
+	if not np.issubdtype(ordering.dtype,np.integer):
+		raiseError('Resizable append ordering must contain integers!')
 	block_size = h5_resizable_append_block_size(varDict,fieldDict)
 	master     = ptable.has_master and MPI_RANK == 0
 	if not master:
@@ -776,53 +742,20 @@ def h5_validate_resizable_append_input(xyz,varDict,fieldDict,ordering,point,ptab
 				istart,iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=point)
 				if not iend-istart == np.asarray(fieldDict[var]['value']).shape[0]:
 					raiseError('Resizable append field <%s> does not match its partition bounds!'%var)
-	# Every rank must create and resize the same HDF5 schema in the same order.
-	schema = (
-		(xyz.shape[1],xyz.dtype.str,bool(ptable.has_master)),
-		tuple((var,int(varDict[var]['idim']),np.asarray(varDict[var]['value']).dtype.str,np.asarray(varDict[var]['value']).shape[0]) for var in sorted(varDict.keys())),
-		tuple((var,int(fieldDict[var]['ndim']),np.asarray(fieldDict[var]['value']).dtype.str,np.asarray(fieldDict[var]['value']).shape[1]) for var in sorted(fieldDict.keys())),
-		bool(point),bool(nopartition),
-	)
-	if MPI_SIZE > 1:
-		schemas = MPI_COMM.allgather(schema)
-		if not all(candidate == schemas[0] for candidate in schemas):
-			raiseError('Resizable append schema differs between MPI ranks!')
 	return block_size
 
 
-def h5_resizable_append_npoints(xyz,ordering,ptable,nopartition):
-	r'''
-	Return the global spatial size represented by an append input block.
-
-	Args:
-		xyz (np.ndarray): local coordinates.
-		ordering (np.ndarray): global ordering of local points.
-		ptable (PartitionTable): active partition table.
-		nopartition (bool): whether repeated points are removed by global index.
-
-	Returns:
-		int: global number of spatial points.
-	'''
-	if nopartition:
-		local_max = int(np.max(ordering)) if ordering.shape[0] > 0 else -1
-		return int(mpi_reduce(local_max,op='max',all=True)) + 1
-	npoints = mpi_reduce(xyz.shape[0] if not np.any(np.isnan(xyz)) else 0,op='sum',all=True)
-	if ptable.has_master: npoints -= 1
-	return int(npoints)
-
-
-def h5_validate_resizable_append_group(file,xyz,varDict,fieldDict,ordering,point,ptable,nopartition,block_size,layout_hash):
+def h5_validate_resizable_append_group(file,xyz,varDict,fieldDict,point,nopartition,block_size):
 	r'''
 	Validate an existing resizable append group and return cursor and capacity.
 
-	The validation prevents appending incompatible names, dtypes, dimensions,
-	partition layout, or spatial sizes to an existing file.
+	Only the file metadata is checked (names, dtypes, dimensions and block size);
+	keeping the same mesh and partition as the first block is up to the caller.
 
 	Args:
 		file (h5py.Group): ``DATASET`` group in the HDF5 file.
-		xyz, varDict, fieldDict, ordering, point, ptable, nopartition: append input.
+		xyz, varDict, fieldDict, point, nopartition: append input.
 		block_size (int): validated input block size.
-		layout_hash (np.ndarray or None): partitioned spatial layout fingerprint.
 
 	Returns:
 		(int, int): committed cursor and current physical capacity.
@@ -836,15 +769,8 @@ def h5_validate_resizable_append_group(file,xyz,varDict,fieldDict,ordering,point
 		raiseError('Resizable append block size differs from the first block!')
 	if not bool(file.attrs[H5_APPEND_NOPARTITION]) == bool(nopartition):
 		raiseError('Cannot change nopartition while appending to a resizable dataset!')
-	if not nopartition:
-		if not H5_APPEND_LAYOUT_HASH in file.attrs:
-			raiseError('Resizable append spatial layout fingerprint is missing!')
-		if not np.array_equal(np.asarray(file.attrs[H5_APPEND_LAYOUT_HASH]),layout_hash):
-			raiseError('Resizable append spatial layout differs from the first block!')
 	if not bool(int(file['pointData'][0])) == bool(point):
 		raiseError('Cannot change point data type while appending to a resizable dataset!')
-	if not int(file['npoints'][0]) == h5_resizable_append_npoints(xyz,ordering,ptable,nopartition):
-		raiseError('Resizable append spatial size differs from the first block!')
 	if not file['xyz'].shape[1] == xyz.shape[1]:
 		raiseError('Resizable append coordinate dimension differs from the first block!')
 	if not 'VARIABLES' in file or not 'FIELDS' in file:
@@ -1252,17 +1178,16 @@ def h5_append_dset_resizable(fname,xyz,varDict,fieldDict,ordering,point,ptable,a
 		the first. Serial HDF5 cannot safely be used by multiple MPI ranks and
 		is therefore rejected for this append mode. With MPI ``nopartition``,
 		repeated global point IDs must contain identical coordinates and field
-		values on every rank that owns them. Files with reserved capacity must be
-		loaded by a pyLOM version that understands the persistent append cursor.
+		values on every rank that owns them. Every rank must pass the same names,
+		dtypes, block size and ``append_total_size``, and every block the same
+		mesh and partition as the first; this is not checked. Files with reserved
+		capacity must be loaded by a pyLOM version that understands the
+		persistent append cursor.
 	'''
 	if not mpio and MPI_SIZE > 1:
 		raiseError('Resizable append requires mpio=True when using multiple MPI ranks!')
 	block_size = h5_validate_resizable_append_input(xyz,varDict,fieldDict,ordering,point,ptable,nopartition)
 	capacity   = h5_resizable_append_capacity(block_size,append_total_size)
-	if MPI_SIZE > 1:
-		capacities = MPI_COMM.allgather(capacity)
-		if not all(candidate == capacities[0] for candidate in capacities):
-			raiseError('append_total_size differs between MPI ranks!')
 	if mpio and MPI_SIZE > 1:
 		h5_append_dset_resizable_mpio(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable,nopartition,block_size,capacity)
 	else:
@@ -1312,8 +1237,9 @@ def h5_append_dset_resizable_file(file,xyz,varDict,fieldDict,ordering,point,ptab
 	Create or extend resizable append arrays in an open HDF5 file.
 
 	The cursor attribute is committed only after the data and logical ``vars``
-	lengths have been flushed. If a write is interrupted earlier, a subsequent
-	append overwrites the uncommitted region rather than skipping it.
+	lengths have been flushed (a parallel flush syncs every rank). If a write is
+	interrupted earlier, a subsequent append overwrites the uncommitted region
+	rather than skipping it.
 
 	Args:
 		file (h5py.File): open serial or parallel HDF5 file.
@@ -1323,7 +1249,6 @@ def h5_append_dset_resizable_file(file,xyz,varDict,fieldDict,ordering,point,ptab
 		requested_capacity (int): requested physical capacity.
 	'''
 	new_dataset = not 'DATASET' in file
-	layout_hash = None if nopartition else h5_resizable_append_layout_hash(xyz,ordering)
 	if not 'Version' in file.attrs:
 		if not new_dataset: raiseError('HDF5 file version is missing!')
 		file.attrs['Version'] = PYLOM_H5_VERSION
@@ -1340,27 +1265,22 @@ def h5_append_dset_resizable_file(file,xyz,varDict,fieldDict,ordering,point,ptab
 		group.attrs[H5_APPEND_CURSOR]      = np.int64(0)
 		group.attrs[H5_APPEND_BLOCK_SIZE]  = np.int64(block_size)
 		group.attrs[H5_APPEND_NOPARTITION] = np.uint8(bool(nopartition))
-		if not nopartition: group.attrs[H5_APPEND_LAYOUT_HASH] = layout_hash
 		h5_create_resizable_variable_datasets(group,varDict,requested_capacity,block_size)
 		h5_create_resizable_field_datasets(group,fieldDict,requested_capacity,block_size)
 	group = file['DATASET']
-	cursor,capacity = h5_validate_resizable_append_group(group,xyz,varDict,fieldDict,ordering,point,ptable,nopartition,block_size,layout_hash)
+	cursor,capacity = h5_validate_resizable_append_group(group,xyz,varDict,fieldDict,point,nopartition,block_size)
 	end             = cursor + block_size
 	capacity_new    = max(capacity,requested_capacity,end)
 	if capacity_new > capacity:
 		h5_resize_resizable_append_datasets(group,varDict,fieldDict,capacity_new)
 	# Raw data writes may be independent; all metadata operations remain collective.
 	h5_fill_resizable_append_datasets(group,varDict,fieldDict,ordering,point,ptable,nopartition,cursor,end)
-	if MPI_SIZE > 1: MPI_COMM.Barrier()
-	file.flush()
 	if MPI_RANK == 0:
 		for var in sorted(fieldDict.keys()):
 			group['FIELDS'][var]['vars'][0] = end
-	if MPI_SIZE > 1: MPI_COMM.Barrier()
 	file.flush()
-	# Commit the authoritative cursor last. Attribute updates are collective.
+	# Commit the authoritative cursor last (collective); closing the file flushes it
 	group.attrs.modify(H5_APPEND_CURSOR,np.int64(end))
-	file.flush()
 
 
 @cr('h5IO.load_dset')

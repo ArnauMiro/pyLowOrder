@@ -76,7 +76,6 @@ def verify_metadata(path):
 		assert int(group.attrs['appendCursor']) == 2*BLOCK_SIZE
 		assert int(group.attrs['appendBlockSize']) == BLOCK_SIZE
 		assert not bool(group.attrs['appendNoPartition'])
-		assert group.attrs['appendLayoutHash'].shape == (32,)
 		assert 'VARIABLES' in group and 'FIELDS' in group
 		assert not any(name.startswith('VARIABLES_') for name in group)
 		assert not any(name.startswith('FIELDS_') for name in group)
