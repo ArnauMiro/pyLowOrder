@@ -87,7 +87,6 @@ class ResizableAppendTests(unittest.TestCase):
 			self.assertEqual(int(group.attrs['appendCursor']),2)
 			self.assertEqual(int(group.attrs['appendBlockSize']),2)
 			self.assertFalse(bool(group.attrs['appendNoPartition']))
-			self.assertEqual(group.attrs['appendLayoutHash'].shape,(32,))
 			self.assertEqual(group['VARIABLES/time/value'].maxshape,(None,))
 			self.assertEqual(group['FIELDS/velocity/value'].maxshape,(self.NPOINTS,None))
 			self.assertIsNotNone(group['VARIABLES/time/value'].chunks)
@@ -152,7 +151,6 @@ class ResizableAppendTests(unittest.TestCase):
 		path = self._path('block_size.h5')
 		self._save_append(path,0)
 		candidate = self._dataset(2,ninstants=1)
-		layout_hash = h5io.h5_resizable_append_layout_hash(candidate.xyz,candidate.ordering)
 		original_raise_error = h5io.raiseError
 		def raise_value_error(message): raise ValueError(message)
 		h5io.raiseError = raise_value_error
@@ -161,30 +159,7 @@ class ResizableAppendTests(unittest.TestCase):
 				with self.assertRaisesRegex(ValueError,'block size differs'):
 					h5io.h5_validate_resizable_append_group(
 						h5file['DATASET'],candidate.xyz,candidate.vars,candidate.fields,
-						candidate.ordering,candidate.point,candidate.partition_table,
-						False,1,layout_hash,
-					)
-		finally:
-			h5io.raiseError = original_raise_error
-
-	def test_different_partition_layout_is_rejected(self):
-		path = self._path('layout.h5')
-		self._save_append(path,0)
-		candidate = self._dataset(2)
-		candidate._xyz   = candidate.xyz[::-1].copy()
-		candidate._order = candidate.ordering[::-1].copy()
-		for field in candidate.fields.values(): field['value'] = field['value'][::-1].copy()
-		layout_hash = h5io.h5_resizable_append_layout_hash(candidate.xyz,candidate.ordering)
-		original_raise_error = h5io.raiseError
-		def raise_value_error(message): raise ValueError(message)
-		h5io.raiseError = raise_value_error
-		try:
-			with h5py.File(path,'r') as h5file:
-				with self.assertRaisesRegex(ValueError,'spatial layout differs'):
-					h5io.h5_validate_resizable_append_group(
-						h5file['DATASET'],candidate.xyz,candidate.vars,candidate.fields,
-						candidate.ordering,candidate.point,candidate.partition_table,
-						False,2,layout_hash,
+						candidate.point,False,1,
 					)
 		finally:
 			h5io.raiseError = original_raise_error
