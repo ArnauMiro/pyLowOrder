@@ -417,18 +417,18 @@ class Dataset(object):
 			if not 'mpio' in kwargs.keys():        kwargs['mpio']        = True
 			if not 'nopartition' in kwargs.keys(): kwargs['nopartition'] = False
 			# Select the append layout
-			append            = kwargs.pop('append',False)
-			append_resizable  = kwargs.pop('append_resizable',False)
-			append_total_size = kwargs.pop('append_total_size',None)
-			if append_resizable and not append:
-				raiseError('append_resizable requires append=True!')
-			if append_total_size is not None and not append_resizable:
-				raiseError('append_total_size requires append_resizable=True!')
+			append     = kwargs.pop('append',False)
+			resizable  = kwargs.pop('resizable',False)
+			total_size = kwargs.pop('total_size',None)
+			if resizable and not append:
+				raiseError('resizable requires append=True!')
+			if total_size is not None and not resizable:
+				raiseError('total_size requires resizable=True!')
 			# Append or save
 			if not append:
 				io.h5_save_dset(fname,self.xyz,self.vars,self.fields,self.ordering,self.point,self.partition_table,**kwargs)
-			elif append_resizable:
-				io.h5_append_dset_resizable(fname,self.xyz,self.vars,self.fields,self.ordering,self.point,self.partition_table,append_total_size=append_total_size,**kwargs)
+			elif resizable:
+				io.h5_append_dset_resizable(fname,self.xyz,self.vars,self.fields,self.ordering,self.point,self.partition_table,append_total_size=total_size,**kwargs)
 			else:
 				io.h5_append_dset(fname,self.xyz,self.vars,self.fields,self.ordering,self.point,self.partition_table,**kwargs)
 
