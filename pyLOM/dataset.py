@@ -399,34 +399,11 @@ class Dataset(object):
 	@cr('Dataset.save')
 	def save(self,fname,**kwargs):
 		r'''
-<<<<<<< HEAD
-		Store the dataset in pickle or HDF5 format.
-
-		Keyword Args:
-			mode (str): HDF5 opening mode (default ``'w'`` for a new file and
-				``'a'`` for an existing file).
-			mpio (bool): use parallel HDF5 when running with MPI (default ``True``).
-			nopartition (bool): store point data using its global ordering
-				(default ``False``).
-			append (bool): append the supplied variable and field block
-				(default ``False``).
-			append_resizable (bool): when used together with ``append=True``, keep
-				the regular ``VARIABLES`` and ``FIELDS`` groups and grow their value
-				datasets. Without this flag, ``append=True`` retains the existing
-				numbered-group append procedure (default ``False``).
-			append_total_size (int): optional number of entries to reserve along the
-				resizable append dimension. Only committed values are loaded, and the
-				capacity can still grow beyond this value.
-
-		Example:
-			``dataset.save('data.h5',append=True,append_resizable=True,append_total_size=1000)``
-=======
 		Save the dataset; the format comes from the extension (.pkl or .h5).
 
 		Args:
 			fname (str): Path of the file.
-			**kwargs: For h5 files: ``mode`` (``'w'``, or ``'a'`` when the file exists), ``mpio`` (parallel IO, default True), ``nopartition`` (save without repeated points, so any number of ranks can read the file, default False) and ``append`` (add the variables and fields as a new part of the dataset, default False).
->>>>>>> 0a3476467823f56a8c48a4bb06f83ce66932868a
+			**kwargs: For h5 files: ``mode`` (``'w'``, or ``'a'`` when the file exists), ``mpio`` (parallel IO, default True), ``nopartition`` (save without repeated points, so any number of ranks can read the file, default False), ``append`` (add the variables and fields as a new part of the dataset, default False), ``append_resizable`` (with ``append=True``, keep the regular ``VARIABLES`` and ``FIELDS`` groups and grow their resizable datasets instead of writing a new numbered group, default False) and ``append_total_size`` (with ``append_resizable=True``, number of entries to reserve along the append dimension; only written entries are loaded and the datasets can still grow past it, default None).
 		'''
 		# Guess format from extension
 		fmt = os.path.splitext(fname)[1][1:] # skip the .
