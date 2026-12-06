@@ -14,7 +14,7 @@ from collections import OrderedDict
 
 from ..partition_table import PartitionTable
 from ..mesh            import MTYPE2ID, ID2MTYPE
-from ..utils           import cr, MPI_COMM, MPI_RANK, MPI_SIZE, is_rank_or_serial, mpi_reduce, raiseError, raiseWarning
+from ..utils           import cr, MPI_COMM, MPI_RANK, MPI_SIZE, is_rank_or_serial, worksplit, mpi_reduce, mpi_alltoallv, raiseError, raiseWarning
 
 
 PYLOM_H5_VERSION = (3,0)
@@ -432,16 +432,64 @@ def h5_save_points_nopartition(file,xyz,order,ptable,point):
 	# Create the rest of the datasets for parallel storage
 	dxyz   = file.create_dataset('xyz',(npointG,ndim),dtype=xyz.dtype)
 	dpoinO = file.create_dataset('order',(npointG,),dtype='i4')
+	# Send the points to the rank that writes them, then write one slice per rank
+	plan   = h5_nopartition_plan(order,npointG,ptable)
+	xyzw   = h5_nopartition_send(xyz,plan)
+	orderw = np.zeros((plan['end']-plan['start'],),np.int32)
+	orderw[plan['rows']] = plan['rows'] + plan['start']
+	if plan['end'] > plan['start']:
+		dxyz[plan['start']:plan['end'],:] = xyzw
+		dpoinO[plan['start']:plan['end']] = orderw
 	# Skip master if needed
 	if ptable.has_master and MPI_RANK == 0: return None, None, None
 	# Skip empty part
 	if order.shape[0] == 0: return None, None, None
-	# Get the position where the points should be stored
+	# Rows of the file and of the local arrays of each point, for the fields
 	inods,idx = np.unique(order,return_index=True)
-	# Write dataset - points
-	dxyz[inods,:] = xyz[idx,:]
-	dpoinO[inods] = order[idx]
 	return inods,idx,npointG
+
+def h5_nopartition_plan(order,npointG,ptable):
+	r'''
+	Plan to send the points of every rank to the rank that writes them in a file without repeated points.
+
+	Each rank writes the contiguous range of global points given by worksplit,
+	so every write to the file is a single slice. A rank sends each of its points
+	once; a point repeated on several ranks is received once from each of them,
+	with the same values.
+
+	Args:
+		order (np.ndarray): Global index of each local point (npoints,).
+		npointG (int): Global number of points.
+		ptable (PartitionTable): Partition table of the data.
+
+	Returns:
+		dict: Local points to send (``src``), points sent to each rank (``counts``), rows of the range of this rank where the received points go (``rows``) and the range of this rank (``start``, ``end``).
+	'''
+	istart, iend = worksplit(0,npointG,MPI_RANK,nWorkers=MPI_SIZE)
+	bounds = np.array([worksplit(0,npointG,irank,nWorkers=MPI_SIZE)[0] for irank in range(MPI_SIZE)] + [npointG],np.int64)
+	# The master has no data to send
+	if ptable.has_master and MPI_RANK == 0: order = order[:0]
+	# Sorted global indices are already grouped by destination rank
+	gids,src = np.unique(order,return_index=True)
+	counts   = np.bincount(np.searchsorted(bounds,gids,side='right') - 1,minlength=MPI_SIZE)
+	rows     = mpi_alltoallv(gids.astype(np.int64),counts) - istart
+	return {'src':src,'counts':counts,'rows':rows,'start':istart,'end':iend}
+
+def h5_nopartition_send(value,plan):
+	r'''
+	Send the rows of the local points to the rank that writes them, following h5_nopartition_plan.
+
+	Args:
+		value (np.ndarray): One row per local point (npoints,...).
+		plan (dict): Plan from h5_nopartition_plan.
+
+	Returns:
+		np.ndarray: Rows of the range of points of this rank (end-start,...); zero for a global index that no rank has.
+	'''
+	recv = mpi_alltoallv(value[plan['src']],plan['counts'])
+	out  = np.zeros((plan['end']-plan['start'],)+value.shape[1:],dtype=value.dtype)
+	out[plan['rows']] = recv
+	return out
 
 def h5_load_dset_size(file):
 	r'''
@@ -864,8 +912,9 @@ def h5_fill_resizable_append_datasets(file,varDict,fieldDict,ordering,point,ptab
 	Write one block into already sized resizable HDF5 arrays.
 
 	Variables are replicated and written by rank zero. Field rows are written by
-	the owning rank in partition mode or mapped through their global ordering in
-	``nopartition`` mode.
+	the owning rank in partition mode. In ``nopartition`` mode they are first sent
+	to the rank that writes their range of global points (h5_nopartition_plan),
+	so every rank writes one slice.
 
 	Args:
 		file (h5py.Group): ``DATASET`` group in the HDF5 file.
@@ -881,22 +930,25 @@ def h5_fill_resizable_append_datasets(file,varDict,fieldDict,ordering,point,ptab
 	if MPI_RANK == 0:
 		for var in sorted(varDict.keys()):
 			file['VARIABLES'][var]['value'][cursor:end] = np.asarray(varDict[var]['value'])
+	if nopartition:
+		# Every rank, master included, sends its points and writes its range
+		plan = h5_nopartition_plan(np.asarray(ordering),int(file['npoints'][0]),ptable)
+		for var in sorted(fieldDict.keys()):
+			ndim  = int(fieldDict[var]['ndim'])
+			# One row per point holding its ndim components
+			value = h5_nopartition_send(np.asarray(fieldDict[var]['value']).reshape(-1,ndim,end-cursor),plan)
+			if plan['end'] > plan['start']:
+				file['FIELDS'][var]['value'][ndim*plan['start']:ndim*plan['end'],cursor:end] = value.reshape(-1,end-cursor)
+		return
 	if ptable.has_master and MPI_RANK == 0: return
 	for var in sorted(fieldDict.keys()):
 		value = np.asarray(fieldDict[var]['value'])
 		ndim  = int(fieldDict[var]['ndim'])
 		dset  = file['FIELDS'][var]['value']
-		if nopartition:
-			inods,idx = np.unique(ordering,return_index=True)
-			components = np.arange(ndim,dtype=np.int64)
-			destination = (ndim*inods[:,None] + components[None,:]).reshape(-1)
-			source      = (ndim*idx[:,None]   + components[None,:]).reshape(-1)
-			dset[destination,cursor:end] = value[source,:]
-		else:
-			istart,iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=point)
-			if not iend-istart == value.shape[0]:
-				raiseError('Resizable append field <%s> does not match its partition bounds!'%var)
-			dset[istart:iend,cursor:end] = value
+		istart,iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=point)
+		if not iend-istart == value.shape[0]:
+			raiseError('Resizable append field <%s> does not match its partition bounds!'%var)
+		dset[istart:iend,cursor:end] = value
 
 def h5_load_fields_single(file,npoints,ptable,varDict,point):
 	r'''
