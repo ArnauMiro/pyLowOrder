@@ -387,7 +387,7 @@ def h5_save_points_nopartition(file,xyz,order,ptable,point):
 		point (bool): Whether the data is on points (True) or cells (False).
 
 	Returns:
-		tuple: Rows of the file, rows of the local arrays, and global number of points; None values on a master rank or an empty partition.
+		dict: Plan from h5_nopartition_plan, to write the fields with h5_fill_field_datasets.
 	'''
 	# Save attributes
 	file.attrs['NOPARTITION'] = True
@@ -408,13 +408,7 @@ def h5_save_points_nopartition(file,xyz,order,ptable,point):
 	if plan['end'] > plan['start']:
 		dxyz[plan['start']:plan['end'],:] = xyzw
 		dpoinO[plan['start']:plan['end']] = orderw
-	# Skip master if needed
-	if ptable.has_master and MPI_RANK == 0: return None, None, None
-	# Skip empty part
-	if order.shape[0] == 0: return None, None, None
-	# Rows of the file and of the local arrays of each point, for the fields
-	inods,idx = np.unique(order,return_index=True)
-	return inods,idx,npointG
+	return plan
 
 def h5_nopartition_plan(order,npointG,ptable):
 	r'''
@@ -624,7 +618,7 @@ def h5_create_field_datasets(file,fieldDict,ptable,ipart=-1):
 		}
 	return dsetDict
 
-def h5_fill_field_datasets(dsetDict,fieldDict,ptable,point,inods,idx):
+def h5_fill_field_datasets(dsetDict,fieldDict,ptable,point,plan=None):
 	r'''
 	Write the local rows of the fields in the datasets created by h5_create_field_datasets.
 
@@ -633,26 +627,30 @@ def h5_fill_field_datasets(dsetDict,fieldDict,ptable,point,inods,idx):
 		fieldDict (dict): Fields, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
 		ptable (PartitionTable): Partition table of the data.
 		point (bool): Whether the data is on points (True) or cells (False).
-		inods (np.ndarray): Rows of the file of each local point, or None to write the contiguous rows of the partition.
-		idx (np.ndarray): Local point of each entry of inods, or None.
+		plan (dict, optional): Plan from h5_nopartition_plan to write a file without repeated points; None to write the contiguous rows of the partition (default: ``None``).
 	'''
-	# Skip master if needed
-	if ptable.has_master and MPI_RANK == 0: return
+	master = ptable.has_master and MPI_RANK == 0
 	for var in dsetDict.keys():
+		ndim  = fieldDict[var]['ndim']
+		value = np.asarray(fieldDict[var]['value'])
 		# Fill dataset
-		dsetDict[var]['ndim'][:]  = fieldDict[var]['ndim']
-		dsetDict[var]['nvar'][:]  = len(fieldDict[var]['value'].shape) - 1
-		dsetDict[var]['vars'][:]  = fieldDict[var]['value'].shape[1:]
-		# Compute start and end bounds for the variable
-		if inods is None:
-			istart, iend = ptable.partition_bounds(MPI_RANK,ndim=fieldDict[var]['ndim'],points=point)
-			dsetDict[var]['value'][istart:iend,:] = fieldDict[var]['value']
+		if not master:
+			dsetDict[var]['ndim'][:]  = ndim
+			dsetDict[var]['nvar'][:]  = len(value.shape) - 1
+			dsetDict[var]['vars'][:]  = value.shape[1:]
+		if plan is None:
+			# Skip master if needed
+			if master: continue
+			# Compute start and end bounds for the variable
+			istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=point)
+			dsetDict[var]['value'][istart:iend,:] = value
 		else:
-			# Rows of each point in the file (global) and in the field (local): with ndim
-			# components, point p stores them in rows ndim*p, ..., ndim*p + ndim-1
-			ndim = fieldDict[var]['ndim']
-			rows = np.arange(ndim,dtype=np.int64)
-			dsetDict[var]['value'][(ndim*np.asarray(inods,np.int64)[:,None]+rows).ravel(),:] = fieldDict[var]['value'][(ndim*np.asarray(idx,np.int64)[:,None]+rows).ravel(),:]
+			# Every rank, master included, sends its points and writes its range;
+			# point p stores its ndim components in rows ndim*p, ..., ndim*p + ndim-1
+			if master: value = value[:0]
+			out = h5_nopartition_send(value.reshape((-1,ndim)+value.shape[1:]),plan)
+			if plan['end'] > plan['start']:
+				dsetDict[var]['value'][ndim*plan['start']:ndim*plan['end']] = out.reshape((-1,)+value.shape[1:])
 
 
 def h5_create_resizable_variable_datasets(file,varDict,capacity,block_size):
@@ -857,8 +855,10 @@ def h5_fill_resizable_append_datasets(file,varDict,fieldDict,ordering,point,ptab
 		plan = h5_nopartition_plan(np.asarray(ordering),int(file['npoints'][0]),ptable)
 		for var in sorted(fieldDict.keys()):
 			ndim  = int(fieldDict[var]['ndim'])
+			value = np.asarray(fieldDict[var]['value'])
+			if ptable.has_master and MPI_RANK == 0: value = value[:0]
 			# One row per point holding its ndim components
-			value = h5_nopartition_send(np.asarray(fieldDict[var]['value']).reshape(-1,ndim,end-cursor),plan)
+			value = h5_nopartition_send(value.reshape(-1,ndim,end-cursor),plan)
 			if plan['end'] > plan['start']:
 				file['FIELDS'][var]['value'][ndim*plan['start']:ndim*plan['end'],cursor:end] = value.reshape(-1,end-cursor)
 		return
@@ -1013,7 +1013,7 @@ def h5_save_dset_serial(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable):
 	# Store the variables
 	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict,ptable),varDict)
 	# Store the fields
-	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable),fieldDict,ptable,point,None,None)
+	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable),fieldDict,ptable,point)
 	# A serial file has no repeated points, so any number of ranks can read it
 	group.attrs['NOPARTITION'] = True
 	file.close()
@@ -1039,11 +1039,12 @@ def h5_save_dset_mpio(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable,nop
 	# Create dataset group
 	group = file.create_group('DATASET')
 	# Save points
-	inods,idx,_ = h5_save_points(group,xyz,ordering,ptable,point) if not nopartition else h5_save_points_nopartition(group,xyz,ordering,ptable,point)
+	plan = h5_save_points_nopartition(group,xyz,ordering,ptable,point) if nopartition else None
+	if not nopartition: h5_save_points(group,xyz,ordering,ptable,point)
 	# Store the variables
 	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict,ptable),varDict)
 	# Store the fields
-	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable),fieldDict,ptable,point,inods,idx)
+	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable),fieldDict,ptable,point,plan)
 	file.close()
 
 
@@ -1073,29 +1074,19 @@ def h5_append_dset(fname,xyz,varDict,fieldDict,ordering,point,ptable,mode='a',mp
 	else:
 		h5_append_dset_serial(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable)
 
-def _h5_append_point_indices(xyz,order,ptable,point,nopartition):
-	'''
-	Rows of the file (inods) and of the local arrays (idx) of each point,
-	the same values that h5_save_points or h5_save_points_nopartition return
-	when the file is created
-	'''
-	if ptable.has_master and MPI_RANK == 0: return None, None
-	if order.shape[0] == 0: return None, None
-	if nopartition: return np.unique(order,return_index=True)
-	istart, iend = ptable.partition_bounds(MPI_RANK,points=point)
-	return np.arange(istart,iend,dtype=np.int32), np.arange(0,xyz.shape[0],dtype=np.int32)
-
 def _h5_append_dset(file,xyz,varDict,fieldDict,ordering,point,ptable,nopartition):
 	'''
 	Append a part to the dataset of an open file. Everything is read from the file,
 	so several files can be appended in the same run, and a file written by an
 	earlier run can be continued
 	'''
+	plan = None
 	if not 'DATASET' in file.keys():
 		# The file has no dataset yet, we create it with the whole structure
 		file.attrs['Version'] = PYLOM_H5_VERSION
 		group = file.create_group('DATASET')
-		h5_save_points(group,xyz,ordering,ptable,point) if not nopartition else h5_save_points_nopartition(group,xyz,ordering,ptable,point)
+		plan  = h5_save_points_nopartition(group,xyz,ordering,ptable,point) if nopartition else None
+		if not nopartition: h5_save_points(group,xyz,ordering,ptable,point)
 	# Check the file version
 	version = tuple(file.attrs['Version'])
 	if not version == PYLOM_H5_VERSION:
@@ -1103,11 +1094,12 @@ def _h5_append_dset(file,xyz,varDict,fieldDict,ordering,point,ptable,nopartition
 	group = file['DATASET']
 	# The new part follows the ones already in the file
 	ipart = int(np.sum([key.startswith('VARIABLES_') for key in group.keys()]))
-	inods, idx = _h5_append_point_indices(xyz,ordering,ptable,point,nopartition)
+	# Without repeated points the fields go through the rank that writes their range
+	if nopartition and plan is None: plan = h5_nopartition_plan(ordering,int(group['npoints'][0]),ptable)
 	# Store the variables
 	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict,ptable,ipart=ipart),varDict)
 	# Store the fields
-	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable,ipart=ipart),fieldDict,ptable,point,inods,idx)
+	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable,ipart=ipart),fieldDict,ptable,point,plan)
 
 def h5_append_dset_serial(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable):
 	r'''
