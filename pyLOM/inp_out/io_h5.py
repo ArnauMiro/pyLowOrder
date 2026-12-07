@@ -9,7 +9,6 @@ from __future__ import print_function, division
 
 import numpy as np, h5py
 
-from typing import Optional, Mapping, Union
 from collections import OrderedDict
 
 from ..partition_table import PartitionTable
@@ -139,9 +138,9 @@ def h5_load_partition(file):
 	# Load file
 	if not 'PARTITIONS' in file.keys(): raiseError('No partition table stored in dataset!')
 	nparts   = int(file['PARTITIONS']['NSubD'][0])
-	ids      = np.array(file['PARTITIONS']['Ids'][:])
-	elements = np.array(file['PARTITIONS']['Elements'][:])
-	points   = np.array(file['PARTITIONS']['Points'][:])
+	ids      = file['PARTITIONS']['Ids'][:]
+	elements = file['PARTITIONS']['Elements'][:]
+	points   = file['PARTITIONS']['Points'][:]
 	# Return partition class
 	return PartitionTable(nparts,ids,elements,points)
 
@@ -186,9 +185,6 @@ def h5_save_meshes(file,mtype,xyz,conec,eltype,cellO,pointO,ptable):
 		cellO (np.ndarray): Global index of each local cell (ncells,).
 		pointO (np.ndarray): Global index of each local point (npoints,).
 		ptable (PartitionTable): Partition table of the mesh.
-
-	Returns:
-		tuple: (None, None, None) on a master rank, which writes no data; nothing otherwise.
 	'''
 	# Save attributes
 	file.attrs['NOPARTITION'] = False # Either nopartition=False or serial
@@ -213,7 +209,7 @@ def h5_save_meshes(file,mtype,xyz,conec,eltype,cellO,pointO,ptable):
 	dcellO = file.create_dataset('cellOrder',(ncellG,),dtype='i4')
 	dpoinO = file.create_dataset('pointOrder',(npointG,),dtype='i4')
 	# Skip master if needed
-	if ptable.has_master and MPI_RANK == 0: return None, None, None
+	if ptable.has_master and MPI_RANK == 0: return
 	# Point dataset
 	# Compute start and end of read, node data
 	istartp, iend = ptable.partition_bounds(MPI_RANK,points=True)
@@ -240,9 +236,6 @@ def h5_save_meshes_nopartition(file,mtype,xyz,conec,eltype,cellO,pointO,ptable):
 		cellO (np.ndarray): Global index of each local cell (ncells,).
 		pointO (np.ndarray): Global index of each local point (npoints,).
 		ptable (PartitionTable): Partition table of the mesh.
-
-	Returns:
-		tuple: (None, None, None) on a master rank, which writes no data; nothing otherwise.
 	'''
 	# Save attributes
 	file.attrs['NOPARTITION'] = True
@@ -263,13 +256,16 @@ def h5_save_meshes_nopartition(file,mtype,xyz,conec,eltype,cellO,pointO,ptable):
 	deltyp = file.create_dataset('eltype',(ncellG,),dtype='u1')
 	dcellO = file.create_dataset('cellOrder',(ncellG,),dtype='i4')
 	dpoinO = file.create_dataset('pointOrder',(npointG,),dtype='i4')
+	# Send the points to the rank that writes them, then write one slice per rank
+	plan   = h5_nopartition_plan(pointO,npointG,ptable)
+	xyzw   = h5_nopartition_send(xyz,plan)
+	orderw = np.zeros((plan['end']-plan['start'],),np.int32)
+	orderw[plan['rows']] = plan['rows'] + plan['start']
+	if plan['end'] > plan['start']:
+		dxyz[plan['start']:plan['end'],:] = xyzw
+		dpoinO[plan['start']:plan['end']] = orderw
 	# Skip master if needed
-	if ptable.has_master and MPI_RANK == 0: return None, None, None
-	# Point dataset
-	# Get the position where the points should be stored
-	inods,idx = np.unique(pointO,return_index=True)
-	dxyz[inods,:] = xyz[idx,:]
-	dpoinO[inods] = pointO[idx]
+	if ptable.has_master and MPI_RANK == 0: return
 	# Compute start and end of read, cell data
 	istart, iend = ptable.partition_bounds(MPI_RANK,points=False)
 	dconec[istart:iend,:] = pointO[conec] if pointO.shape[0] > 0 else conec
@@ -312,8 +308,8 @@ def h5_load_meshes(file,ptable,repart):
 	mtype  = ID2MTYPE[int(file['type'][0])]
 	# Read cell related variables
 	istart, iend = ptable.partition_bounds(MPI_RANK,points=False)
-	conec  = np.array(file['connectivity'][istart:iend,:],np.int32)
-	eltype = np.array(file['eltype'][istart:iend],np.int32) 
+	conec  = file['connectivity'][istart:iend,:].astype(np.int32,copy=False)
+	eltype = file['eltype'][istart:iend].astype(np.int32)
 	# Build cell order from zero using the partition table
 	# so that we generate a global array
 	cellO  = np.arange(istart,iend,1,dtype=np.int32) 
@@ -322,18 +318,18 @@ def h5_load_meshes(file,ptable,repart):
 		# Warning! Repartition will only work if the input file is serial
 		# i.e., it does not have any repeated nodes, otherwise it wont work
 		ptable.create_partition_points(conec)
-		inods  = ptable.partition_points()
+		inods  = h5_rows(ptable.partition_points())
 		if not nopartition: raiseWarning(f'Repartition of mesh will only work if the input file is serial!')
 	else:
 		istart, iend = ptable.partition_bounds(MPI_RANK,points=True)
-		inods = np.arange(istart,iend,dtype=np.int32)
-	xyz    = np.array(file['xyz'][inods,:],file['xyz'].dtype) 
-	pointO = np.array(file['pointOrder'][inods],np.int32)
-	# Fix the connectivity to start at zero
+		inods = np.s_[istart:iend]
+	xyz    = file['xyz'][inods,:]
+	pointO = file['pointOrder'][inods].astype(np.int32,copy=False)
+	# The connectivity holds rows of the file: number them from the first row read
+	# (-1 pads cells with fewer nodes)
 	if nopartition == True:
-		conec2 = -np.ones_like(conec).flatten()# This is a 1D array of -1 of the size of our connectivity
-		conec2[conec.flatten() >= 0] = np.searchsorted(pointO, conec[conec >= 0].flatten()) # Search only the positive values
-		conec  = conec2.reshape(conec.shape).astype(np.int32) # Reshape the connectivity to its original format
+		mask = conec >= 0
+		conec[mask] = conec[mask] - inods.start if isinstance(inods,slice) else np.searchsorted(inods,conec[mask])
 	# Return
 	return mtype, xyz, conec, eltype, cellO, pointO
 
@@ -347,9 +343,6 @@ def h5_save_points(file,xyz,order,ptable,point):
 		order (np.ndarray): Global index of each local point (npoints,).
 		ptable (PartitionTable): Partition table of the data.
 		point (bool): Whether the data is on points (True) or cells (False).
-
-	Returns:
-		tuple: Rows of the file, rows of the local arrays, and global number of points; None values on a master rank or an empty partition.
 	'''
 	# Save attributes
 	file.attrs['NOPARTITION'] = False # Either nopartition=False or serial
@@ -364,16 +357,13 @@ def h5_save_points(file,xyz,order,ptable,point):
 	dxyz   = file.create_dataset('xyz',(npointG,ndim),dtype=xyz.dtype)
 	dpoinO = file.create_dataset('order',(npointG,),dtype='i4')
 	# Skip master if needed
-	if ptable.has_master and MPI_RANK == 0: return None, None, None
+	if ptable.has_master and MPI_RANK == 0: return
 	# Skip empty part
-	if order.shape[0] == 0: return None, None, None
-	# Get the position where the points should be stored
-	istart, iend = ptable.partition_bounds(MPI_RANK,points=point)
-	inods,idx    = np.arange(istart,iend,dtype=np.int32), np.arange(0,xyz.shape[0],dtype=np.int32)
+	if order.shape[0] == 0: return
 	# Compute start and end of read, node data
+	istart, iend = ptable.partition_bounds(MPI_RANK,points=point)
 	dxyz[istart:iend,:] = xyz
 	dpoinO[istart:iend] = order
-	return inods, idx, npointG
 
 def h5_save_points_nopartition(file,xyz,order,ptable,point):
 	r'''
@@ -506,19 +496,18 @@ def h5_load_points(file,ptable,point):
 		ptable.nodes = np.arange(istart,iend,dtype=np.int32)
 		if not nopartition and parts != ptable.n_partitions: raiseWarning(f'Repartition of dataset will only work if the input file is serial!')
 	inods = h5_rows(ptable.nodes)
-	xyz   = np.array(file['xyz'][inods,:])
-	order = np.array(file['order'][inods])
+	xyz   = file['xyz'][inods,:]
+	order = file['order'][inods]
 	# Return
 	return xyz, order
 
-def h5_create_variable_datasets(file,varDict,ptable,ipart=-1):
+def h5_create_variable_datasets(file,varDict,ipart=-1):
 	r'''
 	Create the datasets of the variables in an HDF5 group.
 
 	Args:
 		file (h5py.Group): Open file or group.
 		varDict (dict): Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``.
-		ptable (PartitionTable): Partition table of the data.
 		ipart (int, optional): Part of an appended dataset; -1 for a dataset in one part (default: ``-1``).
 
 	Returns:
@@ -544,6 +533,8 @@ def h5_fill_variable_datasets(dsetDict,varDict):
 		dsetDict (dict): Datasets of each variable.
 		varDict (dict): Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``.
 	'''
+	# The variables are the same on every rank, one rank writes them
+	if not is_rank_or_serial(0): return
 	for var in dsetDict.keys():
 		# Fill dataset
 		dsetDict[var]['idim'][:]  = varDict[var]['idim']
@@ -565,7 +556,7 @@ def h5_load_variables_single(file):
 		vargroup = file['VARIABLES'][v]
 		varDict[v] = {
 			'idim'  : int(vargroup['idim'][0]),
-			'value' : np.array(vargroup['value'][:cursor] if not cursor is None else vargroup['value']),
+			'value' : vargroup['value'][:cursor] if not cursor is None else vargroup['value'][()],
 		}
 	# Return
 	return varDict
@@ -584,31 +575,21 @@ def h5_load_variables_multi(file,npart):
 	# Scan for variables in first partition and build variable dictionary
 	varDict = {}
 	for v in file['VARIABLES_0'].keys():
-		vargroup = file['VARIABLES_0'][v]
-		# Load point and dimensions
-		idim = int(vargroup['idim'][0])
-		# Now allocate output array
-		value =  np.array(vargroup['value'])
-		# Generate dictionary
-		varDict[v] = {'idim':idim,'value':value}
-	# Read variables per partition
-	for ipart in range(1,npart):
-		# Append the values of every variable, not only the last one scanned
-		for v in varDict.keys():
-			vargroup = file['VARIABLES_%d'%ipart][v]
-			value    =  np.array(vargroup['value'])
-			varDict[v]['value'] = np.concatenate((varDict[v]['value'],value))
+		# Join the values of every part once
+		varDict[v] = {
+			'idim'  : int(file['VARIABLES_0'][v]['idim'][0]),
+			'value' : np.concatenate([file['VARIABLES_%d'%ipart][v]['value'][()] for ipart in range(npart)]),
+		}
 	# Return
 	return varDict
 
-def h5_create_field_datasets(file,fieldDict,ptable,ipart=-1):
+def h5_create_field_datasets(file,fieldDict,ipart=-1):
 	r'''
 	Create the datasets of the fields in an HDF5 group.
 
 	Args:
 		file (h5py.Group): Open file or group.
 		fieldDict (dict): Fields, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
-		ptable (PartitionTable): Partition table of the data.
 		ipart (int, optional): Part of an appended dataset; -1 for a dataset in one part (default: ``-1``).
 
 	Returns:
@@ -617,11 +598,11 @@ def h5_create_field_datasets(file,fieldDict,ptable,ipart=-1):
 	# Create group for variables
 	group = file.create_group('FIELDS_%d'%ipart if ipart >= 0 else 'FIELDS')
 	dsetDict = {}
+	# Every point stores ndim rows. ndim comes from the field: the rows summed over the
+	# partitions would count twice the points that several partitions share
+	npoin = int(file['xyz'].shape[0])
 	for var in fieldDict.keys():
 		vargroup = group.create_group(var)
-		# Every point stores ndim rows. ndim comes from the field: the rows summed over the
-		# partitions would count twice the points that several partitions share
-		npoin = int(file['xyz'].shape[0])
 		ndim  = fieldDict[var]['ndim']
 		dims  = tuple([ndim*npoin] + [fieldDict[var]['value'].shape[ivar+1] for ivar in range(len(fieldDict[var]['value'].shape) - 1)])
 		dsetDict[var] = {
@@ -647,8 +628,8 @@ def h5_fill_field_datasets(dsetDict,fieldDict,ptable,point,plan=None):
 	for var in dsetDict.keys():
 		ndim  = fieldDict[var]['ndim']
 		value = np.asarray(fieldDict[var]['value'])
-		# Fill dataset
-		if not master:
+		# The sizes are the same on every rank, one rank writes them
+		if is_rank_or_serial(0):
 			dsetDict[var]['ndim'][:]  = ndim
 			dsetDict[var]['nvar'][:]  = len(value.shape) - 1
 			dsetDict[var]['vars'][:]  = value.shape[1:]
@@ -886,7 +867,7 @@ def h5_fill_resizable_append_datasets(file,varDict,fieldDict,ordering,point,ptab
 			raiseError('Resizable append field <%s> does not match its partition bounds!'%var)
 		dset[istart:iend,cursor:end] = value
 
-def h5_load_fields_single(file,npoints,ptable,varDict,point):
+def h5_load_fields_single(file,npoints,ptable,point):
 	r'''
 	Read the local rows of the fields of a dataset stored in one part.
 
@@ -894,7 +875,6 @@ def h5_load_fields_single(file,npoints,ptable,varDict,point):
 		file (h5py.Group): Open file or group.
 		npoints (int): Number of local points.
 		ptable (PartitionTable): Partition table to read the data with.
-		varDict (dict): Variables of the dataset.
 		point (bool): Whether the data is on points (True) or cells (False).
 
 	Returns:
@@ -908,8 +888,6 @@ def h5_load_fields_single(file,npoints,ptable,varDict,point):
 		# Load point and dimensions
 		ndim = int(fieldgroup['ndim'][0])
 		dims = [ndim*npoints] + ([cursor] if not cursor is None else list(fieldgroup['vars']))
-		# Now allocate output array
-		value = np.zeros(dims,fieldgroup['value'].dtype)
 		# Select which points to load
 		if point:
 			inods = h5_rows(ptable.partition_points(ndim=ndim))
@@ -918,14 +896,14 @@ def h5_load_fields_single(file,npoints,ptable,varDict,point):
 			istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=False)
 			inods = np.s_[istart:iend]
 		# Read only the committed part of a preallocated append dataset
-		sliced  = tuple([inods] + [np.s_[:dim] for dim in dims[1:]])
-		value[:] = np.array(fieldgroup['value'][sliced])
+		sliced = tuple([inods] + [np.s_[:dim] for dim in dims[1:]])
+		value  = fieldgroup['value'][sliced]
 		# Generate dictionary
 		fieldDict[v] = {'ndim':ndim,'value':value}
 	# Return
 	return fieldDict
 
-def h5_load_fields_multi(file,npoints,ptable,varDict,point,npart):
+def h5_load_fields_multi(file,npoints,ptable,point,npart):
 	r'''
 	Read the local rows of the fields of a dataset stored in several appended parts.
 
@@ -936,7 +914,6 @@ def h5_load_fields_multi(file,npoints,ptable,varDict,point,npart):
 		file (h5py.Group): Open file or group.
 		npoints (int): Number of local points.
 		ptable (PartitionTable): Partition table to read the data with.
-		varDict (dict): Variables of the dataset.
 		point (bool): Whether the data is on points (True) or cells (False).
 		npart (int): Number of parts.
 
@@ -975,7 +952,7 @@ def h5_load_fields_multi(file,npoints,ptable,varDict,point,npart):
 				istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=False)
 				inods = np.s_[istart:iend]
 			# Read the values
-			fieldDict[v]['value'][sliced] = np.array(fieldgroup['value'][inods])
+			fieldDict[v]['value'][sliced] = fieldgroup['value'][inods]
 		pstart = pend
 	# Return
 	return fieldDict
@@ -1025,9 +1002,9 @@ def h5_save_dset_serial(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable):
 	# Save points
 	h5_save_points(group,xyz,ordering,ptable,point)
 	# Store the variables
-	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict,ptable),varDict)
+	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict),varDict)
 	# Store the fields
-	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable),fieldDict,ptable,point)
+	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict),fieldDict,ptable,point)
 	# A serial file has no repeated points, so any number of ranks can read it
 	group.attrs['NOPARTITION'] = True
 	file.close()
@@ -1056,9 +1033,9 @@ def h5_save_dset_mpio(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable,nop
 	plan = h5_save_points_nopartition(group,xyz,ordering,ptable,point) if nopartition else None
 	if not nopartition: h5_save_points(group,xyz,ordering,ptable,point)
 	# Store the variables
-	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict,ptable),varDict)
+	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict),varDict)
 	# Store the fields
-	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable),fieldDict,ptable,point,plan)
+	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict),fieldDict,ptable,point,plan)
 	file.close()
 
 
@@ -1111,9 +1088,9 @@ def _h5_append_dset(file,xyz,varDict,fieldDict,ordering,point,ptable,nopartition
 	# Without repeated points the fields go through the rank that writes their range
 	if nopartition and plan is None: plan = h5_nopartition_plan(ordering,int(group['npoints'][0]),ptable)
 	# Store the variables
-	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict,ptable,ipart=ipart),varDict)
+	h5_fill_variable_datasets(h5_create_variable_datasets(group,varDict,ipart=ipart),varDict)
 	# Store the fields
-	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ptable,ipart=ipart),fieldDict,ptable,point,plan)
+	h5_fill_field_datasets(h5_create_field_datasets(group,fieldDict,ipart=ipart),fieldDict,ptable,point,plan)
 
 def h5_append_dset_serial(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable):
 	r'''
@@ -1297,64 +1274,13 @@ def h5_load_dset(fname,ptable=None,mpio=True):
 	Args:
 		fname (str): Path of the file.
 		ptable (PartitionTable, optional): Partition table to read the data with; a new even split when None or when it does not match the number of ranks (default: ``None``).
-		mpio (bool, optional): Use parallel IO when running on several ranks (default: ``True``).
-
-	Returns:
-		tuple: Local coordinates xyz, global index of each local point, whether the data is on points, partition table, variables and fields.
-	'''
-	if mpio and not MPI_SIZE == 1:
-		return h5_load_dset_mpio(fname,ptable)
-	else:
-		return h5_load_dset_serial(fname,ptable)
-
-def h5_load_dset_serial(fname,ptable):
-	r'''
-	Load a dataset from an HDF5 file in serial.
-
-	Args:
-		fname (str): Path of the file.
-		ptable (PartitionTable): Partition table to read the data with, or None.
-
-	Returns:
-		tuple: Local coordinates xyz, global index of each local point, whether the data is on points, partition table, variables and fields.
-	'''
-	# Open file for writing
-	file = h5py.File(fname,'r')
-	# Check the file version
-	version = tuple(file.attrs['Version'])
-	if not version == PYLOM_H5_VERSION:
-		raiseError('File version <%s> not matching the tool version <%s>!'%(str(file.attrs['Version']),str(PYLOM_H5_VERSION)))
-	# Open the dataset group
-	group  = file['DATASET']
-	# Read dataset size
-	npoints,point = h5_load_dset_size(group)
-	# Are we reading for the same number of partitions?
-	if ptable is None or not ptable.check_split():
-		# Redo the partitions table
-		ptable = PartitionTable.new(MPI_SIZE,npoints,npoints)
-	# Read the points
-	xyz, order = h5_load_points(group,ptable,point)
-	# Figure out how many partitions we have
-	npart = np.sum(['VAR' in key for key in group.keys()])
-	# Read the variables
-	varDict   = h5_load_variables_single(group) if npart == 1 else h5_load_variables_multi(group,npart)
-	fieldDict = h5_load_fields_single(group,npoints,ptable,varDict,point) if npart == 1 else h5_load_fields_multi(group,npoints,ptable,varDict,point,npart)
-	file.close()
-	return xyz, order, point, ptable, varDict, fieldDict
-
-def h5_load_dset_mpio(fname,ptable):
-	r'''
-	Load a dataset from an HDF5 file in parallel.
-
-	Args:
-		fname (str): Path of the file.
-		ptable (PartitionTable): Partition table to read the data with, or None.
+		mpio (bool, optional): Use parallel IO when running on several ranks; otherwise every rank opens the file on its own (default: ``True``).
 
 	Returns:
 		tuple: Local coordinates xyz, global index of each local point, whether the data is on points, partition table, variables and fields.
 	'''
 	# Open file for reading
-	file = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM)
+	file = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM) if mpio and not MPI_SIZE == 1 else h5py.File(fname,'r')
 	# Check the file version
 	version = tuple(file.attrs['Version'])
 	if not version == PYLOM_H5_VERSION:
@@ -1369,12 +1295,13 @@ def h5_load_dset_mpio(fname,ptable):
 		ptable = PartitionTable.new(MPI_SIZE,npoints,npoints)
 	# Read the points
 	xyz, order = h5_load_points(group,ptable,point)
-	# Figure out how many partitions we have
+	# The fields hold the rows of the local points
 	npoints = xyz.shape[0]
+	# Figure out how many partitions we have
 	npart   = np.sum(['VAR' in key for key in group.keys()])
 	# Read the variables
 	varDict   = h5_load_variables_single(group) if npart == 1 else h5_load_variables_multi(group,npart)
-	fieldDict = h5_load_fields_single(group,npoints,ptable,varDict,point) if npart == 1 else h5_load_fields_multi(group,npoints,ptable,varDict,point,npart)
+	fieldDict = h5_load_fields_single(group,npoints,ptable,point) if npart == 1 else h5_load_fields_multi(group,npoints,ptable,point,npart)
 	file.close()
 	return xyz, order, point, ptable, varDict, fieldDict
 
@@ -1623,7 +1550,7 @@ def h5_load_QR(fname,vars,ptable=None):
 		nvars = int(file['QR']['n_variables'][0])
 		point = bool(file['QR']['pointData'][0])
 		istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars,points=point)
-		varList.append(np.array(file['QR']['Q'][istart:iend,:]))
+		varList.append(file['QR']['Q'][istart:iend,:])
 	if 'Y' in vars:
 		# Check if we need to read the partition table
 		if ptable is None: ptable = h5_load_partition(file)
@@ -1631,8 +1558,8 @@ def h5_load_QR(fname,vars,ptable=None):
 		nvars = int(file['QR']['n_variables'][0])
 		point = bool(file['QR']['pointData'][0])
 		istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars,points=point)
-		varList.append(np.array(file['QR']['Y'][istart:iend,:]))
-	if 'B' in vars: varList.append( np.array(file['QR']['B'][:,:]))
+		varList.append(file['QR']['Y'][istart:iend,:])
+	if 'B' in vars: varList.append( file['QR']['B'][:,:])
 	# Return
 	file.close()
 	return varList
@@ -1705,9 +1632,9 @@ def h5_load_POD(fname,vars,nmod,ptable=None):
 		nvars = int(file['POD']['n_variables'][0])
 		point = bool(file['POD']['pointData'][0])
 		istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars,points=point)
-		varList.append(np.array(file['POD']['U'][istart:iend,:]) if nmod < 0 else np.array(file['POD']['U'][istart:iend,:nmod]))
-	if 'S' in vars: varList.append( np.array(file['POD']['S'][:]) if nmod < 0 else  np.array(file['POD']['S'][:nmod]) )
-	if 'V' in vars: varList.append( np.array(file['POD']['V'][:,:]) if nmod < 0 else np.array(file['POD']['V'][:nmod,:]) )
+		varList.append(file['POD']['U'][istart:iend,:] if nmod < 0 else file['POD']['U'][istart:iend,:nmod])
+	if 'S' in vars: varList.append( file['POD']['S'][:] if nmod < 0 else  file['POD']['S'][:nmod] )
+	if 'V' in vars: varList.append( file['POD']['V'][:,:] if nmod < 0 else file['POD']['V'][:nmod,:] )
 	# Return
 	file.close()
 	return varList
@@ -1783,11 +1710,12 @@ def h5_load_DMD(fname,vars,nmod,ptable=None):
 		nvars = int(file['DMD']['n_variables'][0])
 		point = bool(file['DMD']['pointData'][0])
 		istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars,points=point)
-		varList.append( np.array(file['DMD']['Phi'][istart:iend,:]) if nmod < 0 else np.array(file['DMD']['Phi'][istart:iend,:nmod]) )
+		varList.append( file['DMD']['Phi'][istart:iend,:] if nmod < 0 else file['DMD']['Phi'][istart:iend,:nmod] )
 	if 'mu' in vars: 
-		varList.append( np.array(file['DMD']['Mu'][:,0]) if nmod < 0 else np.array(file['DMD']['Mu'][:nmod,0]) ) # Real
-		varList.append( np.array(file['DMD']['Mu'][:,1]) if nmod < 0 else np.array(file['DMD']['Mu'][:nmod,1]) ) # Imag
-	if 'bJov' in vars: varList.append( np.array(file['DMD']['bJov'][:]) if nmod < 0 else np.array(file['DMD']['bJov'][:nmod]) )
+		mu = file['DMD']['Mu'][:,:] if nmod < 0 else file['DMD']['Mu'][:nmod,:]
+		varList.append(mu[:,0].copy()) # Real
+		varList.append(mu[:,1].copy()) # Imag
+	if 'bJov' in vars: varList.append( file['DMD']['bJov'][:] if nmod < 0 else file['DMD']['bJov'][:nmod] )
 	# Return
 	file.close()
 	return varList
@@ -1881,7 +1809,7 @@ def h5_load_SPOD(fname,vars,nmod,ptable=None):
 	# Same order as SPOD.run and SPOD.save: L, P, f
 	varList = []
 	if 'L' in vars: 
-		varList.append( np.array(file['SPOD']['L'][:,:]) )
+		varList.append( file['SPOD']['L'][:,:] )
 	if 'P' in vars:
 		# Check if we need to read the partition table
 		if ptable is None: ptable = h5_load_partition(file)
@@ -1890,9 +1818,9 @@ def h5_load_SPOD(fname,vars,nmod,ptable=None):
 		nblocks = int(file['SPOD']['n_blocks'][0])
 		point   = bool(file['SPOD']['pointData'][0])
 		istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars*nblocks,points=point)
-		varList.append( np.array(file['SPOD']['P'][istart:iend,:]) if nmod < 0 else np.array(file['SPOD']['P'][istart:iend,:nmod]) )
+		varList.append( file['SPOD']['P'][istart:iend,:] if nmod < 0 else file['SPOD']['P'][istart:iend,:nmod] )
 	if 'f' in vars: 
-		varList.append( np.array(file['SPOD']['f'][:]) )
+		varList.append( file['SPOD']['f'][:] )
 	# Return
 	file.close()
 	return varList
@@ -1992,12 +1920,12 @@ def h5_load_compressed(fname:str, basedir:str, ptable:PartitionTable, nelxAE:int
 	ist,ien = ptable.partition_bounds(MPI_RANK,points=False)
 	ist,ien = int(ist/nelxAE), int(ien/nelxAE)
 	file    = h5py.File('%s/%s' % (basedir,fname), mode="r", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File('%s/%s' % (basedir,fname), mode="r")
-	Qmeans  = np.array(file['/STATS/mean'][ist:ien,:])
-	Qstds   = np.array(file['/STATS/std'][ist:ien,:])
-	weights = np.array(file['/DECODER/weights'][ist:ien,:,:,:])
-	biases  = np.array(file['/DECODER/biases'][ist:ien,:])
-	Q       = np.array(file['/LATENTS/Q'][ist:ien,:,:])
-	B       = np.array(file['/LATENTS/B'][ist:ien,:,:])
+	Qmeans  = file['/STATS/mean'][ist:ien,:]
+	Qstds   = file['/STATS/std'][ist:ien,:]
+	weights = file['/DECODER/weights'][ist:ien,:,:,:]
+	biases  = file['/DECODER/biases'][ist:ien,:]
+	Q       = file['/LATENTS/Q'][ist:ien,:,:]
+	B       = file['/LATENTS/B'][ist:ien,:,:]
 	file.close()
 
 	return Qmeans, Qstds, weights, biases, Q, B
@@ -2132,10 +2060,10 @@ def h5_load_graph_serial(fname):
 	if str(schema) != 'graph_flat_v2':
 		raiseError(f"Unsupported graph schema '{schema}'. Expected 'graph_flat_v2'.")
 
-	num_nodes = int(np.array(g['numNodes'])[0])
-	num_edges = int(np.array(g['numEdges'])[0])
+	num_nodes = int(g['numNodes'][0])
+	num_edges = int(g['numEdges'][0])
 
-	edge_index = np.array(g['edgeIndex'])
+	edge_index = g['edgeIndex'][()]
 	# Normalize to (2, E) int64 for in-memory usage
 	if edge_index.ndim == 2 and edge_index.shape[0] != 2 and edge_index.shape[1] == 2:
 		edge_index = edge_index.T
@@ -2151,7 +2079,7 @@ def h5_load_graph_serial(fname):
 	node_names = _h5_decode_bytes_list(node_grp.attrs['feature_names'])
 	node_features_dict = OrderedDict()
 	for name in node_names:
-		arr = np.array(node_grp[name])
+		arr = node_grp[name][()]
 		# Enforce numeric, keep the stored precision
 		if arr.dtype == np.dtype('O') or arr.dtype.kind in ('U', 'S'):
 			raiseError(f"Node feature '{name}' has non-numeric dtype={arr.dtype}.")
@@ -2167,7 +2095,7 @@ def h5_load_graph_serial(fname):
 	edge_names = _h5_decode_bytes_list(edge_grp.attrs['feature_names'])
 	edge_features_dict = OrderedDict()
 	for name in edge_names:
-		arr = np.array(edge_grp[name])
+		arr = edge_grp[name][()]
 		# Enforce numeric, keep the stored precision
 		if arr.dtype == np.dtype('O') or arr.dtype.kind in ('U', 'S'):
 			raiseError(f"Edge feature '{name}' has non-numeric dtype={arr.dtype}.")
