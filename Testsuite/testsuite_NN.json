@@ -75,7 +75,7 @@
 		"params" : {"nx":96,"ny":32,"nz":64},
 		"nprocs" : 1,
 		"reset"  : false,
-		"active" : false
+		"active" : true
 	},
 	"VAE_Channel_3D": {
 		"name"   : "VAE Channel 3D",
@@ -141,7 +141,7 @@
 		"params" : {},
 		"nprocs" : 1,
 		"reset"  : false,
-		"active" : false
+		"active" : true
 	},
 	"RBFELM_airfoil": {
 		"name"	 : "RBFELM airfoil data",
