@@ -124,6 +124,8 @@ def h5_save_partition(file,ptable):
 	group.create_dataset('Ids',(ptable.n_partitions,),dtype='i4',data=ptable.Ids)
 	group.create_dataset('Elements',(ptable.n_partitions,),dtype='i4',data=ptable.Elements)
 	group.create_dataset('Points',(ptable.n_partitions,),dtype='i4',data=ptable.Points)
+	# Rank 0 is a master without data (not one of the partitions)
+	group.create_dataset('HasMaster',(1,),dtype='u1',data=ptable.has_master)
 
 def h5_load_partition(file):
 	r'''
@@ -141,8 +143,10 @@ def h5_load_partition(file):
 	ids      = file['PARTITIONS']['Ids'][:]
 	elements = file['PARTITIONS']['Elements'][:]
 	points   = file['PARTITIONS']['Points'][:]
+	# Files written before the master flag was stored have no master
+	master   = bool(file['PARTITIONS']['HasMaster'][0]) if 'HasMaster' in file['PARTITIONS'] else False
 	# Return partition class
-	return PartitionTable(nparts,ids,elements,points)
+	return PartitionTable(nparts,ids,elements,points,has_master=master)
 
 def h5_save_partition_table(fname,ptable,*,mode='w'):
 	r'''
@@ -295,9 +299,9 @@ def h5_load_meshes(file,ptable,repart):
 	'''
 	# Check how the mesh was stored
 	nopartition = file.attrs.get('NOPARTITION',True)
-	nparts      = file.attrs.get('PARTS',MPI_RANK)
-	if not nopartition and nparts != MPI_SIZE:
-			raiseError(f'Loading a mesh saved in nopartition={nopartition} with different parts (orig: {nparts}, actual: {MPI_SIZE})')
+	# A file with repeated points is read with its own partition table, master included
+	if not nopartition and not ptable.check_split():
+		raiseError(f'Loading a mesh saved in nopartition={nopartition} with different parts (orig: {ptable.n_partitions}{" plus a master" if ptable.has_master else ""}, actual: {MPI_SIZE})')
 	# Read mesh type
 	mtype  = ID2MTYPE[int(file['type'][0])]
 	# Read cell related variables
