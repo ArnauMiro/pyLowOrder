@@ -39,12 +39,14 @@ def qr(A):
 	The signs are fixed so that the diagonal of R is non negative.
 
 	Args:
-		A (np.ndarray): Matrix A (M,N), with M >= N.
+		A (np.ndarray): Matrix A (M,N), with M >= N or M = 0.
 
 	Returns:
-		tuple[np.ndarray, np.ndarray]: Matrix Q (M,N) with orthonormal columns and upper triangular matrix R (N,N).
+		tuple[np.ndarray, np.ndarray]: Matrix Q (M,N) with orthonormal columns and upper triangular matrix R (N,N). An empty A (M = 0, e.g. the empty partition of a rank) gives an empty Q and a zero R.
 	'''
 	p = cp if type(A) is cp.ndarray else np
+	# An empty matrix (no rows, e.g. the empty partition of a rank): no Q and a zero R
+	if A.shape[0] == 0: return p.zeros(A.shape,A.dtype), p.zeros((A.shape[1],A.shape[1]),A.dtype)
 
 	Q, R = p.linalg.qr(A)
 
@@ -65,17 +67,22 @@ def tsqr(Ai):
 	The rows of A are distributed over the MPI ranks. Each rank factorizes its
 	rows and the R factors are combined along a binary tree.
 
+	A rank may hold no rows (an empty partition, such as the master rank of
+	Alya). Its R is zero, and a rank that receives with a zero R keeps its
+	partner's R instead of factorizing, so R and the rows of Q on the other
+	ranks are the same as without the empty rank.
+
 	Args:
-		Ai (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= N on every rank.
+		Ai (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= N or Mi = 0 on every rank.
 
 	Returns:
 		tuple[np.ndarray, np.ndarray]: Local rows of Q (Mi,N) and the matrix R (N,N), the same on every rank.
 	'''
-	if Ai.shape[0] < Ai.shape[1]: raiseError(f'TSQR needs at least as many rows as columns on each rank, but this rank has {Ai.shape[0]} rows and {Ai.shape[1]} columns. Use svd instead, or fewer ranks.')
+	m, n = Ai.shape
+	if 0 < m < n: raiseError(f'TSQR needs at least as many rows as columns on each rank with rows, but this rank has {m} rows and {n} columns. Use svd instead, or fewer ranks.')
 	p = cp if type(Ai) is cp.ndarray else np
-	_, n = Ai.shape
 	# Algorithm 1 from Demmel et al (2012)
-	# 1: QR Factorization on Ai to obtain Q1i and Ri
+	# 1: QR Factorization on Ai to obtain Q1i and Ri (an empty partition gives a zero Ri)
 	Q1i, R    = qr(Ai)
 	nextPower = next_power_of_2(MPI_SIZE)
 	nlevels   = int(np.log2(nextPower))
@@ -94,12 +101,18 @@ def tsqr(Ai):
 		else:
 			if prank < MPI_SIZE:
 				R = mpi_recv(source = prank)
-				# Store R in the lower part of the C matrix
-				C[n:, :] = R
-				# 2: QR from the C matrix, reuse C and R
-				Q2i, R = qr(C)
-				# Store Q2i from this level
-				Q2l[2*n*ilevel:2*n*ilevel+2*n, :] = Q2i
+				if C[:n, :].any():
+					# Store R in the lower part of the C matrix
+					C[n:, :] = R
+					# 2: QR from the C matrix, reuse C and R
+					Q2i, R = qr(C)
+					# Store Q2i from this level
+					Q2l[2*n*ilevel:2*n*ilevel+2*n, :] = Q2i
+				else:
+					# This rank and the ranks it received from hold no rows (empty partitions, zero R):
+					# keep the partner's R and pass all of Q to it, Q2i = [0; I]. The QR of [0; R]
+					# would lose the orthonormality of Q when A is rank deficient
+					Q2l[2*n*ilevel+n:2*n*ilevel+2*n, :] = p.eye(n, dtype = Ai.dtype)
 		blevel <<= 1
 	# At this point R is correct on processor 0
 	# Broadcast R and its part of the Q matrix
@@ -141,7 +154,7 @@ def qr_streaming(Ai, r, q, seed, local):
 	Randomized QR factorization, returning also the sketch (internal function).
 
 	Args:
-		Ai (np.ndarray): Local rows of the data matrix A (Mi,N), with Mi >= r on every rank.
+		Ai (np.ndarray): Local rows of the data matrix A (Mi,N), with Mi >= r or Mi = 0 on every rank.
 		r (int): Target number of modes.
 		q (int): Number of power iterations.
 		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast so every rank uses the same sketch (default: ``-1``).
@@ -179,7 +192,7 @@ def qr_streaming2(Ai, r, q, seed, local):
 	Same result as qr_streaming.
 
 	Args:
-		Ai (np.ndarray): Local rows of the data matrix A (Mi,N), with Mi >= r on every rank.
+		Ai (np.ndarray): Local rows of the data matrix A (Mi,N), with Mi >= r or Mi = 0 on every rank.
 		r (int): Target number of modes.
 		q (int): Number of power iterations.
 		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast so every rank uses the same sketch (default: ``-1``).
@@ -213,7 +226,7 @@ def randomized_qr(Ai, r, q, seed=-1, local=False, hybrid=False):
 	Randomized QR factorization A ~ Q B.
 
 	Args:
-		Ai (np.ndarray): Local rows of the data matrix A (Mi,N), with Mi >= r on every rank.
+		Ai (np.ndarray): Local rows of the data matrix A (Mi,N), with Mi >= r or Mi = 0 on every rank.
 		r (int): Target number of modes.
 		q (int): Number of power iterations.
 		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast so every rank uses the same sketch (default: ``-1``).
@@ -223,7 +236,7 @@ def randomized_qr(Ai, r, q, seed=-1, local=False, hybrid=False):
 	Returns:
 		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^T A (r,N).
 	'''
-	if Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
+	if 0 < Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
 	Qi,B,_ = qr_streaming2(Ai,r,q,seed,local) if hybrid else qr_streaming(Ai,r,q,seed,local)
 	return Qi, B
 
@@ -236,7 +249,7 @@ def init_qr_streaming(Ai, r, q, seed=-1, local=False, hybrid=False):
 	update_qr_streaming.
 
 	Args:
-		Ai (np.ndarray): Local rows of the first block of data (Mi,N), with Mi >= r on every rank.
+		Ai (np.ndarray): Local rows of the first block of data (Mi,N), with Mi >= r or Mi = 0 on every rank.
 		r (int): Target number of modes.
 		q (int): Number of power iterations.
 		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast so every rank uses the same sketch (default: ``-1``).
@@ -246,7 +259,7 @@ def init_qr_streaming(Ai, r, q, seed=-1, local=False, hybrid=False):
 	Returns:
 		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^T A (r,N).
 	'''
-	if Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
+	if 0 < Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
 	Qi,B,_ = qr_streaming2(Ai,r,q,seed,local) if hybrid else qr_streaming(Ai,r,q,seed,local)
 	return Qi, B
 
@@ -259,7 +272,7 @@ def update_qr_streaming(Ai, Q1, B1, r, q, seed=-1):
 	sketch and the power iterations work with A = [Q1 B1 | Ai].
 
 	Args:
-		Ai (np.ndarray): Local rows of the new block of data (Mi,N), with Mi >= r on every rank.
+		Ai (np.ndarray): Local rows of the new block of data (Mi,N), with Mi >= r or Mi = 0 on every rank.
 		Q1 (np.ndarray): Local rows of the current basis (Mi,r).
 		B1 (np.ndarray): Current projection of the data seen so far (r,N1).
 		r (int): Target number of modes.
@@ -269,7 +282,7 @@ def update_qr_streaming(Ai, Q1, B1, r, q, seed=-1):
 	Returns:
 		tuple[np.ndarray, np.ndarray]: Local rows of the new basis Q2 (Mi,r) and projection of all the data B2 (r,N1+N).
 	'''
-	if Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
+	if 0 < Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
 	p = cp if type(Ai) is cp.ndarray else np
 	_, n  = Ai.shape
 	n1    = B1.shape[1]
