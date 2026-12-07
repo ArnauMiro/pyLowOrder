@@ -403,7 +403,7 @@ class Dataset(object):
 
 		Args:
 			fname (str): Path of the file.
-			**kwargs: For h5 files: ``mode`` (``'w'``, or ``'a'`` when the file exists), ``mpio`` (parallel IO, default True), ``nopartition`` (save without repeated points, so any number of ranks can read the file, default False) and ``append`` (add the variables and fields as a new part of the dataset, default False).
+			**kwargs: For h5 files: ``mode`` (``'w'``, or ``'a'`` when the file exists), ``mpio`` (parallel IO, default True), ``nopartition`` (save without repeated points, so any number of ranks can read the file, default False), ``append`` (add the variables and fields as a new part of the dataset, default False), ``resizable`` (with ``append=True``, keep the regular ``VARIABLES`` and ``FIELDS`` groups and grow their resizable datasets instead of writing a new numbered group, default False) and ``total_size`` (with ``resizable=True``, number of entries to reserve along the append dimension; only written entries are loaded and the datasets can still grow past it, default None).
 		'''
 		# Guess format from extension
 		fmt = os.path.splitext(fname)[1][1:] # skip the .
@@ -416,9 +416,19 @@ class Dataset(object):
 			if not 'mode' in kwargs.keys():        kwargs['mode']        = 'w' if not os.path.exists(fname) else 'a'
 			if not 'mpio' in kwargs.keys():        kwargs['mpio']        = True
 			if not 'nopartition' in kwargs.keys(): kwargs['nopartition'] = False
+			# Select the append layout
+			append     = kwargs.pop('append',False)
+			resizable  = kwargs.pop('resizable',False)
+			total_size = kwargs.pop('total_size',None)
+			if resizable and not append:
+				raiseError('resizable requires append=True!')
+			if total_size is not None and not resizable:
+				raiseError('total_size requires resizable=True!')
 			# Append or save
-			if not kwargs.pop('append',False):
+			if not append:
 				io.h5_save_dset(fname,self.xyz,self.vars,self.fields,self.ordering,self.point,self.partition_table,**kwargs)
+			elif resizable:
+				io.h5_append_dset_resizable(fname,self.xyz,self.vars,self.fields,self.ordering,self.point,self.partition_table,append_total_size=total_size,**kwargs)
 			else:
 				io.h5_append_dset(fname,self.xyz,self.vars,self.fields,self.ordering,self.point,self.partition_table,**kwargs)
 

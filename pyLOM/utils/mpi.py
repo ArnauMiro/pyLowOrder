@@ -125,6 +125,30 @@ def mpi_gather(sendbuff,root=0,all=False):
 	return sendbuff
 
 
+@nvtxp('mpi_alltoallv',color='red')
+def mpi_alltoallv(sendbuff,sendcounts):
+	r'''
+	Send a different number of rows of an array to every rank and receive the rows sent to this rank.
+
+	Args:
+		sendbuff (np.ndarray): Rows to send, grouped by destination rank in rank order (nrows,...).
+		sendcounts (np.ndarray): Number of rows sent to each rank (MPI_SIZE,).
+
+	Returns:
+		np.ndarray: Received rows, grouped by source rank in rank order; sendbuff itself in serial.
+	'''
+	if MPI_SIZE > 1:
+		sendbuff   = np.ascontiguousarray(sendbuff)
+		rowsize    = int(np.prod(sendbuff.shape[1:],dtype=np.int64))
+		sendcounts = np.asarray(sendcounts,dtype=np.int64)
+		recvcounts = np.empty_like(sendcounts)
+		MPI_COMM.Alltoall(sendcounts,recvcounts)
+		recvbuff   = np.empty((int(recvcounts.sum()),)+sendbuff.shape[1:],dtype=sendbuff.dtype)
+		MPI_COMM.Alltoallv([sendbuff,sendcounts*rowsize],[recvbuff,recvcounts*rowsize])
+		return recvbuff
+	return sendbuff
+
+
 @nvtxp('mpi_reduce',color='red')
 def mpi_reduce(sendbuff,root=0,op='sum',all=False):
 	r'''
