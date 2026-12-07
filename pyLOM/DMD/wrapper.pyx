@@ -103,8 +103,8 @@ def _srun(float[:,::1] X, float r, int remove_mean, int method, int qpow, int se
 		free(Y)
 
 	# Compute SVD: randomized, with r the number of modes as in POD, or TSQR or LAPACK SVD and truncation
-	# The SVD of Y1 (m,n-1) gives mn = min(m,n-1) modes: n-1 with 'tsqr_svd', fewer with 'svd' on a wide matrix
-	cdef int nr, mn = min(m,n-1)
+	# The SVD of Y1 (m,n-1) gives mn modes: n-1 with 'tsqr_svd' (also on a rank with no rows), min(m,n-1) with 'svd'
+	cdef int nr, mn = min(m,n-1) if method == METHOD_SVD else n-1
 	cdef float *U
 	cdef float *S
 	cdef float *V
@@ -385,8 +385,8 @@ def _drun(double[:,::1] X, double r, int remove_mean, int method, int qpow, int 
 		free(Y)
 
 	# Compute SVD: randomized, with r the number of modes as in POD, or TSQR or LAPACK SVD and truncation
-	# The SVD of Y1 (m,n-1) gives mn = min(m,n-1) modes: n-1 with 'tsqr_svd', fewer with 'svd' on a wide matrix
-	cdef int nr, mn = min(m,n-1)
+	# The SVD of Y1 (m,n-1) gives mn modes: n-1 with 'tsqr_svd' (also on a rank with no rows), min(m,n-1) with 'svd'
+	cdef int nr, mn = min(m,n-1) if method == METHOD_SVD else n-1
 	cdef double *U
 	cdef double *S
 	cdef double *V
@@ -633,7 +633,7 @@ def run(real[:,::1] X, real r, int remove_mean=True, str method='tsqr_svd', int 
 		X (np.ndarray): Local rows of the snapshot matrix (M,N).
 		r (float): Truncation of the POD basis: the number of modes if r >= 1, the target residual if 0 < r < 1, and the energy fraction abs(r) if r < 0. With method='randomized' it is the number of modes.
 		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
-		method (str, optional): SVD algorithm of the POD basis of the first N-1 snapshots, as in POD.run: ``'tsqr_svd'`` (at least N-1 rows on each rank), ``'svd'`` (serial only, any shape, e.g. a wide latent space) or ``'randomized'`` (at least r rows on each rank). Not the same option as the method of runMulti (default: ``'tsqr_svd'``).
+		method (str, optional): SVD algorithm of the POD basis of the first N-1 snapshots, as in POD.run: ``'tsqr_svd'`` (at least N-1 rows on each rank with rows), ``'svd'`` (serial only, any shape, e.g. a wide latent space) or ``'randomized'`` (at least r rows on each rank with rows). Not the same option as the method of runMulti (default: ``'tsqr_svd'``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
 		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method='randomized' (default: ``-1``).
 

@@ -67,7 +67,7 @@ def tsqr_svd(Ai):
 	(Algorithm 2 of Sayadi and Schmid, 2016).
 
 	Args:
-		Ai (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= N on every rank.
+		Ai (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= N or Mi = 0 on every rank.
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the left singular vectors U (Mi,N), singular values S (N,) and right singular vectors VT (N,N), the last two the same on every rank.
@@ -91,7 +91,7 @@ def randomized_svd(Ai, r, q, seed=-1):
 	A randomized QR factorization A ~ Q B is followed by the SVD of B.
 
 	Args:
-		Ai (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= r on every rank.
+		Ai (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= r or Mi = 0 on every rank.
 		r (int): Target number of modes.
 		q (int): Number of power iterations.
 		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast (default: ``-1``).

@@ -56,13 +56,14 @@ def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, int method, in
 		- V:  are the right singular vectors.
 	'''
 	# Variables
-	cdef int m = X.shape[0], n = X.shape[1], mn = min(m,n), retval
+	cdef int m = X.shape[0], n = X.shape[1], retval
 	cdef float *X_mean
 	cdef float *X_var
 	cdef float *Y
 	cdef float *Z
 	# Output arrays
-	r = r if method == METHOD_RANDOMIZED else mn
+	# Number of modes: r with 'randomized', n with 'tsqr_svd' (also on a rank with no rows), min(m,n) with 'svd'
+	r = r if method == METHOD_RANDOMIZED else (min(m,n) if method == METHOD_SVD else n)
 	cdef np.ndarray[np.float32_t,ndim=2] U = np.zeros((m,r),dtype=np.float32) 
 	cdef np.ndarray[np.float32_t,ndim=1] S = np.zeros((r,) ,dtype=np.float32) 
 	cdef np.ndarray[np.float32_t,ndim=2] V = np.zeros((r,n),dtype=np.float32) 
@@ -119,13 +120,14 @@ def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, int method, c
 		- V:  are the right singular vectors.
 	'''
 	# Variables
-	cdef int m = X.shape[0], n = X.shape[1], mn = min(m,n), retval
+	cdef int m = X.shape[0], n = X.shape[1], retval
 	cdef double *X_mean
 	cdef double *X_var
 	cdef double *Y
 	cdef double *Z
 	# Output arrays
-	r = r if method == METHOD_RANDOMIZED else mn
+	# Number of modes: r with 'randomized', n with 'tsqr_svd' (also on a rank with no rows), min(m,n) with 'svd'
+	r = r if method == METHOD_RANDOMIZED else (min(m,n) if method == METHOD_SVD else n)
 	cdef np.ndarray[np.double_t,ndim=2] U = np.zeros((m,r),dtype=np.double) 
 	cdef np.ndarray[np.double_t,ndim=1] S = np.zeros((r,) ,dtype=np.double) 
 	cdef np.ndarray[np.double_t,ndim=2] V = np.zeros((r,n),dtype=np.double) 
@@ -180,7 +182,7 @@ def run(real[:,::1] X, bint remove_mean=True, bint divide_variance=False, str me
 		X (np.ndarray): Local rows of the snapshot matrix (M,N).
 		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
 		divide_variance (bool, optional): Also divide by the temporal variance; only used when remove_mean is True (default: ``False``).
-		method (str, optional): SVD algorithm: ``'tsqr_svd'`` (parallel TSQR, at least as many rows as columns on each rank), ``'svd'`` (LAPACK SVD, serial only, any shape, e.g. a wide latent space) or ``'randomized'`` (parallel randomized SVD of r modes, at least r rows on each rank). Not the same option as the method of runMulti, which joins several datasets (default: ``'tsqr_svd'``).
+		method (str, optional): SVD algorithm: ``'tsqr_svd'`` (parallel TSQR, at least as many rows as columns on each rank with rows), ``'svd'`` (LAPACK SVD, serial only, any shape, e.g. a wide latent space) or ``'randomized'`` (parallel randomized SVD of r modes, at least r rows on each rank with rows). Not the same option as the method of runMulti, which joins several datasets (default: ``'tsqr_svd'``).
 		r (int, optional): Number of modes of the randomized SVD (default: ``1``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
 		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method='randomized' (default: ``-1``).
