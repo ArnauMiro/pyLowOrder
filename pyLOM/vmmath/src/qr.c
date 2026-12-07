@@ -41,6 +41,8 @@ int sqr(float *Q, float *R, float *A, const int m, const int n) {
 	*/
 	int info = 0, ii, jj;
 	float *tau;
+	// An empty matrix (no rows, e.g. the empty partition of a rank): no Q and a zero R
+	if (m == 0) {memset(R,0,n*n*sizeof(float)); return info;}
 	// Allocate
 	tau = (float*)malloc(n*n*sizeof(float));
 	// Copy A to Q
@@ -92,6 +94,8 @@ int dqr(double *Q, double *R, double *A, const int m, const int n) {
 	*/
 	int info = 0, ii, jj;
 	double *tau;
+	// An empty matrix (no rows, e.g. the empty partition of a rank): no Q and a zero R
+	if (m == 0) {memset(R,0,n*n*sizeof(double)); return info;}
 	// Allocate
 	tau = (double*)malloc(n*n*sizeof(double));
 	// Copy A to Q
@@ -143,6 +147,8 @@ int cqr(scomplex_t *Q, scomplex_t *R, scomplex_t *A, const int m, const int n) {
 	*/
 	int info = 0, ii, jj;
 	scomplex_t *tau;
+	// An empty matrix (no rows, e.g. the empty partition of a rank): no Q and a zero R
+	if (m == 0) {memset(R,0,n*n*sizeof(scomplex_t)); return info;}
 	// Allocate
 	tau = (scomplex_t*)malloc(n*n*sizeof(scomplex_t));
 	// Copy A to Q
@@ -194,6 +200,8 @@ int zqr(dcomplex_t *Q, dcomplex_t *R, dcomplex_t *A, const int m, const int n) {
 	*/
 	int info = 0, ii, jj;
 	dcomplex_t *tau;
+	// An empty matrix (no rows, e.g. the empty partition of a rank): no Q and a zero R
+	if (m == 0) {memset(R,0,n*n*sizeof(dcomplex_t)); return info;}
 	// Allocate
 	tau = (dcomplex_t*)malloc(n*n*sizeof(dcomplex_t));
 	// Copy A to Q
@@ -257,7 +265,7 @@ int stsqr(float *Qi, float *R, float *Ai, const int m, const int n) {
 		Qi(m,n)  Q matrix per processor.
 		R(n,n)   R matrix.
 	*/
-	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask;
+	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask, empty;
 	int mpi_rank, mpi_size;
 	float *Q1i, *Q2i, *Q2l, *QW, *C;
 	// Recover rank and size
@@ -292,18 +300,28 @@ int stsqr(float *Qi, float *R, float *Ai, const int m, const int n) {
 		} else {
 			// Receive R
 			if (prank < mpi_size) {
+				// Check whether this rank and the ranks it received from hold no rows (empty partitions, zero R)
+				for (ii=0,empty=1; ii<n*n && empty; ++ii) empty = (R[ii] == 0.);
 				MPI_Recv(R,n*n,MPI_FLOAT,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
-				// Store R in the lower part of the C matrix
-				for (ii=0; ii<n; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
-				// 2: QR from the C matrix, reuse C and R
-				info = sqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
-				// Store Q2i from this level
-//				smatmul(Q2i,C,QW,n2,n,n);
-				for (ii=0; ii<n2; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				if (!empty) {
+					// Store R in the lower part of the C matrix
+					for (ii=0; ii<n; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
+					// 2: QR from the C matrix, reuse C and R
+					info = sqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
+					// Store Q2i from this level
+//					smatmul(Q2i,C,QW,n2,n,n);
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				} else {
+					// Keep the partner's R and pass all of Q to it, Q2i = [0; I]. The QR of [0; R]
+					// would lose the orthonormality of Q when A is rank deficient
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = (ii-n == jj) ? 1. : 0.;
+				}
 			}
 		}
 	}
@@ -370,7 +388,7 @@ int dtsqr(double *Qi, double *R, double *Ai, const int m, const int n) {
 		Qi(m,n)  Q matrix per processor.
 		R(n,n)   R matrix.
 	*/
-	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask;
+	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask, empty;
 	int mpi_rank, mpi_size;
 	double *Q1i, *Q2i, *Q2l, *QW, *C;
 	// Recover rank and size
@@ -405,18 +423,28 @@ int dtsqr(double *Qi, double *R, double *Ai, const int m, const int n) {
 		} else {
 			// Receive R
 			if (prank < mpi_size) {
+				// Check whether this rank and the ranks it received from hold no rows (empty partitions, zero R)
+				for (ii=0,empty=1; ii<n*n && empty; ++ii) empty = (R[ii] == 0.);
 				MPI_Recv(R,n*n,MPI_DOUBLE,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
-				// Store R in the lower part of the C matrix
-				for (ii=0; ii<n; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
-				// 2: QR from the C matrix, reuse C and R
-				info = dqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
-				// Store Q2i from this level
-//				dmatmul(Q2i,C,QW,n2,n,n);
-				for (ii=0; ii<n2; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				if (!empty) {
+					// Store R in the lower part of the C matrix
+					for (ii=0; ii<n; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
+					// 2: QR from the C matrix, reuse C and R
+					info = dqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
+					// Store Q2i from this level
+//					dmatmul(Q2i,C,QW,n2,n,n);
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				} else {
+					// Keep the partner's R and pass all of Q to it, Q2i = [0; I]. The QR of [0; R]
+					// would lose the orthonormality of Q when A is rank deficient
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = (ii-n == jj) ? 1. : 0.;
+				}
 			}
 		}
 	}
@@ -483,7 +511,7 @@ int ctsqr(scomplex_t *Qi, scomplex_t *R, scomplex_t *Ai, const int m, const int 
 		Qi(m,n)  Q matrix per processor.
 		R(n,n)   R matrix.
 	*/
-	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask;
+	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask, empty;
 	int mpi_rank, mpi_size;
 	scomplex_t *Q1i, *Q2i, *Q2l, *QW, *C;
 	// Recover rank and size
@@ -518,18 +546,28 @@ int ctsqr(scomplex_t *Qi, scomplex_t *R, scomplex_t *Ai, const int m, const int 
 		} else {
 			// Receive R
 			if (prank < mpi_size) {
+				// Check whether this rank and the ranks it received from hold no rows (empty partitions, zero R)
+				for (ii=0,empty=1; ii<n*n && empty; ++ii) empty = (R[ii] == 0.);
 				MPI_Recv(R,n*n,MPI_C_FLOAT_COMPLEX,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
-				// Store R in the lower part of the C matrix
-				for (ii=0; ii<n; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
-				// 2: QR from the C matrix, reuse C and R
-				info = cqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
-				// Store Q2i from this level
-//				cmatmul(Q2i,C,QW,n2,n,n);
-				for (ii=0; ii<n2; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				if (!empty) {
+					// Store R in the lower part of the C matrix
+					for (ii=0; ii<n; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
+					// 2: QR from the C matrix, reuse C and R
+					info = cqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
+					// Store Q2i from this level
+//					cmatmul(Q2i,C,QW,n2,n,n);
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				} else {
+					// Keep the partner's R and pass all of Q to it, Q2i = [0; I]. The QR of [0; R]
+					// would lose the orthonormality of Q when A is rank deficient
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = (ii-n == jj) ? 1. : 0.;
+				}
 			}
 		}
 	}
@@ -596,7 +634,7 @@ int ztsqr(dcomplex_t *Qi, dcomplex_t *R, dcomplex_t *Ai, const int m, const int 
 		Qi(m,n)  Q matrix per processor.
 		R(n,n)   R matrix.
 	*/
-	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask;
+	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask, empty;
 	int mpi_rank, mpi_size;
 	dcomplex_t *Q1i, *Q2i, *Q2l, *QW, *C;
 	// Recover rank and size
@@ -631,18 +669,28 @@ int ztsqr(dcomplex_t *Qi, dcomplex_t *R, dcomplex_t *Ai, const int m, const int 
 		} else {
 			// Receive R
 			if (prank < mpi_size) {
+				// Check whether this rank and the ranks it received from hold no rows (empty partitions, zero R)
+				for (ii=0,empty=1; ii<n*n && empty; ++ii) empty = (R[ii] == 0.);
 				MPI_Recv(R,n*n,MPI_C_DOUBLE_COMPLEX,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
-				// Store R in the lower part of the C matrix
-				for (ii=0; ii<n; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
-				// 2: QR from the C matrix, reuse C and R
-				info = zqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
-				// Store Q2i from this level
-//				zmatmul(Q2i,C,QW,n2,n,n);
-				for (ii=0; ii<n2; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				if (!empty) {
+					// Store R in the lower part of the C matrix
+					for (ii=0; ii<n; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
+					// 2: QR from the C matrix, reuse C and R
+					info = zqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
+					// Store Q2i from this level
+//					zmatmul(Q2i,C,QW,n2,n,n);
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				} else {
+					// Keep the partner's R and pass all of Q to it, Q2i = [0; I]. The QR of [0; R]
+					// would lose the orthonormality of Q when A is rank deficient
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = (ii-n == jj) ? 1. : 0.;
+				}
 			}
 		}
 	}
