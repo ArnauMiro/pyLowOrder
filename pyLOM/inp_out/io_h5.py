@@ -197,9 +197,6 @@ def h5_save_meshes(file,mtype,xyz,conec,eltype,cellO,pointO,ptable):
 	nnodcell = conec.shape[1]
 	npointG  = mpi_reduce(xyz.shape[0],op='sum',all=True) if ptable.n_partitions > 1 else xyz.shape[0]
 	ncellG   = mpi_reduce(eltype.shape[0],op='sum',all=True) if ptable.n_partitions > 1 else eltype.shape[0]
-	if ptable.has_master: 
-		npointG -= 1
-		ncellG  -= 1
 	file.create_dataset('npoints',(1,),dtype='i4',data=npointG)
 	file.create_dataset('ncells' ,(1,),dtype='i4',data=ncellG)
 	# Create the rest of the datasets for parallel storage
@@ -208,8 +205,6 @@ def h5_save_meshes(file,mtype,xyz,conec,eltype,cellO,pointO,ptable):
 	deltyp = file.create_dataset('eltype',(ncellG,),dtype='u1')
 	dcellO = file.create_dataset('cellOrder',(ncellG,),dtype='i4')
 	dpoinO = file.create_dataset('pointOrder',(npointG,),dtype='i4')
-	# Skip master if needed
-	if ptable.has_master and MPI_RANK == 0: return
 	# Point dataset
 	# Compute start and end of read, node data
 	istartp, iend = ptable.partition_bounds(MPI_RANK,points=True)
@@ -264,11 +259,10 @@ def h5_save_meshes_nopartition(file,mtype,xyz,conec,eltype,cellO,pointO,ptable):
 	if plan['end'] > plan['start']:
 		dxyz[plan['start']:plan['end'],:] = xyzw
 		dpoinO[plan['start']:plan['end']] = orderw
-	# Skip master if needed
-	if ptable.has_master and MPI_RANK == 0: return
 	# Compute start and end of read, cell data
 	istart, iend = ptable.partition_bounds(MPI_RANK,points=False)
-	dconec[istart:iend,:] = pointO[conec] if pointO.shape[0] > 0 else conec
+	# Global point indices; -1 pads cells with fewer nodes
+	dconec[istart:iend,:] = np.where(conec >= 0,pointO[conec],-1) if pointO.shape[0] > 0 else conec
 	deltyp[istart:iend]   = eltype
 	dcellO[istart:iend]   = cellO
 
@@ -348,17 +342,14 @@ def h5_save_points(file,xyz,order,ptable,point):
 	file.attrs['NOPARTITION'] = False # Either nopartition=False or serial
 	file.attrs['PARTS']       = ptable.n_partitions
 	# Obtain number of points
-	npointG = mpi_reduce(xyz.shape[0] if not np.any(np.isnan(xyz)) else 0,op='sum',all=True) if ptable.n_partitions > 1 else xyz.shape[0]
+	npointG = mpi_reduce(xyz.shape[0],op='sum',all=True) if ptable.n_partitions > 1 else xyz.shape[0]
 	ndim    = xyz.shape[1]
-	if ptable.has_master: npointG -= 1
 	file.create_dataset('pointData',(1,),dtype='i4',data=point)
 	file.create_dataset('npoints',(1,),dtype='i4',data=npointG)
 	# Create the rest of the datasets for parallel storage
 	dxyz   = file.create_dataset('xyz',(npointG,ndim),dtype=xyz.dtype)
 	dpoinO = file.create_dataset('order',(npointG,),dtype='i4')
-	# Skip master if needed
-	if ptable.has_master and MPI_RANK == 0: return
-	# Skip empty part
+	# Skip empty part (the master holds no data)
 	if order.shape[0] == 0: return
 	# Compute start and end of read, node data
 	istart, iend = ptable.partition_bounds(MPI_RANK,points=point)
@@ -419,8 +410,6 @@ def h5_nopartition_plan(order,npointG,ptable):
 	'''
 	istart, iend = worksplit(0,npointG,MPI_RANK,nWorkers=MPI_SIZE)
 	bounds = np.array([worksplit(0,npointG,irank,nWorkers=MPI_SIZE)[0] for irank in range(MPI_SIZE)] + [npointG],np.int64)
-	# The master has no data to send
-	if ptable.has_master and MPI_RANK == 0: order = order[:0]
 	# Sorted global indices are already grouped by destination rank
 	gids,src = np.unique(order,return_index=True)
 	counts   = np.bincount(np.searchsorted(bounds,gids,side='right') - 1,minlength=MPI_SIZE)
@@ -624,7 +613,6 @@ def h5_fill_field_datasets(dsetDict,fieldDict,ptable,point,plan=None):
 		point (bool): Whether the data is on points (True) or cells (False).
 		plan (dict, optional): Plan from h5_nopartition_plan to write a file without repeated points; None to write the contiguous rows of the partition (default: ``None``).
 	'''
-	master = ptable.has_master and MPI_RANK == 0
 	for var in dsetDict.keys():
 		ndim  = fieldDict[var]['ndim']
 		value = np.asarray(fieldDict[var]['value'])
@@ -634,15 +622,12 @@ def h5_fill_field_datasets(dsetDict,fieldDict,ptable,point,plan=None):
 			dsetDict[var]['nvar'][:]  = len(value.shape) - 1
 			dsetDict[var]['vars'][:]  = value.shape[1:]
 		if plan is None:
-			# Skip master if needed
-			if master: continue
 			# Compute start and end bounds for the variable
 			istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=point)
 			dsetDict[var]['value'][istart:iend,:] = value
 		else:
-			# Every rank, master included, sends its points and writes its range;
+			# Every rank sends its points and writes its range;
 			# point p stores its ndim components in rows ndim*p, ..., ndim*p + ndim-1
-			if master: value = value[:0]
 			out = h5_nopartition_send(value.reshape((-1,ndim)+value.shape[1:]),plan)
 			if plan['end'] > plan['start']:
 				dsetDict[var]['value'][ndim*plan['start']:ndim*plan['end']] = out.reshape((-1,)+value.shape[1:])
@@ -725,16 +710,14 @@ def h5_validate_resizable_append_input(xyz,varDict,fieldDict,ordering,point,ptab
 	if not np.issubdtype(ordering.dtype,np.integer):
 		raiseError('Resizable append ordering must contain integers!')
 	block_size = h5_resizable_append_block_size(varDict,fieldDict)
-	master     = ptable.has_master and MPI_RANK == 0
-	if not master:
-		for var in sorted(fieldDict.keys()):
-			ndim = int(fieldDict[var]['ndim'])
-			if not np.asarray(fieldDict[var]['value']).shape[0] == ndim*ordering.shape[0]:
-				raiseError('Resizable append field <%s> has an invalid spatial size!'%var)
-			if not nopartition:
-				istart,iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=point)
-				if not iend-istart == np.asarray(fieldDict[var]['value']).shape[0]:
-					raiseError('Resizable append field <%s> does not match its partition bounds!'%var)
+	for var in sorted(fieldDict.keys()):
+		ndim = int(fieldDict[var]['ndim'])
+		if not np.asarray(fieldDict[var]['value']).shape[0] == ndim*ordering.shape[0]:
+			raiseError('Resizable append field <%s> has an invalid spatial size!'%var)
+		if not nopartition:
+			istart,iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=point)
+			if not iend-istart == np.asarray(fieldDict[var]['value']).shape[0]:
+				raiseError('Resizable append field <%s> does not match its partition bounds!'%var)
 	return block_size
 
 
@@ -846,18 +829,16 @@ def h5_fill_resizable_append_datasets(file,varDict,fieldDict,ordering,point,ptab
 		for var in sorted(varDict.keys()):
 			file['VARIABLES'][var]['value'][cursor:end] = np.asarray(varDict[var]['value'])
 	if nopartition:
-		# Every rank, master included, sends its points and writes its range
+		# Every rank sends its points and writes its range
 		plan = h5_nopartition_plan(np.asarray(ordering),int(file['npoints'][0]),ptable)
 		for var in sorted(fieldDict.keys()):
 			ndim  = int(fieldDict[var]['ndim'])
 			value = np.asarray(fieldDict[var]['value'])
-			if ptable.has_master and MPI_RANK == 0: value = value[:0]
 			# One row per point holding its ndim components
 			value = h5_nopartition_send(value.reshape(-1,ndim,end-cursor),plan)
 			if plan['end'] > plan['start']:
 				file['FIELDS'][var]['value'][ndim*plan['start']:ndim*plan['end'],cursor:end] = value.reshape(-1,end-cursor)
 		return
-	if ptable.has_master and MPI_RANK == 0: return
 	for var in sorted(fieldDict.keys()):
 		value = np.asarray(fieldDict[var]['value'])
 		ndim  = int(fieldDict[var]['ndim'])
