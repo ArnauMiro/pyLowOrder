@@ -54,11 +54,11 @@ class ResizableAppendTests(unittest.TestCase):
 	def _save_append(self,path,start,ninstants=2,total_size=None):
 		kwargs = {
 			'append':True,
-			'append_resizable':True,
+			'resizable':True,
 			'mode':'a',
 			'mpio':False,
 		}
-		if not total_size is None: kwargs['append_total_size'] = total_size
+		if not total_size is None: kwargs['total_size'] = total_size
 		self._dataset(start,ninstants).save(path,**kwargs)
 
 	def _assert_values(self,dataset,start,ninstants):
@@ -143,7 +143,7 @@ class ResizableAppendTests(unittest.TestCase):
 
 		with patch.object(dataset_module.io,'h5_append_dset') as append_existing, \
 			 patch.object(dataset_module.io,'h5_append_dset_resizable') as append_resizable:
-			self._dataset(0).save(path,append=True,append_resizable=True,mpio=False)
+			self._dataset(0).save(path,append=True,resizable=True,mpio=False)
 		append_existing.assert_not_called()
 		append_resizable.assert_called_once()
 
@@ -196,7 +196,7 @@ class ResizableAppendTests(unittest.TestCase):
 			velocity={'ndim':1,'value':100.*point + time[None,:]},
 			pressure={'ndim':1,'value':-10.*point - time[None,:]},
 		)
-		dataset.save(path,append=True,append_resizable=True,mpio=False,nopartition=True)
+		dataset.save(path,append=True,resizable=True,mpio=False,nopartition=True)
 
 		with h5py.File(path,'r') as h5file:
 			self.assertTrue(bool(h5file['DATASET'].attrs['appendNoPartition']))
