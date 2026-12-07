@@ -127,7 +127,9 @@ class PartitionTable(object):
 			npoints_new (int): New number of points of this rank; gathered from all the ranks.
 		'''
 		p = mpi_gather(npoints_new,all=True)
-		self._points = p if isinstance(p,np.ndarray) else np.array([p],np.int32)
+		p = p if isinstance(p,np.ndarray) else np.array([p],np.int32)
+		# The master is not one of the partitions
+		self._points = p[1:] if self._master else p
 
 	def check_split(self):
 		r'''
