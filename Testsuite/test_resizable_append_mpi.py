@@ -45,11 +45,11 @@ def append_block(pyLOM,path,ptable,start):
 	)
 	kwargs = {
 		'append':True,
-		'append_resizable':True,
+		'resizable':True,
 		'mode':'a',
 		'mpio':True,
 	}
-	if start == 0: kwargs['append_total_size'] = CAPACITY
+	if start == 0: kwargs['total_size'] = CAPACITY
 	dataset.save(path,**kwargs)
 
 
