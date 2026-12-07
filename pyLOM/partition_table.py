@@ -56,8 +56,9 @@ class PartitionTable(object):
 		Returns:
 			tuple[int, int]: Start and end rows.
 		'''
-		if self._master and rank == 0 and not MPI_SIZE == 1: 
-			return 0, 1
+		# The master holds no data
+		if self._master and rank == 0 and not MPI_SIZE == 1:
+			return 0, 0
 		offst    = 1 if not self._master else 0
 		mask_idx = self.Ids < rank + offst
 		this_idx = self.Ids == rank + offst
@@ -72,9 +73,10 @@ class PartitionTable(object):
 		Find the points of this partition from its connectivity and update the point counts.
 
 		Args:
-			conec (np.ndarray): Connectivity of the local cells, with global point indices.
+			conec (np.ndarray): Connectivity of the local cells, with global point indices; -1 pads cells with fewer nodes.
 		'''
-		self._inods = np.unique(conec.flatten())
+		conec       = conec.flatten()
+		self._inods = np.unique(conec[conec >= 0])
 		self.update_points(self._inods.shape[0])
 
 	@cr('PartTable.ppoints')
@@ -125,7 +127,9 @@ class PartitionTable(object):
 			npoints_new (int): New number of points of this rank; gathered from all the ranks.
 		'''
 		p = mpi_gather(npoints_new,all=True)
-		self._points = p if isinstance(p,np.ndarray) else np.array([p],np.int32)
+		p = p if isinstance(p,np.ndarray) else np.array([p],np.int32)
+		# The master is not one of the partitions
+		self._points = p[1:] if self._master else p
 
 	def check_split(self):
 		r'''
