@@ -1254,7 +1254,7 @@ def h5_load_dset(fname,ptable=None,mpio=True):
 
 	Args:
 		fname (str): Path of the file.
-		ptable (PartitionTable, optional): Partition table to read the data with; a new even split when None or when it does not match the number of ranks (default: ``None``).
+		ptable (PartitionTable, optional): Partition table to read the data with; a table with nodes (e.g. from a mesh) reads those points. A new even split is used when None, when it does not match the number of ranks, or when its counts do not add up to the rows in the file (default: ``None``).
 		mpio (bool, optional): Use parallel IO when running on several ranks; otherwise every rank opens the file on its own (default: ``True``).
 
 	Returns:
@@ -1274,6 +1274,10 @@ def h5_load_dset(fname,ptable=None,mpio=True):
 	if ptable is None or not ptable.check_split():
 		# Redo the partitions table
 		ptable = PartitionTable.new(MPI_SIZE,npoints,npoints)
+	elif ptable.nodes is None and not int(np.sum(ptable.Points if point else ptable.Elements)) == npoints:
+		# The table counts rows the file does not have (e.g. the points repeated between
+		# partitions, in a file saved without them): split the file evenly instead
+		ptable = PartitionTable.new(ptable.n_partitions,npoints,npoints,has_master=ptable.has_master)
 	# Read the points
 	xyz, order = h5_load_points(group,ptable,point)
 	# The fields hold the rows of the local points
@@ -1375,88 +1379,37 @@ def h5_load_mesh(fname,mpio=True):
 	r'''
 	Load a mesh from an HDF5 file, in serial or in parallel.
 
-	A file saved in serial, or in parallel without repeated points, is
-	repartitioned for the current number of ranks.
+	A file without repeated points (saved in serial, or in parallel with
+	``nopartition=True``) is repartitioned for the current number of ranks;
+	a file saved in parallel with repeated points needs the same number of ranks.
 
 	Args:
 		fname (str): Path of the file.
-		mpio (bool, optional): Use parallel IO when running on several ranks (default: ``True``).
-
-	Returns:
-		tuple: Mesh type, local coordinates, local connectivity, element types, global cell indices, global point indices and partition table.
-	'''
-	if mpio and not MPI_SIZE == 1:
-		return h5_load_mesh_mpio(fname)
-	else:
-		return h5_load_mesh_serial(fname)
-
-def h5_load_mesh_serial(fname):
-	r'''
-	Load a mesh from an HDF5 file in serial.
-
-	Args:
-		fname (str): Path of the file.
-
-	Returns:
-		tuple: Mesh type, local coordinates, local connectivity, element types, global cell indices, global point indices and partition table.
-	'''
-	# Open file for writing
-	file = h5py.File(fname,'r')
-	# Check the file version
-	version = tuple(file.attrs['Version'])
-	if not version == PYLOM_H5_VERSION:
-		raiseError('File version <%s> not matching the tool version <%s>!'%(str(file.attrs['Version']),str(PYLOM_H5_VERSION)))
-	# Read partition table
-	ptable = h5_load_partition(file)
-	repart = False
-	if not 'MESH' in file.keys(): raiseError('Mesh not present in dataset!')
-	# Are we reading for the same number of partitions?
-	group = file['MESH']
-	if not ptable.check_split():
-		# Read the number of elements and points to compute
-		# the new partition table
-		npoints, ncells = h5_load_meshes_size(group)
-		# Redo the partitions table
-		ptable = PartitionTable.new(MPI_SIZE,ncells,npoints)
-		repart = True
-	# Read the mesh
-	mtype,xyz,conec,eltype,cellO,pointO = h5_load_meshes(group,ptable,repart)
-	# Close the file
-	file.close()
-	return mtype, xyz, conec, eltype, cellO, pointO, ptable
-
-def h5_load_mesh_mpio(fname):
-	r'''
-	Load a mesh from an HDF5 file in parallel.
-
-	Args:
-		fname (str): Path of the file.
+		mpio (bool, optional): Use parallel IO when running on several ranks; otherwise every rank opens the file on its own (default: ``True``).
 
 	Returns:
 		tuple: Mesh type, local coordinates, local connectivity, element types, global cell indices, global point indices and partition table.
 	'''
 	# Open file for reading
-	file = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM)
+	file = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM) if mpio and not MPI_SIZE == 1 else h5py.File(fname,'r')
 	# Check the file version
 	version = tuple(file.attrs['Version'])
 	if not version == PYLOM_H5_VERSION:
 		raiseError('File version <%s> not matching the tool version <%s>!'%(str(file.attrs['Version']),str(PYLOM_H5_VERSION)))
 	# Read partition table
 	ptable = h5_load_partition(file)
-	repart = False
 	if not 'MESH' in file.keys(): raiseError('Mesh not present in dataset!')
-	# Are we reading for the same number of partitions?
 	group = file['MESH']
-	nopartition = group.attrs.get('NOPARTITION',True)
 	# A file without repeated points does not follow the stored partition table (its
-	# point counts include the repeated points), so it is always repartitioned
-	if nopartition:
+	# point counts include the repeated points), so it is repartitioned; only a file
+	# of one partition read on one rank is read as stored
+	repart = group.attrs.get('NOPARTITION',True) and not (ptable.n_partitions == 1 and MPI_SIZE == 1)
+	if repart:
 		# Read the number of elements and points to compute
 		# the new partition table
 		npoints, ncells = h5_load_meshes_size(group)
 		# Redo the partitions table
 		ptable = PartitionTable.new(MPI_SIZE,ncells,npoints)
-		repart = True
 	# Read the mesh
 	mtype,xyz,conec,eltype,cellO,pointO = h5_load_meshes(group,ptable,repart)
 	# Close the file
