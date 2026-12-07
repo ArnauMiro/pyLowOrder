@@ -92,6 +92,7 @@ def run(testDict,active_modules=MODULES,relTol=RELTOL,zeroTol=ZEROTOL,OUTROOT=OU
 	'''
 	# Display information about username, computer, git commit and tolerances
 	echoSinner()
+	print('RELTOL=%e ZEROTOL=%e (a test may set its own with the reltol and zerotol keys)' % (relTol,zeroTol),flush=True)
 
 	# Compute the total number of tests, the number of active tests
 	# and the tests per module.
@@ -124,9 +125,12 @@ def run(testDict,active_modules=MODULES,relTol=RELTOL,zeroTol=ZEROTOL,OUTROOT=OU
 			whoSkipped.append(t)
 			print('Skipping test %s...'%test['name'],flush=True)
 			continue
-		# Run the test
-		print('Running test %s...'%test['name'],flush=True)
-		r = runtest(t,test['nprocs'],test['file'],test['data'],test['var'],test['params'],resetRef=test['reset'],OUTROOT=OUTROOT,oversubscribe=oversubscribe)
+		# Run the test, with its own tolerances when the test defines them
+		relTolT  = test.get('reltol',relTol)
+		zeroTolT = test.get('zerotol',zeroTol)
+		tolstr   = '' if (relTolT == relTol and zeroTolT == zeroTol) else ' (reltol %.1e, zerotol %.1e)' % (relTolT,zeroTolT)
+		print('Running test %s%s...'%(test['name'],tolstr),flush=True)
+		r = runtest(t,test['nprocs'],test['file'],test['data'],test['var'],test['params'],relTol=relTolT,zeroTol=zeroTolT,resetRef=test['reset'],OUTROOT=OUTROOT,oversubscribe=oversubscribe)
 		# Check the output
 		nOK   += r == 0
 		nFAIL += r != 0
