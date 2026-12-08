@@ -33,7 +33,7 @@ nolap = 15 #Number of overlapping snapshots between windows
 # The complex form of the modes is retained (complex=True) so that the
 # decomposition can be inverted below to reconstruct the flow
 L, P, f, A = pyLOM.SPOD.run(X,t,nDFT=npwin,nolap=nolap,remove_mean=True,complex=True)
-pyLOM.SPOD.save('results.h5',L,P,f,d.partition_table,nvars=2,pointData=d.point)
+pyLOM.SPOD.save('results.h5',L,P,f,d.partition_table,nvars=2,pointData=d.point,A=A) # A is needed to reconstruct
 if pyLOM.utils.is_rank_or_serial(root=0): pyLOM.SPOD.plotSpectra(f, L)
 
 
@@ -50,20 +50,24 @@ pyLOM.SPOD.plotMode(L,P,f,m,d,1,pointData=d.point,modes=[1,2,3,4,5,6],cpos='xy')
 # the temporal mean was removed inside run, the result is the fluctuating
 # part of the flow. Only the snapshots covered by the window grid are
 # recovered: nt = nDFT*nBlks-(nBlks-1)*nolap <= number of snapshots.
+# The rows are distributed over the ranks, so the sums of the norms and
+# inner products below are reduced over the whole domain.
 Xf = pyLOM.utils.gpu_to_cpu(X - X.mean(axis=1)[:,None])
 Xr = pyLOM.utils.gpu_to_cpu(pyLOM.SPOD.reconstruct(P,A,f,nDFT=npwin,nolap=nolap))
 nt = Xr.shape[1]
-pyLOM.pprint(0,'full reconstruction of %d snapshots, relative error = %.3e'%(nt,np.linalg.norm(Xr-Xf[:,:nt])/np.linalg.norm(Xf[:,:nt])))
+Xf = Xf[:,:nt]
+err, nrm = pyLOM.utils.mpi_reduce(np.array([np.sum((Xr-Xf)**2),np.sum(Xf**2)]),op='sum',all=True)
+pyLOM.pprint(0,'full reconstruction of %d snapshots, relative error = %.3e'%(nt,np.sqrt(err/nrm)))
 # Band-passed reconstruction keeping only the most energetic frequency:
-# freqs are 1-based positions in the energy-sorted frequency vector f,
-# as in SPOD.extract_modes
-jf = int(np.argmax(pyLOM.utils.gpu_to_cpu(L)[:,0])) + 1
-Xb = pyLOM.utils.gpu_to_cpu(pyLOM.SPOD.reconstruct(P,A,f,nDFT=npwin,nolap=nolap,freqs=[jf]))
+# freqs are 1-based positions in the frequency vector f, sorted by
+# decreasing energy as in SPOD.extract_modes, so it is the first one
+Xb = pyLOM.utils.gpu_to_cpu(pyLOM.SPOD.reconstruct(P,A,f,nDFT=npwin,nolap=nolap,freqs=[1]))
 # Fraction of the fluctuation energy explained by the band-passed field
 # (squared cosine; note the norm of a single-frequency reconstruction is
 # inflated by the 1/window deconvolution at the window edges)
-frac = np.abs(np.vdot(Xf[:,:nt].ravel(),Xb.ravel()))**2/(np.linalg.norm(Xf[:,:nt])**2*np.linalg.norm(Xb)**2)
-pyLOM.pprint(0,'band-passed reconstruction at f = %g Hz explaining %.1f%% of the fluctuation energy'%(float(pyLOM.utils.gpu_to_cpu(f)[jf-1]),100.*frac))
+dot, nrmb = pyLOM.utils.mpi_reduce(np.array([np.sum(Xf*Xb),np.sum(Xb**2)]),op='sum',all=True)
+frac = dot**2/(nrm*nrmb)
+pyLOM.pprint(0,'band-passed reconstruction at St = %g explaining %.1f%% of the fluctuation energy'%(float(pyLOM.utils.gpu_to_cpu(f)[0]),100.*frac))
 
 
 ## Show and print timings
