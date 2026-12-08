@@ -76,8 +76,12 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 		Y = Y*W_sqrt[:,None]
 
 	# Set frequency axis
-	f  = cnp.arange(np.ceil(nDFT / 2) + 1) / dt / nDFT
-	nf = f.shape[0]
+	# One-sided spectrum: nDFT//2 + 1 frequencies, in the precision of the data
+	nf = nDFT//2 + 1
+	f  = cnp.arange(nf,dtype=X.dtype) / dt / nDFT
+	# Interior bins, doubled in the one-sided spectrum: all but f = 0 and,
+	# for an even nDFT, the Nyquist frequency
+	iend = nf if nDFT % 2 else nf-1
 	qk = cnp.zeros((M,nf),cdtype)
 	Q  = cnp.zeros((M*nf,nBlks),cdtype)
 	with cr_nvtx_block('SPOD.fft'):
@@ -87,7 +91,7 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 			ix = np.arange(nDFT) + i0
 			Xf = Y[:,ix].copy()*window
 			qk[:, :]    = _fft(Xf, winWeight, nDFT, nf)
-			qk[:,1:-1] *= 2
+			qk[:,1:iend] *= 2
 			Q[:, iblk]  = qk.reshape((M*nf), order='F')
 
 	L  = cnp.zeros((nf,nBlks),X.dtype)
@@ -162,6 +166,9 @@ def reconstruct(P:np.ndarray, A:np.ndarray, f:np.ndarray, nDFT:int=0, nolap:int=
 	if nDFT == 0:  nDFT  = 2*(nf-1)
 	if nolap == 0: nolap = nDFT//2
 	if nmod <= 0:  nmod  = nBlks
+	# Interior bins, doubled in the one-sided spectrum by run: all but f = 0
+	# and, for an even nDFT, the Nyquist frequency
+	iend = nf if nDFT % 2 else nf-1
 	# Frequency selection: positions are 1-based, as in extract_modes. Only
 	# the selected columns of P and A enter the reconstruction, which is
 	# equivalent to a band-pass filter of the reconstructed field; the full
@@ -172,10 +179,12 @@ def reconstruct(P:np.ndarray, A:np.ndarray, f:np.ndarray, nDFT:int=0, nolap:int=
 		fsel = np.zeros(nf,dtype=bool)
 		fsel[np.asarray(freqs,dtype=np.int64)-1] = True
 		sel &= fsel
-	# Inclusive bounds with a tiny relative tolerance, absorbing the
-	# roundoff of the frequency axis (e.g. a stored 10.000000000000002)
-	if fmin is not None: sel &= fa >= fmin - 1e-9*np.abs(fmin)
-	if fmax is not None: sel &= fa <= fmax + 1e-9*np.abs(fmax)
+	# Inclusive bounds with a tiny relative tolerance, a few roundoffs of the
+	# precision of f, absorbing the roundoff of the frequency axis
+	# (e.g. a stored 10.000000000000002)
+	tol = 8*np.finfo(f.dtype).eps
+	if fmin is not None: sel &= fa >= fmin - tol*np.abs(fmin)
+	if fmax is not None: sel &= fa <= fmax + tol*np.abs(fmax)
 	cols = np.nonzero(sel)[0]
 	bins = cnp.asarray(idx[cols]) # natural bin of each selected column
 	cols = cnp.asarray(cols)
@@ -206,7 +215,7 @@ def reconstruct(P:np.ndarray, A:np.ndarray, f:np.ndarray, nDFT:int=0, nolap:int=
 		Qbn = cnp.zeros((M,nf),P.dtype)
 		Qbn[:,bins] = Qb
 		# Undo the doubling of the interior bins of the one-sided spectrum
-		Qbn[:,1:nf-1] *= 0.5
+		Qbn[:,1:iend] *= 0.5
 		# Complete the spectrum by conjugate symmetry (real signal)
 		Qf = cnp.concatenate((Qbn,cnp.conj(Qbn[:,nDFT-nf:0:-1])),axis=1)
 		# Inverse FFT and window division

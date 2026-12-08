@@ -26,7 +26,7 @@ cdef extern from "<complex.h>" nogil:
 cdef double complex J = 1j
 from libc.stdlib     cimport malloc, free
 from libc.string     cimport memcpy, memset
-from libc.math       cimport pow, floor, ceil, log2, sqrt
+from libc.math       cimport pow, floor, log2, sqrt
 from ..vmmath.cfuncs cimport real, real_complex, real_full
 from ..vmmath.cfuncs cimport c_sargsort, c_svector_mean, c_stemporal_mean, c_ssubtract_mean, c_shammwin, c_sfft1D_many, c_cifft1D_many, c_ctsqr_svd, c_cvecmat
 from ..vmmath.cfuncs cimport c_dargsort, c_dvector_mean, c_dtemporal_mean, c_dsubtract_mean, c_dhammwin, c_dfft1D_many, c_zifft1D_many, c_ztsqr_svd, c_zvecmat
@@ -239,7 +239,8 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean, floa
 				Y[N*i + j] = Y[N*i + j]*W_sqrt[i]
 
 	# Set frequency axis
-	nf = <int>(ceil(nDFT/2)) + 1
+	# One-sided spectrum: nDFT//2 + 1 frequencies
+	nf = nDFT//2 + 1
 
 	f = np.zeros((nf,)       ,dtype=np.float32)
 	L = np.zeros((nf,nBlks)  ,dtype=np.float32)
@@ -259,7 +260,8 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean, floa
 	Q  = <np.complex64_t*>malloc(M*nf*nBlks*sizeof(np.complex64_t))
 	# Scaling of the spectra: window gain, FFT normalization and the
 	# 1/sqrt(nBlks) of the SVD, with the interior bins of the one-sided
-	# spectrum doubled. The complex values are scaled through their real
+	# spectrum doubled (all but f = 0 and, for an even nDFT, the Nyquist
+	# frequency). The complex values are scaled through their real
 	# and imaginary parts (without -ffast-math, a complex product calls the slow, IEEE checked
 	# complex multiplication of the C library)
 	sqnBlks = <float>sqrt(<double>nBlks)
@@ -278,7 +280,7 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean, floa
 			# Scale and populate Q
 			for ip in range(M):
 				for i in range(nf):
-					scl = fact if i == 0 or i == nf-1 else <float>(2.0)*fact
+					scl = fact if i == 0 or (i == nf-1 and nDFT % 2 == 0) else <float>(2.0)*fact
 					j   = 2*(nf*nBlks*ip + nBlks*i + iblk)
 					k   = 2*(nDFT*ip + i)
 					Qr[j]   = scl*qkr[k]
@@ -467,7 +469,8 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean, do
 				Y[N*i + j] = Y[N*i + j]*W_sqrt[i]
 
 	# Set frequency axis
-	nf = <int>(ceil(nDFT/2)) + 1
+	# One-sided spectrum: nDFT//2 + 1 frequencies
+	nf = nDFT//2 + 1
 
 	f = np.zeros((nf,)       ,dtype=np.double)
 	L = np.zeros((nf,nBlks)  ,dtype=np.double)
@@ -487,7 +490,8 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean, do
 	Q  = <np.complex128_t*>malloc(M*nf*nBlks*sizeof(np.complex128_t))
 	# Scaling of the spectra: window gain, FFT normalization and the
 	# 1/sqrt(nBlks) of the SVD, with the interior bins of the one-sided
-	# spectrum doubled. The complex values are scaled through their real
+	# spectrum doubled (all but f = 0 and, for an even nDFT, the Nyquist
+	# frequency). The complex values are scaled through their real
 	# and imaginary parts (without -ffast-math, a complex product calls the slow, IEEE checked
 	# complex multiplication of the C library)
 	sqnBlks = <double>sqrt(<double>nBlks)
@@ -506,7 +510,7 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean, do
 			# Scale and populate Q
 			for ip in range(M):
 				for i in range(nf):
-					scl = fact if i == 0 or i == nf-1 else <double>(2.0)*fact
+					scl = fact if i == 0 or (i == nf-1 and nDFT % 2 == 0) else <double>(2.0)*fact
 					j   = 2*(nf*nBlks*ip + nBlks*i + iblk)
 					k   = 2*(nDFT*ip + i)
 					Qr[j]   = scl*qkr[k]
@@ -651,7 +655,7 @@ def _creconstruct(np.complex64_t[:,::1] P, np.complex64_t[:,::1] A, np.int64_t[:
 	once for all the blocks, and the inverse FFT of all the blocks of the
 	points of a chunk is computed at once (one plan per chunk).
 	'''
-	cdef int i0, j, c, k, r, b, ip, ip0, ipc, npc, mc, nf, M, nt, ncols = cols.shape[0]
+	cdef int i0, j, c, k, r, b, ip, ip0, ipc, npc, mc, nf, iend, M, nt, ncols = cols.shape[0]
 	cdef float winWeight
 	cdef float *window
 	cdef float *wGlob
@@ -669,6 +673,9 @@ def _creconstruct(np.complex64_t[:,::1] P, np.complex64_t[:,::1] A, np.int64_t[:
 	nf  = P.shape[1]
 	M   = P.shape[0]//nBlks
 	nt  = nDFT*nBlks - (nBlks-1)*nolap
+	# Interior bins, doubled in the one-sided spectrum by run: all but f = 0
+	# and, for an even nDFT, the Nyquist frequency
+	iend = nf if nDFT % 2 else nf-1
 
 	# Hamming window and gain, recomputed exactly as in run
 	window = <float*>malloc(nDFT*sizeof(float))
@@ -728,7 +735,7 @@ def _creconstruct(np.complex64_t[:,::1] P, np.complex64_t[:,::1] A, np.int64_t[:
 			for b in range(nBlks):
 				qr = <float*>&qb[nDFT*(nBlks*ipc + b)]
 				# Undo the doubling of the interior bins of the one-sided spectrum
-				for j in range(2,2*nf-2):
+				for j in range(2,2*iend):
 					qr[j] *= <float>(0.5)
 				# Complete the spectrum by conjugate symmetry (real signal)
 				for j in range(nf,nDFT):
@@ -781,7 +788,7 @@ def _zreconstruct(np.complex128_t[:,::1] P, np.complex128_t[:,::1] A, np.int64_t
 	once for all the blocks, and the inverse FFT of all the blocks of the
 	points of a chunk is computed at once (one plan per chunk).
 	'''
-	cdef int i0, j, c, k, r, b, ip, ip0, ipc, npc, mc, nf, M, nt, ncols = cols.shape[0]
+	cdef int i0, j, c, k, r, b, ip, ip0, ipc, npc, mc, nf, iend, M, nt, ncols = cols.shape[0]
 	cdef double winWeight
 	cdef double *window
 	cdef double *wGlob
@@ -799,6 +806,9 @@ def _zreconstruct(np.complex128_t[:,::1] P, np.complex128_t[:,::1] A, np.int64_t
 	nf  = P.shape[1]
 	M   = P.shape[0]//nBlks
 	nt  = nDFT*nBlks - (nBlks-1)*nolap
+	# Interior bins, doubled in the one-sided spectrum by run: all but f = 0
+	# and, for an even nDFT, the Nyquist frequency
+	iend = nf if nDFT % 2 else nf-1
 
 	# Hamming window and gain, recomputed exactly as in run
 	window = <double*>malloc(nDFT*sizeof(double))
@@ -858,7 +868,7 @@ def _zreconstruct(np.complex128_t[:,::1] P, np.complex128_t[:,::1] A, np.int64_t
 			for b in range(nBlks):
 				qr = <double*>&qb[nDFT*(nBlks*ipc + b)]
 				# Undo the doubling of the interior bins of the one-sided spectrum
-				for j in range(2,2*nf-2):
+				for j in range(2,2*iend):
 					qr[j] *= <double>(0.5)
 				# Complete the spectrum by conjugate symmetry (real signal)
 				for j in range(nf,nDFT):
@@ -917,6 +927,7 @@ def reconstruct(P, A, f, nDFT:int=0, nolap:int=0, nmod:int=-1, freqs=None, fmin=
 	# Natural frequency bin of each column of P and A: run sorts the
 	# frequencies by decreasing modal energy, and the smallest positive
 	# frequency is 1/(dt*nDFT), so the natural bin of a column is round(f/df)
+	tol = 8*np.finfo(np.asarray(f).dtype).eps
 	f   = np.asarray(f,dtype=np.float64)
 	idx = np.rint(f/f[f>0].min()).astype(np.int64)
 	# Default parameters, as in run
@@ -933,10 +944,11 @@ def reconstruct(P, A, f, nDFT:int=0, nolap:int=0, nmod:int=-1, freqs=None, fmin=
 		fsel = np.zeros(nf,dtype=bool)
 		fsel[np.asarray(freqs,dtype=np.int64)-1] = True
 		sel &= fsel
-	# Inclusive bounds with a tiny relative tolerance, absorbing the
-	# roundoff of the frequency axis (e.g. a stored 10.000000000000002)
-	if fmin is not None: sel &= f >= fmin - 1e-9*np.abs(fmin)
-	if fmax is not None: sel &= f <= fmax + 1e-9*np.abs(fmax)
+	# Inclusive bounds with a tiny relative tolerance, a few roundoffs of the
+	# precision of f, absorbing the roundoff of the frequency axis
+	# (e.g. a stored 10.000000000000002)
+	if fmin is not None: sel &= f >= fmin - tol*np.abs(fmin)
+	if fmax is not None: sel &= f <= fmax + tol*np.abs(fmax)
 	cols = np.nonzero(sel)[0].astype(np.int64)
 
 	if P.dtype == np.complex128:
