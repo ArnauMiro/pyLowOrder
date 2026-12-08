@@ -136,10 +136,10 @@ def reconstruct(P:np.ndarray, A:np.ndarray, f:np.ndarray, nDFT:int=0, nolap:int=
 	JFM 926, A26, 2021 in the overlapping regions.
 
 	Args:
-		P (np.ndarray): of size (M*nBlks,nf), the complex SPOD modes.
-		A (np.ndarray): of size (nBlks*nBlks,nf), the block-wise SPOD expansion coefficients.
-		f (np.ndarray): of size (nf,), the frequency vector returned by ``run``, in the same (energy-sorted) column order as P and A; it is used to recover the natural frequency bin of each column.
-		nDFT (int, optional): number of points in each window (0 will infer it from the number of frequencies, assuming an even window size as used by ``run``).
+		P (np.ndarray): of size (M*nBlks,nc), the complex SPOD modes; nc can be smaller than nf, e.g. when they were loaded with ``nmod``, and then they are the first nc columns.
+		A (np.ndarray): of size (nBlks*nBlks,nc), the block-wise SPOD expansion coefficients, with the same columns as P.
+		f (np.ndarray): of size (nf,), the full frequency vector returned by ``run``, whose first nc entries are the frequencies of the columns of P and A (energy-sorted); it is used to recover the natural frequency bin of each column.
+		nDFT (int, optional): number of points in each window (0 will infer it from the number of frequencies nf, assuming an even window size as used by ``run``).
 		nolap (int, optional): number of overlapping snapshots between windows (0 will set the default value of ``run``: 50% nDFT).
 		nmod (int, optional): number of modes (ranks) used in the reconstruction; by default all modes are used (default, ``-1``).
 		freqs (list, optional): 1-based positions of the frequencies to reconstruct, in the order of the frequency vector ``f`` (i. e. decreasing modal energy), as in :func:`SPOD.extract_modes`; a physical frequency f0 can be located with ``int(np.argmin(np.abs(f - f0))) + 1``. The band given by ``fmin``/``fmax`` and these positions are intersected (default ``None``, i. e. all frequencies).
@@ -153,38 +153,39 @@ def reconstruct(P:np.ndarray, A:np.ndarray, f:np.ndarray, nDFT:int=0, nolap:int=
 		Only the selected frequencies (columns of P and A) enter the reconstruction, which is equivalent to a band-pass filter of the reconstructed field.
 	'''
 	cnp = cp if type(P) is cp.ndarray else np
-	# Number of blocks, points and frequencies
+	# Number of blocks, points and columns of P and A (frequencies)
 	nBlks = int(round(np.sqrt(A.shape[0])))
 	M     = P.shape[0]//nBlks
-	nf    = P.shape[1]
+	nc    = P.shape[1]
 	# Natural frequency bin of each column of P and A: run sorts the
 	# frequencies by decreasing modal energy, and the smallest positive
 	# frequency is 1/(dt*nDFT), so the natural bin of a column is round(f/df)
 	fa  = np.asarray(gpu_to_cpu(f),dtype=np.float64)
 	idx = np.rint(fa/fa[fa>0].min()).astype(np.int64)
 	# Default parameters, as in run
-	if nDFT == 0:  nDFT  = 2*(nf-1)
+	if nDFT == 0:  nDFT  = 2*(fa.shape[0]-1)
 	if nolap == 0: nolap = nDFT//2
 	if nmod <= 0:  nmod  = nBlks
-	# Interior bins, doubled in the one-sided spectrum by run: all but f = 0
-	# and, for an even nDFT, the Nyquist frequency
+	# Size of the one-sided spectrum and its interior bins, doubled by run:
+	# all but f = 0 and, for an even nDFT, the Nyquist frequency
+	nf   = nDFT//2 + 1
 	iend = nf if nDFT % 2 else nf-1
 	# Frequency selection: positions are 1-based, as in extract_modes. Only
 	# the selected columns of P and A enter the reconstruction, which is
 	# equivalent to a band-pass filter of the reconstructed field; the full
 	# frequency axis f is still needed to recover the natural frequency bin
 	# of each column
-	sel = np.ones(nf,dtype=bool)
+	sel = np.ones(nc,dtype=bool)
 	if freqs is not None:
-		fsel = np.zeros(nf,dtype=bool)
+		fsel = np.zeros(nc,dtype=bool)
 		fsel[np.asarray(freqs,dtype=np.int64)-1] = True
 		sel &= fsel
 	# Inclusive bounds with a tiny relative tolerance, a few roundoffs of the
 	# precision of f, absorbing the roundoff of the frequency axis
 	# (e.g. a stored 10.000000000000002)
 	tol = 8*np.finfo(f.dtype).eps
-	if fmin is not None: sel &= fa >= fmin - tol*np.abs(fmin)
-	if fmax is not None: sel &= fa <= fmax + tol*np.abs(fmax)
+	if fmin is not None: sel &= fa[:nc] >= fmin - tol*np.abs(fmin)
+	if fmax is not None: sel &= fa[:nc] <= fmax + tol*np.abs(fmax)
 	cols = np.nonzero(sel)[0]
 	bins = cnp.asarray(idx[cols]) # natural bin of each selected column
 	cols = cnp.asarray(cols)
