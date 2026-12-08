@@ -339,13 +339,13 @@ def dagger(A:np.ndarray) -> np.ndarray:
 @cr('math.abs')
 def abs(v:np.ndarray) -> np.ndarray:
 	r'''
-	Returns the pointwise absolute value of vector v
+	Pointwise absolute value (modulus for complex values).
 
 	Args:
-		v (np.ndarray): Vector v (M,)
-	
-	Result:
-		np.ndarray: Absolute value version of v (M,)
+		v (np.ndarray): Vector (M,) or matrix (M,N), real or complex.
+
+	Returns:
+		np.ndarray: Absolute value of v, real, with the shape of v.
 	'''
 	p = cp if type(v) is cp.ndarray else np
 	return p.abs(v)
