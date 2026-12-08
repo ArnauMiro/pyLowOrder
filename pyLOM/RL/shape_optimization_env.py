@@ -11,9 +11,9 @@ class ShapeOptimizationEnv(gym.Env):
     Args:
         solver (BaseSolver): Solver object that computes the reward.
         parameterizer (BaseParameterizer): Parameterizer object that defines the shape to optimize.
-        episode_max_length (int): Maximum length of an episode, i.e, maximum number of modifications that the agent can perform on the shape. Default is ``64``.
-        thickness_penalization_factor (float): Penalty factor for thickness changes. Default is ``0``.
-        seed (int, optional): Seed for random number generation. Default is ``None``.
+        episode_max_length (int, optional): Maximum length of an episode, i.e, maximum number of modifications that the agent can perform on the shape (default: ``64``).
+        thickness_penalization_factor (float, optional): Penalty factor for thickness changes (default: ``0``).
+        seed (int, optional): Seed for random number generation (default: ``None``).
     """
 
     def __init__(
@@ -53,6 +53,16 @@ class ShapeOptimizationEnv(gym.Env):
             self.seed(seed)
 
     def reset(self, seed=None, options=None):
+        r"""
+        Start a new episode from a given shape or from random parameters.
+
+        Args:
+            seed (int, optional): Seed for the random parameters (default: ``None``).
+            options (dict, optional): If it has the key ``"initial_shape"``, the episode starts from that shape (default: ``None``).
+
+        Returns:
+            tuple[np.ndarray, dict]: The shape parameters, and a dict with the ``"shape"`` and its ``"initial_reward"``.
+        """
         self.current_iterations = 0
         if options is not None and "initial_shape" in options:
             initial_shape = options["initial_shape"]
@@ -77,6 +87,18 @@ class ShapeOptimizationEnv(gym.Env):
 
     def step(self, action):
         # modify current airfoil parameters
+        r"""
+        Modify the shape parameters with an action and compute the new reward.
+
+        The parameters change by ``action`` times the maximum step size and are clipped to their bounds.
+        If the solver does not converge, the previous reward is kept and the episode is truncated.
+
+        Args:
+            action (np.ndarray): Change of each parameter, in [-1, 1].
+
+        Returns:
+            tuple: The new shape parameters, the reward (change of the solver reward), whether the episode reached its maximum length, whether it was truncated, and a dict with the ``"shape"``.
+        """
         truncated = False
         new_params = self.shape_params + (self.max_step_size * action)
         # clip the values to respect the bounds
@@ -111,6 +133,15 @@ class ShapeOptimizationEnv(gym.Env):
         )
 
     def render(self, show=False):
+        r"""
+        Draw the current shape, if the shape supports it.
+
+        Args:
+            show (bool, optional): Whether to show the plot (default: ``False``).
+
+        Returns:
+            tuple: The plot (``None`` if the shape has no ``draw`` method) and the shape.
+        """
         shape = self.parameterizer.get_shape_from_params(self.shape_params)
         plot = (
             shape.draw(backend="matplotlib", show=show)
@@ -120,6 +151,15 @@ class ShapeOptimizationEnv(gym.Env):
         return plot, shape
 
     def seed(self, seed=None):
+        r"""
+        Seed the NumPy random number generator.
+
+        Args:
+            seed (int, optional): Seed (default: ``None``).
+
+        Returns:
+            list: The seed, in a list.
+        """
         np.random.seed(seed)
         return [seed]
     

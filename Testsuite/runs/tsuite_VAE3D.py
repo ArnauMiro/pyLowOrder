@@ -14,6 +14,8 @@ import pyLOM, pyLOM.NN
 DATAFILE  = sys.argv[1]
 VARIABLES = eval(sys.argv[2])
 OUTDIR    = sys.argv[3]
+SEED      = 42
+pyLOM.NN.set_seed(SEED) # deterministic training, so the testsuite can check the outputs
 PARAMS    = json.loads(str(sys.argv[4]).replace("'",'"'))
 
 
@@ -77,7 +79,7 @@ pipeline = pyLOM.NN.Pipeline(
     model=model,
     training_params={
         "batch_size": 4,
-        "epochs": 10,
+        "epochs": 2, # short training: the testsuite checks that it runs and is deterministic, not its accuracy
         "lr": 1e-4,
         "betasch": betasch,
         "BASEDIR":RESUDIR
@@ -98,7 +100,7 @@ pyLOM.io.pv_writer(m,d,'reco',basedir=RESUDIR,instants=np.arange(time.shape[0],d
 
 ## Testsuite output
 pyLOM.pprint(0,'TSUITE u_x  =',u.min(),u.max(),u.mean())
-#pyLOM.pprint(0,'TSUITE urec =',d['urec'].min(),d['urec'].max(),d['urec'].mean())
+pyLOM.pprint(0,'TSUITE urec =',d['urec'].min(),d['urec'].max(),d['urec'].mean())
 pyLOM.pprint(0,'TSUITE utra =',d['utra'].min(),d['utra'].max(),d['utra'].mean())
 
 

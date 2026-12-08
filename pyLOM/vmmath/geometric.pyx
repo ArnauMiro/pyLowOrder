@@ -13,8 +13,8 @@ import numpy as np
 from collections import defaultdict, deque
 
 from .cfuncs       cimport real
-from .cfuncs       cimport c_scellCenters, c_snormals, c_seuclidean_d
-from .cfuncs       cimport c_dcellCenters, c_dnormals, c_deuclidean_d
+from .cfuncs       cimport c_scellCenters, c_snormals, c_swall_normals, c_seuclidean_d
+from .cfuncs       cimport c_dcellCenters, c_dnormals, c_dwall_normals, c_deuclidean_d
 
 from ..utils.cr     import cr
 from ..utils.errors import raiseError
@@ -25,7 +25,7 @@ from ..utils.errors import raiseError
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.float32_t,ndim=2] _scellCenters(float[:,:] xyz, int[:,:] conec):
+cdef np.ndarray[np.float32_t,ndim=2] _scellCenters(float[:,::1] xyz, int[:,::1] conec):
 	'''
 	Compute the cell centers given a list 
 	of elements (internal function).
@@ -42,7 +42,7 @@ cdef np.ndarray[np.float32_t,ndim=2] _scellCenters(float[:,:] xyz, int[:,:] cone
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.double_t,ndim=2] _dcellCenters(double[:,:] xyz, int[:,:] conec):
+cdef np.ndarray[np.double_t,ndim=2] _dcellCenters(double[:,::1] xyz, int[:,::1] conec):
 	'''
 	Compute the cell centers given a list 
 	of elements (internal function).
@@ -60,22 +60,17 @@ cdef np.ndarray[np.double_t,ndim=2] _dcellCenters(double[:,:] xyz, int[:,:] cone
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def cellCenters(real[:,:] xyz, int[:,:] conec):
+def cellCenters(real[:,::1] xyz, int[:,::1] conec):
 	r'''
-	Compute the cell centers given a list 
-	of elements.
+	Cell centers of a mesh, as the mean of the nodes of each cell.
 
 	Args:
-		xyz (np.ndarray):   node positions
-		conec (np.ndarray): connectivity array
+		xyz (np.ndarray): Node positions (npoints,ndim).
+		conec (np.ndarray): Connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
 
 	Returns:
-		np.ndarray: center positions
+		np.ndarray: Cell centers (ncells,ndim).
 	'''
-	# Ensure C-contiguous input (C routines assume a dense layout)
-	xyz = np.ascontiguousarray(xyz)
-	conec = np.ascontiguousarray(conec)
-
 	if real is double:
 		return _dcellCenters(xyz,conec)
 	else:
@@ -86,7 +81,7 @@ def cellCenters(real[:,:] xyz, int[:,:] conec):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.float32_t,ndim=2] _snormals(float[:,:] xyz, int[:,:] conec):
+cdef np.ndarray[np.float32_t,ndim=2] _snormals(float[:,::1] xyz, int[:,::1] conec):
 	'''
 	Compute the cell centers given a list 
 	of elements (internal function).
@@ -103,7 +98,7 @@ cdef np.ndarray[np.float32_t,ndim=2] _snormals(float[:,:] xyz, int[:,:] conec):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.double_t,ndim=2] _dnormals(double[:,:] xyz, int[:,:] conec):
+cdef np.ndarray[np.double_t,ndim=2] _dnormals(double[:,::1] xyz, int[:,::1] conec):
 	'''
 	Compute the cell centers given a list 
 	of elements (internal function).
@@ -121,22 +116,20 @@ cdef np.ndarray[np.double_t,ndim=2] _dnormals(double[:,:] xyz, int[:,:] conec):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def normals(real[:,:] xyz, int[:,:] conec):
+def normals(real[:,::1] xyz, int[:,::1] conec):
 	r'''
-	Compute the cell normals given a list 
-	of elements.
+	Cell normals of a surface mesh.
+
+	The normal is the sum of the cross products of the node positions relative to
+	the cell center, so its length is the area of the cell.
 
 	Args:
-		xyz (np.ndarray):   node positions
-		conec (np.ndarray): connectivity array
+		xyz (np.ndarray): Node positions (npoints,3).
+		conec (np.ndarray): Connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
 
 	Returns:
-		np.ndarray: cell normals
+		np.ndarray: Cell normals (ncells,3).
 	'''
-	# Ensure C-contiguous input (C routines assume a dense layout)
-	xyz = np.ascontiguousarray(xyz)
-	conec = np.ascontiguousarray(conec)
-
 	if real is double:
 		return _dnormals(xyz,conec)
 	else:
@@ -147,7 +140,7 @@ def normals(real[:,:] xyz, int[:,:] conec):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.float32_t,ndim=2] _seuclidean_d(float[:,:] X):
+cdef np.ndarray[np.float32_t,ndim=2] _seuclidean_d(float[:,::1] X):
 	'''
 	Compute Euclidean distances between simulations.
 
@@ -169,7 +162,7 @@ cdef np.ndarray[np.float32_t,ndim=2] _seuclidean_d(float[:,:] X):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.double_t,ndim=2] _deuclidean_d(double[:,:] X):
+cdef np.ndarray[np.double_t,ndim=2] _deuclidean_d(double[:,::1] X):
 	'''
 	Compute Euclidean distances between simulations.
 
@@ -192,19 +185,19 @@ cdef np.ndarray[np.double_t,ndim=2] _deuclidean_d(double[:,:] X):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def euclidean_d(real[:,:] X):
+def euclidean_d(real[:,::1] X):
 	r'''
-	Compute the Euclidean distances between simulations.
+	Euclidean distances between the columns of a matrix distributed over the MPI ranks.
+
+	Each column is a snapshot (for example one simulation) and the rows are
+	the points of the mesh, split over the ranks.
 
 	Args:
-		X (np.ndarray): NxM Data matrix with N points in the mesh for M simulations
+		X (np.ndarray): Local rows of the data matrix (Ni,M).
 
 	Returns:
-		np.ndarray: MxM distance matrix 
+		np.ndarray: Distance matrix (M,M), the same on every rank.
 	'''
-	# Ensure C-contiguous input (C routines assume a dense layout)
-	X = np.ascontiguousarray(X)
-
 	if real is double:
 		return _deuclidean_d(X)
 	else:
@@ -219,13 +212,16 @@ def euclidean_d(real[:,:] X):
 @cython.cdivision(True)    # turn off zero division check
 def edge_to_cells(int[:,:] conec):
 	r'''
-	Build a dictionary that maps each edge to the cells that share it.
+	Map each edge of a mesh to the cells that share it.
+
+	Each edge is keyed by its two node indices in increasing order; the nodes of
+	each cell are assumed to be in cyclic order.
 
 	Args:
-		conec (np.ndarray): connectivity array
+		conec (np.ndarray): Connectivity (ncells,nnodcell).
 
 	Returns:
-		defaultdic: edges to cells connectivity dictionary
+		dict: Edge (tuple of two node indices) to the set of cells that contain it.
 	'''
 	cdef int i, cid, v1, v2, nnodcells, ncells = conec.shape[0], 
 	cdef int[:] cell_nodes
@@ -250,14 +246,14 @@ def edge_to_cells(int[:,:] conec):
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def cell_adjacency(object edge_dict):
-	'''
-	Build a dictionary that maps each cell to its neighbors.
+	r'''
+	Map each cell to its neighbours, the cells that share an edge with it.
 
 	Args:
-		edge_dict (dict): Dictionary mapping edges to cells sharing that edge.
+		edge_dict (dict): Edges to cells, as returned by edge_to_cells.
 
 	Returns:
-		dict: cell to neighbours dictionary
+		dict: Cell index to the set of neighbouring cells.
 	'''
 	cdef int c1, c2
 	cdef object cells, cell_adjacency = defaultdict(set)
@@ -279,22 +275,31 @@ def cell_adjacency(object edge_dict):
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def fix_normals_coherence(real[:,:] normals, object edge_dict, object adjacency, int num_cells):
-	'''
-	Ensure that the normals of the cells are coherent. (i.e. they point all in the same direction).
-	In:
-		- normals: Array of normals of the cells
-		- edge_dict: Dictionary mapping edges to cells sharing that edge.
-		- adjacency: Dictionary mapping cells to their neighbors.
-		- num_cells: Number of cells in the mesh
+	r'''
+	Make the normals of a surface mesh point to the same side.
+
+	Starting from a border cell, a breadth first search inverts every neighbour
+	whose normal points against the current cell. Then, if the average normal of
+	the border cells points against the average normal of the other cells, all
+	the normals are inverted.
+
+	Args:
+		normals (np.ndarray): Cell normals (ncells,ndim); changed in place.
+		edge_dict (dict): Edges to cells, as returned by edge_to_cells.
+		adjacency (dict): Cells to neighbours, as returned by cell_adjacency.
+		num_cells (int): Number of cells.
+
 	Returns:
-		- normals: Array of normals of the cells
+		np.ndarray: Coherent normals (ncells,ndim).
 	'''
-	cdef int i, j, k, current, neighbor, count = 0, n_border, ndim = normals.shape[1]
+	cdef int i, j, current, neighbor, count = 0, n_border, ndim = normals.shape[1]
+	cdef double dot
 	cdef set faces, border_cells = set()
 	cdef object queue
-	cdef np.ndarray[np.double_t,ndim=2] border_normals
+	cdef np.ndarray[np.double_t,ndim=1] avg_border_normal   = np.zeros((ndim,),np.double)
 	cdef np.ndarray[np.double_t,ndim=1] avg_internal_normal = np.zeros((ndim,),np.double)
-	cdef np.ndarray[np.npy_bool,ndim=1] visited = np.zeros(num_cells, dtype=bool)
+	cdef np.ndarray[np.npy_bool,ndim=1] visited   = np.zeros(num_cells, dtype=bool)
+	cdef np.ndarray[np.npy_bool,ndim=1] is_border = np.zeros(num_cells, dtype=bool)
 
     # Find the cells that are on the border
 	for _, faces in edge_dict.items():
@@ -311,29 +316,35 @@ def fix_normals_coherence(real[:,:] normals, object edge_dict, object adjacency,
 		for neighbor in adjacency[current]:
 			if not visited[neighbor]:
 				# Check if the normals are consistent
-				if np.dot(normals[current], normals[neighbor]) < 0:
+				dot = 0.
+				for j in range(ndim):
+					dot += normals[current,j]*normals[neighbor,j]
+				if dot < 0:
 					for j in range(ndim):
 						normals[neighbor,j] *= -1  # Invert the normal
 
 				visited[neighbor] = True
 				queue.append(neighbor)
 
-	# Adjust the normals of the border cells
-	border_normals = np.zeros((n_border,ndim),np.double)
-	for k,i in enumerate(border_cells):
+	# Average normal of the border cells and of the internal (not border) cells
+	for i in border_cells:
+		is_border[i] = True
 		for j in range(ndim):
-			border_normals[k,j] = normals[i,j]
-		if i not in border_cells:
+			avg_border_normal[j] += normals[i,j]
+	for i in range(num_cells):
+		if not is_border[i]:
 			for j in range(ndim):
 				avg_internal_normal[j] += normals[i,j]
-				count += 1
-	
-	avg_internal_normal /= <double>count
+			count += 1
 
     # If the average normal of the border cells is pointing inwards, invert all the normals
-	if np.dot(np.mean(border_normals, axis=0), avg_internal_normal) < 0:
-		for i in border_cells:
-			for j in ndim:
+	# (no internal cells gives 0/0, as the mean of an empty set in the Python version: no inversion)
+	dot = 0.
+	for j in range(ndim):
+		dot += (avg_border_normal[j]/<double>n_border)*(avg_internal_normal[j]/<double>count)
+	if dot < 0:
+		for i in range(num_cells):
+			for j in range(ndim):
 				normals[i,j] *= -1
 
 	return np.array(normals)
@@ -368,7 +379,6 @@ def _swall_normals(int[:] nodes_idx, float[:,:] nodes_xyz, float[:] surf_normal)
 	cdef np.ndarray[np.float32_t,ndim=1] edge_normal    = np.zeros((ndim,),np.float32)
 	cdef np.ndarray[np.float32_t,ndim=1] v1             = np.zeros((ndim,),np.float32)
 	cdef np.ndarray[np.float32_t,ndim=1] v2             = np.zeros((ndim,),np.float32)
-	cdef np.ndarray[np.float32_t,ndim=2] edge           = np.zeros((ndim,2),np.float32)
 	cdef np.ndarray[np.float32_t,ndim=1] midpoint       = np.zeros((ndim,),np.float32)
 
 	# Iterate over each edge of the cell
@@ -376,8 +386,8 @@ def _swall_normals(int[:] nodes_idx, float[:,:] nodes_xyz, float[:] surf_normal)
 		for j in range(ndim): # Get the edge vertices
 			v1[j] = nodes_xyz[i,j]
 			v2[j] = nodes_xyz[(i + 1) % num_nodes,j]  
-			edge[j,0] = v1[j]
-			edge[j,1] = v2[j]
+		# The edge as its pair of node indices, as the Python version
+		edge = (nodes_idx[i], nodes_idx[(i + 1) % num_nodes])
 		edge_vector = v2 - v1  # Get the edge vector
 
 		edge_normal = np.cross(edge_vector, surf_normal) # Compute the edge normal
@@ -426,7 +436,6 @@ def _dwall_normals(int[:] nodes_idx, double[:,:] nodes_xyz, double[:] surf_norma
 	cdef np.ndarray[np.double_t,ndim=1] edge_normal    = np.zeros((ndim,),np.double)
 	cdef np.ndarray[np.double_t,ndim=1] v1             = np.zeros((ndim,),np.double)
 	cdef np.ndarray[np.double_t,ndim=1] v2             = np.zeros((ndim,),np.double)
-	cdef np.ndarray[np.double_t,ndim=2] edge           = np.zeros((ndim,2),np.double)
 	cdef np.ndarray[np.double_t,ndim=1] midpoint       = np.zeros((ndim,),np.double)
 
 	# Iterate over each edge of the cell
@@ -434,8 +443,8 @@ def _dwall_normals(int[:] nodes_idx, double[:,:] nodes_xyz, double[:] surf_norma
 		for j in range(ndim): # Get the edge vertices
 			v1[j] = nodes_xyz[i,j]
 			v2[j] = nodes_xyz[(i + 1) % num_nodes,j]  
-			edge[j,0] = v1[j]
-			edge[j,1] = v2[j]
+		# The edge as its pair of node indices, as the Python version
+		edge = (nodes_idx[i], nodes_idx[(i + 1) % num_nodes])
 		edge_vector = v2 - v1  # Get the edge vector
 
 		edge_normal = np.cross(edge_vector, surf_normal)  # Compute the edge normal
@@ -462,28 +471,80 @@ def _dwall_normals(int[:] nodes_idx, double[:,:] nodes_xyz, double[:] surf_norma
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
 def wall_normals(int[:] nodes_idx, real[:,:] nodes_xyz, real[:] surf_normal):
-	'''
-	Compute the unitary normals to the cell walls (only for 2D cells).
-	Example: For a triangle, the wall normals are the three vectors normal to each of the sides.
-	The wall normals are always contained in the cell plane, thus are orthogonal themselves to the cell surface normal.
-	As a convention, wall normals are always pointing outwards the cell.
+	r'''
+	Unit normals to the walls of one cell of a surface mesh.
 
-	In:
-		- nodes_idx: List or array of the node indices of the cell
-		- nodes_xyz: List or array of the node coordinates of the cell
-		- surf_normal: Normal to the plane of the cell
+	For a triangle, the wall normals are the three vectors normal to its sides.
+	They lie in the plane of the cell (orthogonal to its normal) and point
+	outwards; convex cells are assumed.
 
+	Args:
+		nodes_idx (np.ndarray): Node indices of the cell, in cyclic order (nnod,).
+		nodes_xyz (np.ndarray): Node positions of the cell (nnod,3).
+		surf_normal (np.ndarray): Normal of the cell (3,).
 
 	Returns:
-		- cell_edges: List of graph edges representing the element walls (node indices)
-		- wall_normals: List of the unitary wall normals
+		tuple[list, list]: Walls as pairs of node indices (i, i+1) and their unit normals, one array (3,) per wall.
 	'''
-	# Ensure C-contiguous input (C routines assume a dense layout)
-	nodes_idx = np.ascontiguousarray(nodes_idx)
-	nodes_xyz = np.ascontiguousarray(nodes_xyz)
-	surf_normal = np.ascontiguousarray(surf_normal)
-
 	if real is double:
 		return _dwall_normals(nodes_idx, nodes_xyz, surf_normal)
 	else:
 		return _swall_normals(nodes_idx, nodes_xyz, surf_normal)
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.float32_t,ndim=2] _smesh_wall_normals(float[:,::1] xyz, int[:,::1] conec, float[:,::1] normals):
+	'''
+	Wall normals of every cell of the mesh (internal function).
+	'''
+	cdef int nel = conec.shape[0], ndim = xyz.shape[1], ncon = conec.shape[1]
+	cdef np.ndarray[np.float32_t,ndim=2] wnormals = np.zeros((nel,3*ncon),dtype=np.float32)
+	# Call C function
+	c_swall_normals(&wnormals[0,0],&xyz[0,0],&conec[0,0],&normals[0,0],nel,ndim,ncon)
+	# Return
+	return wnormals
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.double_t,ndim=2] _dmesh_wall_normals(double[:,::1] xyz, int[:,::1] conec, double[:,::1] normals):
+	'''
+	Wall normals of every cell of the mesh (internal function).
+	'''
+	cdef int nel = conec.shape[0], ndim = xyz.shape[1], ncon = conec.shape[1]
+	cdef np.ndarray[np.double_t,ndim=2] wnormals = np.zeros((nel,3*ncon),dtype=np.double)
+	# Call C function
+	c_dwall_normals(&wnormals[0,0],&xyz[0,0],&conec[0,0],&normals[0,0],nel,ndim,ncon)
+	# Return
+	return wnormals
+
+@cr('math.mesh_wall_normals')
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def mesh_wall_normals(real[:,::1] xyz, int[:,::1] conec, real[:,::1] normals):
+	r'''
+	Unit normals to the walls of every cell of a surface mesh.
+
+	Same as wall_normals applied to each cell, in a single call. Every cell must
+	have the same number of nodes.
+
+	Args:
+		xyz (np.ndarray): Node positions (npoints,3).
+		conec (np.ndarray): Connectivity (ncells,nnodcell).
+		normals (np.ndarray): Cell normals (ncells,3).
+
+	Returns:
+		np.ndarray: Wall normals (ncells,3*nnodcell); wall i joins nodes i and i+1 of the cell and its normal is in columns 3*i to 3*i+2.
+	'''
+	if real is double:
+		return _dmesh_wall_normals(xyz,conec,normals)
+	else:
+		return _smesh_wall_normals(xyz,conec,normals)

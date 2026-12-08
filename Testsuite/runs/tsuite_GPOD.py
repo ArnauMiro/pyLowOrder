@@ -17,12 +17,12 @@ DATAFILE  = sys.argv[1]
 VARIABLES = eval(sys.argv[2])
 OUTDIR    = sys.argv[3]
 PARAMS    = json.loads(str(sys.argv[4]).replace("'",'"').lower())
+DTYPE     = np.dtype(PARAMS.get('dtype','float64')) # precision of the data and of every input
 
 ## Data loading
 m = pyLOM.Mesh.load(DATAFILE)
 d = pyLOM.Dataset.load(DATAFILE, ptable=m.partition_table)
-X = d.X(*VARIABLES)
-t = d.get_variable('time')
+X = d.X(*VARIABLES,dtype=DTYPE)
 
 
 ##########################################
@@ -34,7 +34,7 @@ random_mask = np.random.choice(
     [0, 1], size=X.shape, p=[PARAMS['missing_percentage'], 1 - PARAMS['missing_percentage']]
 )
 # Create incomplete snapshot matrix
-incomplete_snapshot = X * random_mask
+incomplete_snapshot = X * random_mask.astype(DTYPE)
 
 
 # Database reconstruction
@@ -60,6 +60,7 @@ pyLOM.pprint(0,'TSUITE VELOX =',X_recons.min(),X_recons.max(),X_recons.mean())
 pyLOM.pprint(0,'TSUITE MAE   = %e'%mae_recons)
 pyLOM.pprint(0,'TSUITE RMSE  = %e'%rmse_recons)
 pyLOM.pprint(0,'TSUITE R2    = %e'%r2_recons)
+pyLOM.pprint(0,'TSUITE bits      =',np.finfo(X_recons.dtype).bits)
 
 
 ## Show and print timings

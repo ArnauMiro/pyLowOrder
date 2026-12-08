@@ -14,12 +14,13 @@ DATAFILE  = sys.argv[1]
 VARIABLES = eval(sys.argv[2])
 OUTDIR    = sys.argv[3]
 PARAMS    = json.loads(str(sys.argv[4]).replace("'",'"').lower())
+DTYPE     = np.dtype(PARAMS.get('dtype','float64')) # precision of the data and of every input
 
 ## Data loading
 m = pyLOM.Mesh.load(DATAFILE)
 d = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table)
-X = d.X(*VARIABLES)
-t = d.get_variable('time')
+X = d.X(*VARIABLES,dtype=DTYPE)
+t = d.get_variable('time').astype(DTYPE)
 
 
 ## Run POD
@@ -30,7 +31,6 @@ if pyLOM.utils.is_rank_or_serial(root=0):
 	fig.savefig(f'{OUTDIR}/residuals.png',dpi=300)
 # Truncate according to a residual
 PSI,S,V = pyLOM.POD.truncate(PSI,S,V,r=PARAMS['r_trunc'])
-print("KKK",PSI.shape)
 pyLOM.POD.save(f'{OUTDIR}/results.h5',PSI,S,V,d.partition_table,nvars=len(VARIABLES),pointData=d.point)
 # Reconstruct the flow
 X_POD = pyLOM.POD.reconstruct(PSI,S,V)
@@ -46,6 +46,7 @@ pyLOM.pprint(0,'TSUITE S     =',S.min(),S.max(),S.mean())
 pyLOM.pprint(0,'TSUITE V     =',V.min(),V.max(),V.mean())
 pyLOM.pprint(0,'TSUITE X_POD =',X_POD.min(),X_POD.max(),X_POD.mean())
 pyLOM.pprint(0,'TSUITE modes =',M.min(),M.max(),M.mean())
+pyLOM.pprint(0,'TSUITE bits  =',*[np.finfo(a.dtype).bits for a in (PSI,S,V,X_POD,M)])
 
 
 ## Dump to ParaView

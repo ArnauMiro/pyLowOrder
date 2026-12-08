@@ -41,6 +41,8 @@ int sqr(float *Q, float *R, float *A, const int m, const int n) {
 	*/
 	int info = 0, ii, jj;
 	float *tau;
+	// An empty matrix (no rows, e.g. the empty partition of a rank): no Q and a zero R
+	if (m == 0) {memset(R,0,n*n*sizeof(float)); return info;}
 	// Allocate
 	tau = (float*)malloc(n*n*sizeof(float));
 	// Copy A to Q
@@ -92,6 +94,8 @@ int dqr(double *Q, double *R, double *A, const int m, const int n) {
 	*/
 	int info = 0, ii, jj;
 	double *tau;
+	// An empty matrix (no rows, e.g. the empty partition of a rank): no Q and a zero R
+	if (m == 0) {memset(R,0,n*n*sizeof(double)); return info;}
 	// Allocate
 	tau = (double*)malloc(n*n*sizeof(double));
 	// Copy A to Q
@@ -143,6 +147,8 @@ int cqr(scomplex_t *Q, scomplex_t *R, scomplex_t *A, const int m, const int n) {
 	*/
 	int info = 0, ii, jj;
 	scomplex_t *tau;
+	// An empty matrix (no rows, e.g. the empty partition of a rank): no Q and a zero R
+	if (m == 0) {memset(R,0,n*n*sizeof(scomplex_t)); return info;}
 	// Allocate
 	tau = (scomplex_t*)malloc(n*n*sizeof(scomplex_t));
 	// Copy A to Q
@@ -194,6 +200,8 @@ int zqr(dcomplex_t *Q, dcomplex_t *R, dcomplex_t *A, const int m, const int n) {
 	*/
 	int info = 0, ii, jj;
 	dcomplex_t *tau;
+	// An empty matrix (no rows, e.g. the empty partition of a rank): no Q and a zero R
+	if (m == 0) {memset(R,0,n*n*sizeof(dcomplex_t)); return info;}
 	// Allocate
 	tau = (dcomplex_t*)malloc(n*n*sizeof(dcomplex_t));
 	// Copy A to Q
@@ -257,7 +265,7 @@ int stsqr(float *Qi, float *R, float *Ai, const int m, const int n) {
 		Qi(m,n)  Q matrix per processor.
 		R(n,n)   R matrix.
 	*/
-	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask;
+	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask, empty;
 	int mpi_rank, mpi_size;
 	float *Q1i, *Q2i, *Q2l, *QW, *C;
 	// Recover rank and size
@@ -292,18 +300,28 @@ int stsqr(float *Qi, float *R, float *Ai, const int m, const int n) {
 		} else {
 			// Receive R
 			if (prank < mpi_size) {
+				// Check whether this rank and the ranks it received from hold no rows (empty partitions, zero R)
+				for (ii=0,empty=1; ii<n*n && empty; ++ii) empty = (R[ii] == 0.);
 				MPI_Recv(R,n*n,MPI_FLOAT,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
-				// Store R in the lower part of the C matrix
-				for (ii=0; ii<n; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
-				// 2: QR from the C matrix, reuse C and R
-				info = sqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
-				// Store Q2i from this level
-//				smatmul(Q2i,C,QW,n2,n,n);
-				for (ii=0; ii<n2; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				if (!empty) {
+					// Store R in the lower part of the C matrix
+					for (ii=0; ii<n; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
+					// 2: QR from the C matrix, reuse C and R
+					info = sqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
+					// Store Q2i from this level
+//					smatmul(Q2i,C,QW,n2,n,n);
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				} else {
+					// Keep the partner's R and pass all of Q to it, Q2i = [0; I]. The QR of [0; R]
+					// would lose the orthonormality of Q when A is rank deficient
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = (ii-n == jj) ? 1. : 0.;
+				}
 			}
 		}
 	}
@@ -370,7 +388,7 @@ int dtsqr(double *Qi, double *R, double *Ai, const int m, const int n) {
 		Qi(m,n)  Q matrix per processor.
 		R(n,n)   R matrix.
 	*/
-	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask;
+	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask, empty;
 	int mpi_rank, mpi_size;
 	double *Q1i, *Q2i, *Q2l, *QW, *C;
 	// Recover rank and size
@@ -405,18 +423,28 @@ int dtsqr(double *Qi, double *R, double *Ai, const int m, const int n) {
 		} else {
 			// Receive R
 			if (prank < mpi_size) {
+				// Check whether this rank and the ranks it received from hold no rows (empty partitions, zero R)
+				for (ii=0,empty=1; ii<n*n && empty; ++ii) empty = (R[ii] == 0.);
 				MPI_Recv(R,n*n,MPI_DOUBLE,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
-				// Store R in the lower part of the C matrix
-				for (ii=0; ii<n; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
-				// 2: QR from the C matrix, reuse C and R
-				info = dqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
-				// Store Q2i from this level
-//				dmatmul(Q2i,C,QW,n2,n,n);
-				for (ii=0; ii<n2; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				if (!empty) {
+					// Store R in the lower part of the C matrix
+					for (ii=0; ii<n; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
+					// 2: QR from the C matrix, reuse C and R
+					info = dqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
+					// Store Q2i from this level
+//					dmatmul(Q2i,C,QW,n2,n,n);
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				} else {
+					// Keep the partner's R and pass all of Q to it, Q2i = [0; I]. The QR of [0; R]
+					// would lose the orthonormality of Q when A is rank deficient
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = (ii-n == jj) ? 1. : 0.;
+				}
 			}
 		}
 	}
@@ -483,7 +511,7 @@ int ctsqr(scomplex_t *Qi, scomplex_t *R, scomplex_t *Ai, const int m, const int 
 		Qi(m,n)  Q matrix per processor.
 		R(n,n)   R matrix.
 	*/
-	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask;
+	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask, empty;
 	int mpi_rank, mpi_size;
 	scomplex_t *Q1i, *Q2i, *Q2l, *QW, *C;
 	// Recover rank and size
@@ -518,18 +546,28 @@ int ctsqr(scomplex_t *Qi, scomplex_t *R, scomplex_t *Ai, const int m, const int 
 		} else {
 			// Receive R
 			if (prank < mpi_size) {
+				// Check whether this rank and the ranks it received from hold no rows (empty partitions, zero R)
+				for (ii=0,empty=1; ii<n*n && empty; ++ii) empty = (R[ii] == 0.);
 				MPI_Recv(R,n*n,MPI_C_FLOAT_COMPLEX,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
-				// Store R in the lower part of the C matrix
-				for (ii=0; ii<n; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
-				// 2: QR from the C matrix, reuse C and R
-				info = cqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
-				// Store Q2i from this level
-//				cmatmul(Q2i,C,QW,n2,n,n);
-				for (ii=0; ii<n2; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				if (!empty) {
+					// Store R in the lower part of the C matrix
+					for (ii=0; ii<n; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
+					// 2: QR from the C matrix, reuse C and R
+					info = cqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
+					// Store Q2i from this level
+//					cmatmul(Q2i,C,QW,n2,n,n);
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				} else {
+					// Keep the partner's R and pass all of Q to it, Q2i = [0; I]. The QR of [0; R]
+					// would lose the orthonormality of Q when A is rank deficient
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = (ii-n == jj) ? 1. : 0.;
+				}
 			}
 		}
 	}
@@ -596,7 +634,7 @@ int ztsqr(dcomplex_t *Qi, dcomplex_t *R, dcomplex_t *Ai, const int m, const int 
 		Qi(m,n)  Q matrix per processor.
 		R(n,n)   R matrix.
 	*/
-	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask;
+	int info = 0, ii, jj, n2 = n*2, ilevel, blevel, mask, empty;
 	int mpi_rank, mpi_size;
 	dcomplex_t *Q1i, *Q2i, *Q2l, *QW, *C;
 	// Recover rank and size
@@ -631,18 +669,28 @@ int ztsqr(dcomplex_t *Qi, dcomplex_t *R, dcomplex_t *Ai, const int m, const int 
 		} else {
 			// Receive R
 			if (prank < mpi_size) {
+				// Check whether this rank and the ranks it received from hold no rows (empty partitions, zero R)
+				for (ii=0,empty=1; ii<n*n && empty; ++ii) empty = (R[ii] == 0.);
 				MPI_Recv(R,n*n,MPI_C_DOUBLE_COMPLEX,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
-				// Store R in the lower part of the C matrix
-				for (ii=0; ii<n; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
-				// 2: QR from the C matrix, reuse C and R
-				info = zqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
-				// Store Q2i from this level
-//				zmatmul(Q2i,C,QW,n2,n,n);
-				for (ii=0; ii<n2; ++ii)
-					for (jj=0; jj<n; ++jj)
-						AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				if (!empty) {
+					// Store R in the lower part of the C matrix
+					for (ii=0; ii<n; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
+					// 2: QR from the C matrix, reuse C and R
+					info = zqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
+					// Store Q2i from this level
+//					zmatmul(Q2i,C,QW,n2,n,n);
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				} else {
+					// Keep the partner's R and pass all of Q to it, Q2i = [0; I]. The QR of [0; R]
+					// would lose the orthonormality of Q when A is rank deficient
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = (ii-n == jj) ? 1. : 0.;
+				}
 			}
 		}
 	}
@@ -727,6 +775,7 @@ int sqr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, const i
 	Q2 = (float*)malloc(n*r*sizeof(float));
 	for(ii=0;ii<q;++ii){
 		info = stsqr(Qi,R,Y,m,r);
+		if (!(info==0)) {free(At); free(Q2); free(R); return info;}
 		smatmulp(Q2,At,Qi,n,r,m);
 		smatmul(Y,Ai,Q2,m,r,n);
 	}
@@ -735,6 +784,7 @@ int sqr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, const i
 	// Call TSQR routine with the results from the power iterations
 	info = stsqr(Qi,R,Y,m,r);
 	free(R);
+	if (!(info==0)) return info;
 
 	// Transpose Q
 	float *Qt;
@@ -780,6 +830,7 @@ int slocal_qr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, c
 	Q2 = (float*)malloc(n*r*sizeof(float));
 	for(ii=0;ii<q;++ii){
 		info = sqr(Qi,R,Y,m,r);
+		if (!(info==0)) {free(At); free(Q2); free(R); return info;}
 		smatmul(Q2,At,Qi,n,r,m);
 		smatmul(Y,Ai,Q2,m,r,n);
 	}
@@ -788,6 +839,7 @@ int slocal_qr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, c
 	// Call QR routine with the results from the power iterations
 	info = sqr(Qi,R,Y,m,r);
 	free(R);
+	if (!(info==0)) return info;
 
 	// Transpose Q
 	float *Qt;
@@ -843,65 +895,87 @@ int slocal_randomized_qr(float *Qi, float *B, float *Ai, const int m, const int 
 	return info;
 }
 
-int sinit_randomized_qr(float *Qi, float *B, float *Y, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+int sinit_randomized_qr(float *Qi, float *B, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
 	/*
-		Randomized QR factorization with oversampling and power iterations with the algorithm from 
-		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016). 
+		First block of a streaming randomized QR factorization: a randomized QR of the block, from
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 
 		Ai(m,n)  data matrix dispersed on each processor.
-		Qi(m,r)  
-		B (r,n)  
+		Qi(m,r)
+		B (r,n)
 	*/
-	return sqr_streaming(Qi,B,Y,Ai,m,n,r,q,seed);
+	return srandomized_qr(Qi,B,Ai,m,n,r,q,seed);
 }
 
-int supdate_randomized_qr(float *Q2, float *B2, float *Yn, float *Q1, float *B1, float *Yo, float *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed) {
+int supdate_randomized_qr(float *Q2, float *B2, float *Q1, float *B1, float *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed) {
 	/*
-		Randomized QR factorization with oversampling and power iterations with the algorithm from 
-		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016). 
+		Update a streaming randomized QR factorization with a new block of columns, based on
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 
-		Ai(m,n)  data matrix dispersed on each processor.
-		Qi(m,r)  
-		B (r,n)  
+		The old data is only known through its projection Q1*B1, so the power iterations
+		use A = [Q1*B1 | Ai], which stands for all the data so far:
+			Y <- A*A^T*Y = Q1*(B1*B1^T)*(Q1^T*Y) + Ai*(Ai^T*Y)
+		Iterating with Ai alone would converge to the modes of the new block, not of all the data.
+
+		Ai(m,n)   new block of the data matrix dispersed on each processor.
+		Q1(m,r)   current base dispersed on each processor.
+		B1(r,n1)  current projection of the old data (the same on every processor).
+		Q2(m,r)   new base.
+		B2(r,n2)  projection of all the data, n2 = n1 + n.
 	*/
 	int info = 0;
 	int ii   = 0;
+	// Sketch Y = A*Omega = Q1*(B1*Omega_1) + Ai*Omega_2, with Omega(n2,r) split by rows
+	float *omega, *Br, *Y, *aux;
+	omega = (float*)malloc(n2*r*sizeof(float));
+	Br    = (float*)malloc(r*r*sizeof(float));
+	Y     = (float*)malloc(m*r*sizeof(float));
+	aux   = (float*)malloc(m*r*sizeof(float));
+	srandom_matrix(omega,n2,r,seed);
+	smatmul(Br,B1,omega,r,r,n1);
+	smatmul(Y,Q1,Br,m,r,r);
+	smatmul(aux,Ai,omega+n1*r,m,r,n);
+	for (ii = 0; ii < m*r; ++ii) Y[ii] += aux[ii];
+	free(omega);
 
-	// Multiply per a random matrix
-	float *omega;
-	omega = (float*)malloc(n*r*sizeof(float));
-	srandom_matrix(omega,n,r,seed);
-	smatmul(Yn,Ai,omega,m,r,n);
-	free(omega); 
-
-	// Transpose A
-	float *At;
-	At = (float*)malloc(n*m*sizeof(float));
-	stranspose(Ai,At,m,n);
-
-	// Do power iterations
-	float *R, *O2, *Qpi;
-	R   = (float*)malloc(r*r*sizeof(float));
-	Qpi = (float*)malloc(m*r*sizeof(float));
-	O2  = (float*)malloc(n*r*sizeof(float));
-	for(ii=0;ii<q;++ii){
-		info = stsqr(Qpi,R,Yn,m,r);
-		smatmulp(O2,At,Qpi,n,r,m);
-		smatmul(Yn,Ai,O2,m,r,n);
+	// Power iterations on A*A^T
+	float *R;
+	R = (float*)malloc(r*r*sizeof(float));
+	if (q > 0) {
+		float *B1t, *BBt, *Q1t, *At, *Qy, *C, *O2;
+		B1t = (float*)malloc(n1*r*sizeof(float));
+		BBt = (float*)malloc(r*r*sizeof(float));
+		Q1t = (float*)malloc(r*m*sizeof(float));
+		At  = (float*)malloc(n*m*sizeof(float));
+		Qy  = (float*)malloc(m*r*sizeof(float));
+		C   = (float*)malloc(r*r*sizeof(float));
+		O2  = (float*)malloc(n*r*sizeof(float));
+		stranspose(B1,B1t,r,n1);
+		smatmul(BBt,B1,B1t,r,r,n1);
+		free(B1t);
+		stranspose(Q1,Q1t,m,r);
+		stranspose(Ai,At,m,n);
+		for (ii = 0; ii < q && info == 0; ++ii) {
+			info = stsqr(Qy,R,Y,m,r);
+			// Old data: Q1*(B1*B1^T)*(Q1^T*Qy)
+			smatmulp(C,Q1t,Qy,r,r,m);
+			smatmul(Br,BBt,C,r,r,r);
+			smatmul(Y,Q1,Br,m,r,r);
+			// New block: Ai*(Ai^T*Qy)
+			smatmulp(O2,At,Qy,n,r,m);
+			smatmul(aux,Ai,O2,m,r,n);
+			for (int jj = 0; jj < m*r; ++jj) Y[jj] += aux[jj];
+		}
+		free(BBt); free(Q1t); free(At); free(Qy); free(C); free(O2);
 	}
-	free(At); free(O2); free(Qpi);
-	
-	for (int i = 0; i < m; ++i) {
-        for (int j = 0; j < r; ++j) {
-            AC_MAT(Yn, r, i, j) += AC_MAT(Yo, r, i, j);
-        }
-    }
+	free(Br); free(aux);
 
-	// Call TSQR routine with the results from the power iterations
-	info = stsqr(Q2,R,Yn,m,r);
-	free(R);
+	// New base
+	if (info == 0) info = stsqr(Q2,R,Y,m,r);
+	free(R); free(Y);
+	if (!(info==0)) return info;
 
 	// Transpose Q2t
 	float *Q2t;
@@ -926,10 +1000,10 @@ int supdate_randomized_qr(float *Q2, float *B2, float *Yn, float *Q1, float *B1,
 	free(Q2t);
 
 	// Concatenate B2o and B2n
-    for (int i = 0; i < r; ++i) {
-        memcpy(B2+i*n2, B2o+i*n1, n1*sizeof(float));
-        memcpy(B2+i*n2+n1, B2n+i*n, n*sizeof(float));
-    }
+	for (int i = 0; i < r; ++i) {
+		memcpy(B2+i*n2, B2o+i*n1, n1*sizeof(float));
+		memcpy(B2+i*n2+n1, B2n+i*n, n*sizeof(float));
+	}
 	free(B2n); free(B2o);
 
 	return info;
@@ -967,6 +1041,7 @@ int dqr_streaming(double *Qi, double *B, double *Y, double *Ai, const int m, con
 	Q2 = (double*)malloc(n*r*sizeof(double));
 	for(ii=0;ii<q;++ii){
 		info = dtsqr(Qi,R,Y,m,r);
+		if (!(info==0)) {free(At); free(Q2); free(R); return info;}
 		dmatmulp(Q2,At,Qi,n,r,m);
 		dmatmul(Y,Ai,Q2,m,r,n);
 	}
@@ -975,6 +1050,7 @@ int dqr_streaming(double *Qi, double *B, double *Y, double *Ai, const int m, con
 	// Call TSQR routine with the results from the power iterations
 	info = dtsqr(Qi,R,Y,m,r);
 	free(R);
+	if (!(info==0)) return info;
 
 	// Transpose Q
 	double *Qt;
@@ -1020,6 +1096,7 @@ int dlocal_qr_streaming(double *Qi, double *B, double *Y, double *Ai, const int 
 	Q2 = (double*)malloc(n*r*sizeof(double));
 	for(ii=0;ii<q;++ii){
 		info = dqr(Qi,R,Y,m,r);
+		if (!(info==0)) {free(At); free(Q2); free(R); return info;}
 		dmatmul(Q2,At,Qi,n,r,m);
 		dmatmul(Y,Ai,Q2,m,r,n);
 	}
@@ -1028,6 +1105,7 @@ int dlocal_qr_streaming(double *Qi, double *B, double *Y, double *Ai, const int 
 	// Call QR routine with the results from the power iterations
 	info = dqr(Qi,R,Y,m,r);
 	free(R);
+	if (!(info==0)) return info;
 
 	// Transpose Q
 	double *Qt;
@@ -1083,66 +1161,87 @@ int dlocal_randomized_qr(double *Qi, double *B, double *Ai, const int m, const i
 	return info;
 }
 
-int dinit_randomized_qr(double *Qi, double *B, double *Y, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+int dinit_randomized_qr(double *Qi, double *B, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
 	/*
-		Randomized QR factorization with oversampling and power iterations with the algorithm from 
-		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016). 
+		First block of a streaming randomized QR factorization: a randomized QR of the block, from
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 
 		Ai(m,n)  data matrix dispersed on each processor.
-		Qi(m,r)  
-		B (r,n)  
+		Qi(m,r)
+		B (r,n)
 	*/
-	return dqr_streaming(Qi,B,Y,Ai,m,n,r,q,seed);
+	return drandomized_qr(Qi,B,Ai,m,n,r,q,seed);
 }
 
-int dupdate_randomized_qr(double *Q2, double *B2, double *Yn, double *Q1, double *B1, double *Yo, double *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed) {
+int dupdate_randomized_qr(double *Q2, double *B2, double *Q1, double *B1, double *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed) {
 	/*
-		Randomized QR factorization with oversampling and power iterations with the algorithm from 
-		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016). 
+		Update a streaming randomized QR factorization with a new block of columns, based on
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 
-		Ai(m,n)  data matrix dispersed on each processor.
-		Qi(m,r)  
-		B (r,n)  
+		The old data is only known through its projection Q1*B1, so the power iterations
+		use A = [Q1*B1 | Ai], which stands for all the data so far:
+			Y <- A*A^T*Y = Q1*(B1*B1^T)*(Q1^T*Y) + Ai*(Ai^T*Y)
+		Iterating with Ai alone would converge to the modes of the new block, not of all the data.
+
+		Ai(m,n)   new block of the data matrix dispersed on each processor.
+		Q1(m,r)   current base dispersed on each processor.
+		B1(r,n1)  current projection of the old data (the same on every processor).
+		Q2(m,r)   new base.
+		B2(r,n2)  projection of all the data, n2 = n1 + n.
 	*/
 	int info = 0;
 	int ii   = 0;
-	// Multiply per a random matrix
-	double *omega;
-	omega = (double*)malloc(n*r*sizeof(double));
-	drandom_matrix(omega,n,r,seed);
-	dmatmul(Yn,Ai,omega,m,r,n);
-	free(omega); 
+	// Sketch Y = A*Omega = Q1*(B1*Omega_1) + Ai*Omega_2, with Omega(n2,r) split by rows
+	double *omega, *Br, *Y, *aux;
+	omega = (double*)malloc(n2*r*sizeof(double));
+	Br    = (double*)malloc(r*r*sizeof(double));
+	Y     = (double*)malloc(m*r*sizeof(double));
+	aux   = (double*)malloc(m*r*sizeof(double));
+	drandom_matrix(omega,n2,r,seed);
+	dmatmul(Br,B1,omega,r,r,n1);
+	dmatmul(Y,Q1,Br,m,r,r);
+	dmatmul(aux,Ai,omega+n1*r,m,r,n);
+	for (ii = 0; ii < m*r; ++ii) Y[ii] += aux[ii];
+	free(omega);
 
-	// Transpose A
-	
-	double *At;
-	At = (double*)malloc(n*m*sizeof(double));
-	dtranspose(Ai,At,m,n);
-
-	// Do power iterations
-	
-	double *R, *O2, *Qpi;
-	R   = (double*)malloc(r*r*sizeof(double));
-	Qpi = (double*)malloc(m*r*sizeof(double));
-	O2  = (double*)malloc(n*r*sizeof(double));
-	for(ii=0;ii<q;++ii){
-		info = dtsqr(Qpi,R,Yn,m,r);
-		dmatmulp(O2,At,Qpi,n,r,m);
-		dmatmul(Yn,Ai,O2,m,r,n);
+	// Power iterations on A*A^T
+	double *R;
+	R = (double*)malloc(r*r*sizeof(double));
+	if (q > 0) {
+		double *B1t, *BBt, *Q1t, *At, *Qy, *C, *O2;
+		B1t = (double*)malloc(n1*r*sizeof(double));
+		BBt = (double*)malloc(r*r*sizeof(double));
+		Q1t = (double*)malloc(r*m*sizeof(double));
+		At  = (double*)malloc(n*m*sizeof(double));
+		Qy  = (double*)malloc(m*r*sizeof(double));
+		C   = (double*)malloc(r*r*sizeof(double));
+		O2  = (double*)malloc(n*r*sizeof(double));
+		dtranspose(B1,B1t,r,n1);
+		dmatmul(BBt,B1,B1t,r,r,n1);
+		free(B1t);
+		dtranspose(Q1,Q1t,m,r);
+		dtranspose(Ai,At,m,n);
+		for (ii = 0; ii < q && info == 0; ++ii) {
+			info = dtsqr(Qy,R,Y,m,r);
+			// Old data: Q1*(B1*B1^T)*(Q1^T*Qy)
+			dmatmulp(C,Q1t,Qy,r,r,m);
+			dmatmul(Br,BBt,C,r,r,r);
+			dmatmul(Y,Q1,Br,m,r,r);
+			// New block: Ai*(Ai^T*Qy)
+			dmatmulp(O2,At,Qy,n,r,m);
+			dmatmul(aux,Ai,O2,m,r,n);
+			for (int jj = 0; jj < m*r; ++jj) Y[jj] += aux[jj];
+		}
+		free(BBt); free(Q1t); free(At); free(Qy); free(C); free(O2);
 	}
-	free(At); free(O2); free(Qpi);
-	
-	for (int i = 0; i < m; ++i) {
-        for (int j = 0; j < r; ++j) {
-            AC_MAT(Yn, r, i, j) += AC_MAT(Yo, r, i, j);
-        }
-    }
+	free(Br); free(aux);
 
-	// Call TSQR routine with the results from the power iterations
-	info = dtsqr(Q2,R,Yn,m,r);
-	free(R);
+	// New base
+	if (info == 0) info = dtsqr(Q2,R,Y,m,r);
+	free(R); free(Y);
+	if (!(info==0)) return info;
 
 	// Transpose Q2t
 	double *Q2t;
@@ -1167,10 +1266,10 @@ int dupdate_randomized_qr(double *Q2, double *B2, double *Yn, double *Q1, double
 	free(Q2t);
 
 	// Concatenate B2o and B2n
-    for (int i = 0; i < r; ++i) {
-        memcpy(B2+i*n2, B2o+i*n1, n1*sizeof(double));
-        memcpy(B2+i*n2+n1, B2n+i*n, n*sizeof(double));
-    }
+	for (int i = 0; i < r; ++i) {
+		memcpy(B2+i*n2, B2o+i*n1, n1*sizeof(double));
+		memcpy(B2+i*n2+n1, B2n+i*n, n*sizeof(double));
+	}
 	free(B2n); free(B2o);
 
 	return info;

@@ -11,7 +11,6 @@ cimport numpy as np
 
 import numpy as np
 
-from libc.time     cimport time
 from libc.stdlib   cimport malloc, free
 from libc.string   cimport memcpy, memset
 from .cfuncs       cimport real, real_complex, real_full
@@ -21,6 +20,7 @@ from .cfuncs       cimport c_cqr, c_ctsqr
 from .cfuncs       cimport c_zqr, c_ztsqr 
 from ..utils.cr     import cr
 from ..utils.errors import raiseError
+from ..utils.mpi    import mpi_bcast
 
 
 @cython.initializedcheck(False)
@@ -28,7 +28,7 @@ from ..utils.errors import raiseError
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _sqr(float[:,:] A):
+def _sqr(float[:,::1] A):
 	'''
 	QR factorization using Lapack
 		Q(m,n) is the Q matrix
@@ -46,7 +46,7 @@ def _sqr(float[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _dqr(double[:,:] A):
+def _dqr(double[:,::1] A):
 	'''
 	QR factorization using Lapack
 		Q(m,n) is the Q matrix
@@ -64,7 +64,7 @@ def _dqr(double[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _cqr(np.complex64_t[:,:] A):
+def _cqr(np.complex64_t[:,::1] A):
 	'''
 	QR factorization using Lapack
 		Q(m,n) is the Q matrix
@@ -82,7 +82,7 @@ def _cqr(np.complex64_t[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _zqr(np.complex128_t[:,:] A):
+def _zqr(np.complex128_t[:,::1] A):
 	'''
 	QR factorization using Lapack
 		Q(m,n) is the Q matrix
@@ -101,15 +101,18 @@ def _zqr(np.complex128_t[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def qr(real_full[:,:] A):
-	'''
-	QR factorization using Lapack
-		Q(m,n) is the Q matrix
-		R(n,n) is the R matrix
-	'''
-	# Ensure C-contiguous input (C routines assume a dense layout)
-	A = np.ascontiguousarray(A)
+def qr(real_full[:,::1] A):
+	r'''
+	QR factorization with LAPACK.
 
+	The signs are fixed so that the diagonal of R is non negative.
+
+	Args:
+		A (np.ndarray): Matrix A (M,N), with M >= N or M = 0.
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Matrix Q (M,N) with orthonormal columns and upper triangular matrix R (N,N). An empty A (M = 0, e.g. the empty partition of a rank) gives an empty Q and a zero R.
+	'''
 	if real_full is np.complex128_t:
 		return _zqr(A)
 	elif real_full is np.complex64_t:
@@ -124,7 +127,7 @@ def qr(real_full[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _stsqr(float[:,:] A):
+def _stsqr(float[:,::1] A):
 	'''
 	Parallel QR factorization using Lapack
 		Q(m,n) is the Q matrix
@@ -144,7 +147,7 @@ def _stsqr(float[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _dtsqr(double[:,:] A):
+def _dtsqr(double[:,::1] A):
 	'''
 	Parallel QR factorization using Lapack
 		Q(m,n) is the Q matrix
@@ -164,7 +167,7 @@ def _dtsqr(double[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _ctsqr(np.complex64_t[:,:] A):
+def _ctsqr(np.complex64_t[:,::1] A):
 	'''
 	Parallel QR factorization using Lapack
 		Q(m,n) is the Q matrix
@@ -184,7 +187,7 @@ def _ctsqr(np.complex64_t[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _ztsqr(np.complex128_t[:,:] A):
+def _ztsqr(np.complex128_t[:,::1] A):
 	'''
 	Parallel QR factorization using Lapack
 		Q(m,n) is the Q matrix
@@ -205,30 +208,40 @@ def _ztsqr(np.complex128_t[:,:] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def tsqr(real_full[:,:] A):
-	'''
-	Parallel QR factorization using Lapack
-		Q(m,n) is the Q matrix
-		R(n,n) is the R matrix
-	'''
-	# Ensure C-contiguous input (C routines assume a dense layout)
-	A = np.ascontiguousarray(A)
+def tsqr(real_full[:,::1] Ai):
+	r'''
+	Parallel tall and skinny QR factorization (Algorithm 1 of Demmel et al., 2012).
 
+	The rows of A are distributed over the MPI ranks. Each rank factorizes its
+	rows and the R factors are combined along a binary tree.
+
+	A rank may hold no rows (an empty partition, such as the master rank of
+	Alya). Its R is zero, and a rank that receives with a zero R keeps its
+	partner's R instead of factorizing, so R and the rows of Q on the other
+	ranks are the same as without the empty rank.
+
+	Args:
+		Ai (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= N or Mi = 0 on every rank.
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local rows of Q (Mi,N) and the matrix R (N,N), the same on every rank.
+	'''
+	if 0 < Ai.shape[0] < Ai.shape[1]: raiseError(f'TSQR needs at least as many rows as columns on each rank with rows, but this rank has {Ai.shape[0]} rows and {Ai.shape[1]} columns. Use svd instead, or fewer ranks.')
 	if real_full is np.complex128_t:
-		return _ztsqr(A)
+		return _ztsqr(Ai)
 	elif real_full is np.complex64_t:
-		return _ctsqr(A)
+		return _ctsqr(Ai)
 	elif real_full is double:
-		return _dtsqr(A)
+		return _dtsqr(Ai)
 	else:
-		return _stsqr(A)
+		return _stsqr(Ai)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _slocal_randomized_qr(float[:,:] A, int r, int q, int seed):
+def _slocal_randomized_qr(float[:,::1] A, int r, int q, int seed):
 	'''
 	Parallel Randomized QR factorization using Lapack.
 		Q(m,r)   
@@ -248,7 +261,7 @@ def _slocal_randomized_qr(float[:,:] A, int r, int q, int seed):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _dlocal_randomized_qr(double[:,:] A, int r, int q, int seed):
+def _dlocal_randomized_qr(double[:,::1] A, int r, int q, int seed):
 	'''
 	Parallel Randomized QR factorization using Lapack.
 		Q(m,r)   
@@ -263,21 +276,28 @@ def _dlocal_randomized_qr(double[:,:] A, int r, int q, int seed):
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
 	return Q,B
 
-@cr('math.randomized_qr')
+@cr('math.local_randomized_qr')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def local_randomized_qr(real[:,:] A, const int r, const int q, const int seed=-1):
+def local_randomized_qr(real[:,::1] A, const int r, const int q, const int seed=-1):
+	r'''
+	Randomized QR factorization A ~ Q B of the rows of each rank on their own, without the parallel TSQR.
+
+	Args:
+		A (np.ndarray): Local rows of the data matrix A (Mi,N), with Mi >= r or Mi = 0 on every rank.
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a negative value picks a random seed on each rank, without a broadcast (default: ``-1``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local basis Q (Mi,r) and projection B = Q^T A (r,N).
 	'''
-	Parallel Single value decomposition (SVD) using Lapack.
-		Q(m,r)   
-		B(n,r)   
-	'''
-	# Ensure C-contiguous input (C routines assume a dense layout)
-	A = np.ascontiguousarray(A)
-	seed = <int>time(NULL) if seed < 0 else seed
+	if 0 < A.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {A.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
+	# A local QR is independent on each rank, so it picks its own seed without a broadcast.
+	seed = np.random.default_rng().integers(2**30) if seed < 0 else seed
 	if real is double:
 		return _dlocal_randomized_qr(A,r,q,seed)
 	else:
@@ -288,7 +308,7 @@ def local_randomized_qr(real[:,:] A, const int r, const int q, const int seed=-1
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _srandomized_qr(float[:,:] A, int r, int q, int seed, bint local):
+def _srandomized_qr(float[:,::1] A, int r, int q, int seed, bint local):
 	'''
 	Parallel Randomized QR factorization using Lapack.
 		Q(m,r)   
@@ -308,7 +328,7 @@ def _srandomized_qr(float[:,:] A, int r, int q, int seed, bint local):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _drandomized_qr(double[:,:] A, int r, int q, int seed, bint local):
+def _drandomized_qr(double[:,::1] A, int r, int q, int seed, bint local):
 	'''
 	Parallel Randomized QR factorization using Lapack.
 		Q(m,r)   
@@ -329,26 +349,39 @@ def _drandomized_qr(double[:,:] A, int r, int q, int seed, bint local):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def randomized_qr(real[:,:] A, const int r, const int q, const int seed=-1, const bint local=False, const bint hybrid=False):
+def randomized_qr(real[:,::1] Ai, const int r, const int q, const int seed=-1, const bint local=False, const bint hybrid=False):
+	r'''
+	Randomized QR factorization A ~ Q B.
+
+	Args:
+		Ai (np.ndarray): Local rows of the data matrix A (Mi,N), with Mi >= r or Mi = 0 on every rank.
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast so every rank uses the same sketch (default: ``-1``).
+		local (bool, optional): Factorize the rows of each rank on their own, without the parallel TSQR (default: ``False``).
+		hybrid (bool, optional): Compute the products on the CPU and the QR on the GPU. Not used in the compiled build, which has no GPU path (default: ``False``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^T A (r,N).
 	'''
-	Parallel Single value decomposition (SVD) using Lapack.
-		Q(m,r)   
-		B(n,r)   
-	'''
-	# Ensure C-contiguous input (C routines assume a dense layout)
-	A = np.ascontiguousarray(A)
-	seed = <int>time(NULL) if seed < 0 else seed
+	if 0 < Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
+	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
+	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
+	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
+	# A local QR is independent on each rank, so it picks its own seed without a broadcast.
+	if seed < 0:
+		seed = np.random.default_rng().integers(2**30) if local else mpi_bcast(np.random.default_rng().integers(2**30))
 	if real is double:
-		return _drandomized_qr(A,r,q,seed,local)
+		return _drandomized_qr(Ai,r,q,seed,local)
 	else:
-		return _srandomized_qr(A,r,q,seed,local)
+		return _srandomized_qr(Ai,r,q,seed,local)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _sinit_qr_streaming(float[:,:] A, int r, int q, int seed):
+def _sinit_qr_streaming(float[:,::1] A, int r, int q, int seed, bint local):
 	'''
 	Parallel Randomized QR factorization using Lapack.
 		Q(m,r)   
@@ -357,19 +390,18 @@ def _sinit_qr_streaming(float[:,:] A, int r, int q, int seed):
 	cdef int retval
 	cdef int m = A.shape[0], n = A.shape[1]
 	cdef np.ndarray[np.float32_t,ndim=2] Q = np.zeros((m,r),dtype=np.float32)
-	cdef np.ndarray[np.float32_t,ndim=2] Y = np.zeros((m,r),dtype=np.float32)
 	cdef np.ndarray[np.float32_t,ndim=2] B = np.zeros((r,n),dtype=np.float32)
 	# Compute SVD using randomized algorithm
-	retval = c_sinit_randomized_qr(&Q[0,0],&B[0,0],&Y[0,0],&A[0,0],m,n,r,q,seed)
+	retval = c_slocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed) if local else c_sinit_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
-	return Q,B,Y
+	return Q,B
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _dinit_qr_streaming(double[:,:] A, int r, int q, int seed):
+def _dinit_qr_streaming(double[:,::1] A, int r, int q, int seed, bint local):
 	'''
 	Parallel Randomized QR factorization using Lapack.
 		Q(m,r)   
@@ -378,12 +410,11 @@ def _dinit_qr_streaming(double[:,:] A, int r, int q, int seed):
 	cdef int retval
 	cdef int m = A.shape[0], n = A.shape[1]
 	cdef np.ndarray[np.double_t,ndim=2] Q = np.zeros((m,r),dtype=np.double)
-	cdef np.ndarray[np.double_t,ndim=2] Y = np.zeros((m,r),dtype=np.double)
 	cdef np.ndarray[np.double_t,ndim=2] B = np.zeros((r,n),dtype=np.double)
 	# Compute SVD using randomized algorithm
-	retval = c_dinit_randomized_qr(&Q[0,0],&B[0,0],&Y[0,0],&A[0,0],m,n,r,q,seed)
+	retval = c_dlocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed) if local else c_dinit_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
-	return Q,B,Y
+	return Q,B
 
 @cr('math.init_qr_streaming')
 @cython.initializedcheck(False)
@@ -391,26 +422,42 @@ def _dinit_qr_streaming(double[:,:] A, int r, int q, int seed):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def init_qr_streaming(real[:,:] A, const int r, const int q, seed=None):
+def init_qr_streaming(real[:,::1] Ai, const int r, const int q, const int seed=-1, const bint local=False, const bint hybrid=False):
+	r'''
+	First step of a streaming randomized QR factorization.
+
+	Factorizes the first block of data; the next blocks are added with
+	update_qr_streaming.
+
+	Args:
+		Ai (np.ndarray): Local rows of the first block of data (Mi,N), with Mi >= r or Mi = 0 on every rank.
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a negative value picks a random seed, drawn on rank 0 and broadcast so every rank uses the same sketch (default: ``-1``).
+		local (bool, optional): Factorize the rows of each rank on their own, without the parallel TSQR (default: ``False``).
+		hybrid (bool, optional): Compute the products on the CPU and the QR on the GPU. Not used in the compiled build, which has no GPU path (default: ``False``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^T A (r,N).
 	'''
-	Parallel Single value decomposition (SVD) using Lapack.
-		Q(m,r)   
-		B(n,r)   
-	'''
-	# Ensure C-contiguous input (C routines assume a dense layout)
-	A = np.ascontiguousarray(A)
-	cdef unsigned int seed2 = <int>time(NULL) if seed == None else int(seed)
+	if 0 < Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
+	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
+	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
+	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
+	# A local QR is independent on each rank, so it picks its own seed without a broadcast.
+	if seed < 0:
+		seed = np.random.default_rng().integers(2**30) if local else mpi_bcast(np.random.default_rng().integers(2**30))
 	if real is double:
-		return _dinit_qr_streaming(A,r,q,seed2)
+		return _dinit_qr_streaming(Ai,r,q,seed,local)
 	else:
-		return _sinit_qr_streaming(A,r,q,seed2)
+		return _sinit_qr_streaming(Ai,r,q,seed,local)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _supdate_qr_streaming(float[:,:] Q1, float[:,:] B1, float[:,:] Yo, float[:,:] A, int r, int q, int seed):
+def _supdate_qr_streaming(float[:,::1] Q1, float[:,::1] B1, float[:,::1] A, int r, int q, int seed):
 	'''
 	Parallel Randomized QR factorization using Lapack.
 		Q(m,r)   
@@ -421,18 +468,17 @@ def _supdate_qr_streaming(float[:,:] Q1, float[:,:] B1, float[:,:] Yo, float[:,:
 	cdef int n2 = n1+n
 	cdef np.ndarray[np.float32_t,ndim=2] Q2 = np.zeros((m,r), dtype=np.float32)
 	cdef np.ndarray[np.float32_t,ndim=2] B2 = np.zeros((r,n2),dtype=np.float32)
-	cdef np.ndarray[np.float32_t,ndim=2] Yn = np.zeros((m,r), dtype=np.float32)
 	# Compute SVD using randomized algorithm
-	retval = c_supdate_randomized_qr(&Q2[0,0],&B2[0,0],&Yn[0,0],&Q1[0,0],&B1[0,0],&Yo[0,0],&A[0,0],m,n,n1,n2,r,q,seed)
+	retval = c_supdate_randomized_qr(&Q2[0,0],&B2[0,0],&Q1[0,0],&B1[0,0],&A[0,0],m,n,n1,n2,r,q,seed)
 	if not retval == 0: raiseError('Problems updating randomized QR!')
-	return Q2,B2,Yn
+	return Q2,B2
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _dupdate_qr_streaming(double[:,:] Q1, double[:,:] B1, double[:,:] Yo, double[:,:] A, int r, int q, int seed):
+def _dupdate_qr_streaming(double[:,::1] Q1, double[:,::1] B1, double[:,::1] A, int r, int q, int seed):
 	'''
 	Parallel Randomized QR factorization using Lapack.
 		Q(m,r)   
@@ -443,11 +489,10 @@ def _dupdate_qr_streaming(double[:,:] Q1, double[:,:] B1, double[:,:] Yo, double
 	cdef int n2 = n1+n
 	cdef np.ndarray[np.double_t,ndim=2] Q2 = np.zeros((m,r), dtype=np.double)
 	cdef np.ndarray[np.double_t,ndim=2] B2 = np.zeros((r,n2),dtype=np.double)
-	cdef np.ndarray[np.double_t,ndim=2] Yn = np.zeros((m,r), dtype=np.double)
 	# Compute SVD using randomized algorithm
-	retval = c_dupdate_randomized_qr(&Q2[0,0],&B2[0,0],&Yn[0,0],&Q1[0,0],&B1[0,0],&Yo[0,0],&A[0,0],m,n,n1,n2,r,q,seed)
+	retval = c_dupdate_randomized_qr(&Q2[0,0],&B2[0,0],&Q1[0,0],&B1[0,0],&A[0,0],m,n,n1,n2,r,q,seed)
 	if not retval == 0: raiseError('Problems updating randomized QR!')
-	return Q2,B2,Yn
+	return Q2,B2
 
 @cr('math.qr_iteration')
 @cython.initializedcheck(False)
@@ -455,19 +500,32 @@ def _dupdate_qr_streaming(double[:,:] Q1, double[:,:] B1, double[:,:] Yo, double
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def update_qr_streaming(real[:,:] A, real [:,:] Q1, real[:,:] B1, real[:,:] Yo, const int r, const int q):
+def update_qr_streaming(real[:,::1] Ai, real[:,::1] Q1, real[:,::1] B1, const int r, const int q, const int seed=-1):
+	r'''
+	Add a new block of data to a streaming randomized QR factorization.
+
+	The data seen so far is only known through its factorization Q1 B1, so the
+	sketch and the power iterations work with A = [Q1 B1 | Ai].
+
+	Args:
+		Ai (np.ndarray): Local rows of the new block of data (Mi,N), with Mi >= r or Mi = 0 on every rank.
+		Q1 (np.ndarray): Local rows of the current basis (Mi,r).
+		B1 (np.ndarray): Current projection of the data seen so far (r,N1).
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a fixed seed is offset by N1, so the same seed and blocks give the same result, and a negative value picks a random seed on rank 0 and broadcasts it (default: ``-1``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local rows of the new basis Q2 (Mi,r) and projection of all the data B2 (r,N1+N).
 	'''
-	Parallel Single value decomposition (SVD) using Lapack.
-		Q(m,r)   
-		B(n,r)   
-	'''
-	# Ensure C-contiguous input (C routines assume a dense layout)
-	A = np.ascontiguousarray(A)
-	Q1 = np.ascontiguousarray(Q1)
-	B1 = np.ascontiguousarray(B1)
-	Yo = np.ascontiguousarray(Yo)
-	cdef unsigned int seed = <int>time(NULL)
+	if 0 < Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
+	# Each block needs its own Omega: with the same Omega, the accumulated sketch only sees the
+	# sum of the blocks. A fixed seed is offset by the number of columns already processed, so the
+	# same seed and blocks give the same result. seed=-1 picks a random seed on rank 0 and
+	# broadcasts it, because every rank must draw the same Omega (see randomized_qr).
+	# The power iterations use the old data through Q1*B1 (see update_randomized_qr in qr.c).
+	cdef int bseed = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed + B1.shape[1]
 	if real is double:
-		return _dupdate_qr_streaming(Q1,B1,Yo,A,r,q,seed)
+		return _dupdate_qr_streaming(Q1,B1,Ai,r,q,bseed)
 	else:
-		return _supdate_qr_streaming(Q1,B1,Yo,A,r,q,seed)
+		return _supdate_qr_streaming(Q1,B1,Ai,r,q,bseed)
