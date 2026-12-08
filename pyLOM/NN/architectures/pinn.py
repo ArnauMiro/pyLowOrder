@@ -4,7 +4,7 @@
 #
 # PINN (Physics-Informed Neural Network) classes.
 #
-# Last rev: 24/11/2026
+# Last rev: 08/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of the
@@ -13,7 +13,6 @@
 # torch.set_default_dtype(torch.float64).
 
 from abc import ABC, abstractmethod
-from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -22,6 +21,7 @@ import torch.utils
 from torch.utils.data import DataLoader
 
 from ... import pprint, cr # pyLOM/__init__.py
+from ...utils.errors import raiseWarning
 from ..dataset import Dataset
 
 
@@ -39,6 +39,8 @@ class PINN(ABC):
         model (torch.nn.Module): The neural network model.
 
     """
+    # Names of the constructor arguments of the subclass that save stores and load passes back
+    _PARAMS = ()
 
     def __init__(self, neural_net, device):
         self.device = device
@@ -324,24 +326,25 @@ class PINN(ABC):
         """
         pass
 
-    def save(self, path):
-        """
-        Saves the model to a file using torchscript.
+    def save(self,path:str) -> None:
+        '''
+        Save the model to a file: the neural network module (pickled with torch.save) and the
+        constructor arguments of the PINN (e.g. the viscosity of BurgersPINN). The network class
+        must be importable when the file is loaded.
 
         Args:
             path (str): The path to save the model.
-
-        """
-
-        path = Path(path)
-        scripted_model = torch.jit.script(self.model)
-        scripted_model.save(path)
-        
+        '''
+        checkpoint = {
+            'neural_net' : self.model,
+            'params'     : {name:getattr(self,name) for name in self._PARAMS},
+        }
+        torch.save(checkpoint,path)
 
     @classmethod
-    def load(cls, path, device='cpu'):
-        """
-        Loads the model from a file.
+    def load(cls,path:str,device:str='cpu') -> 'PINN':
+        '''
+        Load a model saved with save. The loaded model can be trained further.
 
         Args:
             path (str): The path to load the model.
@@ -349,10 +352,11 @@ class PINN(ABC):
 
         Returns:
             PINN: The loaded PINN model.
+        '''
+        checkpoint = torch.load(path,map_location=device,weights_only=False)
+        raiseWarning("The model has been loaded with weights_only set to False. According with torch documentation, this is not recommended if you do not trust the source of your saved model, as it could lead to arbitrary code execution.")
 
-        """
-        model = torch.jit.load(path, map_location=device)
-        return cls(neural_net=model, device=device)
+        return cls(neural_net=checkpoint['neural_net'],device=device,**checkpoint['params'])
 
 class BoundaryCondition(ABC):
     """
@@ -424,6 +428,8 @@ class BurgersPINN(PINN):
         device (str): The device to run the model on (e.g., 'cpu', 'cuda').
         viscosity (float, optional): The viscosity coefficient (default: ``0.01``).
     """
+    _PARAMS = ('viscosity',)
+
     def __init__(self, neural_net, device, viscosity=0.01):
         super().__init__(neural_net, device)
         self.viscosity = viscosity
@@ -466,6 +472,8 @@ class NavierStokesIncompressible2DPINN(PINN):
         device (str): The device to run the model on (e.g., 'cpu', 'cuda').
         Re (float, optional): The Reynolds number (default: ``50``).
     """
+
+    _PARAMS = ('Re',)
 
     def __init__(self, neural_net, device, Re=50):
         super().__init__(neural_net, device)
