@@ -21,6 +21,10 @@ typedef double _Complex dcomplex_t;
 
 #include "vector_matrix.h"
 
+#ifndef MAX
+#define MAX(a,b) ((a) > (b) ? (a) : (b))
+#endif
+
 #define BLK_LIM         5000
 #define AC_MAT(A,n,i,j) *((A)+(n)*(i)+(j))
 #define MIN(a,b)        ((a)<(b)) ? (a) : (b)
@@ -190,10 +194,12 @@ void smatmult(float *C, float *A, float *B, const int m, const int n, const int 
 	*/
 	float alpha = 1.0, beta = 0.0;
 	CBLAS_TRANSPOSE TransA = CblasNoTrans, TransB = CblasNoTrans;
-	CBLAS_INDEX     lda = k, ldb = n, ldc = n;
+	// Leading dimensions are at least 1 as BLAS requires, also for empty matrices (e.g. a rank
+	// without rows, k = 0): MKL rejects lda = 0 and leaves C untouched instead of setting it to zero
+	CBLAS_INDEX     lda = MAX(1,k), ldb = MAX(1,n), ldc = MAX(1,n);
 	// Transpose options
-	if (*TA == 'T') {TransA = CblasTrans; lda = m;}
-	if (*TB == 'T') {TransB = CblasTrans; ldb = k;}
+	if (*TA == 'T') {TransA = CblasTrans; lda = MAX(1,m);}
+	if (*TB == 'T') {TransB = CblasTrans; ldb = MAX(1,k);}
 	cblas_sgemm(
 		CblasRowMajor, // const CBLAS_LAYOUT 	  layout
 		       TransA, // const CBLAS_TRANSPOSE   TransA
@@ -223,10 +229,12 @@ void dmatmult(double *C, double *A, double *B, const int m, const int n, const i
 	*/
 	double alpha = 1.0, beta = 0.0;
 	CBLAS_TRANSPOSE TransA = CblasNoTrans, TransB = CblasNoTrans;
-	CBLAS_INDEX     lda = k, ldb = n, ldc = n;
+	// Leading dimensions are at least 1 as BLAS requires, also for empty matrices (e.g. a rank
+	// without rows, k = 0): MKL rejects lda = 0 and leaves C untouched instead of setting it to zero
+	CBLAS_INDEX     lda = MAX(1,k), ldb = MAX(1,n), ldc = MAX(1,n);
 	// Transpose options
-	if (*TA == 'T') {TransA = CblasTrans; lda = m;}
-	if (*TB == 'T') {TransB = CblasTrans; ldb = k;}
+	if (*TA == 'T') {TransA = CblasTrans; lda = MAX(1,m);}
+	if (*TB == 'T') {TransB = CblasTrans; ldb = MAX(1,k);}
 	cblas_dgemm(
 		CblasRowMajor, // const CBLAS_LAYOUT 	  layout
 		       TransA, // const CBLAS_TRANSPOSE   TransA
@@ -274,12 +282,14 @@ void cmatmult(scomplex_t *C, scomplex_t *A, scomplex_t *B, const int m, const in
 	*/
 	scomplex_t alpha = 1.0 + 0.0*I, beta = 0.0 + 0.0*I;
 	CBLAS_TRANSPOSE TransA = CblasNoTrans, TransB = CblasNoTrans;
-	CBLAS_INDEX     lda = k, ldb = n, ldc = n;
+	// Leading dimensions are at least 1 as BLAS requires, also for empty matrices (e.g. a rank
+	// without rows, k = 0): MKL rejects lda = 0 and leaves C untouched instead of setting it to zero
+	CBLAS_INDEX     lda = MAX(1,k), ldb = MAX(1,n), ldc = MAX(1,n);
 	// Transpose options
-	if (*TA == 'T'){ TransA = CblasTrans;     lda = m; }
-	if (*TA == 'C'){ TransA = CblasConjTrans; lda = m; }
-	if (*TB == 'T'){ TransB = CblasTrans;     ldb = k; }
-	if (*TB == 'C'){ TransB = CblasConjTrans; ldb = k; }
+	if (*TA == 'T'){ TransA = CblasTrans;     lda = MAX(1,m); }
+	if (*TA == 'C'){ TransA = CblasConjTrans; lda = MAX(1,m); }
+	if (*TB == 'T'){ TransB = CblasTrans;     ldb = MAX(1,k); }
+	if (*TB == 'C'){ TransB = CblasConjTrans; ldb = MAX(1,k); }
 	cblas_cgemm(
 		CblasRowMajor, // const CBLAS_LAYOUT 	  layout
 		       TransA, // const CBLAS_TRANSPOSE   TransA
@@ -307,12 +317,14 @@ void zmatmult(dcomplex_t *C, dcomplex_t *A, dcomplex_t *B, const int m, const in
 	*/
 	dcomplex_t alpha = 1.0 + 0.0*I, beta = 0.0 + 0.0*I;
 	CBLAS_TRANSPOSE TransA = CblasNoTrans, TransB = CblasNoTrans;
-	CBLAS_INDEX     lda = k, ldb = n, ldc = n;
+	// Leading dimensions are at least 1 as BLAS requires, also for empty matrices (e.g. a rank
+	// without rows, k = 0): MKL rejects lda = 0 and leaves C untouched instead of setting it to zero
+	CBLAS_INDEX     lda = MAX(1,k), ldb = MAX(1,n), ldc = MAX(1,n);
 	// Transpose options
-	if (*TA == 'T'){ TransA = CblasTrans;     lda = m; }
-	if (*TA == 'C'){ TransA = CblasConjTrans; lda = m; }
-	if (*TB == 'T'){ TransB = CblasTrans;     ldb = k; }
-	if (*TB == 'C'){ TransB = CblasConjTrans; ldb = k; }
+	if (*TA == 'T'){ TransA = CblasTrans;     lda = MAX(1,m); }
+	if (*TA == 'C'){ TransA = CblasConjTrans; lda = MAX(1,m); }
+	if (*TB == 'T'){ TransB = CblasTrans;     ldb = MAX(1,k); }
+	if (*TB == 'C'){ TransB = CblasConjTrans; ldb = MAX(1,k); }
 	cblas_zgemm(
 		CblasRowMajor, // const CBLAS_LAYOUT 	  layout
 		       TransA, // const CBLAS_TRANSPOSE   TransA
