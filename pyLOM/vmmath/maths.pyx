@@ -24,17 +24,10 @@ from libc.stdlib   cimport malloc, free
 from libc.string   cimport memcpy, memset
 from libc.math     cimport sqrt, atan2
 from .cfuncs       cimport real, real_complex, real_full
-<<<<<<< HEAD
-from .cfuncs       cimport c_stranspose, c_svector_sum, c_svector_norm, c_svector_mean, c_smatmul, c_smatmulp, c_svecmat, c_svecmatT, c_sinv, c_ssort, c_sdiag, c_sdiag2
-from .cfuncs       cimport c_dtranspose, c_dvector_sum, c_dvector_norm, c_dvector_mean, c_dmatmul, c_dmatmulp, c_dvecmat, c_dvecmatT, c_dinv, c_dsort, c_ddiag, c_ddiag2
-from .cfuncs       cimport c_ctranspose, c_cmatmul, c_cmatmulp, c_cvecmat, c_cvecmatT, c_cvector_dot, c_cinv, c_ceigen, c_ccholesky, c_cvandermonde, c_cvandermonde_time, c_csort, c_cconj, c_cdagger, c_cdiag, c_cdiag2
-from .cfuncs       cimport c_ztranspose, c_zmatmul, c_zmatmulp, c_zvecmat, c_zvecmatT, c_zvector_dot, c_zinv, c_zeigen, c_zcholesky, c_zvandermonde, c_zvandermonde_time, c_zsort, c_zconj, c_zdagger, c_zdiag, c_zdiag2
-=======
 from .cfuncs       cimport c_stranspose, c_svector_sum, c_svector_norm, c_svector_mean, c_smatmul, c_smatmulp, c_svecmat, c_svecmatT, c_sinv, c_scholesky, c_ssort, c_sargsort, c_sflip, c_sdiag, c_sdiag2
 from .cfuncs       cimport c_dtranspose, c_dvector_sum, c_dvector_norm, c_dvector_mean, c_dmatmul, c_dmatmulp, c_dvecmat, c_dvecmatT, c_dinv, c_dcholesky, c_dsort, c_dargsort, c_dflip, c_ddiag, c_ddiag2
-from .cfuncs       cimport c_ctranspose, c_cmatmul, c_cmatmulp, c_cvecmat, c_cvecmatT, c_cinv, c_ceigen, c_ccholesky, c_cvandermonde, c_cvandermonde_time, c_csort, c_cargsort, c_cflip, c_cconj, c_cdagger, c_cdiag, c_cdiag2
-from .cfuncs       cimport c_ztranspose, c_zmatmul, c_zmatmulp, c_zvecmat, c_zvecmatT,c_zinv, c_zeigen, c_zcholesky, c_zvandermonde, c_zvandermonde_time, c_zsort, c_zargsort, c_zflip, c_zconj, c_zdagger, c_zdiag, c_zdiag2
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
+from .cfuncs       cimport c_ctranspose, c_cmatmul, c_cmatmulp, c_cvecmat, c_cvecmatT, c_cvector_dot, c_cinv, c_ceigen, c_ccholesky, c_cvandermonde, c_cvandermonde_time, c_csort, c_cargsort, c_cflip, c_cconj, c_cdagger, c_cdiag, c_cdiag2
+from .cfuncs       cimport c_ztranspose, c_zmatmul, c_zmatmulp, c_zvecmat, c_zvecmatT, c_zvector_dot, c_zinv, c_zeigen, c_zcholesky, c_zvandermonde, c_zvandermonde_time, c_zsort, c_zargsort, c_zflip, c_zconj, c_zdagger, c_zdiag, c_zdiag2
 
 from ..utils.cr     import cr
 from ..utils.errors import raiseError
@@ -283,7 +276,6 @@ def vector_mean(real[::1] v, int start=0):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-<<<<<<< HEAD
 cdef np.complex64_t _cvector_dot(np.complex64_t[:] u, np.complex64_t[:] v):
 	'''
 	Inner product of two complex vectors, conjugating the first
@@ -335,10 +327,7 @@ def vdot(real_complex[:] u, real_complex[:] v):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-cdef np.ndarray[np.float32_t,ndim=2] _smatmul(float[:,:] A, float[:,:] B):
-=======
 cdef np.ndarray[np.float32_t,ndim=2] _smatmul(float[:,::1] A, float[:,::1] B):
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
 	'''
 	Matrix multiplication C = A x B
 	'''

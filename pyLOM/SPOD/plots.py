@@ -20,12 +20,10 @@ from ..            import Mesh, Dataset
 
 def plotMode(L:np.ndarray, P:np.ndarray, freqs:np.ndarray, mesh:Mesh, dset:Dataset, ivar:int, pointData:bool=True, modes:np.ndarray=np.array([1],np.int32),**kwargs):
 	r'''
-<<<<<<< HEAD
-	Plot a SPOD mode. For complex modes both the real and the imaginary parts
-	are plotted side by side, for real modes a single field is plotted.
-=======
 	Plot some SPOD modes on the mesh with pyvista.
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
+
+	Complex modes are plotted as their real and imaginary parts side by side,
+	real modes as a single field.
 
 	Args:
 		L (np.ndarray): Modal energy (nf,nBlks).
@@ -55,11 +53,7 @@ def plotMode(L:np.ndarray, P:np.ndarray, freqs:np.ndarray, mesh:Mesh, dset:Datas
 	off_screen = kwargs.pop('off_screen',False)
 	for imode, mode in enumerate(modes):
 		if screenshot is not None: kwargs['screenshot'] = screenshot % imode
-<<<<<<< HEAD
-		plotLayout(mesh,dset,1,ncols,mode-1,vars=vars,title=title % (mode-1, np.abs(freqs[mode-1])),off_screen=off_screen,**kwargs)
-=======
-		plotLayout(mesh,dset,1,1,imode,vars=['P_MODES'],title='Mode %d St = %.3f' % (mode-1, np.abs(freqs[mode-1])),off_screen=off_screen,**kwargs)
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
+		plotLayout(mesh,dset,1,ncols,imode,vars=vars,title=title % (mode-1, np.abs(freqs[mode-1])),off_screen=off_screen,**kwargs)
 	# Remove from dataset
 	for v in vars: dset.delete(v)
 

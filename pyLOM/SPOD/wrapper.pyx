@@ -27,18 +27,11 @@ cdef double complex J = 1j
 from libc.stdlib     cimport malloc, free
 from libc.string     cimport memcpy, memset
 from libc.math       cimport pow, floor, ceil, log2, sqrt
-from ..vmmath.cfuncs cimport real, real_complex
-<<<<<<< HEAD
-from ..vmmath.cfuncs cimport c_ssort, c_svector_mean, c_stemporal_mean, c_ssubtract_mean, c_shammwin, c_sfft1D, c_cifft1D, c_ctsqr_svd, c_cvecmat
-from ..vmmath.cfuncs cimport c_dsort, c_dvector_mean, c_dtemporal_mean, c_dsubtract_mean, c_dhammwin, c_dfft1D, c_zifft1D, c_ztsqr_svd, c_zvecmat
-
-from ..utils.cr       import cr, cr_start, cr_stop
-=======
-from ..vmmath.cfuncs cimport c_sargsort, c_svector_mean, c_stemporal_mean, c_ssubtract_mean, c_shammwin, c_sfft1D, c_ctsqr_svd
-from ..vmmath.cfuncs cimport c_dargsort, c_dvector_mean, c_dtemporal_mean, c_dsubtract_mean, c_dhammwin, c_dfft1D, c_ztsqr_svd
+from ..vmmath.cfuncs cimport real, real_complex, real_full
+from ..vmmath.cfuncs cimport c_sargsort, c_svector_mean, c_stemporal_mean, c_ssubtract_mean, c_shammwin, c_sfft1D, c_cifft1D, c_ctsqr_svd, c_cvecmat
+from ..vmmath.cfuncs cimport c_dargsort, c_dvector_mean, c_dtemporal_mean, c_dsubtract_mean, c_dhammwin, c_dfft1D, c_zifft1D, c_ztsqr_svd, c_zvecmat
 
 from ..utils.cr       import cr, cr_block
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
 from ..utils.errors   import raiseError
 
 
@@ -82,29 +75,34 @@ cdef void _dfft(np.complex128_t *out, double *Xf, double winWeight, int nDFT, in
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-<<<<<<< HEAD
-cdef void _ssort(float *L, float *P, np.complex64_t *A, float *f, int M, int nBlks, int nf):
-	cdef int ii, jj, r, i, j, k, icyc, ncyc
-	cdef float *v
-	cdef int *sigma
-	cdef int *start
-	cdef float *tmpl
-	cdef float tmp, tmp2
-	cdef np.complex64_t tmpac, tmp2ac
-	v     = <float*>malloc(nf*sizeof(float))
-	sigma = <int*>malloc(nf*sizeof(int))
-	start = <int*>malloc(nf*sizeof(int))
-	tmpl  = <float*>malloc(nBlks*sizeof(float))
-	# Copy to v
+cdef int _sort(real *L, real *f, int *sigma, int *start, int nBlks, int nf):
+	'''
+	Order the frequencies by the energy of their first mode, from the largest.
+	Equal energies come in reverse order of frequency index, as the Python
+	version (stable argsort reversed).
+	L(nf,nBlks) and f(nf) are reordered in place. On exit sigma(nf) holds the
+	destination of each frequency and start the first element of each cycle
+	of sigma; the number of cycles is returned, so that _reorder can apply the
+	same permutation to the columns of the other outputs.
+	The reordering rotates each cycle of the permutation with a single
+	temporary element, so no copy of the outputs is needed.
+	'''
+	cdef int ii, jj, i, j, k, ncyc
+	cdef real tmp, tmp2
+	cdef real *v    = <real*>malloc(nf*sizeof(real))
+	cdef real *tmpl = <real*>malloc(nBlks*sizeof(real))
+	# Energy of the first mode of each frequency
 	for ii in range(nf):
-		v[ii] = L[nBlks*ii + 0]
-	# Obtain index array that sorts v
-	c_ssort(v,sigma,nf)
+		v[ii] = L[nBlks*ii]
+	# Indices that sort v in ascending order (start is used as scratch)
+	if real is double:
+		c_dargsort(v,start,nf)
+	else:
+		c_sargsort(v,start,nf)
 	free(v)
-	# Build the destination permutation sigma: element ii goes to
-	# position nf-sigma[ii]-1 (reversed order, i.e. descending)
+	# Destination of each frequency: the ii-th smallest goes to nf-ii-1
 	for ii in range(nf):
-		sigma[ii] = nf-sigma[ii]-1
+		sigma[start[ii]] = nf-ii-1
 	# Decompose sigma into cycles, recording the starting element of each
 	# cycle in start (elements already visited are marked negative).
 	# Cycles of length one need no reordering and are skipped.
@@ -125,14 +123,12 @@ cdef void _ssort(float *L, float *P, np.complex64_t *A, float *f, int M, int nBl
 	# Restore sigma
 	for ii in range(nf):
 		sigma[ii] = -sigma[ii]-1
-	# Reorder f and L in place: rotate each cycle using a single temporary
-	# element (one row of nBlks elements for L), so that no copy of f, L
-	# or P is needed. Element j of the cycle goes to position sigma[j].
-	for icyc in range(ncyc):
-		i   = start[icyc]
+	# Reorder f and L in place, element j of a cycle goes to position sigma[j]
+	for ii in range(ncyc):
+		i   = start[ii]
 		j   = i
 		tmp = f[i]
-		memcpy(tmpl,&L[nBlks*i],nBlks*sizeof(float))
+		memcpy(tmpl,&L[nBlks*i],nBlks*sizeof(real))
 		while True:
 			k = sigma[j]
 			if k == i: break # cycle closed
@@ -145,11 +141,23 @@ cdef void _ssort(float *L, float *P, np.complex64_t *A, float *f, int M, int nBl
 				tmpl[jj]      = tmp2
 			j = k
 		f[i] = tmp
-		memcpy(&L[nBlks*i],tmpl,nBlks*sizeof(float))
-	# Reorder P in place: the same permutation acts on the columns of each
-	# of the M*nBlks rows of P (contiguous arrays of nf elements), which
-	# are rotated cycle by cycle using a single temporary element
-	for r in range(M*nBlks):
+		memcpy(&L[nBlks*i],tmpl,nBlks*sizeof(real))
+	free(tmpl)
+	return ncyc
+
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef void _reorder(real_full *P, int *sigma, int *start, int ncyc, int nrows, int nf):
+	'''
+	Reorder in place the columns of P(nrows,nf) with the permutation sigma
+	and its ncyc cycles, as returned by _sort. Each row (nf contiguous
+	elements) is rotated cycle by cycle with a single temporary element.
+	'''
+	cdef int r, icyc, i, j, k
+	cdef real_full tmp, tmp2
+	for r in range(nrows):
 		for icyc in range(ncyc):
 			i   = start[icyc]
 			j   = i
@@ -162,423 +170,6 @@ cdef void _ssort(float *L, float *P, np.complex64_t *A, float *f, int M, int nBl
 				tmp       = tmp2
 				j         = k
 			P[nf*r+i] = tmp
-	# Reorder A in place: the same permutation acts on the (complex) columns
-	# of each of the nBlks*nBlks rows of A (contiguous arrays of nf
-	# elements), which are rotated cycle by cycle using a single temporary
-	# element
-	for r in range(nBlks*nBlks):
-		for icyc in range(ncyc):
-			i     = start[icyc]
-			j     = i
-			tmpac = A[nf*r+i]
-			while True:
-				k = sigma[j]
-				if k == i: break # cycle closed
-				tmp2ac    = A[nf*r+k]
-				A[nf*r+k] = tmpac
-				tmpac     = tmp2ac
-				j         = k
-			A[nf*r+i] = tmpac
-	free(start)
-	free(tmpl)
-	free(sigma)
-=======
-cdef void _ssort(float *L, float *P, float *f, int M, int nBlks, int nf):
-	'''
-	Order the frequencies by the energy of their first mode, from the largest.
-	Equal energies come in reverse order of frequency index, as the Python
-	version (stable argsort reversed).
-	L(nf,nBlks), P(M*nBlks,nf) and f(nf) are reordered in place.
-	'''
-	cdef int ii, jj, isrc
-	cdef float *v
-	cdef float *Lc
-	cdef float *Pc
-	cdef float *fc
-	cdef int *idx
-	v   = <float*>malloc(nf*sizeof(float))
-	idx = <int*>malloc(nf*sizeof(int))
-	# Copy to v
-	for ii in range(nf):
-		v[ii] = L[nBlks*ii + 0]
-	# Obtain the indices that sort v in ascending order
-	c_sargsort(v,idx,nf)
-	free(v)
-	# Copies of the inputs, so the reordering reads the original values
-	Lc = <float*>malloc(nf*nBlks*sizeof(float))
-	Pc = <float*>malloc(M*nBlks*nf*sizeof(float))
-	fc = <float*>malloc(nf*sizeof(float))
-	memcpy(Lc,L,nf*nBlks*sizeof(float))
-	memcpy(Pc,P,M*nBlks*nf*sizeof(float))
-	memcpy(fc,f,nf*sizeof(float))
-	# Reorder L, P and f arrays, from the largest
-	for ii in range(nf):
-		isrc  = idx[nf-ii-1] # Reversed order
-		f[ii] = fc[isrc]
-		for jj in range(nBlks):
-			L[nBlks*ii + jj] = Lc[nBlks*isrc + jj]
-		for jj in range(M*nBlks):
-			P[nf*jj + ii] = Pc[nf*jj + isrc]
-	free(Lc)
-	free(Pc)
-	free(fc)
-	free(idx)
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
-
-@cython.boundscheck(False) # turn off bounds-checking for entire function
-@cython.wraparound(False)  # turn off negative index wrapping for entire function
-@cython.nonecheck(False)
-@cython.cdivision(True)    # turn off zero division check
-<<<<<<< HEAD
-cdef void _dsort(double *L, double *P, np.complex128_t *A, double *f, int M, int nBlks, int nf):
-	cdef int ii, jj, r, i, j, k, icyc, ncyc
-	cdef double *v
-	cdef int *sigma
-	cdef int *start
-	cdef double *tmpl
-	cdef double tmp, tmp2
-	cdef np.complex128_t tmpac, tmp2ac
-	v     = <double*>malloc(nf*sizeof(double))
-	sigma = <int*>malloc(nf*sizeof(int))
-	start = <int*>malloc(nf*sizeof(int))
-	tmpl  = <double*>malloc(nBlks*sizeof(double))
-	# Copy to v
-	for ii in range(nf):
-		v[ii] = L[nBlks*ii + 0]
-	# Obtain index array that sorts v
-	c_dsort(v,sigma,nf)
-	free(v)
-	# Build the destination permutation sigma: element ii goes to
-	# position nf-sigma[ii]-1 (reversed order, i.e. descending)
-	for ii in range(nf):
-		sigma[ii] = nf-sigma[ii]-1
-	# Decompose sigma into cycles, recording the starting element of each
-	# cycle in start (elements already visited are marked negative).
-	# Cycles of length one need no reordering and are skipped.
-	ncyc = 0
-	for i in range(nf):
-		if sigma[i] < 0: continue # already in a previous cycle
-		if sigma[i] == i: # cycle of length one: mark and skip
-			sigma[i] = -i-1
-			continue
-		start[ncyc] = i
-		ncyc = ncyc + 1
-		j = i
-		while True:
-			k        = sigma[j]
-			sigma[j] = -k-1 # mark as visited
-			if k == i: break # cycle closed
-			j = k
-	# Restore sigma
-	for ii in range(nf):
-		sigma[ii] = -sigma[ii]-1
-	# Reorder f and L in place: rotate each cycle using a single temporary
-	# element (one row of nBlks elements for L), so that no copy of f, L
-	# or P is needed. Element j of the cycle goes to position sigma[j].
-	for icyc in range(ncyc):
-		i   = start[icyc]
-		j   = i
-		tmp = f[i]
-		memcpy(tmpl,&L[nBlks*i],nBlks*sizeof(double))
-		while True:
-			k = sigma[j]
-			if k == i: break # cycle closed
-			# Rotate f
-			tmp2 = f[k]; f[k] = tmp; tmp = tmp2
-			# Rotate L
-			for jj in range(nBlks):
-				tmp2          = L[nBlks*k+jj]
-				L[nBlks*k+jj] = tmpl[jj]
-				tmpl[jj]      = tmp2
-			j = k
-		f[i] = tmp
-		memcpy(&L[nBlks*i],tmpl,nBlks*sizeof(double))
-	# Reorder P in place: the same permutation acts on the columns of each
-	# of the M*nBlks rows of P (contiguous arrays of nf elements), which
-	# are rotated cycle by cycle using a single temporary element
-	for r in range(M*nBlks):
-		for icyc in range(ncyc):
-			i   = start[icyc]
-			j   = i
-			tmp = P[nf*r+i]
-			while True:
-				k = sigma[j]
-				if k == i: break # cycle closed
-				tmp2      = P[nf*r+k]
-				P[nf*r+k] = tmp
-				tmp       = tmp2
-				j         = k
-			P[nf*r+i] = tmp
-	# Reorder A in place: the same permutation acts on the (complex) columns
-	# of each of the nBlks*nBlks rows of A (contiguous arrays of nf
-	# elements), which are rotated cycle by cycle using a single temporary
-	# element
-	for r in range(nBlks*nBlks):
-		for icyc in range(ncyc):
-			i     = start[icyc]
-			j     = i
-			tmpac = A[nf*r+i]
-			while True:
-				k = sigma[j]
-				if k == i: break # cycle closed
-				tmp2ac    = A[nf*r+k]
-				A[nf*r+k] = tmpac
-				tmpac     = tmp2ac
-				j         = k
-			A[nf*r+i] = tmpac
-	free(start)
-	free(tmpl)
-	free(sigma)
-
-@cython.boundscheck(False) # turn off bounds-checking for entire function
-@cython.wraparound(False)  # turn off negative index wrapping for entire function
-@cython.nonecheck(False)
-@cython.cdivision(True)    # turn off zero division check
-cdef void _csort(float *L, np.complex64_t *P, np.complex64_t *A, float *f, int M, int nBlks, int nf):
-	cdef int ii, jj, r, i, j, k, icyc, ncyc
-	cdef float *v
-	cdef int *sigma
-	cdef int *start
-	cdef float *tmpl
-	cdef float tmp, tmp2
-	cdef np.complex64_t tmpc, tmp2c
-	v     = <float*>malloc(nf*sizeof(float))
-	sigma = <int*>malloc(nf*sizeof(int))
-	start = <int*>malloc(nf*sizeof(int))
-	tmpl  = <float*>malloc(nBlks*sizeof(float))
-	# Copy to v
-	for ii in range(nf):
-		v[ii] = L[nBlks*ii + 0]
-	# Obtain index array that sorts v
-	c_ssort(v,sigma,nf)
-	free(v)
-	# Build the destination permutation sigma: element ii goes to
-	# position nf-sigma[ii]-1 (reversed order, i.e. descending)
-	for ii in range(nf):
-		sigma[ii] = nf-sigma[ii]-1
-	# Decompose sigma into cycles, recording the starting element of each
-	# cycle in start (elements already visited are marked negative).
-	# Cycles of length one need no reordering and are skipped.
-	ncyc = 0
-	for i in range(nf):
-		if sigma[i] < 0: continue # already in a previous cycle
-		if sigma[i] == i: # cycle of length one: mark and skip
-			sigma[i] = -i-1
-			continue
-		start[ncyc] = i
-		ncyc = ncyc + 1
-		j = i
-		while True:
-			k        = sigma[j]
-			sigma[j] = -k-1 # mark as visited
-			if k == i: break # cycle closed
-			j = k
-	# Restore sigma
-	for ii in range(nf):
-		sigma[ii] = -sigma[ii]-1
-	# Reorder f and L in place: rotate each cycle using a single temporary
-	# element (one row of nBlks elements for L), so that no copy of f, L
-	# or P is needed. Element j of the cycle goes to position sigma[j].
-	for icyc in range(ncyc):
-		i   = start[icyc]
-		j   = i
-		tmp = f[i]
-		memcpy(tmpl,&L[nBlks*i],nBlks*sizeof(float))
-		while True:
-			k = sigma[j]
-			if k == i: break # cycle closed
-			# Rotate f
-			tmp2 = f[k]; f[k] = tmp; tmp = tmp2
-			# Rotate L
-			for jj in range(nBlks):
-				tmp2          = L[nBlks*k+jj]
-				L[nBlks*k+jj] = tmpl[jj]
-				tmpl[jj]      = tmp2
-			j = k
-		f[i] = tmp
-		memcpy(&L[nBlks*i],tmpl,nBlks*sizeof(float))
-	# Reorder P in place: the same permutation acts on the (complex) columns
-	# of each of the M*nBlks rows of P (contiguous arrays of nf elements),
-	# which are rotated cycle by cycle using a single temporary element
-	for r in range(M*nBlks):
-		for icyc in range(ncyc):
-			i   = start[icyc]
-			j   = i
-			tmpc = P[nf*r+i]
-			while True:
-				k = sigma[j]
-				if k == i: break # cycle closed
-				tmp2c      = P[nf*r+k]
-				P[nf*r+k] = tmpc
-				tmpc       = tmp2c
-				j         = k
-			P[nf*r+i] = tmpc
-	# Reorder A in place: the same permutation acts on the (complex) columns
-	# of each of the nBlks*nBlks rows of A (contiguous arrays of nf
-	# elements), which are rotated cycle by cycle using a single temporary
-	# element
-	for r in range(nBlks*nBlks):
-		for icyc in range(ncyc):
-			i     = start[icyc]
-			j     = i
-			tmpc  = A[nf*r+i]
-			while True:
-				k = sigma[j]
-				if k == i: break # cycle closed
-				tmp2c     = A[nf*r+k]
-				A[nf*r+k] = tmpc
-				tmpc      = tmp2c
-				j         = k
-			A[nf*r+i] = tmpc
-	free(start)
-	free(tmpl)
-	free(sigma)
-
-@cython.boundscheck(False) # turn off bounds-checking for entire function
-@cython.wraparound(False)  # turn off negative index wrapping for entire function
-@cython.nonecheck(False)
-@cython.cdivision(True)    # turn off zero division check
-cdef void _zsort(double *L, np.complex128_t *P, np.complex128_t *A, double *f, int M, int nBlks, int nf):
-	cdef int ii, jj, r, i, j, k, icyc, ncyc
-	cdef double *v
-	cdef int *sigma
-	cdef int *start
-	cdef double *tmpl
-	cdef double tmp, tmp2
-	cdef np.complex128_t tmpc, tmp2c
-	v     = <double*>malloc(nf*sizeof(double))
-	sigma = <int*>malloc(nf*sizeof(int))
-	start = <int*>malloc(nf*sizeof(int))
-	tmpl  = <double*>malloc(nBlks*sizeof(double))
-	# Copy to v
-	for ii in range(nf):
-		v[ii] = L[nBlks*ii + 0]
-	# Obtain index array that sorts v
-	c_dsort(v,sigma,nf)
-	free(v)
-	# Build the destination permutation sigma: element ii goes to
-	# position nf-sigma[ii]-1 (reversed order, i.e. descending)
-	for ii in range(nf):
-		sigma[ii] = nf-sigma[ii]-1
-	# Decompose sigma into cycles, recording the starting element of each
-	# cycle in start (elements already visited are marked negative).
-	# Cycles of length one need no reordering and are skipped.
-	ncyc = 0
-	for i in range(nf):
-		if sigma[i] < 0: continue # already in a previous cycle
-		if sigma[i] == i: # cycle of length one: mark and skip
-			sigma[i] = -i-1
-			continue
-		start[ncyc] = i
-		ncyc = ncyc + 1
-		j = i
-		while True:
-			k        = sigma[j]
-			sigma[j] = -k-1 # mark as visited
-			if k == i: break # cycle closed
-			j = k
-	# Restore sigma
-	for ii in range(nf):
-		sigma[ii] = -sigma[ii]-1
-	# Reorder f and L in place: rotate each cycle using a single temporary
-	# element (one row of nBlks elements for L), so that no copy of f, L
-	# or P is needed. Element j of the cycle goes to position sigma[j].
-	for icyc in range(ncyc):
-		i   = start[icyc]
-		j   = i
-		tmp = f[i]
-		memcpy(tmpl,&L[nBlks*i],nBlks*sizeof(double))
-		while True:
-			k = sigma[j]
-			if k == i: break # cycle closed
-			# Rotate f
-			tmp2 = f[k]; f[k] = tmp; tmp = tmp2
-			# Rotate L
-			for jj in range(nBlks):
-				tmp2          = L[nBlks*k+jj]
-				L[nBlks*k+jj] = tmpl[jj]
-				tmpl[jj]      = tmp2
-			j = k
-		f[i] = tmp
-		memcpy(&L[nBlks*i],tmpl,nBlks*sizeof(double))
-	# Reorder P in place: the same permutation acts on the (complex) columns
-	# of each of the M*nBlks rows of P (contiguous arrays of nf elements),
-	# which are rotated cycle by cycle using a single temporary element
-	for r in range(M*nBlks):
-		for icyc in range(ncyc):
-			i   = start[icyc]
-			j   = i
-			tmpc = P[nf*r+i]
-			while True:
-				k = sigma[j]
-				if k == i: break # cycle closed
-				tmp2c      = P[nf*r+k]
-				P[nf*r+k] = tmpc
-				tmpc       = tmp2c
-				j         = k
-			P[nf*r+i] = tmpc
-	# Reorder A in place: the same permutation acts on the (complex) columns
-	# of each of the nBlks*nBlks rows of A (contiguous arrays of nf
-	# elements), which are rotated cycle by cycle using a single temporary
-	# element
-	for r in range(nBlks*nBlks):
-		for icyc in range(ncyc):
-			i     = start[icyc]
-			j     = i
-			tmpc  = A[nf*r+i]
-			while True:
-				k = sigma[j]
-				if k == i: break # cycle closed
-				tmp2c     = A[nf*r+k]
-				A[nf*r+k] = tmpc
-				tmpc      = tmp2c
-				j         = k
-			A[nf*r+i] = tmpc
-	free(start)
-	free(tmpl)
-	free(sigma)
-=======
-cdef void _dsort(double *L, double *P, double *f, int M, int nBlks, int nf):
-	'''
-	Order the frequencies by the energy of their first mode, from the largest.
-	Equal energies come in reverse order of frequency index, as the Python
-	version (stable argsort reversed).
-	L(nf,nBlks), P(M*nBlks,nf) and f(nf) are reordered in place.
-	'''
-	cdef int ii, jj, isrc
-	cdef double *v
-	cdef double *Lc
-	cdef double *Pc
-	cdef double *fc
-	cdef int *idx
-	v   = <double*>malloc(nf*sizeof(double))
-	idx = <int*>malloc(nf*sizeof(int))
-	# Copy to v
-	for ii in range(nf):
-		v[ii] = L[nBlks*ii + 0]
-	# Obtain the indices that sort v in ascending order
-	c_dargsort(v,idx,nf)
-	free(v)
-	# Copies of the inputs, so the reordering reads the original values
-	Lc = <double*>malloc(nf*nBlks*sizeof(double))
-	Pc = <double*>malloc(M*nBlks*nf*sizeof(double))
-	fc = <double*>malloc(nf*sizeof(double))
-	memcpy(Lc,L,nf*nBlks*sizeof(double))
-	memcpy(Pc,P,M*nBlks*nf*sizeof(double))
-	memcpy(fc,f,nf*sizeof(double))
-	# Reorder L, P and f arrays, from the largest
-	for ii in range(nf):
-		isrc  = idx[nf-ii-1] # Reversed order
-		f[ii] = fc[isrc]
-		for jj in range(nBlks):
-			L[nBlks*ii + jj] = Lc[nBlks*isrc + jj]
-		for jj in range(M*nBlks):
-			P[nf*jj + ii] = Pc[nf*jj + isrc]
-	free(Lc)
-	free(Pc)
-	free(fc)
-	free(idx)
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
 
 
 ## SPOD run method
@@ -586,11 +177,7 @@ cdef void _dsort(double *L, double *P, double *f, int M, int nBlks, int nf):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-<<<<<<< HEAD
-def _srun(float[:,:] X, float[:] t, int nDFT, int nolap, int remove_mean, float[:] W, bint complex_out):
-=======
-def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
+def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean, float[:] W, bint complex_out):
 	'''
 	Run SPOD analysis of a matrix X.
 
@@ -609,14 +196,9 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 		- f:  frequency vector.
 		- A:  block-wise SPOD expansion coefficients, complex, of shape (nBlks*nBlks,nf); row r*nBlks+b pairs mode rank r+1
 		      with block b+1 at each frequency (columns sorted by decreasing modal energy, as in P).
-	''' 
-<<<<<<< HEAD
-	cdef int i, iblk, ifreq, ip, i0, r, nBlks, nf, M = X.shape[0], N = X.shape[1]
+	'''
+	cdef int i, j, iblk, ifreq, ip, i0, r, nBlks, nf, ncyc, M = X.shape[0], N = X.shape[1], retval
 	cdef float winWeight, sqnBlks, dt = t[1] - t[0]
-=======
-	cdef int i, iblk, ifreq, ip, i0, nBlks, nf, M = X.shape[0], N = X.shape[1], retval
-	cdef float winWeight, dt = t[1] - t[0]
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
 
 	cdef float *window
 	cdef float *X_mean
@@ -631,6 +213,8 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 	cdef np.complex64_t *cS
 	cdef bint weighted
 	cdef float *W_sqrt
+	cdef int *sigma
+	cdef int *start
 
 	# Output arrays
 	cdef np.ndarray[np.float32_t,ndim=2] L
@@ -640,7 +224,7 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 	cdef np.ndarray[np.complex64_t,ndim=2] A
 
 	# Deal with the window gain
-	if nDFT == 0: 
+	if nDFT == 0:
 		nDFT = <int>(pow(2,floor(log2(N/10))))
 	# Allocate vector
 	window = <float*>malloc(nDFT*sizeof(float))
@@ -656,14 +240,6 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 	nBlks = <int>(floor((N-nolap)/(nDFT-nolap)))
 	# The SVD of each frequency uses TSQR on the (M,nBlks) block
 	if 0 < M < nBlks: raiseError(f'SPOD needs at least as many rows as blocks on each rank with rows, but this rank has {M} rows and {nBlks} blocks. Use fewer ranks, or a larger nDFT.')
-
-	# At least one block must fit in the record
-	if nBlks < 1:
-		raiseError('SPOD.run: number of blocks (%d) is lower than 1! At least nDFT (%d) snapshots are needed to fit one window, but the record has %d. Reduce nDFT/nolap.'%(nBlks,nDFT,N))
-
-	# The block SVD (TSQR) requires nBlks <= M (spatial points)
-	if nBlks > M:
-		raiseError('SPOD.run: number of blocks (%d) exceeds the number of spatial points (%d)! Reduce nDFT/nolap to obtain fewer blocks.' % (nBlks,M))
 
 	# Remove temporal mean
 	Y = <float*>malloc(M*N*sizeof(float))
@@ -733,66 +309,46 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 	free(qk)
 	free(window)
 	free(Xf)
+	free(Y)
 
 	# Allocate memory
 	qf = <np.complex64_t*>malloc(M*nBlks*sizeof(np.complex64_t))
 	U  = <np.complex64_t*>malloc(M*nBlks*sizeof(np.complex64_t))
 	S  = <float*>malloc(nBlks*sizeof(float))
 	V  = <np.complex64_t*>malloc(nBlks*nBlks*sizeof(np.complex64_t))
-<<<<<<< HEAD
 	cS = <np.complex64_t*>malloc(nBlks*sizeof(np.complex64_t))
 	sqnBlks = <float>sqrt(<double>nBlks)
-
-	cr_start('SPOD.SVD',0)
-	for ifreq in range(nf):
-		# Load block in qf
-		for i in range(M):
-			for iblk in range(nBlks):
-				qf[nBlks*i + iblk] = Q[nf*nBlks*i + nBlks*ifreq + iblk]/sqrt(nBlks)
-		# Run SVD
-		c_ctsqr_svd(U,S,V,qf,M,nBlks)
-		# Store P, keeping the complex modes or only their real part depending on complex_out
-		if complex_out:
-			for i in range(M):
-				for iblk in range(nBlks):
-					Pc[i + M*iblk,ifreq] = U[nBlks*i + iblk]
-		else:
-			for i in range(M):
-				for iblk in range(nBlks):
-					P[i + M*iblk,ifreq] = crealf(U[nBlks*i + iblk])
-		# Store L
-		for iblk in range(nBlks):
-			L[ifreq,iblk] = S[iblk]*S[iblk]
-		# Store the block-wise expansion coefficients A = sqrt(nBlks)*diag(S)*VT,
-		# so that the Fourier realizations verify Q = P*A (per frequency).
-		# The rows of V are scaled by sqrt(nBlks)*S (vecmat) and the
-		# result is stored as the column ifreq of A
-		for r in range(nBlks):
-			cS[r] = sqnBlks*S[r]
-		c_cvecmat(cS,V,nBlks,nBlks)
-		for i in range(nBlks*nBlks):
-			A[i,ifreq] = V[i]
-	cr_stop('SPOD.SVD',0)
-=======
 
 	with cr_block('SPOD.SVD'):
 		for ifreq in range(nf):
 			# Load block in qf
 			for i in range(M):
 				for iblk in range(nBlks):
-					winWeight = sqrt(nBlks) # reused variable
-					qf[nBlks*i + iblk] = Q[nf*nBlks*i + nBlks*ifreq + iblk]/winWeight
+					qf[nBlks*i + iblk] = Q[nf*nBlks*i + nBlks*ifreq + iblk]/sqnBlks
 			# Run SVD
 			retval = c_ctsqr_svd(U,S,V,qf,M,nBlks)
 			if not retval == 0: raiseError('Problems computing SVD!')
-			# Store P
-			for i in range(M):
-				for iblk in range(nBlks):
-					P[i + M*iblk,ifreq] = crealf(U[nBlks*i + iblk])
+			# Store P, keeping the complex modes or only their real part depending on complex_out
+			if complex_out:
+				for i in range(M):
+					for iblk in range(nBlks):
+						Pc[i + M*iblk,ifreq] = U[nBlks*i + iblk]
+			else:
+				for i in range(M):
+					for iblk in range(nBlks):
+						P[i + M*iblk,ifreq] = crealf(U[nBlks*i + iblk])
 			# Store L
 			for iblk in range(nBlks):
 				L[ifreq,iblk] = S[iblk]*S[iblk]
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
+			# Store the block-wise expansion coefficients A = sqrt(nBlks)*diag(S)*VT,
+			# so that the Fourier realizations verify Q = P*A (per frequency).
+			# The rows of V are scaled by sqrt(nBlks)*S (vecmat) and the
+			# result is stored as the column ifreq of A
+			for r in range(nBlks):
+				cS[r] = sqnBlks*S[r]
+			c_cvecmat(cS,V,nBlks,nBlks)
+			for i in range(nBlks*nBlks):
+				A[i,ifreq] = V[i]
 
 	free(qf)
 	free(Q)
@@ -813,20 +369,20 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 				for iblk in range(nBlks):
 					for ifreq in range(nf):
 						P[i + M*iblk,ifreq] = P[i + M*iblk,ifreq]/W_sqrt[i]
-	free(W_sqrt)
+		free(W_sqrt)
 
 	# Sort
-<<<<<<< HEAD
-	cr_start('SPOD.sort',0)
-	if complex_out:
-		_csort(&L[0,0],&Pc[0,0],&A[0,0],&f[0],M,nBlks,nf)
-	else:
-		_ssort(&L[0,0],&P[0,0],&A[0,0],&f[0],M,nBlks,nf)
-	cr_stop('SPOD.sort',0)
-=======
 	with cr_block('SPOD.sort'):
-		_ssort(&L[0,0],&P[0,0],&f[0],M,nBlks,nf)
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
+		sigma = <int*>malloc(nf*sizeof(int))
+		start = <int*>malloc(nf*sizeof(int))
+		ncyc  = _sort(&L[0,0],&f[0],sigma,start,nBlks,nf)
+		if complex_out:
+			_reorder(&Pc[0,0],sigma,start,ncyc,M*nBlks,nf)
+		else:
+			_reorder(&P[0,0],sigma,start,ncyc,M*nBlks,nf)
+		_reorder(&A[0,0],sigma,start,ncyc,nBlks*nBlks,nf)
+		free(sigma)
+		free(start)
 
 	return L, (Pc if complex_out else P), f, A
 
@@ -834,11 +390,7 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-<<<<<<< HEAD
-def _drun(double[:,:] X, double[:] t, int nDFT, int nolap, int remove_mean, double[:] W, bint complex_out):
-=======
-def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
+def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean, double[:] W, bint complex_out):
 	'''
 	Run SPOD analysis of a matrix X.
 
@@ -857,28 +409,25 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 		- f:  frequency vector.
 		- A:  block-wise SPOD expansion coefficients, complex, of shape (nBlks*nBlks,nf); row r*nBlks+b pairs mode rank r+1
 		      with block b+1 at each frequency (columns sorted by decreasing modal energy, as in P).
-	''' 
-<<<<<<< HEAD
-	cdef int i, iblk, ifreq, ip, i0, r, nBlks, nf, M = X.shape[0], N = X.shape[1]
+	'''
+	cdef int i, j, iblk, ifreq, ip, i0, r, nBlks, nf, ncyc, M = X.shape[0], N = X.shape[1], retval
 	cdef double winWeight, sqnBlks, dt = t[1] - t[0]
-=======
-	cdef int i, iblk, ifreq, ip, i0, nBlks, nf, M = X.shape[0], N = X.shape[1], retval
-	cdef double winWeight, dt = t[1] - t[0]
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
 
 	cdef double *window
 	cdef double *X_mean
 	cdef double *Xf
 	cdef double *Y
+	cdef double *S
 	cdef np.complex128_t *qk
 	cdef np.complex128_t *Q
 	cdef np.complex128_t *U
-	cdef double *S
 	cdef np.complex128_t *V
 	cdef np.complex128_t *qf
 	cdef np.complex128_t *cS
 	cdef bint weighted
 	cdef double *W_sqrt
+	cdef int *sigma
+	cdef int *start
 
 	# Output arrays
 	cdef np.ndarray[np.double_t,ndim=2] L
@@ -888,7 +437,7 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 	cdef np.ndarray[np.complex128_t,ndim=2] A
 
 	# Deal with the window gain
-	if nDFT == 0: 
+	if nDFT == 0:
 		nDFT = <int>(pow(2,floor(log2(N/10))))
 	# Allocate vector
 	window = <double*>malloc(nDFT*sizeof(double))
@@ -904,14 +453,6 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 	nBlks = <int>(floor((N-nolap)/(nDFT-nolap)))
 	# The SVD of each frequency uses TSQR on the (M,nBlks) block
 	if 0 < M < nBlks: raiseError(f'SPOD needs at least as many rows as blocks on each rank with rows, but this rank has {M} rows and {nBlks} blocks. Use fewer ranks, or a larger nDFT.')
-
-	# At least one block must fit in the record
-	if nBlks < 1:
-		raiseError('SPOD.run: number of blocks (%d) is lower than 1! At least nDFT (%d) snapshots are needed to fit one window, but the record has %d. Reduce nDFT/nolap.'%(nBlks,nDFT,N))
-
-	# The block SVD (TSQR) requires nBlks <= M (spatial points)
-	if nBlks > M:
-		raiseError('SPOD.run: number of blocks (%d) exceeds the number of spatial points (%d)! Reduce nDFT/nolap to obtain fewer blocks.' % (nBlks,M))
 
 	# Remove temporal mean
 	Y = <double*>malloc(M*N*sizeof(double))
@@ -972,7 +513,7 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 				_dfft(&qk[nf*ip],Xf,winWeight,nDFT,nf)
 				# Multiply qk
 				for i in range(1,nf-1):
-					qk[nf*ip + i] *= 2.0
+					qk[nf*ip + i] *= <double>(2.0)
 			# Populate Q
 			for ip in range(M):
 				for i in range(nf):
@@ -981,65 +522,46 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 	free(qk)
 	free(window)
 	free(Xf)
+	free(Y)
 
 	# Allocate memory
 	qf = <np.complex128_t*>malloc(M*nBlks*sizeof(np.complex128_t))
 	U  = <np.complex128_t*>malloc(M*nBlks*sizeof(np.complex128_t))
 	S  = <double*>malloc(nBlks*sizeof(double))
 	V  = <np.complex128_t*>malloc(nBlks*nBlks*sizeof(np.complex128_t))
-<<<<<<< HEAD
 	cS = <np.complex128_t*>malloc(nBlks*sizeof(np.complex128_t))
-	sqnBlks = sqrt(<double>nBlks)
-
-	cr_start('SPOD.SVD',0)
-	for ifreq in range(nf):
-		# Load block in qf
-		for i in range(M):
-			for iblk in range(nBlks):
-				qf[nBlks*i + iblk] = Q[nf*nBlks*i + nBlks*ifreq + iblk]/sqrt(nBlks)
-		# Run SVD
-		c_ztsqr_svd(U,S,V,qf,M,nBlks)
-		# Store P, keeping the complex modes or only their real part depending on complex_out
-		if complex_out:
-			for i in range(M):
-				for iblk in range(nBlks):
-					Pc[i + M*iblk,ifreq] = U[nBlks*i + iblk]
-		else:
-			for i in range(M):
-				for iblk in range(nBlks):
-					P[i + M*iblk,ifreq] = creal(U[nBlks*i + iblk])
-		# Store L
-		for iblk in range(nBlks):
-			L[ifreq,iblk] = S[iblk]*S[iblk]
-		# Store the block-wise expansion coefficients A = sqrt(nBlks)*diag(S)*VT,
-		# so that the Fourier realizations verify Q = P*A (per frequency).
-		# The rows of V are scaled by sqrt(nBlks)*S (vecmat) and the
-		# result is stored as the column ifreq of A
-		for r in range(nBlks):
-			cS[r] = sqnBlks*S[r]
-		c_zvecmat(cS,V,nBlks,nBlks)
-		for i in range(nBlks*nBlks):
-			A[i,ifreq] = V[i]
-	cr_stop('SPOD.SVD',0)
-=======
+	sqnBlks = <double>sqrt(<double>nBlks)
 
 	with cr_block('SPOD.SVD'):
 		for ifreq in range(nf):
 			# Load block in qf
 			for i in range(M):
 				for iblk in range(nBlks):
-					qf[nBlks*i + iblk] = Q[nf*nBlks*i + nBlks*ifreq + iblk]/sqrt(nBlks)
+					qf[nBlks*i + iblk] = Q[nf*nBlks*i + nBlks*ifreq + iblk]/sqnBlks
 			# Run SVD
 			retval = c_ztsqr_svd(U,S,V,qf,M,nBlks)
 			if not retval == 0: raiseError('Problems computing SVD!')
-			# Store P
-			for i in range(M):
-				for iblk in range(nBlks):
-					P[i + M*iblk,ifreq] = creal(U[nBlks*i + iblk])
+			# Store P, keeping the complex modes or only their real part depending on complex_out
+			if complex_out:
+				for i in range(M):
+					for iblk in range(nBlks):
+						Pc[i + M*iblk,ifreq] = U[nBlks*i + iblk]
+			else:
+				for i in range(M):
+					for iblk in range(nBlks):
+						P[i + M*iblk,ifreq] = creal(U[nBlks*i + iblk])
 			# Store L
 			for iblk in range(nBlks):
 				L[ifreq,iblk] = S[iblk]*S[iblk]
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
+			# Store the block-wise expansion coefficients A = sqrt(nBlks)*diag(S)*VT,
+			# so that the Fourier realizations verify Q = P*A (per frequency).
+			# The rows of V are scaled by sqrt(nBlks)*S (vecmat) and the
+			# result is stored as the column ifreq of A
+			for r in range(nBlks):
+				cS[r] = sqnBlks*S[r]
+			c_zvecmat(cS,V,nBlks,nBlks)
+			for i in range(nBlks*nBlks):
+				A[i,ifreq] = V[i]
 
 	free(qf)
 	free(Q)
@@ -1060,20 +582,20 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 				for iblk in range(nBlks):
 					for ifreq in range(nf):
 						P[i + M*iblk,ifreq] = P[i + M*iblk,ifreq]/W_sqrt[i]
-	free(W_sqrt)
+		free(W_sqrt)
 
 	# Sort
-<<<<<<< HEAD
-	cr_start('SPOD.sort',0)
-	if complex_out:
-		_zsort(&L[0,0],&Pc[0,0],&A[0,0],&f[0],M,nBlks,nf)
-	else:
-		_dsort(&L[0,0],&P[0,0],&A[0,0],&f[0],M,nBlks,nf)
-	cr_stop('SPOD.sort',0)
-=======
 	with cr_block('SPOD.sort'):
-		_dsort(&L[0,0],&P[0,0],&f[0],M,nBlks,nf)
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
+		sigma = <int*>malloc(nf*sizeof(int))
+		start = <int*>malloc(nf*sizeof(int))
+		ncyc  = _sort(&L[0,0],&f[0],sigma,start,nBlks,nf)
+		if complex_out:
+			_reorder(&Pc[0,0],sigma,start,ncyc,M*nBlks,nf)
+		else:
+			_reorder(&P[0,0],sigma,start,ncyc,M*nBlks,nf)
+		_reorder(&A[0,0],sigma,start,ncyc,nBlks*nBlks,nf)
+		free(sigma)
+		free(start)
 
 	return L, (Pc if complex_out else P), f, A
 
@@ -1082,11 +604,7 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-<<<<<<< HEAD
-def run(real[:,:] X, real[:] t, int nDFT=0, int nolap=0, remove_mean=True, W=None, complex=False):
-=======
-def run(real[:,::1] X, real[:] t, int nDFT=0, int nolap=0, int remove_mean=True):
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
+def run(real[:,::1] X, real[:] t, int nDFT=0, int nolap=0, int remove_mean=True, real[:] W=None, complex=False):
 	r'''
 	Spectral proper orthogonal decomposition (Welch method) of a snapshot matrix.
 
@@ -1095,40 +613,20 @@ def run(real[:,::1] X, real[:] t, int nDFT=0, int nolap=0, int remove_mean=True)
 	by the energy of their first mode, from the largest.
 
 	Args:
-<<<<<<< HEAD
-		X (np.ndarray): data matrix.
-		t (np.ndarray): times at which the snapshots of X were collected
-		nDFT (int, optional): number of points in each window (0 will set default value: ~10% nt)
-		nolap (int, optional): number of overlap points between windows (0 will set default value: 50% nwin)
-		remove_mean (bool, optional): whether or not to remove the mean flow (default, ``True``)
-		W (np.ndarray, optional): 1D array with the diagonal of the inner-product weight matrix
-		complex (bool, optional): if ``True`` the modes are returned in their complex form, if ``False`` only their real part is stored (default, ``False``)
-
-	Returns:
-		[(np.ndarray), (np.ndarray), (np.ndarray), (np.ndarray)]: where the first array is L, the modal energy spectra, the second array is  P, SPOD modes (complex if ``complex`` is true, real otherwise), whose spatial dimensions are identical to those of X, the third array is f, the frequency vectors and the fourth array is A, the block-wise SPOD expansion coefficients (complex, of shape ``(nBlks*nBlks,nf)``; row ``r*nBlks+b`` pairs mode rank ``r+1`` with block ``b+1`` at each frequency, with the columns sorted by decreasing modal energy as in ``P``). ``A`` is required to reconstruct the flow with :func:`SPOD.reconstruct`.
-	''' 
-	# Ensure C-contiguous input (C routines assume a dense layout)
-	X = np.ascontiguousarray(X)
-	t = np.ascontiguousarray(t)
-
-=======
 		X (np.ndarray): Local rows of the snapshot matrix (M,N).
 		t (np.ndarray): Instants of the snapshots (N,).
 		nDFT (int, optional): Number of snapshots of each block; 0 takes the largest power of 2 not above N/10 (default: ``0``).
 		nolap (int, optional): Number of snapshots shared by consecutive blocks; 0 takes half of nDFT (default: ``0``).
 		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
+		W (np.ndarray, optional): Local rows of the diagonal of the inner product weight matrix (M,); no weighting when None (default: ``None``).
+		complex (bool, optional): Return the complex modes instead of their real part (default: ``False``).
 
 	Returns:
-		tuple[np.ndarray, np.ndarray, np.ndarray]: Modal energy L (nf,nBlks), local rows of the real part of the modes P (M*nBlks,nf), with the M rows of block b in rows b*M to (b+1)*M - 1, and frequencies f (nf,).
+		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: Modal energy L (nf,nBlks), local rows of the modes P (M*nBlks,nf), complex if ``complex`` is True and their real part otherwise, with the M rows of block b in rows b*M to (b+1)*M - 1, frequencies f (nf,) and block expansion coefficients A (nBlks*nBlks,nf), complex, where row r*nBlks + b pairs mode r with block b. The columns of P, A and L are sorted as f. A is needed by :func:`reconstruct`.
 	'''
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
 	if real is double:
-		X = np.ascontiguousarray(X,dtype=np.double)
-		W = None if W is None else np.ascontiguousarray(W,dtype=np.double)
 		return _drun(X,t,nDFT,nolap,remove_mean,W,complex)
 	else:
-		X = np.ascontiguousarray(X,dtype=np.float32)
-		W = None if W is None else np.ascontiguousarray(W,dtype=np.float32)
 		return _srun(X,t,nDFT,nolap,remove_mean,W,complex)
 
 

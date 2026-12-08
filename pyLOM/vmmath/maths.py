@@ -333,39 +333,15 @@ def flip(A:np.ndarray) -> np.ndarray:
 	Args:
 		A (np.ndarray): Matrix A (M,N).
 
-<<<<<<< HEAD
-@cr('math.dagger')
-def dagger(A:np.ndarray) -> np.ndarray:
-	r'''
-	Returns the dagger (conjugated transpose) of complex A
-
-	Args:
-		A (np.ndarray): Matrix A (M,N)
-	
-	Result:
-		np.ndarray: Dagger of A (N,M)
-	'''
-	return conj(transpose(A))
-=======
 	Returns:
 		np.ndarray: Flipped A (M,N).
 	'''
 	p = cp if type(A) is cp.ndarray else np
 	return p.flip(A)
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
 
-@cr('math.abs')
-def abs(v:np.ndarray) -> np.ndarray:
+@cr('math.dagger')
+def dagger(A:np.ndarray) -> np.ndarray:
 	r'''
-<<<<<<< HEAD
-	Returns the pointwise absolute value of vector v
-
-	Args:
-		v (np.ndarray): Vector v (M,)
-	
-	Result:
-		np.ndarray: Absolute value version of v (M,)
-=======
 	Conjugate transpose of a matrix.
 
 	Args:
@@ -373,7 +349,19 @@ def abs(v:np.ndarray) -> np.ndarray:
 
 	Returns:
 		np.ndarray: Conjugate transpose of A (N,M).
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
+	'''
+	return conj(transpose(A))
+
+@cr('math.abs')
+def abs(v:np.ndarray) -> np.ndarray:
+	r'''
+	Returns the pointwise absolute value of vector v
+
+	Args:
+		v (np.ndarray): Vector v (M,)
+	
+	Result:
+		np.ndarray: Absolute value version of v (M,)
 	'''
 	p = cp if type(v) is cp.ndarray else np
 	return p.abs(v)

@@ -11,14 +11,8 @@ import numpy as np
 import scipy
 
 from ..utils.gpu import cp, gpu_to_cpu, cpu_to_gpu
-<<<<<<< HEAD
 from ..vmmath    import temporal_mean, subtract_mean, tsqr_svd, hammwin, vecmat
-from ..utils     import cr_nvtx as cr, cr_start, cr_stop
-from ..utils.errors import raiseError
-=======
-from ..vmmath    import temporal_mean, subtract_mean, tsqr_svd, hammwin
 from ..utils     import cr_nvtx as cr, cr_nvtx_block, raiseError
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
 
 
 def _fft(Xf, winWeight, nDFT, nf):
@@ -37,29 +31,17 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 	by the energy of their first mode, from the largest.
 
 	Args:
-<<<<<<< HEAD
-		X (np.ndarray): data matrix.
-		t (np.ndarray): times at which the snapshots of X were collected
-		nDFT (int, optional): number of points in each window (0 will set default value: ~10% nt)
-		nolap (int, optional): number of overlap points between windows (0 will set default value: 50% nwin)
-		remove_mean (bool, optional): whether or not to remove the mean flow (default, ``True``)
-		W (np.ndarray, optional): 1D array with the diagonal of the inner-product weight matrix W
-		complex (bool, optional): if ``True`` the modes are returned in their complex form, if ``False`` only their real part is stored (default, ``False``)
-
-	Returns:
-		[(np.ndarray), (np.ndarray), (np.ndarray), (np.ndarray)]: where the first array is L, the modal energy spectra, the second array is  P, SPOD modes (complex if ``complex`` is true, real otherwise), whose spatial dimensions are identical to those of X, the third array is f, the frequency vectors and the fourth array is A, the block-wise SPOD expansion coefficients (complex, of shape ``(nBlks*nBlks,nf)``; row ``r*nBlks+b`` pairs mode rank ``r+1`` with block ``b+1`` at each frequency, with the columns sorted by decreasing modal energy as in ``P``). ``A`` is required to reconstruct the flow with :func:`SPOD.reconstruct`.
-	''' 
-=======
 		X (np.ndarray): Local rows of the snapshot matrix (M,N).
 		t (np.ndarray): Instants of the snapshots (N,).
 		nDFT (int, optional): Number of snapshots of each block; 0 takes the largest power of 2 not above N/10 (default: ``0``).
 		nolap (int, optional): Number of snapshots shared by consecutive blocks; 0 takes half of nDFT (default: ``0``).
 		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
+		W (np.ndarray, optional): Local rows of the diagonal of the inner product weight matrix (M,); no weighting when None (default: ``None``).
+		complex (bool, optional): Return the complex modes instead of their real part (default: ``False``).
 
 	Returns:
-		tuple[np.ndarray, np.ndarray, np.ndarray]: Modal energy L (nf,nBlks), local rows of the real part of the modes P (M*nBlks,nf), with the M rows of block b in rows b*M to (b+1)*M - 1, and frequencies f (nf,).
+		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: Modal energy L (nf,nBlks), local rows of the modes P (M*nBlks,nf), complex if ``complex`` is True and their real part otherwise, with the M rows of block b in rows b*M to (b+1)*M - 1, frequencies f (nf,) and block expansion coefficients A (nBlks*nBlks,nf), complex, where row r*nBlks + b pairs mode r with block b. The columns of P, A and L are sorted as f. A is needed by :func:`reconstruct`.
 	'''
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
 	cnp = cp if type(X) is cp.ndarray else np
 	# Ensure a C-contiguous buffer, as the compiled vmmath routines
 	# assume a packed layout (strided views would be silently misread)
@@ -67,13 +49,10 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 	M,N = X.shape
 	dt  = t[1] - t[0]
 	cdtype = np.complex128 if X.dtype == np.double else np.complex64
-<<<<<<< HEAD
 
 	# Inner-product weight matrix W (given by its diagonal); it is the
 	# user's responsibility to provide a valid weight vector
 	W_sqrt = None if W is None else cpu_to_gpu(np.sqrt(np.ascontiguousarray(gpu_to_cpu(W),dtype=X.dtype)))
-=======
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
 	
 	if nDFT == 0:
 		nDFT = int(np.power(2,np.floor(np.log2(N/10))))
@@ -81,17 +60,8 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 	if nolap == 0:
 		nolap = int(np.floor(nDFT/2))
 	nBlks = int(np.floor((N-nolap)/(nDFT-nolap)))
-<<<<<<< HEAD
-	# At least one block must fit in the record
-	if nBlks < 1:
-		raiseError('SPOD.run: number of blocks (%d) is lower than 1! At least nDFT (%d) snapshots are needed to fit one window, but the record has %d. Reduce nDFT/nolap.'%(nBlks,nDFT,N))
-	# The block SVD (TSQR) requires nBlks <= M (spatial points)
-	if nBlks > M:
-		raiseError('SPOD.run: number of blocks (%d) exceeds the number of spatial points (%d)! Reduce nDFT/nolap to obtain fewer blocks.' % (nBlks,M))
-=======
 	# The SVD of each frequency uses TSQR on the (M,nBlks) block
 	if 0 < M < nBlks: raiseError(f'SPOD needs at least as many rows as blocks on each rank with rows, but this rank has {M} rows and {nBlks} blocks. Use fewer ranks, or a larger nDFT.')
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
 	# Correction for FFT window gain
 	winWeight = 1/np.mean(window)
 
@@ -124,50 +94,32 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 			Q[:, iblk]  = qk.reshape((M*nf), order='F')
 
 	L  = cnp.zeros((nf,nBlks),X.dtype)
-<<<<<<< HEAD
 	P  = cnp.zeros((M*nBlks,nf),cdtype if complex else X.dtype)
 	A  = cnp.zeros((nBlks*nBlks,nf),cdtype)
-	cr_start('SPOD.SVD',0)
-	for ifreq, freq in enumerate(f):
-		qf         = Q[ifreq*M:(ifreq+1)*M, :].copy()/cnp.sqrt(nBlks)
-		U, S, V    = tsqr_svd(qf)
-		Uf         = U.reshape((M*nBlks), order='F')
-		P[:,ifreq] = Uf if complex else cnp.real(Uf)
-		L[ifreq,:] = cnp.abs(S*S)
-		# Store the block-wise expansion coefficients A = sqrt(nBlks)*diag(S)*VT,
-		# so that the Fourier realizations verify Q = P*A (per frequency).
-		# The rows of V are scaled by sqrt(nBlks)*S (vecmat); the scaling
-		# vector is cast to the dtype of V as vecmat requires matching dtypes
-		Af         = vecmat((cnp.sqrt(nBlks)*S).astype(V.dtype), V)
-		A[:,ifreq] = Af.reshape((nBlks*nBlks), order='C')
-	cr_stop('SPOD.SVD',0)
-
-	# Recover the physical, W-orthonormal modes from the transformed ones
-	if W_sqrt is not None:
-		P = P/cnp.tile(W_sqrt,nBlks)[:,None]
-
-	cr_start('SPOD.sort',0)
-	order = cnp.argsort(L[:,0])[::-1]
-	P = P[:, order]
-	f = f[order]
-	L = L[order,:]
-	A = A[:, order]
-	cr_stop('SPOD.sort',0)
-=======
-	P  = cnp.zeros((M*nBlks,nf),X.dtype)
 	with cr_nvtx_block('SPOD.SVD'):
 		for ifreq, freq in enumerate(f):
 			qf         = Q[ifreq*M:(ifreq+1)*M, :].copy()/cnp.sqrt(nBlks)
 			U, S, V    = tsqr_svd(qf)
-			P[:,ifreq] = cnp.real(U.reshape((M*nBlks), order='F'))
+			Uf         = U.reshape((M*nBlks), order='F')
+			P[:,ifreq] = Uf if complex else cnp.real(Uf)
 			L[ifreq,:] = cnp.abs(S*S)
+			# Store the block-wise expansion coefficients A = sqrt(nBlks)*diag(S)*VT,
+			# so that the Fourier realizations verify Q = P*A (per frequency).
+			# The rows of V are scaled by sqrt(nBlks)*S (vecmat); the scaling
+			# vector is cast to the dtype of V as vecmat requires matching dtypes
+			Af         = vecmat((cnp.sqrt(nBlks)*S).astype(V.dtype), V)
+			A[:,ifreq] = Af.reshape((nBlks*nBlks), order='C')
+
+	# Recover the physical, W-orthonormal modes from the transformed ones
+	if W_sqrt is not None:
+		P = P/cnp.tile(W_sqrt,nBlks)[:,None]
 
 	with cr_nvtx_block('SPOD.sort'):
 		order = cnp.argsort(L[:,0],kind='stable')[::-1] # stable, as the compiled version
 		P = P[:, order]
 		f = f[order]
 		L = L[order,:]
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
+		A = A[:, order]
 	  
 	return L, P, f, A
 

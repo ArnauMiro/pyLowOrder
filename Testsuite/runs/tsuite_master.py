@@ -60,7 +60,7 @@ rmsed  = pyLOM.math.RMSE(X_DMD.copy(),X)
 
 
 ## SPOD
-L,P,f  = pyLOM.SPOD.run(X,t,nDFT=PARAMS['npwin'],nolap=PARAMS['nolap'],remove_mean=True)
+L,P,f,A = pyLOM.SPOD.run(X,t,nDFT=PARAMS['npwin'],nolap=PARAMS['nolap'],remove_mean=True)
 
 
 ## Testsuite output

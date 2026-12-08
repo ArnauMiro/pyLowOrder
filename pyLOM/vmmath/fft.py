@@ -50,30 +50,6 @@ def fft(t:np.ndarray,y:np.ndarray,equispaced:bool=True) -> np.ndarray:
 		# Compute power spectra using fft
 		yf = scipy.fft.fft(y)
 	else:
-<<<<<<< HEAD
-		# Compute sampling frequency
-		k_left = (t.shape[0]-1.)/2.
-		f      = (np.arange(t.shape[0],dtype=y.dtype)-k_left)/t[-1]
-		# Compute power spectra using fft
-		x  = -0.5 + np.arange(t.shape[0],dtype=y.dtype)/t.shape[0]
-		yf = nfft.nfft_adjoint(x,y,len(t))
-	ps = np.real(yf*conj(yf))/y.shape[0] # np.abs(yf)/y.shape[0]
-	return f, ps
-
-@cr('math.ifft')
-def ifft(y:np.ndarray) -> np.ndarray:
-	r'''
-	Compute the inverse FFT of a complex signal y, normalized as in
-	numpy.fft.ifft.
-
-	Args:
-		y (numpy.ndarray): complex signal vector.
-
-	Returns:
-		numpy.ndarray: inverse discrete Fourier transform of y.
-	'''
-	return scipy.fft.ifft(y)
-=======
 		# NFFT needs an even size: an odd signal is padded with one zero sample,
 		# so the frequency and PSD have ne = n + n%2 values
 		n, ne = y.shape[0], y.shape[0] + y.shape[0]%2
@@ -88,4 +64,16 @@ def ifft(y:np.ndarray) -> np.ndarray:
 		yf = nfft.nfft_adjoint(x,np.append(y,np.zeros((ne-n,),dtype=y.dtype)),ne).astype(np.result_type(y.dtype,np.complex64),copy=False)
 	ps = np.real(yf*conj(yf))/yf.shape[0] # np.abs(yf)/yf.shape[0]
 	return f, ps
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
+
+@cr('math.ifft')
+def ifft(y:np.ndarray) -> np.ndarray:
+	r'''
+	Inverse discrete Fourier transform of a complex signal, normalized as numpy.fft.ifft.
+
+	Args:
+		y (np.ndarray): Complex signal (n,).
+
+	Returns:
+		np.ndarray: Inverse transform of y (n,).
+	'''
+	return scipy.fft.ifft(y)
