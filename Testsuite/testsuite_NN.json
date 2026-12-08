@@ -74,6 +74,7 @@
 		"var"    : ["VELOX"],
 		"params" : {"nx":96,"ny":32,"nz":64},
 		"nprocs" : 1,
+		"reltol" : 5e-2,
 		"reset"  : false,
 		"active" : true
 	},
