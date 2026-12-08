@@ -22,6 +22,7 @@ from ..optimizer        import OptunaOptimizer, TrialPruned
 from ..loss             import BaseLossFunction, TorchLossAdapter
 from ...                import pprint, cr
 from ...utils.errors    import raiseWarning, raiseError
+from ..utils.deploy     import export, _random_input
 
 
 class MLP(nn.Module):
@@ -466,6 +467,23 @@ class MLP(nn.Module):
             "model_name": self._model_name,
             "state_dict": self.state_dict(),
         }
+
+    def export(self,path:str,example_input:torch.Tensor=None,dynamic_batch:bool=True,aot:bool=True) -> str:
+        r'''
+        Export the model with ``torch.export`` for inference outside Python (e.g. C++), see :func:`pyLOM.NN.export`.
+
+        Args:
+            path (str): Path of the exported file, usually with the ``.pt2`` extension.
+            example_input (torch.Tensor, optional): Example input; if ``None``, a random batch of 2 samples with ``input_size`` features (default: ``None``).
+            dynamic_batch (bool, optional): If ``True``, the batch size may change at inference (default: ``True``).
+            aot (bool, optional): If ``True``, compile an AOTInductor package for C++; otherwise save the ExportedProgram (default: ``True``).
+
+        Returns:
+            str: The path of the exported file.
+        '''
+        if example_input is None:
+            example_input = _random_input(self,(2,self.input_size))
+        return export(self,path,example_input,dynamic_batch,aot)
 
     def save(
         self, 

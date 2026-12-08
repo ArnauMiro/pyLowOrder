@@ -4,7 +4,7 @@
 #
 # Autoencoder architecture for NN Module
 #
-# Last rev: 25/11/2026
+# Last rev: 08/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -26,6 +26,7 @@ from   operator                import mul
 
 from   ..                      import DEVICE, PIN_MEMORY
 from   ...utils                import cr, pprint, raiseError
+from   ..utils.deploy          import export, _random_input
 
 
 ## Wrapper of a variational autoencoder
@@ -253,6 +254,26 @@ class Autoencoder(nn.Module):
             batch    = batch.to(self._device, dtype=self._dtype)
             _,z = self(batch)
         return z
+
+    def export(self,path:str,example_input:torch.Tensor=None,dynamic_batch:bool=True,aot:bool=True) -> str:
+        r'''
+        Export the model with ``torch.export`` for inference outside Python (e.g. C++), see :func:`pyLOM.NN.export`.
+
+        The forward pass of a variational autoencoder samples the latent space with random noise,
+        so for a VAE export the decoder (or the encoder) alone with :func:`pyLOM.NN.export`.
+
+        Args:
+            path (str): Path of the exported file, usually with the ``.pt2`` extension.
+            example_input (torch.Tensor, optional): Example input; if ``None``, a random batch of 2 samples of shape ``(input_channels,*in_shape)`` (default: ``None``).
+            dynamic_batch (bool, optional): If ``True``, the batch size may change at inference (default: ``True``).
+            aot (bool, optional): If ``True``, compile an AOTInductor package for C++; otherwise save the ExportedProgram (default: ``True``).
+
+        Returns:
+            str: The path of the exported file.
+        '''
+        if example_input is None:
+            example_input = _random_input(self,(2,self.inp_chan,*self.in_shape))
+        return export(self,path,example_input,dynamic_batch,aot)
 
     def decode(self, z):
         r"""
@@ -488,6 +509,26 @@ class FullyConnectedAutoencoder(nn.Module):
             batch    = batch.to(self._device, dtype=self._dtype)
             _,z = self(batch)
         return z
+
+    def export(self,path:str,example_input:torch.Tensor=None,dynamic_batch:bool=True,aot:bool=True) -> str:
+        r'''
+        Export the model with ``torch.export`` for inference outside Python (e.g. C++), see :func:`pyLOM.NN.export`.
+
+        The forward pass of a variational autoencoder samples the latent space with random noise,
+        so for a VAE export the decoder (or the encoder) alone with :func:`pyLOM.NN.export`.
+
+        Args:
+            path (str): Path of the exported file, usually with the ``.pt2`` extension.
+            example_input (torch.Tensor, optional): Example input; if ``None``, a random batch of 2 samples with ``in_size`` features (default: ``None``).
+            dynamic_batch (bool, optional): If ``True``, the batch size may change at inference (default: ``True``).
+            aot (bool, optional): If ``True``, compile an AOTInductor package for C++; otherwise save the ExportedProgram (default: ``True``).
+
+        Returns:
+            str: The path of the exported file.
+        '''
+        if example_input is None:
+            example_input = _random_input(self,(2,self.in_size))
+        return export(self,path,example_input,dynamic_batch,aot)
 
     def decode(self, z):
         r"""

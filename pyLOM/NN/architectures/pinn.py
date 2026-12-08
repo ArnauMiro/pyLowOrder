@@ -22,6 +22,7 @@ from torch.utils.data import DataLoader
 
 from ... import pprint, cr # pyLOM/__init__.py
 from ...utils.errors import raiseWarning
+from ..utils.deploy import export
 from ..dataset import Dataset
 
 
@@ -325,6 +326,21 @@ class PINN(ABC):
 
         """
         pass
+
+    def export(self,path:str,example_input:torch.Tensor,dynamic_batch:bool=True,aot:bool=True) -> str:
+        r'''
+        Export the model with ``torch.export`` for inference outside Python (e.g. C++), see :func:`pyLOM.NN.export`.
+
+        Args:
+            path (str): Path of the exported file, usually with the ``.pt2`` extension.
+            example_input (torch.Tensor): Example input of the neural network, batch first.
+            dynamic_batch (bool, optional): If ``True``, the batch size may change at inference (default: ``True``).
+            aot (bool, optional): If ``True``, compile an AOTInductor package for C++; otherwise save the ExportedProgram (default: ``True``).
+
+        Returns:
+            str: The path of the exported file.
+        '''
+        return export(self.model,path,example_input,dynamic_batch,aot)
 
     def save(self,path:str) -> None:
         '''

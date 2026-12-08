@@ -6,7 +6,7 @@
 #
 # Williams, J. P., Zahn, O., & Kutz, J. N. (2023). Sensing with shallow recurrent decoder networks. arXiv preprint arXiv:2301.12011.
 #
-# Last rev: 25/11/2026
+# Last rev: 08/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -27,6 +27,7 @@ from ..dataset           import Dataset
 from ..                  import DEVICE
 from ...utils.errors     import raiseError
 from ...utils.parall     import pprint
+from ..utils.deploy      import export
 
 
 class SHRED(nn.Module):
@@ -254,6 +255,21 @@ class SHRED(nn.Module):
 		train_error = self._mre(train_out, self(train_in), mod_scale)
 		valid_error = self._mre(valid_out, self(valid_in), mod_scale)
 		pprint(0, "Training done: Training loss = %.2f Validation loss = %.2f \r" % (train_error*100, valid_error*100), flush=True)
+
+	def export(self,path:str,example_input:torch.Tensor,dynamic_batch:bool=True,aot:bool=True) -> str:
+		r'''
+		Export the model with ``torch.export`` for inference outside Python (e.g. C++), see :func:`pyLOM.NN.export`.
+
+		Args:
+			path (str): Path of the exported file, usually with the ``.pt2`` extension.
+			example_input (torch.Tensor): Example input of shape ``(batch,lags,sensors)``; ``lags`` is fixed by the export.
+			dynamic_batch (bool, optional): If ``True``, the batch size may change at inference (default: ``True``).
+			aot (bool, optional): If ``True``, compile an AOTInductor package for C++; otherwise save the ExportedProgram (default: ``True``).
+
+		Returns:
+			str: The path of the exported file.
+		'''
+		return export(self,path,example_input,dynamic_batch,aot)
 
 	def save(self, path:str, scaler_path:str, podscale_path:str, sensors:np.array):
 		r'''
