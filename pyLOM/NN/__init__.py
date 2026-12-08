@@ -4,7 +4,7 @@
 #
 # NN Module
 #
-# Last rev: 23/11/2026
+# Last rev: 08/12/2026
 
 # Supress prints from tensorflow
 import os, torch
@@ -41,7 +41,7 @@ from .optimizer                       import OptunaOptimizer, OptunaStudyManager
 from .interpolator                    import Interpolator
 from .aerodynamics                    import global_coeff, jacobians_pressure
 
-from .architectures.mlp               import MLP, MLP_JIT
+from .architectures.mlp               import MLP
 from .architectures.kan               import KAN, KAN_SIN, ChebyshevLayer, JacobiLayer, SineLayer
 from .architectures.gns               import GNS
 from .architectures.autoencoders      import Autoencoder, FullyConnectedAutoencoder, VariationalAutoencoder, FullyConnectedVariationalAutoencoder
