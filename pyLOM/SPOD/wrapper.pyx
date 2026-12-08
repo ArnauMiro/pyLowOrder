@@ -214,7 +214,7 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 
 	nBlks = <int>(floor((N-nolap)/(nDFT-nolap)))
 	# The SVD of each frequency uses TSQR on the (M,nBlks) block
-	if M < nBlks: raiseError(f'SPOD needs at least as many rows as blocks on each rank, but this rank has {M} rows and {nBlks} blocks. Use fewer ranks, or a larger nDFT.')
+	if 0 < M < nBlks: raiseError(f'SPOD needs at least as many rows as blocks on each rank with rows, but this rank has {M} rows and {nBlks} blocks. Use fewer ranks, or a larger nDFT.')
 
 	# Remove temporal mean
 	Y = <float*>malloc(M*N*sizeof(float))
@@ -268,8 +268,8 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean):
 	# Allocate memory
 	qf = <np.complex64_t*>malloc(M*nBlks*sizeof(np.complex64_t))
 	U  = <np.complex64_t*>malloc(M*nBlks*sizeof(np.complex64_t))
-	S  = <float*>malloc(M*nBlks*sizeof(float))
-	V  = <np.complex64_t*>malloc(M*nBlks*sizeof(np.complex64_t))
+	S  = <float*>malloc(nBlks*sizeof(float))
+	V  = <np.complex64_t*>malloc(nBlks*nBlks*sizeof(np.complex64_t))
 
 	with cr_block('SPOD.SVD'):
 		for ifreq in range(nf):
@@ -355,7 +355,7 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 
 	nBlks = <int>(floor((N-nolap)/(nDFT-nolap)))
 	# The SVD of each frequency uses TSQR on the (M,nBlks) block
-	if M < nBlks: raiseError(f'SPOD needs at least as many rows as blocks on each rank, but this rank has {M} rows and {nBlks} blocks. Use fewer ranks, or a larger nDFT.')
+	if 0 < M < nBlks: raiseError(f'SPOD needs at least as many rows as blocks on each rank with rows, but this rank has {M} rows and {nBlks} blocks. Use fewer ranks, or a larger nDFT.')
 
 	# Remove temporal mean
 	Y = <double*>malloc(M*N*sizeof(double))
@@ -409,8 +409,8 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean):
 	# Allocate memory
 	qf = <np.complex128_t*>malloc(M*nBlks*sizeof(np.complex128_t))
 	U  = <np.complex128_t*>malloc(M*nBlks*sizeof(np.complex128_t))
-	S  = <double*>malloc(M*nBlks*sizeof(double))
-	V  = <np.complex128_t*>malloc(M*nBlks*sizeof(np.complex128_t))
+	S  = <double*>malloc(nBlks*sizeof(double))
+	V  = <np.complex128_t*>malloc(nBlks*nBlks*sizeof(np.complex128_t))
 
 	with cr_block('SPOD.SVD'):
 		for ifreq in range(nf):
