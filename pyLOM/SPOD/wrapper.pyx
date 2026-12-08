@@ -28,48 +28,12 @@ from libc.stdlib     cimport malloc, free
 from libc.string     cimport memcpy, memset
 from libc.math       cimport pow, floor, ceil, log2, sqrt
 from ..vmmath.cfuncs cimport real, real_complex, real_full
-from ..vmmath.cfuncs cimport c_sargsort, c_svector_mean, c_stemporal_mean, c_ssubtract_mean, c_shammwin, c_sfft1D, c_cifft1D, c_ctsqr_svd, c_cvecmat
-from ..vmmath.cfuncs cimport c_dargsort, c_dvector_mean, c_dtemporal_mean, c_dsubtract_mean, c_dhammwin, c_dfft1D, c_zifft1D, c_ztsqr_svd, c_zvecmat
+from ..vmmath.cfuncs cimport c_sargsort, c_svector_mean, c_stemporal_mean, c_ssubtract_mean, c_shammwin, c_sfft1D_many, c_cifft1D_many, c_ctsqr_svd, c_cvecmat
+from ..vmmath.cfuncs cimport c_dargsort, c_dvector_mean, c_dtemporal_mean, c_dsubtract_mean, c_dhammwin, c_dfft1D_many, c_zifft1D_many, c_ztsqr_svd, c_zvecmat
 
 from ..utils.cr       import cr, cr_block
 from ..utils.errors   import raiseError
 
-
-@cython.boundscheck(False) # turn off bounds-checking for entire function
-@cython.wraparound(False)  # turn off negative index wrapping for entire function
-@cython.nonecheck(False)
-@cython.cdivision(True)    # turn off zero division check
-cdef void _sfft(np.complex64_t *out, float *Xf, float winWeight, int nDFT, int nf):
-	cdef int i
-	cdef float fact = winWeight/nDFT
-	cdef np.complex64_t *Yf
-	# Allocate memory
-	Yf = <np.complex64_t*>malloc(nDFT*sizeof(np.complex64_t))
-	# Compute FFT
-	c_sfft1D(Yf,Xf,nDFT)
-	# Multiply by a factor
-	for i in range(nf):
-		out[i] = fact*Yf[i]
-	# Free memory
-	free(Yf)
-
-@cython.boundscheck(False) # turn off bounds-checking for entire function
-@cython.wraparound(False)  # turn off negative index wrapping for entire function
-@cython.nonecheck(False)
-@cython.cdivision(True)    # turn off zero division check
-cdef void _dfft(np.complex128_t *out, double *Xf, double winWeight, int nDFT, int nf):
-	cdef int i
-	cdef double fact = winWeight/nDFT
-	cdef np.complex128_t *Yf
-	# Allocate memory
-	Yf = <np.complex128_t*>malloc(nDFT*sizeof(np.complex128_t))
-	# Compute FFT
-	c_dfft1D(Yf,Xf,nDFT)
-	# Multiply by a factor
-	for i in range(nf):
-		out[i] = fact*Yf[i]
-	# Free memory
-	free(Yf)
 
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
@@ -198,7 +162,11 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean, floa
 		      with block b+1 at each frequency (columns sorted by decreasing modal energy, as in P).
 	'''
 	cdef int i, j, iblk, ifreq, ip, i0, r, nBlks, nf, ncyc, M = X.shape[0], N = X.shape[1], retval
-	cdef float winWeight, sqnBlks, dt = t[1] - t[0]
+	cdef float winWeight, fact, scl, sqnBlks, dt = t[1] - t[0]
+	cdef int k
+	cdef float *qkr
+	cdef float *Qr
+	cdef float *Pr
 
 	cdef float *window
 	cdef float *X_mean
@@ -285,26 +253,36 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean, floa
 	for i in range(nf):
 		f[i] = <float>(i)/dt/<float>(nDFT)
 
-	# Allocate memory
-	Xf = <float*>malloc(nDFT*sizeof(float))
-	qk = <np.complex64_t*>malloc(M*nf*sizeof(np.complex64_t))
+	# Allocate memory: windowed rows of a block and their spectra
+	Xf = <float*>malloc(M*nDFT*sizeof(float))
+	qk = <np.complex64_t*>malloc(M*nDFT*sizeof(np.complex64_t))
 	Q  = <np.complex64_t*>malloc(M*nf*nBlks*sizeof(np.complex64_t))
+	# Scaling of the spectra: window gain, FFT normalization and the
+	# 1/sqrt(nBlks) of the SVD, with the interior bins of the one-sided
+	# spectrum doubled. The complex values are scaled through their real
+	# and imaginary parts (without -ffast-math, a complex product calls the slow, IEEE checked
+	# complex multiplication of the C library)
+	sqnBlks = <float>sqrt(<double>nBlks)
+	fact    = winWeight/<float>(nDFT)/sqnBlks
+	qkr     = <float*>qk
+	Qr      = <float*>Q
 	with cr_block('SPOD.fft'):
 		for iblk in range(nBlks):
 			i0 = iblk*(nDFT - nolap)
+			# Populate Xf with the windowed rows of the block
 			for ip in range(M):
-				# Populate Xf
 				for i in range(nDFT):
-					Xf[i] = Y[N*ip + (i + i0)] * window[i]
-				# FFT on Xf
-				_sfft(&qk[nf*ip],Xf,winWeight,nDFT,nf)
-				# Multiply qk
-				for i in range(1,nf-1):
-					qk[nf*ip + i] *= <float>(2.0)
-			# Populate Q
+					Xf[nDFT*ip + i] = Y[N*ip + (i + i0)] * window[i]
+			# FFT of all the rows of the block at once (one plan)
+			c_sfft1D_many(qk,Xf,nDFT,M)
+			# Scale and populate Q
 			for ip in range(M):
 				for i in range(nf):
-					Q[nf*nBlks*ip + nBlks*i + iblk] = qk[nf*ip + i]
+					scl = fact if i == 0 or i == nf-1 else <float>(2.0)*fact
+					j   = 2*(nf*nBlks*ip + nBlks*i + iblk)
+					k   = 2*(nDFT*ip + i)
+					Qr[j]   = scl*qkr[k]
+					Qr[j+1] = scl*qkr[k+1]
 
 	free(qk)
 	free(window)
@@ -317,14 +295,12 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean, floa
 	S  = <float*>malloc(nBlks*sizeof(float))
 	V  = <np.complex64_t*>malloc(nBlks*nBlks*sizeof(np.complex64_t))
 	cS = <np.complex64_t*>malloc(nBlks*sizeof(np.complex64_t))
-	sqnBlks = <float>sqrt(<double>nBlks)
 
 	with cr_block('SPOD.SVD'):
 		for ifreq in range(nf):
-			# Load block in qf
+			# Load block in qf (Q is already scaled by 1/sqrt(nBlks))
 			for i in range(M):
-				for iblk in range(nBlks):
-					qf[nBlks*i + iblk] = Q[nf*nBlks*i + nBlks*ifreq + iblk]/sqnBlks
+				memcpy(&qf[nBlks*i],&Q[nf*nBlks*i + nBlks*ifreq],nBlks*sizeof(np.complex64_t))
 			# Run SVD
 			retval = c_ctsqr_svd(U,S,V,qf,M,nBlks)
 			if not retval == 0: raiseError('Problems computing SVD!')
@@ -360,10 +336,13 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean, floa
 	# Recover the physical, W-orthonormal modes from the transformed ones
 	if weighted:
 		if complex_out:
+			# Through the real and imaginary parts, as in the FFT scaling
+			Pr = <float*>&Pc[0,0]
 			for i in range(M):
+				scl = 1.0/W_sqrt[i]
 				for iblk in range(nBlks):
-					for ifreq in range(nf):
-						Pc[i + M*iblk,ifreq] = Pc[i + M*iblk,ifreq]/W_sqrt[i]
+					for ifreq in range(2*nf):
+						Pr[2*nf*(i + M*iblk) + ifreq] *= scl
 		else:
 			for i in range(M):
 				for iblk in range(nBlks):
@@ -411,7 +390,11 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean, do
 		      with block b+1 at each frequency (columns sorted by decreasing modal energy, as in P).
 	'''
 	cdef int i, j, iblk, ifreq, ip, i0, r, nBlks, nf, ncyc, M = X.shape[0], N = X.shape[1], retval
-	cdef double winWeight, sqnBlks, dt = t[1] - t[0]
+	cdef double winWeight, fact, scl, sqnBlks, dt = t[1] - t[0]
+	cdef int k
+	cdef double *qkr
+	cdef double *Qr
+	cdef double *Pr
 
 	cdef double *window
 	cdef double *X_mean
@@ -498,26 +481,36 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean, do
 	for i in range(nf):
 		f[i] = <double>(i)/dt/<double>(nDFT)
 
-	# Allocate memory
-	Xf = <double*>malloc(nDFT*sizeof(double))
-	qk = <np.complex128_t*>malloc(M*nf*sizeof(np.complex128_t))
+	# Allocate memory: windowed rows of a block and their spectra
+	Xf = <double*>malloc(M*nDFT*sizeof(double))
+	qk = <np.complex128_t*>malloc(M*nDFT*sizeof(np.complex128_t))
 	Q  = <np.complex128_t*>malloc(M*nf*nBlks*sizeof(np.complex128_t))
+	# Scaling of the spectra: window gain, FFT normalization and the
+	# 1/sqrt(nBlks) of the SVD, with the interior bins of the one-sided
+	# spectrum doubled. The complex values are scaled through their real
+	# and imaginary parts (without -ffast-math, a complex product calls the slow, IEEE checked
+	# complex multiplication of the C library)
+	sqnBlks = <double>sqrt(<double>nBlks)
+	fact    = winWeight/<double>(nDFT)/sqnBlks
+	qkr     = <double*>qk
+	Qr      = <double*>Q
 	with cr_block('SPOD.fft'):
 		for iblk in range(nBlks):
 			i0 = iblk*(nDFT - nolap)
+			# Populate Xf with the windowed rows of the block
 			for ip in range(M):
-				# Populate Xf
 				for i in range(nDFT):
-					Xf[i] = Y[N*ip + (i + i0)] * window[i]
-				# FFT on Xf
-				_dfft(&qk[nf*ip],Xf,winWeight,nDFT,nf)
-				# Multiply qk
-				for i in range(1,nf-1):
-					qk[nf*ip + i] *= <double>(2.0)
-			# Populate Q
+					Xf[nDFT*ip + i] = Y[N*ip + (i + i0)] * window[i]
+			# FFT of all the rows of the block at once (one plan)
+			c_dfft1D_many(qk,Xf,nDFT,M)
+			# Scale and populate Q
 			for ip in range(M):
 				for i in range(nf):
-					Q[nf*nBlks*ip + nBlks*i + iblk] = qk[nf*ip + i]
+					scl = fact if i == 0 or i == nf-1 else <double>(2.0)*fact
+					j   = 2*(nf*nBlks*ip + nBlks*i + iblk)
+					k   = 2*(nDFT*ip + i)
+					Qr[j]   = scl*qkr[k]
+					Qr[j+1] = scl*qkr[k+1]
 
 	free(qk)
 	free(window)
@@ -530,14 +523,12 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean, do
 	S  = <double*>malloc(nBlks*sizeof(double))
 	V  = <np.complex128_t*>malloc(nBlks*nBlks*sizeof(np.complex128_t))
 	cS = <np.complex128_t*>malloc(nBlks*sizeof(np.complex128_t))
-	sqnBlks = <double>sqrt(<double>nBlks)
 
 	with cr_block('SPOD.SVD'):
 		for ifreq in range(nf):
-			# Load block in qf
+			# Load block in qf (Q is already scaled by 1/sqrt(nBlks))
 			for i in range(M):
-				for iblk in range(nBlks):
-					qf[nBlks*i + iblk] = Q[nf*nBlks*i + nBlks*ifreq + iblk]/sqnBlks
+				memcpy(&qf[nBlks*i],&Q[nf*nBlks*i + nBlks*ifreq],nBlks*sizeof(np.complex128_t))
 			# Run SVD
 			retval = c_ztsqr_svd(U,S,V,qf,M,nBlks)
 			if not retval == 0: raiseError('Problems computing SVD!')
@@ -573,10 +564,13 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean, do
 	# Recover the physical, W-orthonormal modes from the transformed ones
 	if weighted:
 		if complex_out:
+			# Through the real and imaginary parts, as in the FFT scaling
+			Pr = <double*>&Pc[0,0]
 			for i in range(M):
+				scl = 1.0/W_sqrt[i]
 				for iblk in range(nBlks):
-					for ifreq in range(nf):
-						Pc[i + M*iblk,ifreq] = Pc[i + M*iblk,ifreq]/W_sqrt[i]
+					for ifreq in range(2*nf):
+						Pr[2*nf*(i + M*iblk) + ifreq] *= scl
 		else:
 			for i in range(M):
 				for iblk in range(nBlks):
@@ -635,7 +629,7 @@ def run(real[:,::1] X, real[:] t, int nDFT=0, int nolap=0, int remove_mean=True,
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _creconstruct(np.complex64_t[:,::1] P, np.complex64_t[:,::1] A, np.int64_t[::1] idx, int nBlks, int nDFT, int nolap, int nmod):
+def _creconstruct(np.complex64_t[:,::1] P, np.complex64_t[:,::1] A, np.int64_t[::1] idx, np.int64_t[::1] cols, int nBlks, int nDFT, int nolap, int nmod):
 	'''
 	Reconstruct the flow given the SPOD decomposition matrices P and A
 	returned by run with complex=True.
@@ -644,6 +638,7 @@ def _creconstruct(np.complex64_t[:,::1] P, np.complex64_t[:,::1] A, np.int64_t[:
 		- P(M*nBlks,nf)     are the complex SPOD modes (mode rank r+1 occupies rows M*r to M*(r+1)-1).
 		- A(nBlks*nBlks,nf) are the block-wise expansion coefficients (row r*nBlks+b pairs mode rank r+1 with block b+1).
 		- idx(nf)           natural frequency bin of each column of P and A (sorted by decreasing modal energy in run).
+		- cols(ncols)       columns of P and A (frequencies) used in the reconstruction.
 		- nBlks             number of blocks (temporal windows).
 		- nDFT              number of points in each window.
 		- nolap             number of overlapping snapshots between windows.
@@ -651,14 +646,24 @@ def _creconstruct(np.complex64_t[:,::1] P, np.complex64_t[:,::1] A, np.int64_t[:
 
 	Outputs:
 		- X(M,nt)  is the reconstructed flow, nt = nDFT*nBlks-(nBlks-1)*nolap.
+
+	The points are processed in chunks: the rows of P of each point are read
+	once for all the blocks, and the inverse FFT of all the blocks of the
+	points of a chunk is computed at once (one plan per chunk).
 	'''
-	cdef int i0, j, k, r, b, ip, jb, nf, M, nt
-	cdef float winWeight, xval
+	cdef int i0, j, c, k, r, b, ip, ip0, ipc, npc, mc, nf, M, nt, ncols = cols.shape[0]
+	cdef float winWeight
 	cdef float *window
 	cdef float *wGlob
 	cdef float *alpha
+	cdef float *iwin
+	cdef int *i0s
 	cdef np.complex64_t *qb
 	cdef np.complex64_t *qo
+	cdef float *qr
+	cdef float *pr
+	cdef float *ar
+	cdef float *orr
 	cdef np.ndarray[np.float32_t,ndim=2] X
 
 	nf  = P.shape[1]
@@ -669,53 +674,81 @@ def _creconstruct(np.complex64_t[:,::1] P, np.complex64_t[:,::1] A, np.int64_t[:
 	window = <float*>malloc(nDFT*sizeof(float))
 	c_shammwin(window,nDFT)
 	winWeight = 1.0/c_svector_mean(window,0,nDFT)
+	# Since the forward transform computes Q = (winWeight/nDFT)*FFT(window*x),
+	# the backward transform verifies x = BFFT(Q)/(winWeight*window)
+	iwin = <float*>malloc(nDFT*sizeof(float))
+	for k in range(nDFT):
+		iwin[k] = 1.0/(winWeight*window[k])
 
-	# Output and work arrays
-	X     = np.zeros((M,nt),dtype=np.float32)
+	# Start and weight of each block in the window-weighted average of the
+	# overlapping segments (eq. A1 in Nekkanti & Schmidt, JFM 926, A26, 2021);
+	# they do not depend on the point
+	i0s   = <int*>malloc(nBlks*sizeof(int))
+	alpha = <float*>malloc(nBlks*nDFT*sizeof(float))
 	wGlob = <float*>malloc(nt*sizeof(float))
-	alpha = <float*>malloc(nDFT*sizeof(float))
-	qb    = <np.complex64_t*>malloc(nDFT*sizeof(np.complex64_t))
-	qo    = <np.complex64_t*>malloc(nDFT*sizeof(np.complex64_t))
 	memset(wGlob,0,nt*sizeof(float))
-
 	for b in range(nBlks):
-		# Time index for present block
 		i0 = b*(nDFT - nolap)
 		if i0 + nDFT > nt: i0 = nt - nDFT
-		# Weight of the present block in the window-weighted average of the
-		# overlapping segments (eq. A1 in Nekkanti & Schmidt, JFM 926, A26, 2021)
+		i0s[b] = i0
 		for k in range(nDFT):
-			alpha[k] = window[k]/(wGlob[i0+k] + window[k]) if wGlob[i0+k] != 0 else 1.0
-		for ip in range(M):
-			# Reconstruct the Fourier realization of the block: Q = P*A.
+			alpha[nDFT*b + k] = window[k]/(wGlob[i0+k] + window[k]) if wGlob[i0+k] != 0 else 1.0
+			wGlob[i0+k]       = wGlob[i0+k] + window[k]
+	free(wGlob)
+
+	# Output and work arrays: qb and qo hold the spectra of all the blocks of
+	# the points of a chunk and their inverse transforms; the chunk size keeps
+	# each of them within 2^18 complex values
+	X  = np.zeros((M,nt),dtype=np.float32)
+	mc = max(1,min(M,(1 << 18)//(nBlks*nDFT)))
+	qb = <np.complex64_t*>malloc(mc*nBlks*nDFT*sizeof(np.complex64_t))
+	qo = <np.complex64_t*>malloc(mc*nBlks*nDFT*sizeof(np.complex64_t))
+
+	for ip0 in range(0,M,mc):
+		npc = min(mc,M-ip0)
+		memset(qb,0,npc*nBlks*nDFT*sizeof(np.complex64_t))
+		for ipc in range(npc):
+			ip = ip0 + ipc
+			# Reconstruct the Fourier realization of each block: Q = P*A.
 			# The columns of P and A are sorted by decreasing modal energy,
-			# so each column j is scattered to its natural frequency bin idx[j]
-			for j in range(nDFT):
-				qb[j] = 0
+			# so each column j is scattered to its natural frequency bin idx[j].
+			# The complex products are written with the real and imaginary
+			# parts (without -ffast-math, a complex product calls the slow, IEEE checked complex
+			# multiplication of the C library)
 			for r in range(nmod):
-				for j in range(nf):
-					jb = idx[j]
-					qb[jb] = qb[jb] + P[ip + M*r,j]*A[r*nBlks + b,j]
-			# Undo the doubling of the interior bins of the one-sided spectrum
-			for j in range(1,nf-1):
-				qb[j] *= <float>(0.5)
-			# Complete the spectrum by conjugate symmetry (real signal)
-			for j in range(nf,nDFT):
-				qb[j] = conjf(qb[nDFT-j])
-			# Inverse FFT and window division: since the forward transform
-			# computes Q = (winWeight/nDFT)*FFT(window*x), the backward
-			# transform verifies window*x = BFFT(Q)/winWeight
-			c_cifft1D(qo,qb,nDFT)
-			for k in range(nDFT):
-				xval     = crealf(qo[k])/(winWeight*window[k])
-				X[ip,i0+k] = alpha[k]*xval + (1.0-alpha[k])*X[ip,i0+k]
-		# Accumulate the window weight of the present block
-		for k in range(nDFT):
-			wGlob[i0+k] = wGlob[i0+k] + window[k]
+				pr = <float*>&P[ip + M*r,0]
+				for b in range(nBlks):
+					ar = <float*>&A[r*nBlks + b,0]
+					qr = <float*>&qb[nDFT*(nBlks*ipc + b)]
+					for c in range(ncols):
+						j = cols[c]
+						k = idx[j]
+						qr[2*k]   += pr[2*j]*ar[2*j]   - pr[2*j+1]*ar[2*j+1]
+						qr[2*k+1] += pr[2*j]*ar[2*j+1] + pr[2*j+1]*ar[2*j]
+			for b in range(nBlks):
+				qr = <float*>&qb[nDFT*(nBlks*ipc + b)]
+				# Undo the doubling of the interior bins of the one-sided spectrum
+				for j in range(2,2*nf-2):
+					qr[j] *= <float>(0.5)
+				# Complete the spectrum by conjugate symmetry (real signal)
+				for j in range(nf,nDFT):
+					qr[2*j]   =  qr[2*(nDFT-j)]
+					qr[2*j+1] = -qr[2*(nDFT-j)+1]
+		# Inverse FFT of all the blocks of the chunk at once (one plan)
+		c_cifft1D_many(qo,qb,nDFT,npc*nBlks)
+		# Window division and weighted overlap-add, block after block
+		for ipc in range(npc):
+			ip = ip0 + ipc
+			for b in range(nBlks):
+				i0  = i0s[b]
+				orr = <float*>&qo[nDFT*(nBlks*ipc + b)]
+				for k in range(nDFT):
+					X[ip,i0+k] = alpha[nDFT*b + k]*orr[2*k]*iwin[k] + (1.0-alpha[nDFT*b + k])*X[ip,i0+k]
 
 	# Free memory
 	free(window)
-	free(wGlob)
+	free(iwin)
+	free(i0s)
 	free(alpha)
 	free(qb)
 	free(qo)
@@ -726,7 +759,7 @@ def _creconstruct(np.complex64_t[:,::1] P, np.complex64_t[:,::1] A, np.int64_t[:
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _zreconstruct(np.complex128_t[:,::1] P, np.complex128_t[:,::1] A, np.int64_t[::1] idx, int nBlks, int nDFT, int nolap, int nmod):
+def _zreconstruct(np.complex128_t[:,::1] P, np.complex128_t[:,::1] A, np.int64_t[::1] idx, np.int64_t[::1] cols, int nBlks, int nDFT, int nolap, int nmod):
 	'''
 	Reconstruct the flow given the SPOD decomposition matrices P and A
 	returned by run with complex=True.
@@ -735,6 +768,7 @@ def _zreconstruct(np.complex128_t[:,::1] P, np.complex128_t[:,::1] A, np.int64_t
 		- P(M*nBlks,nf)     are the complex SPOD modes (mode rank r+1 occupies rows M*r to M*(r+1)-1).
 		- A(nBlks*nBlks,nf) are the block-wise expansion coefficients (row r*nBlks+b pairs mode rank r+1 with block b+1).
 		- idx(nf)           natural frequency bin of each column of P and A (sorted by decreasing modal energy in run).
+		- cols(ncols)       columns of P and A (frequencies) used in the reconstruction.
 		- nBlks             number of blocks (temporal windows).
 		- nDFT              number of points in each window.
 		- nolap             number of overlapping snapshots between windows.
@@ -742,14 +776,24 @@ def _zreconstruct(np.complex128_t[:,::1] P, np.complex128_t[:,::1] A, np.int64_t
 
 	Outputs:
 		- X(M,nt)  is the reconstructed flow, nt = nDFT*nBlks-(nBlks-1)*nolap.
+
+	The points are processed in chunks: the rows of P of each point are read
+	once for all the blocks, and the inverse FFT of all the blocks of the
+	points of a chunk is computed at once (one plan per chunk).
 	'''
-	cdef int i0, j, k, r, b, ip, jb, nf, M, nt
-	cdef double winWeight, xval
+	cdef int i0, j, c, k, r, b, ip, ip0, ipc, npc, mc, nf, M, nt, ncols = cols.shape[0]
+	cdef double winWeight
 	cdef double *window
 	cdef double *wGlob
 	cdef double *alpha
+	cdef double *iwin
+	cdef int *i0s
 	cdef np.complex128_t *qb
 	cdef np.complex128_t *qo
+	cdef double *qr
+	cdef double *pr
+	cdef double *ar
+	cdef double *orr
 	cdef np.ndarray[np.double_t,ndim=2] X
 
 	nf  = P.shape[1]
@@ -760,53 +804,81 @@ def _zreconstruct(np.complex128_t[:,::1] P, np.complex128_t[:,::1] A, np.int64_t
 	window = <double*>malloc(nDFT*sizeof(double))
 	c_dhammwin(window,nDFT)
 	winWeight = 1.0/c_dvector_mean(window,0,nDFT)
+	# Since the forward transform computes Q = (winWeight/nDFT)*FFT(window*x),
+	# the backward transform verifies x = BFFT(Q)/(winWeight*window)
+	iwin = <double*>malloc(nDFT*sizeof(double))
+	for k in range(nDFT):
+		iwin[k] = 1.0/(winWeight*window[k])
 
-	# Output and work arrays
-	X     = np.zeros((M,nt),dtype=np.double)
+	# Start and weight of each block in the window-weighted average of the
+	# overlapping segments (eq. A1 in Nekkanti & Schmidt, JFM 926, A26, 2021);
+	# they do not depend on the point
+	i0s   = <int*>malloc(nBlks*sizeof(int))
+	alpha = <double*>malloc(nBlks*nDFT*sizeof(double))
 	wGlob = <double*>malloc(nt*sizeof(double))
-	alpha = <double*>malloc(nDFT*sizeof(double))
-	qb    = <np.complex128_t*>malloc(nDFT*sizeof(np.complex128_t))
-	qo    = <np.complex128_t*>malloc(nDFT*sizeof(np.complex128_t))
 	memset(wGlob,0,nt*sizeof(double))
-
 	for b in range(nBlks):
-		# Time index for present block
 		i0 = b*(nDFT - nolap)
 		if i0 + nDFT > nt: i0 = nt - nDFT
-		# Weight of the present block in the window-weighted average of the
-		# overlapping segments (eq. A1 in Nekkanti & Schmidt, JFM 926, A26, 2021)
+		i0s[b] = i0
 		for k in range(nDFT):
-			alpha[k] = window[k]/(wGlob[i0+k] + window[k]) if wGlob[i0+k] != 0 else 1.0
-		for ip in range(M):
-			# Reconstruct the Fourier realization of the block: Q = P*A.
+			alpha[nDFT*b + k] = window[k]/(wGlob[i0+k] + window[k]) if wGlob[i0+k] != 0 else 1.0
+			wGlob[i0+k]       = wGlob[i0+k] + window[k]
+	free(wGlob)
+
+	# Output and work arrays: qb and qo hold the spectra of all the blocks of
+	# the points of a chunk and their inverse transforms; the chunk size keeps
+	# each of them within 2^18 complex values
+	X  = np.zeros((M,nt),dtype=np.double)
+	mc = max(1,min(M,(1 << 18)//(nBlks*nDFT)))
+	qb = <np.complex128_t*>malloc(mc*nBlks*nDFT*sizeof(np.complex128_t))
+	qo = <np.complex128_t*>malloc(mc*nBlks*nDFT*sizeof(np.complex128_t))
+
+	for ip0 in range(0,M,mc):
+		npc = min(mc,M-ip0)
+		memset(qb,0,npc*nBlks*nDFT*sizeof(np.complex128_t))
+		for ipc in range(npc):
+			ip = ip0 + ipc
+			# Reconstruct the Fourier realization of each block: Q = P*A.
 			# The columns of P and A are sorted by decreasing modal energy,
-			# so each column j is scattered to its natural frequency bin idx[j]
-			for j in range(nDFT):
-				qb[j] = 0
+			# so each column j is scattered to its natural frequency bin idx[j].
+			# The complex products are written with the real and imaginary
+			# parts (without -ffast-math, a complex product calls the slow, IEEE checked complex
+			# multiplication of the C library)
 			for r in range(nmod):
-				for j in range(nf):
-					jb = idx[j]
-					qb[jb] = qb[jb] + P[ip + M*r,j]*A[r*nBlks + b,j]
-			# Undo the doubling of the interior bins of the one-sided spectrum
-			for j in range(1,nf-1):
-				qb[j] *= 0.5
-			# Complete the spectrum by conjugate symmetry (real signal)
-			for j in range(nf,nDFT):
-				qb[j] = conj(qb[nDFT-j])
-			# Inverse FFT and window division: since the forward transform
-			# computes Q = (winWeight/nDFT)*FFT(window*x), the backward
-			# transform verifies window*x = BFFT(Q)/winWeight
-			c_zifft1D(qo,qb,nDFT)
-			for k in range(nDFT):
-				xval     = creal(qo[k])/(winWeight*window[k])
-				X[ip,i0+k] = alpha[k]*xval + (1.0-alpha[k])*X[ip,i0+k]
-		# Accumulate the window weight of the present block
-		for k in range(nDFT):
-			wGlob[i0+k] = wGlob[i0+k] + window[k]
+				pr = <double*>&P[ip + M*r,0]
+				for b in range(nBlks):
+					ar = <double*>&A[r*nBlks + b,0]
+					qr = <double*>&qb[nDFT*(nBlks*ipc + b)]
+					for c in range(ncols):
+						j = cols[c]
+						k = idx[j]
+						qr[2*k]   += pr[2*j]*ar[2*j]   - pr[2*j+1]*ar[2*j+1]
+						qr[2*k+1] += pr[2*j]*ar[2*j+1] + pr[2*j+1]*ar[2*j]
+			for b in range(nBlks):
+				qr = <double*>&qb[nDFT*(nBlks*ipc + b)]
+				# Undo the doubling of the interior bins of the one-sided spectrum
+				for j in range(2,2*nf-2):
+					qr[j] *= <double>(0.5)
+				# Complete the spectrum by conjugate symmetry (real signal)
+				for j in range(nf,nDFT):
+					qr[2*j]   =  qr[2*(nDFT-j)]
+					qr[2*j+1] = -qr[2*(nDFT-j)+1]
+		# Inverse FFT of all the blocks of the chunk at once (one plan)
+		c_zifft1D_many(qo,qb,nDFT,npc*nBlks)
+		# Window division and weighted overlap-add, block after block
+		for ipc in range(npc):
+			ip = ip0 + ipc
+			for b in range(nBlks):
+				i0  = i0s[b]
+				orr = <double*>&qo[nDFT*(nBlks*ipc + b)]
+				for k in range(nDFT):
+					X[ip,i0+k] = alpha[nDFT*b + k]*orr[2*k]*iwin[k] + (1.0-alpha[nDFT*b + k])*X[ip,i0+k]
 
 	# Free memory
 	free(window)
-	free(wGlob)
+	free(iwin)
+	free(i0s)
 	free(alpha)
 	free(qb)
 	free(qo)
@@ -837,7 +909,7 @@ def reconstruct(P, A, f, nDFT:int=0, nolap:int=0, nmod:int=-1, freqs=None, fmin=
 		(np.ndarray): Reconstructed flow of size (M,nt), with nt = nDFT*nBlks-(nBlks-1)*nolap, with the temporal mean removed (as in ``run``).
 
 	Note:
-		The frequency selection is applied by zeroing the columns of A of the frequencies that are not selected, which is equivalent to a band-pass filter of the reconstructed field.
+		Only the selected frequencies (columns of P and A) enter the reconstruction, which is equivalent to a band-pass filter of the reconstructed field.
 	'''
 	# Number of blocks, points and frequencies
 	nBlks = int(round(np.sqrt(A.shape[0])))
@@ -851,28 +923,23 @@ def reconstruct(P, A, f, nDFT:int=0, nolap:int=0, nmod:int=-1, freqs=None, fmin=
 	if nDFT == 0:  nDFT  = 2*(nf-1)
 	if nolap == 0: nolap = nDFT//2
 	if nmod <= 0:  nmod  = nBlks
-	# Frequency selection: positions are 1-based, as in extract_modes. The
-	# selection is applied by zeroing the columns of A of the frequencies
-	# that are not selected, which is equivalent to a band-pass filter of
-	# the reconstructed field; the full frequency axis f is still needed to
-	# recover the natural frequency bin of each column
-	if freqs is not None or fmin is not None or fmax is not None:
-		sel = np.ones(nf,dtype=bool)
-		if freqs is not None:
-			fsel = np.zeros(nf,dtype=bool)
-			fsel[np.asarray(freqs,dtype=np.int64)-1] = True
-			sel &= fsel
-		# Inclusive bounds with a tiny relative tolerance, absorbing the
-		# roundoff of the frequency axis (e.g. a stored 10.000000000000002)
-		if fmin is not None: sel &= f >= fmin - 1e-9*np.abs(fmin)
-		if fmax is not None: sel &= f <= fmax + 1e-9*np.abs(fmax)
-		if not np.all(sel):
-			# Zeroing a column of A is exactly equivalent to dropping the
-			# frequency from the reconstruction (P*0 = 0); the product
-			# creates a new array, so the input A is left untouched
-			A = A*sel
+	# Frequency selection: positions are 1-based, as in extract_modes. Only
+	# the selected columns of P and A enter the reconstruction, which is
+	# equivalent to a band-pass filter of the reconstructed field; the full
+	# frequency axis f is still needed to recover the natural frequency bin
+	# of each column
+	sel = np.ones(nf,dtype=bool)
+	if freqs is not None:
+		fsel = np.zeros(nf,dtype=bool)
+		fsel[np.asarray(freqs,dtype=np.int64)-1] = True
+		sel &= fsel
+	# Inclusive bounds with a tiny relative tolerance, absorbing the
+	# roundoff of the frequency axis (e.g. a stored 10.000000000000002)
+	if fmin is not None: sel &= f >= fmin - 1e-9*np.abs(fmin)
+	if fmax is not None: sel &= f <= fmax + 1e-9*np.abs(fmax)
+	cols = np.nonzero(sel)[0].astype(np.int64)
 
 	if P.dtype == np.complex128:
-		return _zreconstruct(P,A,idx,nBlks,nDFT,nolap,nmod)
+		return _zreconstruct(P,A,idx,cols,nBlks,nDFT,nolap,nmod)
 	else:
-		return _creconstruct(P,A,idx,nBlks,nDFT,nolap,nmod)
+		return _creconstruct(P,A,idx,cols,nBlks,nDFT,nolap,nmod)
