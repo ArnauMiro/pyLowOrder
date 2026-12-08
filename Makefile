@@ -60,8 +60,10 @@ CFLAGS   += -fPIC
 CXXFLAGS += -fPIC
 FFLAGS   += -fPIC
 ifeq ($(CC),mpicc)
-	# Using GCC as a compiler
-	ifeq ($(USE_GCC),ON)
+	# Using GCC as a compiler: forced with USE_GCC, or the default when the
+	# Intel compilers are not found; without this the code was built with no
+	# optimization flags
+	ifneq ($(USE_NVHPC),ON)
 		ifeq ($(DEBUGGING),ON)
 			# Debugging flags
 			CFLAGS   += -O0 -g -rdynamic
