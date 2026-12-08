@@ -64,16 +64,3 @@ def fft(t:np.ndarray,y:np.ndarray,equispaced:bool=True) -> np.ndarray:
 		yf = nfft.nfft_adjoint(x,np.append(y,np.zeros((ne-n,),dtype=y.dtype)),ne).astype(np.result_type(y.dtype,np.complex64),copy=False)
 	ps = np.real(yf*conj(yf))/yf.shape[0] # np.abs(yf)/yf.shape[0]
 	return f, ps
-
-@cr('math.ifft')
-def ifft(y:np.ndarray) -> np.ndarray:
-	r'''
-	Inverse discrete Fourier transform of a complex signal, normalized as numpy.fft.ifft.
-
-	Args:
-		y (np.ndarray): Complex signal (n,).
-
-	Returns:
-		np.ndarray: Inverse transform of y (n,).
-	'''
-	return scipy.fft.ifft(y)

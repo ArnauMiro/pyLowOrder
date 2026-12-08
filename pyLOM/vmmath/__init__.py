@@ -7,7 +7,7 @@
 # Last rev: 27/10/2021
 
 # Vector matrix routines
-from .maths          import transpose, vector_sum, vector_norm, vector_mean, vdot, matmul, matmulp, vecmat, argsort, eigen, polar, cholesky, vandermonde, conj, diag, inv, flip, vandermondeTime, dagger, abs
+from .maths          import transpose, vector_sum, vector_norm, vector_mean, matmul, matmulp, vecmat, argsort, eigen, polar, cholesky, vandermonde, conj, diag, inv, flip, vandermondeTime, dagger, abs
 # Averaging routines
 from .averaging      import temporal_mean, subtract_mean, temporal_variance, norm_variance
 # Truncation routines
@@ -19,7 +19,7 @@ from .qr             import qr, tsqr, randomized_qr, init_qr_streaming, update_q
 # SVD routines
 from .svd            import svd, tsqr_svd, randomized_svd
 # FFT routines
-from .fft            import hammwin, fft, ifft
+from .fft            import hammwin, fft
 # Geometry and mesh routines
 from .geometric      import cellCenters, normals, euclidean_d, wall_normals, mesh_wall_normals, edge_to_cells, cell_adjacency, fix_normals_coherence
 # Regression routines
