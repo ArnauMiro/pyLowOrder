@@ -21,6 +21,10 @@ typedef double _Complex dcomplex_t;
 
 #include "vector_matrix.h"
 
+#ifndef MAX
+#define MAX(a,b) ((a) > (b) ? (a) : (b))
+#endif
+
 #define BLK_LIM         5000
 #define AC_MAT(A,n,i,j) *((A)+(n)*(i)+(j))
 #define MIN(a,b)        ((a)<(b)) ? (a) : (b)
@@ -170,7 +174,7 @@ float svector_mean(float *v, int start, int n) {
 		Compute the mean of the n-dim vector v from the position start
 	*/
 	float sum = svector_sum(v,start,n);
-	return sum/(float)(n);
+	return sum/(float)(n-start); // mean of the n-start entries summed
 }
 
 double dvector_mean(double *v, int start, int n) {
@@ -178,7 +182,7 @@ double dvector_mean(double *v, int start, int n) {
 		Compute the mean of the n-dim vector v from the position start
 	*/
 	double sum = dvector_sum(v,start,n);
-	return sum/(double)(n);
+	return sum/(double)(n-start); // mean of the n-start entries summed
 }
 
 void sreorder(float *A, int m, int n, int N) {
@@ -224,10 +228,12 @@ void smatmult(float *C, float *A, float *B, const int m, const int n, const int 
 	*/
 	float alpha = 1.0, beta = 0.0;
 	CBLAS_TRANSPOSE TransA = CblasNoTrans, TransB = CblasNoTrans;
-	CBLAS_INDEX     lda = k, ldb = n, ldc = n;
+	// Leading dimensions are at least 1 as BLAS requires, also for empty matrices (e.g. a rank
+	// without rows, k = 0): MKL rejects lda = 0 and leaves C untouched instead of setting it to zero
+	CBLAS_INDEX     lda = MAX(1,k), ldb = MAX(1,n), ldc = MAX(1,n);
 	// Transpose options
-	if (*TA == 'T') {TransA = CblasTrans; lda = m;}
-	if (*TB == 'T') {TransB = CblasTrans; ldb = k;}
+	if (*TA == 'T') {TransA = CblasTrans; lda = MAX(1,m);}
+	if (*TB == 'T') {TransB = CblasTrans; ldb = MAX(1,k);}
 	cblas_sgemm(
 		CblasRowMajor, // const CBLAS_LAYOUT 	  layout
 		       TransA, // const CBLAS_TRANSPOSE   TransA
@@ -257,10 +263,12 @@ void dmatmult(double *C, double *A, double *B, const int m, const int n, const i
 	*/
 	double alpha = 1.0, beta = 0.0;
 	CBLAS_TRANSPOSE TransA = CblasNoTrans, TransB = CblasNoTrans;
-	CBLAS_INDEX     lda = k, ldb = n, ldc = n;
+	// Leading dimensions are at least 1 as BLAS requires, also for empty matrices (e.g. a rank
+	// without rows, k = 0): MKL rejects lda = 0 and leaves C untouched instead of setting it to zero
+	CBLAS_INDEX     lda = MAX(1,k), ldb = MAX(1,n), ldc = MAX(1,n);
 	// Transpose options
-	if (*TA == 'T') {TransA = CblasTrans; lda = m;}
-	if (*TB == 'T') {TransB = CblasTrans; ldb = k;}
+	if (*TA == 'T') {TransA = CblasTrans; lda = MAX(1,m);}
+	if (*TB == 'T') {TransB = CblasTrans; ldb = MAX(1,k);}
 	cblas_dgemm(
 		CblasRowMajor, // const CBLAS_LAYOUT 	  layout
 		       TransA, // const CBLAS_TRANSPOSE   TransA
@@ -308,12 +316,14 @@ void cmatmult(scomplex_t *C, scomplex_t *A, scomplex_t *B, const int m, const in
 	*/
 	scomplex_t alpha = 1.0 + 0.0*I, beta = 0.0 + 0.0*I;
 	CBLAS_TRANSPOSE TransA = CblasNoTrans, TransB = CblasNoTrans;
-	CBLAS_INDEX     lda = k, ldb = n, ldc = n;
+	// Leading dimensions are at least 1 as BLAS requires, also for empty matrices (e.g. a rank
+	// without rows, k = 0): MKL rejects lda = 0 and leaves C untouched instead of setting it to zero
+	CBLAS_INDEX     lda = MAX(1,k), ldb = MAX(1,n), ldc = MAX(1,n);
 	// Transpose options
-	if (*TA == 'T'){ TransA = CblasTrans;     lda = m; }
-	if (*TA == 'C'){ TransA = CblasConjTrans; lda = m; }
-	if (*TB == 'T'){ TransB = CblasTrans;     ldb = k; }
-	if (*TB == 'C'){ TransB = CblasConjTrans; ldb = k; }
+	if (*TA == 'T'){ TransA = CblasTrans;     lda = MAX(1,m); }
+	if (*TA == 'C'){ TransA = CblasConjTrans; lda = MAX(1,m); }
+	if (*TB == 'T'){ TransB = CblasTrans;     ldb = MAX(1,k); }
+	if (*TB == 'C'){ TransB = CblasConjTrans; ldb = MAX(1,k); }
 	cblas_cgemm(
 		CblasRowMajor, // const CBLAS_LAYOUT 	  layout
 		       TransA, // const CBLAS_TRANSPOSE   TransA
@@ -341,12 +351,14 @@ void zmatmult(dcomplex_t *C, dcomplex_t *A, dcomplex_t *B, const int m, const in
 	*/
 	dcomplex_t alpha = 1.0 + 0.0*I, beta = 0.0 + 0.0*I;
 	CBLAS_TRANSPOSE TransA = CblasNoTrans, TransB = CblasNoTrans;
-	CBLAS_INDEX     lda = k, ldb = n, ldc = n;
+	// Leading dimensions are at least 1 as BLAS requires, also for empty matrices (e.g. a rank
+	// without rows, k = 0): MKL rejects lda = 0 and leaves C untouched instead of setting it to zero
+	CBLAS_INDEX     lda = MAX(1,k), ldb = MAX(1,n), ldc = MAX(1,n);
 	// Transpose options
-	if (*TA == 'T'){ TransA = CblasTrans;     lda = m; }
-	if (*TA == 'C'){ TransA = CblasConjTrans; lda = m; }
-	if (*TB == 'T'){ TransB = CblasTrans;     ldb = k; }
-	if (*TB == 'C'){ TransB = CblasConjTrans; ldb = k; }
+	if (*TA == 'T'){ TransA = CblasTrans;     lda = MAX(1,m); }
+	if (*TA == 'C'){ TransA = CblasConjTrans; lda = MAX(1,m); }
+	if (*TB == 'T'){ TransB = CblasTrans;     ldb = MAX(1,k); }
+	if (*TB == 'C'){ TransB = CblasConjTrans; ldb = MAX(1,k); }
 	cblas_zgemm(
 		CblasRowMajor, // const CBLAS_LAYOUT 	  layout
 		       TransA, // const CBLAS_TRANSPOSE   TransA
@@ -610,6 +622,18 @@ int ceigen(float *real, float *imag, scomplex_t *w, float *A,
 			}
 		}
 	}
+	// Phase convention: the entry of largest magnitude of each eigenvector is made real
+	// and positive. LAPACK makes it real but its sign depends on the build. The two
+	// vectors of a conjugate pair take the same entry, so they stay conjugate.
+	for (imod = 0; imod < n; imod++) {
+		int jmax = 0;
+		for (ivec = 1; ivec < n; ivec++)
+			if (cabsf(AC_MAT(w,n,ivec,imod)) > cabsf(AC_MAT(w,n,jmax,imod))) jmax = ivec;
+		float wabs = cabsf(AC_MAT(w,n,jmax,imod));
+		if (wabs == 0.) continue;
+		scomplex_t ph = conjf(AC_MAT(w,n,jmax,imod))/wabs;
+		for (ivec = 0; ivec < n; ivec++) AC_MAT(w,n,ivec,imod) *= ph;
+	}
 	free(vecs);
 	free(vl);
 	return info;
@@ -664,8 +688,64 @@ int zeigen(double *real, double *imag, dcomplex_t *w, double *A,
 			}
 		}
 	}
+	// Phase convention: the entry of largest magnitude of each eigenvector is made real
+	// and positive. LAPACK makes it real but its sign depends on the build. The two
+	// vectors of a conjugate pair take the same entry, so they stay conjugate.
+	for (imod = 0; imod < n; imod++) {
+		int jmax = 0;
+		for (ivec = 1; ivec < n; ivec++)
+			if (cabs(AC_MAT(w,n,ivec,imod)) > cabs(AC_MAT(w,n,jmax,imod))) jmax = ivec;
+		double wabs = cabs(AC_MAT(w,n,jmax,imod));
+		if (wabs == 0.) continue;
+		dcomplex_t ph = conj(AC_MAT(w,n,jmax,imod))/wabs;
+		for (ivec = 0; ivec < n; ivec++) AC_MAT(w,n,ivec,imod) *= ph;
+	}
 	free(vecs);
 	free(vl);
+	return info;
+}
+
+int scholesky(float *A, int N){
+	/*
+		Compute the lower Cholesky factorization of A
+	*/
+	int info, ii, jj;
+	info = LAPACKE_spotrf(
+		 LAPACK_ROW_MAJOR, // int  	matrix_layout
+			      'L', //char	Decide if the Upper or the Lower triangle of A are stored
+				N, //int		Order of matrix A
+				A, //float	Matrix A to decompose (works as input and output)
+				N  //int		Leading dimension of A
+	);
+	// Zero upper size part
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii,jj) shared(A) firstprivate(N)
+	#endif
+	for(ii = 0; ii < N; ++ii)
+		for(jj = ii+1; jj < N; ++jj)
+			AC_MAT(A,N,ii,jj) = 0.;
+	return info;
+}
+
+int dcholesky(double *A, int N){
+	/*
+		Compute the lower Cholesky factorization of A
+	*/
+	int info, ii, jj;
+	info = LAPACKE_dpotrf(
+		 LAPACK_ROW_MAJOR, // int  	matrix_layout
+			      'L', //char	Decide if the Upper or the Lower triangle of A are stored
+				N, //int		Order of matrix A
+				A, //double	Matrix A to decompose (works as input and output)
+				N  //int		Leading dimension of A
+	);
+	// Zero upper size part
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii,jj) shared(A) firstprivate(N)
+	#endif
+	for(ii = 0; ii < N; ++ii)
+		for(jj = ii+1; jj < N; ++jj)
+			AC_MAT(A,N,ii,jj) = 0.;
 	return info;
 }
 
@@ -683,7 +763,7 @@ int ccholesky(scomplex_t *A, int N){
 	);
 	// Zero upper size part
 	#ifdef USE_OMP
-	#pragma omp parallel for collapse(2) private(ii,jj) shared(A) firstprivate(N)
+	#pragma omp parallel for private(ii,jj) shared(A) firstprivate(N)
 	#endif
 	for(ii = 0; ii < N; ++ii)
 		for(jj = ii+1; jj < N; ++jj)
@@ -705,7 +785,7 @@ int zcholesky(dcomplex_t *A, int N){
 	);
 	// Zero upper size part
 	#ifdef USE_OMP
-	#pragma omp parallel for collapse(2) private(ii,jj) shared(A) firstprivate(N)
+	#pragma omp parallel for private(ii,jj) shared(A) firstprivate(N)
 	#endif
 	for(ii = 0; ii < N; ++ii)
 		for(jj = ii+1; jj < N; ++jj)
@@ -788,7 +868,7 @@ int sinv(float *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
-	if (info < 0) return info;
+	if (info < 0) {free(ipiv); return info;}
 
 	info = LAPACKE_sgetri(
 		LAPACK_ROW_MAJOR, // int    matrix_layout
@@ -797,6 +877,7 @@ int sinv(float *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
+	free(ipiv);
 	return info;
 }
 
@@ -815,7 +896,7 @@ int dinv(double *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
-	if (info < 0) return info;
+	if (info < 0) {free(ipiv); return info;}
 
 	info = LAPACKE_dgetri(
 		LAPACK_ROW_MAJOR, // int    matrix_layout
@@ -824,6 +905,7 @@ int dinv(double *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
+	free(ipiv);
 	return info;
 }
 
@@ -842,7 +924,7 @@ int cinv(scomplex_t *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
-	if (info < 0) return info;
+	if (info < 0) {free(ipiv); return info;}
 
 	info = LAPACKE_cgetri(
 		LAPACK_ROW_MAJOR, // int    matrix_layout
@@ -851,6 +933,7 @@ int cinv(scomplex_t *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
+	free(ipiv);
 	return info;
 }
 
@@ -869,7 +952,7 @@ int zinv(dcomplex_t *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
-	if (info < 0) return info;
+	if (info < 0) {free(ipiv); return info;}
 
 	info = LAPACKE_zgetri(
 		LAPACK_ROW_MAJOR, // int    matrix_layout
@@ -878,6 +961,7 @@ int zinv(dcomplex_t *A, int m, int n) {
 					   m, // int	The leading dimension of the array A.
 					ipiv  // IPIV is INTEGER array, dimension (min(M,N))
 	);
+	free(ipiv);
 	return info;
 }
 
@@ -1083,6 +1167,172 @@ void zsort(dcomplex_t *v, int *index, int n){
 	}
 	free(w);
 	free(used);
+}
+
+typedef struct { float v; int i; } sargpair_t;
+
+static int sargcompare(const void* a, const void* b) {
+	/*
+		Ascending by value; equal values keep their original order
+	*/
+	const sargpair_t *x = (const sargpair_t*)a, *y = (const sargpair_t*)b;
+	if (x->v < y->v) return -1;
+	if (x->v > y->v) return  1;
+	return (x->i > y->i) - (x->i < y->i);
+}
+
+void sargsort(float *v, int *index, int n) {
+	/*
+		Returns in index(n) the indices that sort v(n) in ascending order.
+		Equal values keep their original order, as numpy argsort with kind='stable'.
+	*/
+	int ii;
+	sargpair_t *w = (sargpair_t*)malloc(n*sizeof(sargpair_t));
+	for (ii = 0; ii < n; ++ii) { w[ii].v = v[ii]; w[ii].i = ii; }
+	qsort(w,n,sizeof(sargpair_t),sargcompare);
+	for (ii = 0; ii < n; ++ii) index[ii] = w[ii].i;
+	free(w);
+}
+
+typedef struct { double v; int i; } dargpair_t;
+
+static int dargcompare(const void* a, const void* b) {
+	/*
+		Ascending by value; equal values keep their original order
+	*/
+	const dargpair_t *x = (const dargpair_t*)a, *y = (const dargpair_t*)b;
+	if (x->v < y->v) return -1;
+	if (x->v > y->v) return  1;
+	return (x->i > y->i) - (x->i < y->i);
+}
+
+void dargsort(double *v, int *index, int n) {
+	/*
+		Returns in index(n) the indices that sort v(n) in ascending order.
+		Equal values keep their original order, as numpy argsort with kind='stable'.
+	*/
+	int ii;
+	dargpair_t *w = (dargpair_t*)malloc(n*sizeof(dargpair_t));
+	for (ii = 0; ii < n; ++ii) { w[ii].v = v[ii]; w[ii].i = ii; }
+	qsort(w,n,sizeof(dargpair_t),dargcompare);
+	for (ii = 0; ii < n; ++ii) index[ii] = w[ii].i;
+	free(w);
+}
+
+typedef struct { float re, im; int i; } cargpair_t;
+
+static int cargcompare(const void* a, const void* b) {
+	/*
+		Ascending by real part, then by imaginary part (numpy order for complex
+		numbers); equal values keep their original order
+	*/
+	const cargpair_t *x = (const cargpair_t*)a, *y = (const cargpair_t*)b;
+	if (x->re < y->re) return -1;
+	if (x->re > y->re) return  1;
+	if (x->im < y->im) return -1;
+	if (x->im > y->im) return  1;
+	return (x->i > y->i) - (x->i < y->i);
+}
+
+void cargsort(scomplex_t *v, int *index, int n) {
+	/*
+		Returns in index(n) the indices that sort v(n) in ascending order.
+		Equal values keep their original order, as numpy argsort with kind='stable'.
+	*/
+	int ii;
+	cargpair_t *w = (cargpair_t*)malloc(n*sizeof(cargpair_t));
+	for (ii = 0; ii < n; ++ii) { w[ii].re = crealf(v[ii]); w[ii].im = cimagf(v[ii]); w[ii].i = ii; }
+	qsort(w,n,sizeof(cargpair_t),cargcompare);
+	for (ii = 0; ii < n; ++ii) index[ii] = w[ii].i;
+	free(w);
+}
+
+typedef struct { double re, im; int i; } zargpair_t;
+
+static int zargcompare(const void* a, const void* b) {
+	/*
+		Ascending by real part, then by imaginary part (numpy order for complex
+		numbers); equal values keep their original order
+	*/
+	const zargpair_t *x = (const zargpair_t*)a, *y = (const zargpair_t*)b;
+	if (x->re < y->re) return -1;
+	if (x->re > y->re) return  1;
+	if (x->im < y->im) return -1;
+	if (x->im > y->im) return  1;
+	return (x->i > y->i) - (x->i < y->i);
+}
+
+void zargsort(dcomplex_t *v, int *index, int n) {
+	/*
+		Returns in index(n) the indices that sort v(n) in ascending order.
+		Equal values keep their original order, as numpy argsort with kind='stable'.
+	*/
+	int ii;
+	zargpair_t *w = (zargpair_t*)malloc(n*sizeof(zargpair_t));
+	for (ii = 0; ii < n; ++ii) { w[ii].re = creal(v[ii]); w[ii].im = cimag(v[ii]); w[ii].i = ii; }
+	qsort(w,n,sizeof(zargpair_t),zargcompare);
+	for (ii = 0; ii < n; ++ii) index[ii] = w[ii].i;
+	free(w);
+}
+
+void sflip(float *out, float *A, const int m, const int n) {
+	/*
+		out(m,n) is A(m,n) with the order of its entries reversed along both axes.
+		For a row major matrix this is the flat array read backwards.
+
+		out(m,n) is the output matrix that must have been previously allocated.
+	*/
+	int ii, mn = m*n;
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii) shared(out,A) firstprivate(mn)
+	#endif
+	for (ii = 0; ii < mn; ++ii)
+		out[ii] = A[mn-1-ii];
+}
+
+void dflip(double *out, double *A, const int m, const int n) {
+	/*
+		out(m,n) is A(m,n) with the order of its entries reversed along both axes.
+		For a row major matrix this is the flat array read backwards.
+
+		out(m,n) is the output matrix that must have been previously allocated.
+	*/
+	int ii, mn = m*n;
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii) shared(out,A) firstprivate(mn)
+	#endif
+	for (ii = 0; ii < mn; ++ii)
+		out[ii] = A[mn-1-ii];
+}
+
+void cflip(scomplex_t *out, scomplex_t *A, const int m, const int n) {
+	/*
+		out(m,n) is A(m,n) with the order of its entries reversed along both axes.
+		For a row major matrix this is the flat array read backwards.
+
+		out(m,n) is the output matrix that must have been previously allocated.
+	*/
+	int ii, mn = m*n;
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii) shared(out,A) firstprivate(mn)
+	#endif
+	for (ii = 0; ii < mn; ++ii)
+		out[ii] = A[mn-1-ii];
+}
+
+void zflip(dcomplex_t *out, dcomplex_t *A, const int m, const int n) {
+	/*
+		out(m,n) is A(m,n) with the order of its entries reversed along both axes.
+		For a row major matrix this is the flat array read backwards.
+
+		out(m,n) is the output matrix that must have been previously allocated.
+	*/
+	int ii, mn = m*n;
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii) shared(out,A) firstprivate(mn)
+	#endif
+	for (ii = 0; ii < mn; ++ii)
+		out[ii] = A[mn-1-ii];
 }
 
 void srandom_matrix(float *A, int m, int n, unsigned int seed){
