@@ -12,7 +12,7 @@ cimport numpy as np
 import numpy as np
 
 from libc.string cimport memcpy
-from .cfuncs     cimport real, real_complex, USE_FFTW3, c_sfft, c_dfft, c_snfft, c_dnfft, c_dhammwin
+from .cfuncs     cimport real, USE_FFTW3, c_sfft, c_dfft, c_snfft, c_dnfft, c_dhammwin
 from ..utils.cr   import cr
 
 @cr('math.hammwin')
