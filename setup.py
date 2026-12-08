@@ -42,8 +42,10 @@ if options['USE_MKL']:   DFLAGS += ' -DUSE_MKL'
 if options['USE_FFTW']:  DFLAGS += ' -DUSE_FFTW3'
 if options['USE_GESVD']: DFLAGS += ' -DUSE_LAPACK_DGESVD'
 if CC == 'mpicc':
-	# Using GCC as a compiler
-	if options['USE_GCC']:
+	# Using GCC as a compiler: forced with USE_GCC, or the default when the
+	# Intel compilers are not found (oneAPI 2024.0 and later have no icc);
+	# without this the extensions were built with no optimization flags
+	if not options['USE_NVHPC']:
 		if options['DEBUGGING']:
 			CFLAGS   += ' -O0 -g -rdynamic'
 			CXXFLAGS += ' -O0 -g -rdynamic'
@@ -84,9 +86,9 @@ if CC == 'mpicc':
 			DFLAGS   += ' -DUSE_OMP'
 else:
 	# Using INTEL as a compiler
-	CFLAGS   += ' -O0 -g -traceback -fPIC' if options['DEBUGGING'] else ' -O%s -fPIC' % options['OPTL']
-	CXXFLAGS += ' -O0 -g -traceback -fPIC' if options['DEBUGGING'] else ' -O%s -fPIC' % options['OPTL']
-	FFLAGS   += ' -O0 -g -traceback -fPIC' if options['DEBUGGING'] else ' -O%s -fPIC' % options['OPTL']
+	CFLAGS   += ' -O0 -g -traceback' if options['DEBUGGING'] else ' -O%s' % options['OPTL']
+	CXXFLAGS += ' -O0 -g -traceback' if options['DEBUGGING'] else ' -O%s' % options['OPTL']
+	FFLAGS   += ' -O0 -g -traceback' if options['DEBUGGING'] else ' -O%s' % options['OPTL']
 	# Vectorization flags
 	if options['VECTORIZATION']:
 		CFLAGS   += ' -x%s -mtune=%s' % (options['HOST'],options['TUNE'])
@@ -123,7 +125,6 @@ if options['USE_FFTW']:
 	include_dirs  += ['Deps/fftw/include']
 	extra_objects += ['Deps/fftw/lib/libfftw3.a','Deps/fftw/lib/libfftw3f.a']
 	if options['OPENMP_PARALL']: extra_objects += ['Deps/fftw/lib/libfftw3_omp.a','Deps/fftw/lib/libfftw3f_omp.a']
-	DFLAGS        += ' -DUSE_FFTW3'
 else:
 	# KISSFFT
 	include_dirs  += ['Deps/kissfft/include/kissfft']
