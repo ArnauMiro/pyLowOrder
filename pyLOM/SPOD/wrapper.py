@@ -43,16 +43,13 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: Modal energy L (nf,nBlks), local rows of the modes P (M*nBlks,nf), complex if ``complex`` is True and their real part otherwise, with the M rows of block b in rows b*M to (b+1)*M - 1, frequencies f (nf,) and block expansion coefficients A (nBlks*nBlks,nf), complex, where row r*nBlks + b pairs mode r with block b. The columns of P, A and L are sorted as f. A is needed by :func:`reconstruct`.
 	'''
 	cnp = cp if type(X) is cp.ndarray else np
-	# Ensure a C-contiguous buffer, as the compiled vmmath routines
-	# assume a packed layout (strided views would be silently misread)
-	X = cnp.ascontiguousarray(X)
 	M,N = X.shape
 	dt  = t[1] - t[0]
 	cdtype = np.complex128 if X.dtype == np.double else np.complex64
 
 	# Inner-product weight matrix W (given by its diagonal); it is the
 	# user's responsibility to provide a valid weight vector
-	W_sqrt = None if W is None else cpu_to_gpu(np.sqrt(np.ascontiguousarray(gpu_to_cpu(W),dtype=X.dtype)))
+	W_sqrt = None if W is None else cnp.sqrt(W)
 	
 	if nDFT == 0:
 		nDFT = int(np.power(2,np.floor(np.log2(N/10))))
@@ -155,10 +152,6 @@ def reconstruct(P:np.ndarray, A:np.ndarray, f:np.ndarray, nDFT:int=0, nolap:int=
 	# The complex modes are needed to retain the phase of the Fourier realizations
 	if not (cnp.iscomplexobj(P) and cnp.iscomplexobj(A)):
 		raiseError('SPOD.reconstruct: P and A must be complex! Re-run SPOD.run with complex=True.')
-	# Ensure a C-contiguous buffer, as the compiled vmmath routines
-	# assume a packed layout (strided views would be silently misread)
-	P = cnp.ascontiguousarray(P)
-	A = cnp.ascontiguousarray(A)
 	if P.dtype != A.dtype:
 		raiseError('SPOD.reconstruct: P (%s) and A (%s) must have the same dtype!'%(str(P.dtype),str(A.dtype)))
 	if P.ndim != 2 or A.ndim != 2:

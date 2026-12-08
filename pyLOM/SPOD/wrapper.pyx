@@ -635,7 +635,7 @@ def run(real[:,::1] X, real[:] t, int nDFT=0, int nolap=0, int remove_mean=True,
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _creconstruct(np.complex64_t[:,:] P, np.complex64_t[:,:] A, np.int64_t[:] idx, int nBlks, int nDFT, int nolap, int nmod):
+def _creconstruct(np.complex64_t[:,::1] P, np.complex64_t[:,::1] A, np.int64_t[::1] idx, int nBlks, int nDFT, int nolap, int nmod):
 	'''
 	Reconstruct the flow given the SPOD decomposition matrices P and A
 	returned by run with complex=True.
@@ -726,7 +726,7 @@ def _creconstruct(np.complex64_t[:,:] P, np.complex64_t[:,:] A, np.int64_t[:] id
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _zreconstruct(np.complex128_t[:,:] P, np.complex128_t[:,:] A, np.int64_t[:] idx, int nBlks, int nDFT, int nolap, int nmod):
+def _zreconstruct(np.complex128_t[:,::1] P, np.complex128_t[:,::1] A, np.int64_t[::1] idx, int nBlks, int nDFT, int nolap, int nmod):
 	'''
 	Reconstruct the flow given the SPOD decomposition matrices P and A
 	returned by run with complex=True.
@@ -842,9 +842,6 @@ def reconstruct(P, A, f, nDFT:int=0, nolap:int=0, nmod:int=-1, freqs=None, fmin=
 	# The complex modes are needed to retain the phase of the Fourier realizations
 	if not np.iscomplexobj(P) or not np.iscomplexobj(A):
 		raiseError('SPOD.reconstruct: P and A must be complex! Re-run SPOD.run with complex=True.')
-	# Ensure C-contiguous input (C routines assume a dense layout)
-	P = np.ascontiguousarray(P)
-	A = np.ascontiguousarray(A)
 	if P.dtype != A.dtype:
 		raiseError('SPOD.reconstruct: P (%s) and A (%s) must have the same dtype!'%(str(P.dtype),str(A.dtype)))
 	if P.ndim != 2 or A.ndim != 2:
@@ -865,7 +862,7 @@ def reconstruct(P, A, f, nDFT:int=0, nolap:int=0, nmod:int=-1, freqs=None, fmin=
 	# bin of a column is round(f/df)
 	if np.iscomplexobj(f):
 		raiseError('SPOD.reconstruct: f must be a real array!')
-	f = np.ascontiguousarray(f,dtype=np.float64)
+	f = np.asarray(f,dtype=np.float64)
 	if f.ndim != 1 or f.shape[0] != nf:
 		raiseError('SPOD.reconstruct: f must be a 1D array with %d frequencies!'%nf)
 	fpos = f[f>0]
