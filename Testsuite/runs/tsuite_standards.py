@@ -143,12 +143,13 @@ pyLOM.pprint(0,'TSUITE complex       =',np.abs(pyLOM.math.conj(z)-np.conj(z)).ma
 
 
 ## Randomized QR: the same seed gives the same base, and seed=-1 draws the same
-## random matrix on every rank, so an exactly low rank matrix is recovered
+## random matrix on every rank, so an exactly low rank matrix is recovered. The
+## random base changes on every run, so its check is printed as a flag (1 = recovered)
 A = local(lowrank(npoints,nt,8,0.8))
 Q1,B1 = pyLOM.math.randomized_qr(A,12,1,seed=7)
 Q2,B2 = pyLOM.math.randomized_qr(A,12,1,seed=7)
 Q3,B3 = pyLOM.math.randomized_qr(A,12,1,seed=-1)
-pyLOM.pprint(0,'TSUITE randomized_qr =',mpi_reduce(np.abs(Q1-Q2).max(),op='max',all=True),pyLOM.math.RMSE(pyLOM.math.matmul(Q3,B3),A))
+pyLOM.pprint(0,'TSUITE randomized_qr =',mpi_reduce(np.abs(Q1-Q2).max(),op='max',all=True),int(pyLOM.math.RMSE(pyLOM.math.matmul(Q3,B3),A) < 1e-12))
 
 
 ## Streaming QR: blocks of columns, one after another, with power iterations on

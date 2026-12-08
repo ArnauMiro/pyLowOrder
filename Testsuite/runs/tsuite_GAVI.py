@@ -19,6 +19,10 @@ OUTDIR    = sys.argv[3]
 SEED      = 42
 
 pyLOM.NN.set_seed(SEED)
+# The autoencoder trains in double precision: float32 rounding depends on the
+# platform (CPU kernels) and the training amplifies it, so the outputs would only
+# match on the machine that wrote the reference
+torch.set_default_dtype(torch.float64)
 device = pyLOM.NN.select_device('cpu')
 RESUDIR = os.path.join(OUTDIR,'GAVI_%s' % os.path.basename(DATAFILE).split('.')[0])
 pyLOM.NN.create_results_folder(RESUDIR,verbose=False)
@@ -33,15 +37,16 @@ N = X[0].shape[1]
 ## Randomized QR keeping all the snapshots: B has the singular values of the
 ## mean subtracted data and Q has orthonormal columns, whatever the random basis
 for v, Xv in zip(VARIABLES, X):
-	Q, B = pyLOM.NN.GAVI.QR(Xv, N, q=1, osampl=8)
+	Q, B = pyLOM.NN.GAVI.QR(Xv, N, q=1, osampl=8, seed=SEED)
 	sB   = np.linalg.svd(B, compute_uv=False)
 	sX   = np.linalg.svd(Xv - Xv.mean(axis=1, keepdims=True), compute_uv=False)
 	pyLOM.pprint(0,'TSUITE QR_%-9s =' % v,*B.shape,sB.max(),sB.sum(),np.abs(sB-sX).max()/sX.max(),np.abs(Q.T@Q-np.eye(N)).max())
 
 
-## R factor of the deterministic QR, with a positive diagonal
+## R factor of the deterministic QR, with a positive diagonal (in double precision)
 def r_factor(Xv):
-	R = np.linalg.qr(Xv - Xv.mean(axis=1, keepdims=True), mode='r')
+	Xv = Xv.astype(np.float64)
+	R  = np.linalg.qr(Xv - Xv.mean(axis=1, keepdims=True), mode='r')
 	s = np.where(np.diag(R) < 0, -1., 1.)
 	return s[:,np.newaxis]*R
 R = tuple(r_factor(Xv) for Xv in X)
