@@ -13,7 +13,6 @@ import matplotlib.pyplot as plt
 from .utils        import extract_modes
 from ..utils       import gpu_to_cpu, MPI_RANK, mpi_reduce
 from ..utils.plots import plotLayout
-from ..vmmath      import vecmat, vector_sum, vdot, abs
 from ..utils.gpu   import cp
 from ..            import Mesh, Dataset
 
@@ -92,14 +91,14 @@ def plotSpectra(f:np.ndarray, L:np.ndarray, fig:plt.figure=None, ax:plt.axes=Non
 	# Plot the per-block spectra and their sum
 	for ii in range(L_s.shape[1]):
 		ax.loglog(f_s, L_s[:,ii], 'o-')
-	ax.loglog(f_s, L_s.sum(axis=1),'o--',color='black',label='sum of blocks')
+	ax.loglog(f_s, L_s.sum(axis=1),'--',color='black',linewidth=2,label='sum of blocks')
 	ax.legend()
 	ax.set_xlabel('St')
 	ax.set_ylabel(r'$\lambda_i$')
 	return fig, ax
 
 
-def plotConvergence(PRef, PRed1, PRed2, W=None, f=None, fig:plt.figure=None, ax:plt.axes=None):
+def plotConvergence(PRef, PRed:list, W=None, f=None, labels:list=None, fig:plt.figure=None, ax:plt.axes=None):
 	r'''
 	Plot the convergence of the SPOD modes of a block with respect to the reference ones.
 	The modes of the same block must have been extracted with extract_modes from runs using
@@ -108,11 +107,11 @@ def plotConvergence(PRef, PRed1, PRed2, W=None, f=None, fig:plt.figure=None, ax:
 	from 0 to 1 with a small headroom above 1 so that the fully converged modes are visible,
 	and a dashed reference line is drawn at mu = 0.95.
 
-	For real modes, mu is the absolute value of the cosine of the angle between the
-	reference and the reduced modes. For complex modes, mu is the phase-matched cosine,
-	i. e. the modulus of the W-weighted complex inner product normalized by the norms,
-	which is insensitive to the arbitrary phase (gauge) that each SPOD run assigns
-	to its modes.
+	For each reduced run, mu is the modulus of the W-weighted inner product of the
+	reference and the reduced modes normalized by their norms: the absolute value of
+	the cosine of their angle for real modes, and the phase-matched cosine for complex
+	modes, which is insensitive to the arbitrary phase that each SPOD run assigns to
+	its modes.
 
 	.. note::
 	As the spatial modes are distributed over the processors, the per-mode sums are
@@ -121,69 +120,64 @@ def plotConvergence(PRef, PRed1, PRed2, W=None, f=None, fig:plt.figure=None, ax:
 	the root rank produces the figure.
 
 	Args:
-		PRef (np.ndarray): reference modes, (npoints, nmodes) array as returned by extract_modes with reshape=False
-		PRed1 (np.ndarray): modes of the first reduced dataset, (npoints, nmodes) array as returned by extract_modes with reshape=False
-		PRed2 (np.ndarray): modes of the second reduced dataset, (npoints, nmodes) array as returned by extract_modes with reshape=False
-		W (np.ndarray, optional): diagonal of the inner product weighting matrix (default: ``None``)
-		f (np.ndarray, optional): frequencies corresponding to the columns of the modes, used as x axis and sorted in increasing order before plotting (default: ``None``, i. e. mode id)
-		fig (plt.figure, optional): figure object in which the plot will be done (default: ``[]``)
-		ax (plt.axes, optional): axes object in which the plot will be done (default: ``[]``)
+		PRef (np.ndarray): Reference modes (npoints,nmodes), as returned by extract_modes with reshape=False.
+		PRed (list): Modes of the reduced runs, each (npoints,nmodes) as PRef.
+		W (np.ndarray, optional): Diagonal of the inner product weight matrix (npoints,); no weighting when None (default: ``None``).
+		f (np.ndarray, optional): Frequencies of the columns of the modes, used as x axis in increasing order; the mode id when None (default: ``None``).
+		labels (list, optional): Legend label of each reduced run; ``'Run k'`` when None (default: ``None``).
+		fig (matplotlib.figure.Figure, optional): Figure to draw in; a new one is created when None (default: ``None``).
+		ax (matplotlib.axes.Axes, optional): Axes to draw in; new ones are created when None (default: ``None``).
 
 	Returns:
-		[plt.figure, plt.axes]: figure and axes objects of the plot on the root rank, ``None`` on the others
+		tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]: Figure and axes of the plot on the root rank, the given ones (None by default) on the others.
 	'''
 	p = cp if type(PRef) is cp.ndarray else np
-	cplx = np.iscomplexobj(PRef)
-	if W is not None:
-		# vecmat shares a single dtype between the vector and the matrix,
-		# so a real weight vector and the complex modes are scaled
-		# elementwise instead
-		W = p.sqrt(W)
-		if cplx:
-			PRef  = W[:,None]*PRef
-			PRed1 = W[:,None]*PRed1
-			PRed2 = W[:,None]*PRed2
-		else:
-			PRef  = vecmat(W, PRef)
-			PRed1 = vecmat(W, PRed1)
-			PRed2 = vecmat(W, PRed2)
-
+	w = 1. if W is None else W[:,None]
 	# Each rank only holds the local slice of the modes, so the per-mode
-	# sums are computed locally and reduced over the whole domain below.
-	# For complex modes the inner product is the phase-matched one, sum of
-	# Ref*conj(Red): as vdot conjugates its first argument, the reduced
-	# mode is passed first.
-	ndtype = PRef.dtype if cplx else None
-	nmodes = PRef.shape[1]
-	G1 = p.zeros(nmodes, dtype=ndtype) 
-	G2 = p.zeros(nmodes, dtype=ndtype)
-	Rf = p.zeros(nmodes, dtype=ndtype) 
-	R1 = p.zeros(nmodes, dtype=ndtype)
-	R2 = p.zeros(nmodes, dtype=ndtype)
-	for ii in range(nmodes):
-		if cplx:
-			G1[ii] = vdot(PRed1[:,ii], PRef[:,ii])
-			G2[ii] = vdot(PRed2[:,ii], PRef[:,ii])
-			Rf[ii] = vdot(PRef[:,ii], PRef[:,ii])
-			R1[ii] = vdot(PRed1[:,ii], PRed1[:,ii])
-			R2[ii] = vdot(PRed2[:,ii], PRed2[:,ii])
-		else:
-			G1[ii] = vector_sum(PRef[:,ii]  * PRed1[:,ii])
-			G2[ii] = vector_sum(PRef[:,ii]  * PRed2[:,ii])
-			Rf[ii] = vector_sum(PRef[:,ii]  * PRef[:,ii])
-			R1[ii] = vector_sum(PRed1[:,ii] * PRed1[:,ii])
-			R2[ii] = vector_sum(PRed2[:,ii] * PRed2[:,ii])
+	# sums (columns) are computed locally and reduced over the whole domain
+	# below: the inner products sum(w*Ref*conj(Red)) and the squared norms
+	# (conj is a no-op for real modes)
+	G = [p.sum(w*PRef*p.conj(Pk),axis=0) for Pk in PRed]
+	R = [p.sum(w*p.abs(Pk)**2,axis=0) for Pk in [PRef]+list(PRed)]
 	# Reduce the local partial sums over the whole domain. This is a
 	# collective call: every rank must reach this point. It is a no-op
-	# when running serially, so the serial results are unchanged.
-	sums = mpi_reduce(gpu_to_cpu(p.stack((G1,G2,Rf,R1,R2))), op='sum', all=True)
-	G1, G2, Rf, R1, R2 = sums
-	mu1 = (abs(G1)/np.sqrt(Rf*R1)).real
-	mu2 = (abs(G2)/np.sqrt(Rf*R2)).real
+	# when running serially.
+	sums = mpi_reduce(gpu_to_cpu(p.stack(G+R)), op='sum', all=True)
+	nred = len(PRed)
+	G, Rf, R = sums[:nred], sums[nred].real, sums[nred+1:].real
+	mu = np.abs(G)/np.sqrt(Rf[None,:]*R)
 
 	# Only the root rank draws the figure
 	if MPI_RANK != 0:
 		return fig, ax
+
+	# Get or recover axis and figure
+	if fig is None:
+		fig = plt.figure(figsize=(8,6),dpi=100)
+	if ax is None:
+		ax = fig.add_subplot(1,1,1)
+	if f is not None:
+		# Plot in increasing frequency order: the columns of the modes are
+		# sorted by energy, not by frequency, and an unsorted x axis would
+		# draw the curves as a set of crossing chords
+		f = gpu_to_cpu(f)
+		order = np.argsort(f)
+		x, mu = f[order], mu[:,order]
+	else:
+		x = np.arange(1,mu.shape[1]+1)
+	if labels is None:
+		labels = ['Run %d' % (k+1) for k in range(nred)]
+
+	ax.axhline(0.95, color='k', linestyle='--', label=r'$\mu = 0.95$')
+	# A little headroom above 1 so that the mu = 1 markers are not
+	# clipped by the top border of the axis
+	ax.set_ylim(0, 1.05)
+	for k in range(nred):
+		ax.plot(x, mu[k], 'o-', label=labels[k])
+	ax.set_xlabel('St' if f is not None else 'Mode')
+	ax.set_ylabel(r'$\mu$')
+	ax.legend()
+	return fig, ax
 
 	# Get or recover axis and figure
 	if fig is None:
