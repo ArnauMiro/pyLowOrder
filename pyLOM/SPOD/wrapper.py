@@ -146,7 +146,7 @@ def reconstruct(P:np.ndarray, A:np.ndarray, f:np.ndarray, nDFT:int=0, nolap:int=
 		(np.ndarray): Reconstructed flow of size (M,nt), with nt = nDFT*nBlks-(nBlks-1)*nolap, with the temporal mean removed (as in ``run``).
 
 	Note:
-		The frequency selection is applied by zeroing the columns of A of the frequencies that are not selected, which is equivalent to a band-pass filter of the reconstructed field.
+		Only the selected frequencies (columns of P and A) enter the reconstruction, which is equivalent to a band-pass filter of the reconstructed field.
 	'''
 	cnp = cp if type(P) is cp.ndarray else np
 	# Number of blocks, points and frequencies
@@ -162,27 +162,23 @@ def reconstruct(P:np.ndarray, A:np.ndarray, f:np.ndarray, nDFT:int=0, nolap:int=
 	if nDFT == 0:  nDFT  = 2*(nf-1)
 	if nolap == 0: nolap = nDFT//2
 	if nmod <= 0:  nmod  = nBlks
-	# Frequency selection: positions are 1-based, as in extract_modes. The
-	# selection is applied by zeroing the columns of A of the frequencies
-	# that are not selected, which is equivalent to a band-pass filter of
-	# the reconstructed field; the full frequency axis f is still needed to
-	# recover the natural frequency bin of each column
-	if freqs is not None or fmin is not None or fmax is not None:
-		sel = np.ones(nf,dtype=bool)
-		if freqs is not None:
-			fsel = np.zeros(nf,dtype=bool)
-			fsel[np.asarray(freqs,dtype=np.int64)-1] = True
-			sel &= fsel
-		# Inclusive bounds with a tiny relative tolerance, absorbing the
-		# roundoff of the frequency axis (e.g. a stored 10.000000000000002)
-		if fmin is not None: sel &= fa >= fmin - 1e-9*np.abs(fmin)
-		if fmax is not None: sel &= fa <= fmax + 1e-9*np.abs(fmax)
-		if not np.all(sel):
-			# Zeroing a column of A is exactly equivalent to dropping the
-			# frequency from the reconstruction (P*0 = 0); the product
-			# creates a new array, so the input A is left untouched
-			if cnp is cp: sel = cp.asarray(sel)
-			A = A*sel
+	# Frequency selection: positions are 1-based, as in extract_modes. Only
+	# the selected columns of P and A enter the reconstruction, which is
+	# equivalent to a band-pass filter of the reconstructed field; the full
+	# frequency axis f is still needed to recover the natural frequency bin
+	# of each column
+	sel = np.ones(nf,dtype=bool)
+	if freqs is not None:
+		fsel = np.zeros(nf,dtype=bool)
+		fsel[np.asarray(freqs,dtype=np.int64)-1] = True
+		sel &= fsel
+	# Inclusive bounds with a tiny relative tolerance, absorbing the
+	# roundoff of the frequency axis (e.g. a stored 10.000000000000002)
+	if fmin is not None: sel &= fa >= fmin - 1e-9*np.abs(fmin)
+	if fmax is not None: sel &= fa <= fmax + 1e-9*np.abs(fmax)
+	cols = np.nonzero(sel)[0]
+	bins = cnp.asarray(idx[cols]) # natural bin of each selected column
+	cols = cnp.asarray(cols)
 	nt = nDFT*nBlks - (nBlks-1)*nolap
 
 	# Hamming window and gain, as in run
@@ -203,12 +199,12 @@ def reconstruct(P:np.ndarray, A:np.ndarray, f:np.ndarray, nDFT:int=0, nolap:int=
 		# Reconstruct the Fourier realization of the block: Q = P*A, where the
 		# mode rank r+1 occupies rows M*r...M*(r+1)-1 of P and row r*nBlks+b of A
 		# (same flat layout as the compiled kernel)
-		Qb  = cnp.zeros((M,nf),P.dtype)
+		Qb  = cnp.zeros((M,cols.shape[0]),P.dtype)
 		for r in range(nmod):
-			Qb += P[M*r:M*(r+1),:]*A[r*nBlks+b,:]
+			Qb += P[M*r:M*(r+1),cols]*A[r*nBlks+b,cols]
 		# Scatter the energy-sorted columns to their natural frequency bins
 		Qbn = cnp.zeros((M,nf),P.dtype)
-		Qbn[:,idx] = Qb
+		Qbn[:,bins] = Qb
 		# Undo the doubling of the interior bins of the one-sided spectrum
 		Qbn[:,1:nf-1] *= 0.5
 		# Complete the spectrum by conjugate symmetry (real signal)
