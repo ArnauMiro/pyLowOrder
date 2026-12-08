@@ -21,7 +21,8 @@ def check_svd_method(method:str, m:int, n:int, r:int=0, caller:str='SVD'):
 	The methods are ``'tsqr_svd'`` (parallel TSQR, needs at least as many rows
 	as columns on each rank), ``'svd'`` (LAPACK SVD, serial only, any shape)
 	and ``'randomized'`` (parallel randomized SVD, needs at least r rows on
-	each rank).
+	each rank). A rank with no rows (an empty partition) is accepted by both
+	parallel methods.
 
 	Args:
 		method (str): SVD method, one of ``'tsqr_svd'``, ``'svd'`` or ``'randomized'``.
@@ -37,7 +38,7 @@ def check_svd_method(method:str, m:int, n:int, r:int=0, caller:str='SVD'):
 		raiseError(f'{caller}: unknown SVD method "{method}". Available methods are {SVD_METHODS}.')
 	if method == 'svd' and MPI_SIZE > 1:
 		raiseError(f'{caller}: method="svd" is serial and the matrix is distributed over {MPI_SIZE} ranks. Use method="tsqr_svd" or run on a single rank.')
-	if method == 'tsqr_svd' and m < n:
-		raiseError(f'{caller}: method="tsqr_svd" needs at least as many rows as columns on each rank, but this rank has {m} rows and {n} columns. Use method="svd" for wide matrices, e.g. a latent space, or fewer ranks.')
-	if method == 'randomized' and m < r:
-		raiseError(f'{caller}: method="randomized" needs at least r rows on each rank, but this rank has {m} rows and r = {r}. Use a smaller r, method="svd" for wide matrices, or fewer ranks.')
+	if method == 'tsqr_svd' and 0 < m < n:
+		raiseError(f'{caller}: method="tsqr_svd" needs at least as many rows as columns on each rank with rows, but this rank has {m} rows and {n} columns. Use method="svd" for wide matrices, e.g. a latent space, or fewer ranks.')
+	if method == 'randomized' and 0 < m < r:
+		raiseError(f'{caller}: method="randomized" needs at least r rows on each rank with rows, but this rank has {m} rows and r = {r}. Use a smaller r, method="svd" for wide matrices, or fewer ranks.')

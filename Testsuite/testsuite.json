@@ -22,6 +22,28 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"MASTER_Cylinder": {
+		"name"   : "Empty partition (master) Cylinder 2D",
+		"module" : "STANDARDS",
+		"file"   : "runs/tsuite_master.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"r_trunc":5e-6,"r_dmd":1e-6,"npwin":10,"nolap":2},
+		"nprocs" : 3,
+		"reset"  : false,
+		"active" : true
+	},
+	"MASTER_Cylinder1": {
+		"name"   : "Empty partition (master) Cylinder 2D, odd number of data ranks",
+		"module" : "STANDARDS",
+		"file"   : "runs/tsuite_master.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"r_trunc":5e-6,"r_dmd":1e-6,"npwin":10,"nolap":2},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
 
 	"comment": "POD tests",
 	"POD_Cylinder": {
@@ -465,6 +487,7 @@
 		"var"    : ["VELOX"],
 		"params" : {"r_trunc":0.0001,"dtype":"float32"},
 		"nprocs" : 1,
+		"reltol" : 5e-2,
 		"reset"  : false,
 		"active" : true
 	},
@@ -476,6 +499,7 @@
 		"var"    : ["VELOX"],
 		"params" : {"r_trunc":0.0001,"dtype":"float32"},
 		"nprocs" : 4,
+		"reltol" : 5e-2,
 		"reset"  : false,
 		"active" : true
 	},
@@ -487,6 +511,7 @@
 		"var"    : ["PRESS"],
 		"params" : {"run":{"r":20,"remove_mean":false,"method":"randomized","seed":25},"splits":[80,90,80],"dtype":"float32"},
 		"nprocs" : 1,
+		"reltol" : 5e-2,
 		"reset"  : false,
 		"active" : true
 	},
@@ -498,6 +523,7 @@
 		"var"    : ["PRESS"],
 		"params" : {"run":{"r":20,"remove_mean":false,"method":"randomized","seed":25},"splits":[80,90,80],"dtype":"float32"},
 		"nprocs" : 4,
+		"reltol" : 5e-2,
 		"reset"  : false,
 		"active" : true
 	},

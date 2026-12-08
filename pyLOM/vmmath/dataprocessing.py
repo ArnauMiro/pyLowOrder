@@ -1,7 +1,7 @@
 import numpy as np
 
 from ..utils.mpi import MPI_RANK, mpi_bcast, mpi_reduce
-from ..utils     import raiseError, is_rank_or_serial 
+from ..utils     import raiseError, raiseWarning, is_rank_or_serial
 
 
 def data_splitting(Nt:int, ptrain:int, mode:str, seed:int=-1, root:int=0):
@@ -97,7 +97,10 @@ def find_random_sensors(bounds:np.ndarray, xyz:np.ndarray, nsensors:int, seed:in
 	Random sensors inside a box, moved to the closest point of a distributed mesh.
 
 	The random positions are drawn on the root rank and broadcast. Each one is
-	assigned to the rank that holds the closest point.
+	assigned to the rank that holds the closest point. If the bounds and the
+	points have a different number of dimensions (e.g. 2D bounds on points
+	stored with a z coordinate), a warning is printed and only the first
+	coordinates are compared.
 
 	Args:
 		bounds (np.ndarray): Box as [xmin, xmax, ymin, ymax] or [xmin, xmax, ymin, ymax, zmin, zmax].
@@ -122,7 +125,13 @@ def find_random_sensors(bounds:np.ndarray, xyz:np.ndarray, nsensors:int, seed:in
 		xyz_sensors = np.vstack((x,y,z)).T if z is not None else np.vstack((x,y)).T
 	# Broadcast to all ranks
 	xyz_sensors = mpi_bcast(xyz_sensors,root=root)
-	
+	# Every rank (also an empty one, with xyz of shape (0,ndim)) sees the same
+	# dimensions, so all take the same path: compare the coordinates they share
+	ndim = min(xyz_sensors.shape[1],xyz.shape[1])
+	if xyz_sensors.shape[1] != xyz.shape[1]:
+		raiseWarning(f'find_random_sensors: the bounds give {xyz_sensors.shape[1]}D sensors but the points have {xyz.shape[1]} coordinates, only the first {ndim} are compared')
+		xyz_sensors, xyz = xyz_sensors[:,:ndim], xyz[:,:ndim]
+
 	# At this point all ranks should have xyz_sensors, now find which rank contains
 	# the point and relate it with the closest point
 	ranklist, idxlist = [], []
