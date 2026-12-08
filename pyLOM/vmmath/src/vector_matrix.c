@@ -107,6 +107,60 @@ double dvector_sum(double *v, int start, int n) {
 	return sum;
 }
 
+void svector_abs(float *out, const float *v, const int n) {
+	/*
+		Pointwise absolute value of the n-dim vector v
+	*/
+	#ifdef USE_OMP
+	#pragma omp parallel for shared(out,v) firstprivate(n)
+	#endif
+	for(int ii = 0; ii < n; ++ii)
+		out[ii] = fabsf(v[ii]);
+}
+
+void dvector_abs(double *out, const double *v, const int n) {
+	/*
+		Pointwise absolute value of the n-dim vector v
+	*/
+	#ifdef USE_OMP
+	#pragma omp parallel for shared(out,v) firstprivate(n)
+	#endif
+	for(int ii = 0; ii < n; ++ii)
+		out[ii] = fabs(v[ii]);
+}
+
+void cvector_abs(float *out, const scomplex_t *v, const int n) {
+	/*
+		Pointwise modulus of the n-dim complex vector v, scaled by the
+		largest part so that it does not overflow where re^2 + im^2 would
+		(with -ffast-math, cabsf becomes the unscaled sqrt(re^2 + im^2))
+	*/
+	#ifdef USE_OMP
+	#pragma omp parallel for shared(out,v) firstprivate(n)
+	#endif
+	for(int ii = 0; ii < n; ++ii) {
+		float a = fabsf(crealf(v[ii])), b = fabsf(cimagf(v[ii]));
+		float mx = a > b ? a : b, mn = a > b ? b : a;
+		out[ii] = (mx == 0) ? 0 : mx*sqrtf(1 + (mn/mx)*(mn/mx));
+	}
+}
+
+void zvector_abs(double *out, const dcomplex_t *v, const int n) {
+	/*
+		Pointwise modulus of the n-dim complex vector v, scaled by the
+		largest part so that it does not overflow where re^2 + im^2 would
+		(with -ffast-math, cabs becomes the unscaled sqrt(re^2 + im^2))
+	*/
+	#ifdef USE_OMP
+	#pragma omp parallel for shared(out,v) firstprivate(n)
+	#endif
+	for(int ii = 0; ii < n; ++ii) {
+		double a = fabs(creal(v[ii])), b = fabs(cimag(v[ii]));
+		double mx = a > b ? a : b, mn = a > b ? b : a;
+		out[ii] = (mx == 0) ? 0 : mx*sqrt(1 + (mn/mx)*(mn/mx));
+	}
+}
+
 float svector_norm(float *v, int start, int n) {
 	/*
 		Compute the norm of the n-dim vector v from the position start
