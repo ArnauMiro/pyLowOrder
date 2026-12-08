@@ -149,53 +149,19 @@ def reconstruct(P:np.ndarray, A:np.ndarray, f:np.ndarray, nDFT:int=0, nolap:int=
 		The frequency selection is applied by zeroing the columns of A of the frequencies that are not selected, which is equivalent to a band-pass filter of the reconstructed field.
 	'''
 	cnp = cp if type(P) is cp.ndarray else np
-	# The complex modes are needed to retain the phase of the Fourier realizations
-	if not (cnp.iscomplexobj(P) and cnp.iscomplexobj(A)):
-		raiseError('SPOD.reconstruct: P and A must be complex! Re-run SPOD.run with complex=True.')
-	if P.dtype != A.dtype:
-		raiseError('SPOD.reconstruct: P (%s) and A (%s) must have the same dtype!'%(str(P.dtype),str(A.dtype)))
-	if P.ndim != 2 or A.ndim != 2:
-		raiseError('SPOD.reconstruct: P and A must be 2D arrays!')
-	if A.shape[1] != P.shape[1]:
-		raiseError('SPOD.reconstruct: P (%s) and A (%s) must have the same number of frequencies!'%(str(P.shape),str(A.shape)))
-	# Number of blocks from the (square) expansion-coefficient matrix
+	# Number of blocks, points and frequencies
 	nBlks = int(round(np.sqrt(A.shape[0])))
-	if nBlks < 1 or nBlks*nBlks != A.shape[0]:
-		raiseError('SPOD.reconstruct: A must have a square number of rows (nBlks*nBlks), got %d!'%A.shape[0])
-	if P.shape[0] % nBlks != 0:
-		raiseError('SPOD.reconstruct: the number of rows of P (%d) must be a multiple of the number of blocks (%d)!'%(P.shape[0],nBlks))
-	M  = P.shape[0]//nBlks
-	nf = P.shape[1]
-	# Recover the natural frequency bin of each column of P and A from the
-	# frequency axis: run sorts the frequencies by decreasing modal energy,
-	# and the smallest positive frequency is 1/(dt*nDFT), so that the natural
-	# bin of a column is round(f/df)
-	if cnp.iscomplexobj(f):
-		raiseError('SPOD.reconstruct: f must be a real array!')
-	fa = np.asarray(gpu_to_cpu(f),dtype=np.float64)
-	if fa.ndim != 1 or fa.shape[0] != nf:
-		raiseError('SPOD.reconstruct: f must be a 1D array with %d frequencies!'%nf)
-	fpos = fa[fa>0]
-	if fpos.size == 0:
-		raiseError('SPOD.reconstruct: f must contain at least one positive frequency!')
-	idx = np.rint(fa/fpos.min()).astype(np.int64)
-	if not np.array_equal(np.sort(idx),np.arange(nf,dtype=np.int64)):
-		raiseError('SPOD.reconstruct: f is not a valid frequency axis!')
-	# Number of points in each window
-	if nDFT == 0:
-		nDFT = 2*(nf-1)
-	if nDFT % 2 != 0:
-		raiseError('SPOD.reconstruct: nDFT (%d) must be even!'%nDFT)
-	if nf != nDFT//2 + 1:
-		raiseError('SPOD.reconstruct: the number of frequencies (%d) is not consistent with nDFT (%d)!'%(nf,nDFT))
-	# Number of overlapping snapshots
-	if nolap == 0:
-		nolap = nDFT//2
-	if nolap < 0 or nolap >= nDFT:
-		raiseError('SPOD.reconstruct: nolap (%d) must be within 0 and nDFT-1 (%d)!'%(nolap,nDFT-1))
-	# Number of modes
-	if nmod <= 0 or nmod > nBlks:
-		nmod = nBlks
+	M     = P.shape[0]//nBlks
+	nf    = P.shape[1]
+	# Natural frequency bin of each column of P and A: run sorts the
+	# frequencies by decreasing modal energy, and the smallest positive
+	# frequency is 1/(dt*nDFT), so the natural bin of a column is round(f/df)
+	fa  = np.asarray(gpu_to_cpu(f),dtype=np.float64)
+	idx = np.rint(fa/fa[fa>0].min()).astype(np.int64)
+	# Default parameters, as in run
+	if nDFT == 0:  nDFT  = 2*(nf-1)
+	if nolap == 0: nolap = nDFT//2
+	if nmod <= 0:  nmod  = nBlks
 	# Frequency selection: positions are 1-based, as in extract_modes. The
 	# selection is applied by zeroing the columns of A of the frequencies
 	# that are not selected, which is equivalent to a band-pass filter of
@@ -204,25 +170,13 @@ def reconstruct(P:np.ndarray, A:np.ndarray, f:np.ndarray, nDFT:int=0, nolap:int=
 	if freqs is not None or fmin is not None or fmax is not None:
 		sel = np.ones(nf,dtype=bool)
 		if freqs is not None:
-			fq = np.asarray(freqs,dtype=np.float64).ravel()
-			if fq.size > 0:
-				if not np.array_equal(np.rint(fq),fq):
-					raiseError('SPOD.reconstruct: freqs must contain integer frequency positions!')
-				fqi = fq.astype(np.int64)
-				if fqi.min() < 1 or fqi.max() > nf:
-					raiseError('SPOD.reconstruct: freqs positions must be within 1 and %d!'%nf)
-				fsel = np.zeros(nf,dtype=bool)
-				fsel[np.unique(fqi)-1] = True
-				sel &= fsel
-		if fmin is not None or fmax is not None:
-			if fmin is not None and fmax is not None and fmin > fmax:
-				raiseError('SPOD.reconstruct: fmin (%g) must not be larger than fmax (%g)!'%(fmin,fmax))
-			# Inclusive bounds with a tiny relative tolerance, absorbing the
-			# roundoff of the frequency axis (e.g. a stored 10.000000000000002)
-			if fmin is not None: sel &= fa >= fmin - 1e-9*np.abs(fmin)
-			if fmax is not None: sel &= fa <= fmax + 1e-9*np.abs(fmax)
-		if not np.any(sel):
-			raiseError('SPOD.reconstruct: the frequency selection does not match any frequency!')
+			fsel = np.zeros(nf,dtype=bool)
+			fsel[np.asarray(freqs,dtype=np.int64)-1] = True
+			sel &= fsel
+		# Inclusive bounds with a tiny relative tolerance, absorbing the
+		# roundoff of the frequency axis (e.g. a stored 10.000000000000002)
+		if fmin is not None: sel &= fa >= fmin - 1e-9*np.abs(fmin)
+		if fmax is not None: sel &= fa <= fmax + 1e-9*np.abs(fmax)
 		if not np.all(sel):
 			# Zeroing a column of A is exactly equivalent to dropping the
 			# frequency from the reconstruction (P*0 = 0); the product
