@@ -79,18 +79,6 @@ void sfft1D(fcomplex_t *out, float *y, const int n) {
 			out[ii] = conjf(out[n-ii]);
 	#else
 		// Use KISSFFT libraries
-<<<<<<< HEAD
-		// KISSFFT does not support single precision, we operate in double precision
-		// and convert back to single
-		double *yd; yd = (double*)malloc(n*sizeof(double));
-		dcomplex_t *aux; aux = (dcomplex_t *)malloc(n*sizeof(dcomplex_t));
-		// Convert the input array to double precision
-		for (int ii=0; ii<n; ++ii) yd[ii] = (double)y[ii];
-		kiss_fftr_cfg cfg = kiss_fftr_alloc(n,0,NULL,NULL);
-		kiss_fftr(cfg,yd,(kiss_fft_cpx*)aux);
-		kiss_fftr_free(cfg);
-		free(yd);
-=======
 		// KISSFFT is built in double precision, so we operate in double precision
 		// and convert back to single. The complex transform is used because the real
 		// one (kiss_fftr) only accepts an even n.
@@ -101,16 +89,12 @@ void sfft1D(fcomplex_t *out, float *y, const int n) {
 		kiss_fft_cfg cfg = kiss_fft_alloc(n,0,NULL,NULL);
 		kiss_fft(cfg,(kiss_fft_cpx*)in,(kiss_fft_cpx*)aux);
 		kiss_fft_free(cfg);
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
 		#ifdef USE_OMP
 		#pragma omp parallel for shared(out,aux) firstprivate(n)
 		#endif
 		for (int ii=0; ii<n; ++ii)
 			out[ii] = (float)creal(aux[ii]) + (float)cimag(aux[ii])*I;
-<<<<<<< HEAD
-=======
 		free(in);
->>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
 		free(aux);
 	#endif
 }
