@@ -4,7 +4,7 @@
 #
 # MLP (Multilayer Perceptron) class.
 #
-# Last rev: 24/11/2026
+# Last rev: 08/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -22,6 +22,7 @@ from ..optimizer        import OptunaOptimizer, TrialPruned
 from ..loss             import BaseLossFunction, TorchLossAdapter
 from ...                import pprint, cr
 from ...utils.errors    import raiseWarning, raiseError
+from ..utils.deploy     import export, _random_input
 
 
 class MLP(nn.Module):
@@ -467,6 +468,23 @@ class MLP(nn.Module):
             "state_dict": self.state_dict(),
         }
 
+    def export(self,path:str,example_input:torch.Tensor=None,dynamic_batch:bool=True,aot:bool=True) -> str:
+        r'''
+        Export the model with ``torch.export`` for inference outside Python (e.g. C++), see :func:`pyLOM.NN.export`.
+
+        Args:
+            path (str): Path of the exported file, usually with the ``.pt2`` extension.
+            example_input (torch.Tensor, optional): Example input; if ``None``, a random batch of 2 samples with ``input_size`` features (default: ``None``).
+            dynamic_batch (bool, optional): If ``True``, the batch size may change at inference (default: ``True``).
+            aot (bool, optional): If ``True``, compile an AOTInductor package for C++; otherwise save the ExportedProgram (default: ``True``).
+
+        Returns:
+            str: The path of the exported file.
+        '''
+        if example_input is None:
+            example_input = _random_input(self,(2,self.input_size))
+        return export(self,path,example_input,dynamic_batch,aot)
+
     def save(
         self, 
         path: str,
@@ -696,34 +714,3 @@ class MLP(nn.Module):
         
         return cls(input_dim, output_dim, **optimization_params), optimization_params
 
-
-class MLP_JIT(MLP):
-    r"""
-    Multi-layer perceptron model for regression tasks. The model is based on the PyTorch library `torch.nn` 
-    (detailed documentation can be found at https://pytorch.org/docs/stable/nn.html).
-
-    Class adapted for JIT compiling with `torch.jit.script`.
-
-    Args:
-        input_size (int): Number of input features.
-        output_size (int): Number of output features.
-        n_layers (int): Number of hidden layers.
-        hidden_size (int): Number of neurons in each hidden layer.
-        p_dropouts (float, optional): Dropout probability for the hidden layers (default: ``0.0``).
-        activation (torch.nn.Module, optional): Activation function to use (default: ``torch.nn.functional.relu``).
-        device (torch.device, optional): Device to use (default: ``DEVICE``, CUDA if available).
-        initialization (Callable, optional): Initialization function for the weights (default: ``torch.nn.init.xavier_uniform_``).
-        initialization_kwargs (Dict, optional): Additional keyword arguments for the initialization function (default: ``{}``).
-        seed (int, optional): Seed for reproducibility (default: ``None``).
-        model_name (str, optional): Name of the model used as a base for the model name (default: ``"mlp"``).
-        verbose (bool, optional): If ``True``, prints the model parameters and total size (default: ``True``).
-        **kwargs: Not used.
-    """
-    @property
-    def model_name(self) -> str:
-        r"""str: Name of the model, a non empty string."""
-        return self._model_name
-    
-    @model_name.setter
-    def model_name(self, value: str) -> None:
-        self._model_name = value.strip()
