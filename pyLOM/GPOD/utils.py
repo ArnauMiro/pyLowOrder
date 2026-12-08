@@ -19,7 +19,7 @@ def delete_snapshot(X, snap, axis=1):
 	Args:
 		X (np.ndarray or cp.ndarray): Input snapshot matrix of shape (n_features, n_samples).
 		snap (int or sequence of int): Index or indices of snapshot columns to remove.
-		axis (int, optional): Axis along which to delete snapshots (default is 1).
+		axis (int, optional): Axis along which to delete snapshots (default: ``1``).
 
 	Returns:
 		np.ndarray or cp.ndarray: Snapshot matrix with specified columns removed.

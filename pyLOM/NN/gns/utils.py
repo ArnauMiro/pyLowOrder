@@ -42,13 +42,14 @@ class _ShapeValidator:
 
         Args:
             X (Tensor or TorchDataset): Input to validate. Either:
+
                 - Tensor of shape [D]
                 - Dataset yielding (x, y) pairs with shapes:
                     - x: [D]
                     - y: [N, F] if `output_dim` is specified
 
-        Raises:
-            ValueError or TypeError if the input is malformed.
+        Note:
+            The run is aborted with ``raiseError`` if the input is malformed.
         """
         if isinstance(X, Tensor):
             self._validate_tensor(X)
@@ -102,6 +103,7 @@ class InputsInjector:
 
     Notes
     -----
+
     - Node features are repeated B times and concatenated with the B input conditions.
     - Edge indices are offset by N per replica; edge attributes are repeated.
     - When later constructing subgraphs with ``k_hop_subgraph``, PyG may return a boolean
@@ -126,10 +128,11 @@ class InputsInjector:
         Args:
             graph (Data): A graph with `x`, `edge_index`, `edge_attr`, and `seed_mask`.
             inputs_batch (Tensor): Tensor of shape [B, D] representing B input conditions.
-            targets_batch (Optional[Tensor]): Optional tensor of shape [B, N, O] with target node labels.
+            targets_batch (Optional[Tensor]): Optional tensor of shape [B, N, O] with target node labels (default: ``None``).
 
         Returns:
             Data: A single `torch_geometric.data.Data` object with:
+
                 - x: shape [B * N, F + D]
                 - edge_index: shape [2, B * E]
                 - edge_attr: shape [B * E, A]
@@ -212,10 +215,10 @@ class ManualNeighborLoader:
         device (torch.device): Final device to move sampled subgraphs to.
         base_graph (Graph): The base graph from which to sample subgraphs.
         num_hops (int): Number of hops to sample around each seed node.
-        batch_size (int): Number of seed nodes per batch.
-        input_nodes (Optional[Union[Tensor, Sequence[int]]]): Optional node indices or mask.
-        shuffle (bool): Whether to shuffle the input nodes each epoch.
-        generator (Optional[torch.Generator]): CPU generator for reproducibility.
+        batch_size (int, optional): Number of seed nodes per batch (default: ``256``).
+        input_nodes (Optional[Union[Tensor, Sequence[int]]]): Optional node indices or mask (default: ``None``).
+        shuffle (bool, optional): Whether to shuffle the input nodes each epoch (default: ``True``).
+        generator (Optional[torch.Generator]): CPU generator for reproducibility (default: ``None``).
     """
 
     def __init__(
@@ -268,7 +271,15 @@ class ManualNeighborLoader:
 
     @cr('ManualNeighborLoader.sample')
     def sample(self, seed_nodes: Tensor) -> Data:
-        """Build one k-hop subgraph batch from the provided seed nodes."""
+        r"""
+        Build one k-hop subgraph batch from the provided seed nodes.
+
+        Args:
+            seed_nodes (torch.Tensor): Indices of the seed nodes.
+
+        Returns:
+            torch_geometric.data.Data: Subgraph with ``x``, ``edge_index``, ``edge_attr``, ``seed_mask`` (the seed nodes) and ``subset`` (the original indices of its nodes).
+        """
         seed_nodes = seed_nodes.to("cpu")
 
         subset, edge_index, mapping, edge_mask = k_hop_subgraph(
@@ -316,6 +327,7 @@ class _GNSHelpers:
     def _check_shuffle_generator_contract(self, *, shuffle: bool, generator: Optional[torch.Generator], ctx: str) -> None:
         """
         Enforce a simple contract to prevent silent RNG misuse:
+
         - If shuffle is False -> generator MUST be None.
         - If shuffle is True  -> generator MUST NOT be None (for reproducibility).
         """
@@ -337,7 +349,7 @@ class _GNSHelpers:
         Args:
             X (Tensor or TorchDataset): Input data.
             config (TorchDataloaderConfig): Loader configuration.
-            generator (Optional[torch.Generator]): Runtime RNG if shuffling; None otherwise.
+            generator (Optional[torch.Generator]): Runtime RNG if shuffling; None otherwise (default: ``None``).
 
         Returns:
             DataLoader: Configured PyTorch dataloader.
@@ -385,17 +397,19 @@ class _GNSHelpers:
     ) -> Union[DataLoader, "ManualNeighborLoader"]:
         """
         Initialize a subgraph sampler depending on ``config.mode``:
+
         - ``"nodes"``: returns a DataLoader of node indices (seed batches), and subgraphs are
           built on-the-fly via ``build_subgraph``.
+
         - ``"manual"``: returns ``ManualNeighborLoader`` yielding Data subgraphs directly
           (backward compatible path similar to PyG's NeighborLoader).
 
         Args:
             config (SubgraphDataloaderConfig): Configuration parameters.
-            generator (Optional[torch.Generator]): Runtime RNG if shuffling; None otherwise.
+            generator (Optional[torch.Generator]): Runtime RNG if shuffling; None otherwise (default: ``None``).
 
         Returns:
-            DataLoader or ManualNeighborLoader.
+            DataLoader or ManualNeighborLoader: The subgraph loader.
         """
         self._check_shuffle_generator_contract(
             shuffle=config.shuffle,
@@ -445,9 +459,11 @@ class _GNSHelpers:
 
         Notes
         -----
+
         - ``k_hop_subgraph`` returns ``(subset, edge_index, mapping, edge_mask)``. The
           ``edge_mask`` can be a boolean tensor; in that case use boolean indexing
           for ``edge_attr`` to stay backend-safe on CUDA.
+
         - This function moves only the necessary slices to the model's current device.
         """
         if seed_nodes.ndim > 1:

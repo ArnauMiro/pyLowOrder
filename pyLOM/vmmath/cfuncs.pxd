@@ -23,7 +23,10 @@ cdef extern from "vector_matrix.h" nogil:
 	cdef void   c_svecmatT           "svecmatT"(float *v, float *A, const int m, const int n)
 	cdef int    c_sinv               "sinv"(float *A, int m, int n)
 	cdef int    c_sinverse           "sinverse"(float *A, int N, char *UoL)
+	cdef int    c_scholesky          "scholesky"(float *A, int N)
 	cdef void   c_ssort              "ssort"(float *v, int *index, int n)
+	cdef void   c_sargsort           "sargsort"(float *v, int *index, int n)
+	cdef void   c_sflip              "sflip"(float *out, float *A, const int m, const int n)
 	cdef void   c_sdiag              "sdiag"(float *A, float *B, const int m)
 	cdef void   c_sdiag2             "sdiag2"(float *A, float *B, const int m)
 	# Double precision
@@ -38,7 +41,10 @@ cdef extern from "vector_matrix.h" nogil:
 	cdef void   c_dvecmatT           "dvecmatT"(double *v, double *A, const int m, const int n)
 	cdef int    c_dinv               "dinv"(double *A, int m, int n)
 	cdef int    c_dinverse           "dinverse"(double *A, int N, char *UoL)
+	cdef int    c_dcholesky          "dcholesky"(double *A, int N)
 	cdef void   c_dsort              "dsort"(double *v, int *index, int n)
+	cdef void   c_dargsort           "dargsort"(double *v, int *index, int n)
+	cdef void   c_dflip              "dflip"(double *out, double *A, const int m, const int n)
 	cdef void   c_ddiag              "ddiag"(double *A, double *B, const int m)
 	cdef void   c_ddiag2             "ddiag2"(double *A, double *B, const int m)
 	# Single complex precision
@@ -56,6 +62,8 @@ cdef extern from "vector_matrix.h" nogil:
 	cdef void   c_cvandermonde       "cvandermonde"(np.complex64_t *Vand, float *real, float *imag, int m, int n)
 	cdef void   c_cvandermonde_time  "cvandermondeTime"(np.complex64_t *Vand, float *real, float *imag, int m, int n, float* t)
 	cdef void   c_csort              "csort"(np.complex64_t *v, int *index, int n)
+	cdef void   c_cargsort           "cargsort"(np.complex64_t *v, int *index, int n)
+	cdef void   c_cflip              "cflip"(np.complex64_t *out, np.complex64_t *A, const int m, const int n)
 	cdef void   c_cconj              "cconj"(np.complex64_t *A, np.complex64_t *B, const int m, const int n)
 	cdef void   c_cdagger            "cdagger"(np.complex64_t *A, np.complex64_t *B, const int m, const int n)
 	cdef void   c_cdiag              "cdiag"(np.complex64_t *A, np.complex64_t *B, const int m)
@@ -75,6 +83,8 @@ cdef extern from "vector_matrix.h" nogil:
 	cdef void   c_zvandermonde       "zvandermonde"(np.complex128_t *Vand, double *real, double *imag, int m, int n)
 	cdef void   c_zvandermonde_time  "zvandermondeTime"(np.complex128_t *Vand, double *real, double *imag, int m, int n, double* t)
 	cdef void   c_zsort              "zsort"(np.complex128_t *v, int *index, int n)
+	cdef void   c_zargsort           "zargsort"(np.complex128_t *v, int *index, int n)
+	cdef void   c_zflip              "zflip"(np.complex128_t *out, np.complex128_t *A, const int m, const int n)
 	cdef void   c_zconj              "zconj"(np.complex128_t *A, np.complex128_t *B, const int m, const int n)
 	cdef void   c_zdagger            "zdagger"(np.complex128_t *A, np.complex128_t *B, const int m, const int n)
 	cdef void   c_zdiag              "zdiag"(np.complex128_t *A, np.complex128_t *B, const int m)
@@ -96,15 +106,15 @@ cdef extern from "qr.h" nogil:
 	cdef int c_stsqr                 "stsqr"(float *Qi, float *R, float *Ai, const int m, const int n)
 	cdef int c_srandomized_qr        "srandomized_qr"(float *Qi, float *B, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
 	cdef int c_slocal_randomized_qr  "slocal_randomized_qr"(float *Qi, float *B, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
-	cdef int c_sinit_randomized_qr   "sinit_randomized_qr"(float *Qi, float *B, float *Y, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
-	cdef int c_supdate_randomized_qr "supdate_randomized_qr"(float *Q2, float *B2, float *Yn, float *Q1, float *B1, float *Yo, float *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed)
+	cdef int c_sinit_randomized_qr   "sinit_randomized_qr"(float *Qi, float *B, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
+	cdef int c_supdate_randomized_qr "supdate_randomized_qr"(float *Q2, float *B2, float *Q1, float *B1, float *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed)
 	# Double precision
 	cdef int c_dqr                   "dqr"(double *Q, double *R, double *A, const int m, const int n)
 	cdef int c_dtsqr                 "dtsqr"(double *Qi, double *R, double *Ai, const int m, const int n)
 	cdef int c_drandomized_qr        "drandomized_qr" (double *Qi, double *R, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
 	cdef int c_dlocal_randomized_qr  "dlocal_randomized_qr" (double *Qi, double *R, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
-	cdef int c_dinit_randomized_qr   "dinit_randomized_qr"(double *Qi, double *R, double *Y, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
-	cdef int c_dupdate_randomized_qr "dupdate_randomized_qr"(double *Q2, double *B2, double *Yn, double *Q1, double *B1, double *Yo, double *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed)
+	cdef int c_dinit_randomized_qr   "dinit_randomized_qr"(double *Qi, double *B, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
+	cdef int c_dupdate_randomized_qr "dupdate_randomized_qr"(double *Q2, double *B2, double *Q1, double *B1, double *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed)
 	# Single complex precision
 	cdef int c_cqr                   "cqr"(np.complex64_t *Q, np.complex64_t *R, np.complex64_t *A, const int m, const int n)
 	cdef int c_ctsqr                 "ctsqr"(np.complex64_t *Qi, np.complex64_t *R, np.complex64_t *Ai, const int m, const int n)
@@ -146,21 +156,23 @@ cdef extern from "fft.h" nogil:
 	cdef void c_sfft1D               "sfft1D"(np.complex64_t *out, float *y, const int n)
 	cdef void c_cifft1D              "cifft1D"(np.complex64_t *out, np.complex64_t *y, const int n)
 	cdef void c_sfft                 "sfft"(float *psd, float *y, const float dt, const int n)
-	cdef void c_snfft                "snfft"(float *psd, float *t, float* y, const int n)
+	cdef void c_snfft                "snfft"(float *psd, float *freq, float *y, float *t, const int n)
 	# Double precision
 	cdef void c_dhammwin             "dhammwin"(double *out, const int N)
 	cdef void c_dfft1D               "dfft1D"(np.complex128_t *out, double *y, const int n)
 	cdef void c_zifft1D              "zifft1D"(np.complex128_t *out, np.complex128_t *y, const int n)
 	cdef void c_dfft                 "dfft"(double *psd, double *y, const double dt, const int n)
-	cdef void c_dnfft                "dnfft"(double *psd, double *t, double* y, const int n)
+	cdef void c_dnfft                "dnfft"(double *psd, double *freq, double *y, double *t, const int n)
 cdef extern from "geometric.h" nogil:
 	# Single precision
 	cdef void c_scellCenters         "scellCenters"(float *xyzc, float *xyz, int *conec, const int nel, const int ndim, const int ncon)
 	cdef void c_snormals             "snormals"(float *normals, float *xyz, int *conec, const int nel, const int ndim, const int ncon)
+	cdef void c_swall_normals        "swall_normals"(float *wnormals, float *xyz, int *conec, float *normals, const int nel, const int ndim, const int ncon)
 	cdef void c_seuclidean_d         "seuclidean_d"(float *D, float *X, const int m, const int n)
 	# Double precision
 	cdef void c_dcellCenters         "dcellCenters"(double *xyzc, double *xyz, int *conec, const int nel, const int ndim, const int ncon)
 	cdef void c_dnormals             "dnormals"(double *normals, double *xyz, int *conec, const int nel, const int ndim, const int ncon)
+	cdef void c_dwall_normals        "dwall_normals"(double *wnormals, double *xyz, int *conec, double *normals, const int nel, const int ndim, const int ncon)
 	cdef void c_deuclidean_d         "deuclidean_d"(double *D, double *X, const int m, const int n)
 cdef extern from "truncation.h" nogil:
 	# Single precision
@@ -168,35 +180,18 @@ cdef extern from "truncation.h" nogil:
 	cdef void   c_scompute_truncation          "scompute_truncation"(float *Ur, float *Sr, float *VTr, float *U, float *S, float *VT, const int m, const int n, const int nmod, const int N)
 	cdef float  c_senergy                      "senergy"(float *A, float *B, const int m, const int n)
 	cdef float  c_slocal_energy                "slocal_energy"(float *A, float *B, const int m, const int n)
-	cdef void   c_sremove_rows                 "sremove_rows"(float *A, float *B, int rows, int n)
 	# Double precision
 	cdef int    c_dcompute_truncation_residual "dcompute_truncation_residual"(double *S, double res, const int n)
 	cdef void   c_dcompute_truncation          "dcompute_truncation"(double *Ur, double *Sr, double *VTr, double *U, double *S, double *VT, const int m, const int n, const int nmod, const int N)
 	cdef double c_denergy                      "denergy"(double *A, double *B, const int m, const int n)
 	cdef double c_dlocal_energy                "dlocal_energy"(double *A, double *B, const int m, const int n)
-	cdef void   c_dremove_rows                 "dremove_rows"(double *A, double *B, int rows, int n)
 cdef extern from "regression.h" nogil:
 	# Float version
-	cdef void c_sleast_squares    "sleast_squares"(float *out, float *A, float *b, const int m, const int n)
-	cdef void c_sridge_regression "sridge_regression"(float *out, float *A, float *b, float lam, const int m, const int n)
+	cdef int c_sleast_squares    "sleast_squares"(float *out, float *A, float *b, const int m, const int n)
+	cdef int c_sridge_regression "sridge_regression"(float *out, float *A, float *b, float lam, const int m, const int n)
 	# Double version
-	cdef void c_dleast_squares    "dleast_squares"(double *out, double *A, double *b, const int m, const int n)
-	cdef void c_dridge_regression "dridge_regression"(double *out, double *A, double *b, double lam, const int m, const int n)
-cdef extern from "linear.h" nogil:
-	# Single precision
-	cdef void c_sflip_columns      "sflip_columns"(float *A, float *B, int m, int n) 
-	cdef void c_sconcatenate       "sconcatenate"(float *Y, float *Z, float **X, int *n_list, const int n_matrix, const int m, const int n_total, int remove_mean)
-	cdef void c_sseparate          "sseparate"(float *Y, float *Z, float *X, const int m, const int n, int remove_mean)
-	# Double precision
-	cdef void c_dflip_columns      "dflip_columns"(double *A, double *B, int m, int n)
-	cdef void c_dconcatenate       "dconcatenate"(double *Y, double *Z, double **X, int *n_list, const int n_matrix, const int m, const int n_total, int remove_mean)
-	cdef void c_dseparate          "dseparate"(double *Y, double *Z, double *X, const int m, const int n, int remove_mean)
-	# Single complex precision
-	cdef void c_cflip_columns      "cflip_columns"(np.complex64_t *A, np.complex64_t *B, int m, int n)
-	cdef void c_cresolvent         "cresolvent"(np.complex64_t *U, float *S, np.complex64_t *V, float *A, np.complex64_t w, const int n)
-	# Double complex precision
-	cdef void c_zflip_columns      "zflip_columns"(np.complex128_t *A, np.complex128_t *B, int m, int n)
-	cdef void c_zresolvent         "zresolvent"(np.complex128_t *U, double *S, np.complex128_t *V, double *A, np.complex128_t w, const int n)
+	cdef int c_dleast_squares    "dleast_squares"(double *out, double *A, double *b, const int m, const int n)
+	cdef int c_dridge_regression "dridge_regression"(double *out, double *A, double *b, double lam, const int m, const int n)
 
 ## Fused type between double and complex
 ctypedef fused real:
@@ -209,10 +204,4 @@ ctypedef fused real_full:
 	float
 	double
 	np.complex64_t
-	np.complex128_t
-ctypedef fused real_float:
-	float
-	np.complex64_t
-ctypedef fused real_double:
-	double
 	np.complex128_t

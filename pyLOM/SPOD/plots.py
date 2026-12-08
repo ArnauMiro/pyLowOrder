@@ -20,18 +20,23 @@ from ..            import Mesh, Dataset
 
 def plotMode(L:np.ndarray, P:np.ndarray, freqs:np.ndarray, mesh:Mesh, dset:Dataset, ivar:int, pointData:bool=True, modes:np.ndarray=np.array([1],np.int32),**kwargs):
 	r'''
+<<<<<<< HEAD
 	Plot a SPOD mode. For complex modes both the real and the imaginary parts
 	are plotted side by side, for real modes a single field is plotted.
+=======
+	Plot some SPOD modes on the mesh with pyvista.
+>>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
 
 	Args:
-		L (np.ndarray): modal energy spectra
-		P (np.ndarray): spatial SPOD modes
-		freqs (np.ndarray): frequencies at which the modes are computed
-		mesh (Mesh): mesh at which the data is represented
-		dset (Dataset): pyLOM Dataset containing the case information
-		ivar (int): index of the variable inside the dataset
-		pointData(bool, optional): whether the data is represented on points or cell (default, ``True``)
-		modes (np.ndarray, optinal): IDs of the modes to plot
+		L (np.ndarray): Modal energy (nf,nBlks).
+		P (np.ndarray): Modes (nvars*npoints*nBlks,nf).
+		freqs (np.ndarray): Frequencies of the modes (nf,).
+		mesh (Mesh): Mesh of the data.
+		dset (Dataset): Dataset of the case; a temporary field is added and removed.
+		ivar (int): Position of the variable among the stacked ones, from 1.
+		pointData (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
+		modes (np.ndarray, optional): Modes (frequencies) to plot, from 1 (default: ``[1]``).
+		**kwargs: Passed to the pyvista plotter; ``screenshot`` may contain a %d for the mode, ``off_screen`` renders without a window.
 	'''
 	L, P = gpu_to_cpu(L), gpu_to_cpu(P)
 	# Extract the modes to be plotted. The fields must be real (the
@@ -50,13 +55,17 @@ def plotMode(L:np.ndarray, P:np.ndarray, freqs:np.ndarray, mesh:Mesh, dset:Datas
 	off_screen = kwargs.pop('off_screen',False)
 	for imode, mode in enumerate(modes):
 		if screenshot is not None: kwargs['screenshot'] = screenshot % imode
+<<<<<<< HEAD
 		plotLayout(mesh,dset,1,ncols,mode-1,vars=vars,title=title % (mode-1, np.abs(freqs[mode-1])),off_screen=off_screen,**kwargs)
+=======
+		plotLayout(mesh,dset,1,1,imode,vars=['P_MODES'],title='Mode %d St = %.3f' % (mode-1, np.abs(freqs[mode-1])),off_screen=off_screen,**kwargs)
+>>>>>>> 6d2d70ed04919f297aa3356dadac0892b09e8ec7
 	# Remove from dataset
 	for v in vars: dset.delete(v)
 
 def plotSpectra(f:np.ndarray, L:np.ndarray, fig:plt.figure=None, ax:plt.axes=None):
 	r'''
-	Plot the frequency-enegy spectrum
+	Plot the modal energy against the frequency, one line per block, in log scale.
 
 	The f = 0 bin is not plotted: it is not representable on the
 	logarithmic axis, and with remove_mean=True it carries no
@@ -67,14 +76,13 @@ def plotSpectra(f:np.ndarray, L:np.ndarray, fig:plt.figure=None, ax:plt.axes=Non
 	sum of all the blocks at each frequency.
 
 	Args:
-		f (np.ndarray): frequencies at which the modes are computed
-		L (np.ndarray): energy of each frequency
-		fig (plt.figure, optional): figure object in which the plot will be done (default: ``[]``)
-		axs (plt.axes, optional): axes object in which the plot will be done (default: ``[]``)
+		f (np.ndarray): Frequencies (nf,).
+		L (np.ndarray): Modal energy (nf,nBlks).
+		fig (matplotlib.figure.Figure, optional): Figure to draw in; a new one is created when None (default: ``None``).
+		ax (matplotlib.axes.Axes, optional): Axes to draw in; new ones are created when None (default: ``None``).
 
 	Returns:
-		[plt.figure, plt.axes]: figure and axes objects of the plot
-
+		tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]: Figure and axes of the plot.
 	'''
 	L, f = gpu_to_cpu(L), gpu_to_cpu(f)
 	# Get or recover axis and figure
