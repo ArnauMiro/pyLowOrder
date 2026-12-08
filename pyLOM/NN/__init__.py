@@ -34,6 +34,7 @@ from .utils.scalers                   import MinMaxScaler, StandardScaler, Robus
 from .utils                           import RegressionEvaluator, ClassificationEvaluator, EarlyStopper
 from .utils                           import GNSModelConfig, GNSTrainingConfig
 from .utils                           import select_device, betaLinearScheduler, create_results_folder, set_seed, load_yaml, dataclass_from_dict
+from .utils                           import export
 from .utils                           import tanh, relu, elu, sigmoid, leakyRelu, silu
 
 from .optimizer                       import OptunaOptimizer, OptunaStudyManager

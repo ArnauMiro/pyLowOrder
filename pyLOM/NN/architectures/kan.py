@@ -4,7 +4,7 @@
 #
 # KAN (Kolmogorov-Arnold Network) class.
 #
-# Last rev: 24/11/2026
+# Last rev: 08/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -21,6 +21,7 @@ from ..                 import DEVICE, PIN_MEMORY, set_seed
 from ..optimizer        import OptunaOptimizer, TrialPruned
 from ...                import pprint, cr
 from ...utils.errors    import raiseWarning, raiseError
+from ..utils.deploy     import export, _random_input
 
 
 class KAN(nn.Module):
@@ -436,6 +437,23 @@ class KAN(nn.Module):
 
         return checkpoint
     
+    def export(self,path:str,example_input:torch.Tensor=None,dynamic_batch:bool=True,aot:bool=True) -> str:
+        r'''
+        Export the model with ``torch.export`` for inference outside Python (e.g. C++), see :func:`pyLOM.NN.export`.
+
+        Args:
+            path (str): Path of the exported file, usually with the ``.pt2`` extension.
+            example_input (torch.Tensor, optional): Example input; if ``None``, a random batch of 2 samples with ``input_size`` features (default: ``None``).
+            dynamic_batch (bool, optional): If ``True``, the batch size may change at inference (default: ``True``).
+            aot (bool, optional): If ``True``, compile an AOTInductor package for C++; otherwise save the ExportedProgram (default: ``True``).
+
+        Returns:
+            str: The path of the exported file.
+        '''
+        if example_input is None:
+            example_input = _random_input(self,(2,self.input_size))
+        return export(self,path,example_input,dynamic_batch,aot)
+
     def save(self, path: str, save_only_model: bool = False):
         r"""
         Save the model to a checkpoint file.
