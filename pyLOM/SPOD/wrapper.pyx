@@ -639,9 +639,9 @@ def _creconstruct(np.complex64_t[:,::1] P, np.complex64_t[:,::1] A, np.int64_t[:
 	returned by run with complex=True.
 
 	Inputs:
-		- P(M*nBlks,nf)     are the complex SPOD modes (mode rank r+1 occupies rows M*r to M*(r+1)-1).
-		- A(nBlks*nBlks,nf) are the block-wise expansion coefficients (row r*nBlks+b pairs mode rank r+1 with block b+1).
-		- idx(nf)           natural frequency bin of each column of P and A (sorted by decreasing modal energy in run).
+		- P(M*nBlks,nc)     are the complex SPOD modes (mode rank r+1 occupies rows M*r to M*(r+1)-1).
+		- A(nBlks*nBlks,nc) are the block-wise expansion coefficients (row r*nBlks+b pairs mode rank r+1 with block b+1).
+		- idx(nf)           natural frequency bin of each frequency of f (sorted by decreasing modal energy in run), whose first nc entries are the columns of P and A.
 		- cols(ncols)       columns of P and A (frequencies) used in the reconstruction.
 		- nBlks             number of blocks (temporal windows).
 		- nDFT              number of points in each window.
@@ -670,7 +670,7 @@ def _creconstruct(np.complex64_t[:,::1] P, np.complex64_t[:,::1] A, np.int64_t[:
 	cdef float *orr
 	cdef np.ndarray[np.float32_t,ndim=2] X
 
-	nf  = P.shape[1]
+	nf  = nDFT//2 + 1 # size of the one-sided spectrum (P can have fewer columns)
 	M   = P.shape[0]//nBlks
 	nt  = nDFT*nBlks - (nBlks-1)*nolap
 	# Interior bins, doubled in the one-sided spectrum by run: all but f = 0
@@ -772,9 +772,9 @@ def _zreconstruct(np.complex128_t[:,::1] P, np.complex128_t[:,::1] A, np.int64_t
 	returned by run with complex=True.
 
 	Inputs:
-		- P(M*nBlks,nf)     are the complex SPOD modes (mode rank r+1 occupies rows M*r to M*(r+1)-1).
-		- A(nBlks*nBlks,nf) are the block-wise expansion coefficients (row r*nBlks+b pairs mode rank r+1 with block b+1).
-		- idx(nf)           natural frequency bin of each column of P and A (sorted by decreasing modal energy in run).
+		- P(M*nBlks,nc)     are the complex SPOD modes (mode rank r+1 occupies rows M*r to M*(r+1)-1).
+		- A(nBlks*nBlks,nc) are the block-wise expansion coefficients (row r*nBlks+b pairs mode rank r+1 with block b+1).
+		- idx(nf)           natural frequency bin of each frequency of f (sorted by decreasing modal energy in run), whose first nc entries are the columns of P and A.
 		- cols(ncols)       columns of P and A (frequencies) used in the reconstruction.
 		- nBlks             number of blocks (temporal windows).
 		- nDFT              number of points in each window.
@@ -803,7 +803,7 @@ def _zreconstruct(np.complex128_t[:,::1] P, np.complex128_t[:,::1] A, np.int64_t
 	cdef double *orr
 	cdef np.ndarray[np.double_t,ndim=2] X
 
-	nf  = P.shape[1]
+	nf  = nDFT//2 + 1 # size of the one-sided spectrum (P can have fewer columns)
 	M   = P.shape[0]//nBlks
 	nt  = nDFT*nBlks - (nBlks-1)*nolap
 	# Interior bins, doubled in the one-sided spectrum by run: all but f = 0
@@ -905,10 +905,10 @@ def reconstruct(P, A, f, nDFT:int=0, nolap:int=0, nmod:int=-1, freqs=None, fmin=
 	JFM 926, A26, 2021 in the overlapping regions.
 
 	Args:
-		P (np.ndarray): of size (M*nBlks,nf), the complex SPOD modes.
-		A (np.ndarray): of size (nBlks*nBlks,nf), the block-wise SPOD expansion coefficients.
-		f (np.ndarray): of size (nf,), the frequency vector returned by ``run``, in the same (energy-sorted) column order as P and A; it is used to recover the natural frequency bin of each column.
-		nDFT (int, optional): number of points in each window (0 will infer it from the number of frequencies, assuming an even window size as used by ``run``).
+		P (np.ndarray): of size (M*nBlks,nc), the complex SPOD modes; nc can be smaller than nf, e.g. when they were loaded with ``nmod``, and then they are the first nc columns.
+		A (np.ndarray): of size (nBlks*nBlks,nc), the block-wise SPOD expansion coefficients, with the same columns as P.
+		f (np.ndarray): of size (nf,), the full frequency vector returned by ``run``, whose first nc entries are the frequencies of the columns of P and A (energy-sorted); it is used to recover the natural frequency bin of each column.
+		nDFT (int, optional): number of points in each window (0 will infer it from the number of frequencies nf, assuming an even window size as used by ``run``).
 		nolap (int, optional): number of overlapping snapshots between windows (0 will set the default value of ``run``: 50% nDFT).
 		nmod (int, optional): number of modes (ranks) used in the reconstruction; by default all modes are used (default, ``-1``).
 		freqs (list, optional): 1-based positions of the frequencies to reconstruct, in the order of the frequency vector ``f`` (i. e. decreasing modal energy), as in :func:`SPOD.extract_modes`; a physical frequency f0 can be located with ``int(np.argmin(np.abs(f - f0))) + 1``. The band given by ``fmin``/``fmax`` and these positions are intersected (default ``None``, i. e. all frequencies).
@@ -921,9 +921,9 @@ def reconstruct(P, A, f, nDFT:int=0, nolap:int=0, nmod:int=-1, freqs=None, fmin=
 	Note:
 		Only the selected frequencies (columns of P and A) enter the reconstruction, which is equivalent to a band-pass filter of the reconstructed field.
 	'''
-	# Number of blocks, points and frequencies
+	# Number of blocks and columns of P and A (frequencies)
 	nBlks = int(round(np.sqrt(A.shape[0])))
-	nf    = P.shape[1]
+	nc    = P.shape[1]
 	# Natural frequency bin of each column of P and A: run sorts the
 	# frequencies by decreasing modal energy, and the smallest positive
 	# frequency is 1/(dt*nDFT), so the natural bin of a column is round(f/df)
@@ -931,7 +931,7 @@ def reconstruct(P, A, f, nDFT:int=0, nolap:int=0, nmod:int=-1, freqs=None, fmin=
 	f   = np.asarray(f,dtype=np.float64)
 	idx = np.rint(f/f[f>0].min()).astype(np.int64)
 	# Default parameters, as in run
-	if nDFT == 0:  nDFT  = 2*(nf-1)
+	if nDFT == 0:  nDFT  = 2*(f.shape[0]-1)
 	if nolap == 0: nolap = nDFT//2
 	if nmod <= 0:  nmod  = nBlks
 	# Frequency selection: positions are 1-based, as in extract_modes. Only
@@ -939,16 +939,16 @@ def reconstruct(P, A, f, nDFT:int=0, nolap:int=0, nmod:int=-1, freqs=None, fmin=
 	# equivalent to a band-pass filter of the reconstructed field; the full
 	# frequency axis f is still needed to recover the natural frequency bin
 	# of each column
-	sel = np.ones(nf,dtype=bool)
+	sel = np.ones(nc,dtype=bool)
 	if freqs is not None:
-		fsel = np.zeros(nf,dtype=bool)
+		fsel = np.zeros(nc,dtype=bool)
 		fsel[np.asarray(freqs,dtype=np.int64)-1] = True
 		sel &= fsel
 	# Inclusive bounds with a tiny relative tolerance, a few roundoffs of the
 	# precision of f, absorbing the roundoff of the frequency axis
 	# (e.g. a stored 10.000000000000002)
-	if fmin is not None: sel &= f >= fmin - tol*np.abs(fmin)
-	if fmax is not None: sel &= f <= fmax + tol*np.abs(fmax)
+	if fmin is not None: sel &= f[:nc] >= fmin - tol*np.abs(fmin)
+	if fmax is not None: sel &= f[:nc] <= fmax + tol*np.abs(fmax)
 	cols = np.nonzero(sel)[0].astype(np.int64)
 
 	if P.dtype == np.complex128:
