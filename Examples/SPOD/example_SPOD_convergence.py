@@ -86,7 +86,7 @@ P2_ = pyLOM.SPOD.extract_modes(L2, P2, 1, len(d), iblock=1, modes=modes2, reshap
 #plotConvergence reduces the per-mode sums over the whole domain, which is
 #a collective MPI operation: every rank must call it, and only the root
 #rank draws the figure.
-pyLOM.SPOD.plotConvergence(Pr_, P1_, P2_, f=fr)
+pyLOM.SPOD.plotConvergence(Pr_, [P1_, P2_], f=fr, labels=['First %d%% of the snapshots' % int(100*FRAC), 'Last %d%% of the snapshots' % int(100*FRAC)])
 
 
 ## Show and print timings
