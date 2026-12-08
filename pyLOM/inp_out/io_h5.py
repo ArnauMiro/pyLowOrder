@@ -1763,11 +1763,10 @@ def h5_load_SPOD(fname,vars,nmod,ptable=None):
 	if 'f' in vars: 
 		varList.append( file['SPOD']['f'][:] )
 	if 'A' in vars and 'A' in file['SPOD']:
-		Adata = file['SPOD']['A'][:,:]
-		# Truncate to the leading nmod ranks (rows r*nblocks+b with r<nmod)
-		# and the leading nmod frequencies (columns)
-		if nmod > 0: Adata = Adata[:nmod*int(file['SPOD']['n_blocks'][0]),:nmod]
-		varList.append( Adata )
+		# The leading nmod frequencies (columns), as for P; all the ranks are
+		# kept, as reconstruct needs them. Sliced while reading, so the array
+		# is contiguous
+		varList.append( file['SPOD']['A'][:,:] if nmod < 0 else file['SPOD']['A'][:,:nmod] )
 	# Return
 	file.close()
 	return varList
