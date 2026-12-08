@@ -16,6 +16,7 @@ from .scalers          import MinMaxScaler, StandardScaler, RobustScaler
 from .schedulers       import betaLinearScheduler
 from .stats            import RegressionEvaluator, ClassificationEvaluator
 from .callbacks        import EarlyStopper
+from .deploy           import export
 
 
-del scalers, schedulers, stats, callbacks, optuna_utils, experiment
+del scalers, schedulers, stats, callbacks, optuna_utils, experiment, deploy
