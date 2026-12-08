@@ -69,7 +69,7 @@ input_dim = TX.shape[1]
 output_dim = 1 # u(t, x)
 
 # The pinn needs a neural network, which can be any pytorch model that implements nn.Module
-net = pyLOM.NN.MLP_JIT(
+net = pyLOM.NN.MLP(
     input_size=input_dim,
     output_size=output_dim,
     hidden_size=40,

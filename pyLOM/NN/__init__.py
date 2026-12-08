@@ -4,7 +4,7 @@
 #
 # NN Module
 #
-# Last rev: 23/11/2026
+# Last rev: 08/12/2026
 
 # Supress prints from tensorflow
 import os, torch
@@ -34,6 +34,7 @@ from .utils.scalers                   import MinMaxScaler, StandardScaler, Robus
 from .utils                           import RegressionEvaluator, ClassificationEvaluator, EarlyStopper
 from .utils                           import GNSModelConfig, GNSTrainingConfig
 from .utils                           import select_device, betaLinearScheduler, create_results_folder, set_seed, load_yaml, dataclass_from_dict
+from .utils                           import export
 from .utils                           import tanh, relu, elu, sigmoid, leakyRelu, silu
 
 from .optimizer                       import OptunaOptimizer, OptunaStudyManager
@@ -41,7 +42,7 @@ from .optimizer                       import OptunaOptimizer, OptunaStudyManager
 from .interpolator                    import Interpolator
 from .aerodynamics                    import global_coeff, jacobians_pressure
 
-from .architectures.mlp               import MLP, MLP_JIT
+from .architectures.mlp               import MLP
 from .architectures.kan               import KAN, KAN_SIN, ChebyshevLayer, JacobiLayer, SineLayer
 from .architectures.gns               import GNS
 from .architectures.autoencoders      import Autoencoder, FullyConnectedAutoencoder, VariationalAutoencoder, FullyConnectedVariationalAutoencoder
