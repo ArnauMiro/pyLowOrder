@@ -821,7 +821,7 @@ class VariationalAutoencoder(Autoencoder):
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to compute the latent space.
-            sample (bool, optional): If ``True`` return a reparameterised
+            sample (bool, optional): If ``True`` return a reparameterized
                 draw ``mu + sigma*eps``; if ``False`` return the posterior mean ``mu``,
                 which is deterministic and is what downstream surrogates should be
                 trained against (default: ``True``).
@@ -1128,7 +1128,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to compute the latent space.
-            sample (bool, optional): If ``True`` return a reparameterised
+            sample (bool, optional): If ``True`` return a reparameterized
                 draw ``mu + sigma*eps``; if ``False`` return the posterior mean ``mu``,
                 which is deterministic and is what downstream surrogates should be
                 trained against (default: ``True``).
