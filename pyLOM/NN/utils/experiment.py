@@ -658,48 +658,11 @@ def plot_train_test_loss(
     r"""
     Plot one or multiple loss curves.
 
-<<<<<<< HEAD
-    Parameters
-    ----------
-    loss_dict : mapping
-        Dictionary of loss series. Two accepted shapes:
-        1) {"Model A": losses, "Model B": losses}
-        2) {"Model A": {"train": train_losses, "val": val_losses}, ...}
-
-       Each "losses" can be a list/tuple, numpy array, torch tensor, or a list of tensors.
-    title, xlabel, ylabel : str
-        Plot labels.
-    yscale : {"log", "linear"}
-        Y axis scale.
-    mark_min : bool
-        If True, annotate and mark the epoch of the minimum loss per series.
-    grid : bool
-        Show a light grid.
-    legend_loc : str
-        Legend location.
-    save : bool
-        Backward-compatible toggle. If True and `save_path` is None, defaults to "./plots/train_test_losses.png".
-    save_path : Optional[str]
-        If provided, save the figure to this path (directories created as needed).
-    dpi : int
-        Figure DPI when saving.
-    show : bool
-        If True, call plt.show() at the end.
-    ax : Optional[matplotlib.axes.Axes]
-        Existing axes to draw on; if None, a new figure/axes is created.
-=======
     The loss dictionary accepts two shapes, listed below.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
     1. ``{"Model A": losses, "Model B": losses}``
     2. ``{"Model A": {"train": train_losses, "val": val_losses}, ...}``
 
-<<<<<<< HEAD
-    Notes
-    -----
-    - When `save=True` and `save_path is None`, the file is saved to "./plots/train_test_losses.png".
-
-=======
     Each ``losses`` can be a list/tuple, numpy array, torch tensor, or a list of tensors.
 
     Args:
@@ -719,7 +682,6 @@ def plot_train_test_loss(
 
     Returns:
         tuple[plt.Figure, plt.Axes, dict]: The figure and axes used, and per-series information, e.g. ``{"Model A": {"min": 0.01, "argmin": 42, "last": 0.012}, ...}``.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
     """
 
     # Prepare figure/axes

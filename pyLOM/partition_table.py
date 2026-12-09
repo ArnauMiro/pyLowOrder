@@ -13,31 +13,20 @@ from .utils import cr, mem, MPI_SIZE, worksplit, mpi_gather
 
 
 class PartitionTable(object):
-	'''
-	The partition table class contains information on the 
-	partition used for the given dataset or  it can generate
-	a new partition.
+	r'''
+	Partition of a mesh or dataset over the MPI ranks: the number of cells and
+	points of each partition. It can be read with the data or built as a new
+	partition.
 
 	Attributes:
 		_nparts (int): Number of partitions.
-		_ids (np.ndarray): Array of Id of all partitions.
-		_elements (np.ndarray): Array of the number of elements of each partition.
-		_master (bool): Treat rank zero as master rank.
-		_points (np.ndarray): Array of the number of points of of each partition.
-		_inods (np.ndarray) : Array of points of the current partition.
+		_ids (np.ndarray): Identifier of each partition, from 1 (nparts,).
+		_elements (np.ndarray): Number of cells of each partition (nparts,).
+		_points (np.ndarray): Number of points of each partition (nparts,).
+		_master (bool): Rank 0 is a master without data; always False in serial.
+		_inods (np.ndarray): Points of this partition, set by :meth:`create_partition_points`; None until then.
 	'''
 	def __init__(self,nparts,ids,elements,points,has_master=False):
-<<<<<<< HEAD
-		'''
-		Class constructor.
-
-		Args:
-			nparts (int): Number of partitions.
-			ids (np.ndarray): Array of Id of all partitions.
-			elements (np.ndarray): Array of the number of elements of each partition.
-			points (np.ndarray): Array of the number of points of of each partition.
-			has_master (bool, optional): Treat rank zero as master rank. Default is ``False``.
-=======
 		r'''
 		Build a partition table.
 
@@ -47,7 +36,6 @@ class PartitionTable(object):
 			elements (np.ndarray): Number of cells of each partition (nparts,).
 			points (np.ndarray): Number of points of each partition (nparts,).
 			has_master (bool, optional): Rank 0 is a master without data; only used in parallel runs (default: ``False``).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		self._nparts   = nparts
 		self._ids      = ids
@@ -57,10 +45,9 @@ class PartitionTable(object):
 		self._inods    = None
 
 	def __str__(self):
-		'''
+		r'''
 		Returns:
-			str:
-				Brief description.
+			str: Table with the identifier and the number of cells and points of each partition.
 		'''
 		out  = 'Partition Table:\nnumber of partitions: %d\n' % self.n_partitions
 		out += '\tIds  |  Elements  |  Points  \n'
@@ -81,25 +68,9 @@ class PartitionTable(object):
 		Returns:
 			tuple[int, int]: Start and end rows.
 		'''
-<<<<<<< HEAD
-		Compute the partition bounds for a given rank.
-		
-		Args:
-			rank (int) : Current MPI_RANK.
-			ndim (int, optional) : Dimension of the variable. Default is 1.
-			points (bool, optional) : ``True`` (as default) for treating the variable as data at the
-				nodes, ``False`` as data at the elements.
-
-		Returns:
-			[int, int] : Start and end indices of the global vatiable array.
-		'''
-		if self._master and rank == 0 and not MPI_SIZE == 1: 
-			return 0, 1
-=======
 		# The master holds no data
 		if self._master and rank == 0 and not MPI_SIZE == 1:
 			return 0, 0
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		offst    = 1 if not self._master else 0
 		mask_idx = self.Ids < rank + offst
 		this_idx = self.Ids == rank + offst
@@ -116,17 +87,8 @@ class PartitionTable(object):
 		Args:
 			conec (np.ndarray): Connectivity of the local cells, with global point indices; -1 pads cells with fewer nodes.
 		'''
-<<<<<<< HEAD
-		Find which nodes this partition has.
-
-		Args:
-			conec (np.ndarray) : The conncectivity matrix.
-		'''
-		self._inods = np.unique(conec.flatten())
-=======
 		conec       = conec.flatten()
 		self._inods = np.unique(conec[conec >= 0])
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		self.update_points(self._inods.shape[0])
 
 	@cr('PartTable.ppoints')
@@ -140,44 +102,6 @@ class PartitionTable(object):
 		Returns:
 			np.ndarray: Global rows (npoints*ndim,).
 		'''
-<<<<<<< HEAD
-		Compute the points to be read for this partition.
-
-		Args:
-			npoints (int) : Number of points.
-			ndim (int, optional) : Number of dimensions of the variable to read. Default is 1.
-
-		Returns:
-			np.ndarray : Nodes to be read for this partition.
-		'''
-		mynods  = np.array([],np.int32)
-		# Deal with multiple dimensions
-		for idim in range(ndim):
-			mynods = np.hstack((mynods,self._inods+idim*npoints))
-		return mynods		
-
-	@cr('PartTable.reorder')
-	def reorder_points(self,xyz,connectivity):
-		'''
-		Reorder the points array so that in matches with
-		the partition table, in serial algorithm.
-
-		Args:
-			xyz (np.ndarray) : Points to reorder.
-			connectivity (np.ndarray) : Connectivity array.
-
-		Returns:
-			np.ndarray : Reordered points.
-		'''
-		xyz_new = np.zeros_like(xyz)
-		# Loop all the partitions
-		for ipart in range(self.n_partitions):
-			mynods = self.partition_points(ipart,connectivity)
-			# Rearrange the node vector
-			nstart  = np.cumsum(self.Points[:ipart])
-			nend    = self.Points[ipart] + nstart
-			xyz_new[nstart:nend] = xyz[mynods]
-=======
 		return (ndim*self._inods[:,None] + np.arange(ndim,dtype=self._inods.dtype)).ravel()
 
 	@cr('PartTable.reorder')
@@ -204,24 +128,15 @@ class PartitionTable(object):
 			conec  = conectivity[istart:iend].flatten()
 			# Negative entries pad the elements with fewer nodes
 			mynods.append(np.unique(conec[conec >= 0]))
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		# Return
 		return xyz[np.concatenate(mynods)]
 
 	def update_points(self,npoints_new):
-<<<<<<< HEAD
-		'''
-		Update the number of points on the table.
-
-		Args:
-			n_points_new (np.ndarray) : New array of points
-=======
 		r'''
 		Update the number of points of every partition.
 
 		Args:
 			npoints_new (int): New number of points of this rank; gathered from all the ranks.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		p = mpi_gather(npoints_new,all=True)
 		p = p if isinstance(p,np.ndarray) else np.array([p],np.int32)
@@ -229,20 +144,11 @@ class PartitionTable(object):
 		self._points = p[1:] if self._master else p
 
 	def check_split(self):
-<<<<<<< HEAD
-		'''
-		See if a table has the same number of subdomains
-		than the number of mpi ranks.
-
-		Returns:
-			bool : The result of the check.
-=======
 		r'''
 		Whether the table has one partition per rank (plus the master, if any).
 
 		Returns:
 			bool: True if the data can be read with the stored partition.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		# Deal with master and serial
 		offst = 1 if self._master and not MPI_SIZE == 1 else 0
@@ -251,19 +157,6 @@ class PartitionTable(object):
 	@classmethod
 	@cr('PartTable.new')
 	def new(cls,nparts,nelems,npoints,has_master=False):
-<<<<<<< HEAD
-		'''
-		Create a new partition table, in serial algorithm.
-
-		Attributes:
-			nparts (int): Number of partitions.
-			elements (np.ndarray): Array of the number of elements of each partition.
-			npoints (np.ndarray): Array of the number of points of of each partition.
-			has_master (bool, optional): Treat rank zero as master rank. Default is ``False``.
-
-		Returns:
-			PartitionTable : The created table.
-=======
 		r'''
 		New partition table that splits the cells and points evenly, in serial.
 
@@ -275,7 +168,6 @@ class PartitionTable(object):
 
 		Returns:
 			PartitionTable: The new table.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		ids      = np.zeros((nparts,),np.int32)
 		points   = np.zeros((nparts,),np.int32)
@@ -295,17 +187,6 @@ class PartitionTable(object):
 	@classmethod
 	@cr('PartTable.from_pyQvarsi')
 	def from_pyQvarsi(cls,ptable,porder=1,ndime=3,has_master=False):
-<<<<<<< HEAD
-		'''
-		Create a partition table from a partition table coming
-		from pyQvarsi.
-
-		Args:
-			ptable (PartitionTable) : Partition table from pyQvarsi.
-			porder (int, optional) : Order of the underlying FEM space. Default is ``1``.
-			ndime (int, optional) : Number of dimensions of the domain. Default is ``3``.
-			has_master (bool, optional): Treat rank zero as master rank. Default is ``False``.
-=======
 		r'''
 		Partition table from a pyQvarsi partition table.
 
@@ -317,7 +198,6 @@ class PartitionTable(object):
 
 		Returns:
 			PartitionTable: The new table.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		nparts   = ptable.n_partitions
 		ids      = np.arange(1,nparts+1,dtype=np.int32)

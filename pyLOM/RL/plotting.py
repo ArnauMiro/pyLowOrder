@@ -124,18 +124,6 @@ try:
         title = "Airfoil evolution"
     
         def get_airfoil_coordinates(self, airfoil, axes):
-<<<<<<< HEAD
-            """
-            Get airfoil coordinates and map them to Axes coordinates.
-        
-            Args:
-                airfoil (np.ndarray): With shape ``(points, 2)``.
-                axes (manim.Axes).
-
-            Returns:
-                np.ndarray:
-                    Airfoil coordinates.
-=======
             r"""
             Get the airfoil coordinates and map them to Axes coordinates.
 
@@ -145,24 +133,10 @@ try:
 
             Returns:
                 np.ndarray: Coordinates of the points in the scene.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
             """
             return np.array([axes.c2p(x, y) for x, y in airfoil.coordinates])
         
         def interpolate_airfoils(self, start, end, alpha):
-<<<<<<< HEAD
-            """
-            Interpolate between two sets of coordinates using alpha.
-
-            Args:
-                start (np.ndarray).
-                end (np.ndarray).
-                alpha (float).
-
-            Returns:
-                np.ndarray:
-                    The interpolated array.
-=======
             r"""
             Interpolate linearly between two sets of coordinates.
 
@@ -173,7 +147,6 @@ try:
 
             Returns:
                 np.ndarray: Interpolated coordinates.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
             """
             return (1 - alpha) * start + alpha * end
         

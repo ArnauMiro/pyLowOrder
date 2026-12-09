@@ -628,12 +628,12 @@ class Dataset(torch.utils.data.Dataset):
     def map(self, function: Callable, fn_kwargs: dict = {}, batched: bool = False, batch_size: int = 1000):
         r'''
         Apply a function to the dataset.
-        
+
         Args:
             function (Callable): Function to be applied to the dataset with one of the following signatures:
                 
-                - function (inputs: torch.Tensor, outputs: torch.Tensor, `**kwargs`) -> Tuple[torch.Tensor, torch.Tensor] if variables_in exists. Here `inputs` is the input data and `outputs` is the output data that __getitem__ returns, so `inputs` will include the parameters if they exist. 
-                - function (outputs: torch.Tensor, `**kwargs`) -> torch.Tensor if variables_in does not exist.
+                - function (inputs: torch.Tensor, outputs: torch.Tensor, \*\*kwargs) -> Tuple[torch.Tensor, torch.Tensor] if variables_in exists. Here `inputs` is the input data and `outputs` is the output data that __getitem__ returns, so `inputs` will include the parameters if they exist. 
+                - function (outputs: torch.Tensor, \*\*kwargs) -> torch.Tensor if variables_in does not exist.
                 
                 If batched is False, the tensors will have only one element in the first dimension.
             fn_kwargs (Dict, optional): Additional keyword arguments to be passed to the function (default: ``{}``).
@@ -681,20 +681,6 @@ class Dataset(torch.utils.data.Dataset):
             batch_size (int, optional): Size of the batches (default: ``1000``).
             return_views (bool, optional): Return views of this dataset (torch.utils.data.Subset) instead of new datasets; the views need this dataset to stay alive, and new datasets with variables_in and parameters use more memory (default: ``True``).
 
-<<<<<<< HEAD
-                - function (inputs: torch.Tensor, outputs: torch.Tensor, `**kwargs`) -> bool if variables_in exists. Here `inputs` is the input data and `outputs` is the output data that __getitem__ returns, so `inputs` will include the parameters if they exist. 
-                - function (outputs: torch.Tensor, `**kwargs`) -> bool if variables_in does not exist.
-
-                If batched is True, the function should return a list of booleans.
-            fn_kwargs (Dict): Additional keyword arguments to be passed to the function.
-            batched (bool): If True, the function will be applied to the dataset in batches. Default is ``False``.
-            batch_size (int): Size of the batch. Default is ``1000``.
-            return_views (bool): If True, the filtered dataset will be returned as a view of the original dataset in form of torch.utils.data.Subset. Default is ``True``.
-            Warning: If return_views is True, the original dataset must be kept alive, otherwise the views will point to invalid memory.
-            Be careful when using `return_views=False` with `variables_in` and `parameters`, the memory usage will be higher.
-            
-=======
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
         Returns:
             Subset or Dataset: The samples that passed the filter.
         '''
@@ -907,13 +893,6 @@ class Dataset(torch.utils.data.Dataset):
         scaler: ScalerProtocol = None,
         mesh_shape: Optional[Tuple[int, ...]] = None,
     ):
-<<<<<<< HEAD
-        """
-        Inverse-scale an output tensor using the provided scaler or self.outputs_scaler.
-        Accepts channel-first (N, C, `*mesh_shape`), channel-last (N, `*mesh_shape`, C),
-        or no-explicit-channel (N, `*mesh_shape`), and returns the same container type.
-        """
-=======
         r'''
         Undo the scaling of a tensor of outputs.
 
@@ -928,7 +907,6 @@ class Dataset(torch.utils.data.Dataset):
         Returns:
             np.ndarray or torch.Tensor: Outputs in the original units, of the same type as y; y itself if there is no fitted scaler.
         '''
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
         sc = scaler or self.outputs_scaler
         if sc is None or not sc.is_fitted:
             return y

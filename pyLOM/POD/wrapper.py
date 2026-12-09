@@ -98,12 +98,7 @@ def reconstruct(U:np.ndarray,S:np.ndarray,V:np.ndarray):
 		V (np.ndarray): Temporal coefficients (K,N).
 
 	Returns:
-<<<<<<< HEAD
-		np.ndarray:
-			Reconstructed flow.
-=======
 		np.ndarray: Reconstructed snapshots U diag(S) V (M,N).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	# Compute X = U x S x VT
 	return matmul(U,vecmat(S,V))

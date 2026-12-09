@@ -176,19 +176,6 @@ def evaluate_airfoil_agent_whole_uiuc_mpi(agent, env, save_results_path):
 
 
 def extract_metrics(rewards, states):
-<<<<<<< HEAD
-    """
-    Extract initial, final and best metrics from the rewards and states.
-
-    Args:
-        rewards (list[float]).
-        states (list).
-
-    Returns:
-        [np.ndarray, np.ndarray, np.ndarray, list, list]:
-            Initial rewards, final rewards, best rewards, initial states, best
-                states.
-=======
     r"""
     Extract the initial, final and best rewards and the initial and best shapes of each optimization.
 
@@ -198,7 +185,6 @@ def extract_metrics(rewards, states):
 
     Returns:
         tuple: Initial rewards, final rewards and best rewards (np.ndarray), and initial states and best states (list).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
     """
     initial_rewards = np.array([reward[0] for reward in rewards])
     final_rewards = np.array([reward[-1] for reward in rewards])
@@ -210,15 +196,6 @@ def extract_metrics(rewards, states):
 
 
 def save_results_to_csv(rewards, states, save_results_path):
-<<<<<<< HEAD
-    """
-    Saves the results in csv format.
-
-    Args:
-        rewards (list[float]).
-        states (list).
-        save_results_path (str).
-=======
     r"""
     Save the initial and best parameters and CL/CD of each optimization to a CSV file.
 
@@ -226,7 +203,6 @@ def save_results_to_csv(rewards, states, save_results_path):
         rewards (list): Cumulative rewards at each step of each optimization.
         states (list): Shapes at each step of each optimization.
         save_results_path (str): Path of the CSV file.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
     """
     initial_rewards, _, best_rewards, initial_states, best_states = extract_metrics(rewards, states)
     columns_names = ["initial_param_" + str(i) for i in range(initial_states[0].shape[0])]
@@ -239,21 +215,12 @@ def save_results_to_csv(rewards, states, save_results_path):
 
 
 def print_metric_summary(rewards, states):
-<<<<<<< HEAD
-    """
-    Print a summary for the metrics.
-
-    Args:
-        rewards (list[float]).
-        states (list).
-=======
     r"""
     Print the number of converged airfoils and the statistics of the best CL/CD and its increment.
 
     Args:
         rewards (list): Cumulative rewards at each step of each optimization.
         states (list): Shapes at each step of each optimization.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
     """
     initial_rewards, _, best_rewards, _, _ = extract_metrics(rewards, states)
     # remove states that didn't converge
