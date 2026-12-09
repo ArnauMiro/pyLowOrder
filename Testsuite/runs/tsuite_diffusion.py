@@ -209,9 +209,9 @@ diffusion.fit(
     compile_model=False, # compiling on CPU takes longer than the whole short training
 )
 
-diffusion.save(f"{results_folder}/final_model.pt")
+diffusion.save(os.path.join(results_folder, "final_model.pt"))
 
-diffusion.load(f"{results_folder}/final_model.pt")
+diffusion.load(os.path.join(results_folder, "final_model.pt"))
 
 samples = diffusion.predict(test_data, batch_size=4)
 
