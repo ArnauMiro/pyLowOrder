@@ -11,7 +11,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from .utils        import extract_modes
-from ..utils       import gpu_to_cpu, MPI_RANK, mpi_reduce
+from ..utils       import gpu_to_cpu, MPI_RANK, mpi_reduce, raiseError, raiseWarning
 from ..utils.plots import plotLayout
 from ..utils.gpu   import cp
 from ..            import Mesh, Dataset
@@ -98,14 +98,19 @@ def plotSpectra(f:np.ndarray, L:np.ndarray, fig:plt.figure=None, ax:plt.axes=Non
 	return fig, ax
 
 
-def plotConvergence(PRef, PRed:list, W=None, f=None, labels:list=None, fig:plt.figure=None, ax:plt.axes=None):
+def plotConvergence(PRef:np.ndarray, fRef:np.ndarray, PRed:list, fRed:list, W=None, labels:list=None, fig:plt.figure=None, ax:plt.axes=None):
 	r'''
 	Plot the convergence of the SPOD modes of a block with respect to the reference ones.
-	The modes of the same block must have been extracted with extract_modes from runs using
-	the same nDFT, nolap and dt so that the frequencies match. For complex modes they must
-	be extracted with kind='complex' so that the phase information is kept. The y axis runs
-	from 0 to 1 with a small headroom above 1 so that the fully converged modes are visible,
-	and a dashed reference line is drawn at mu = 0.95.
+	The modes of the same block must have been extracted with extract_modes with
+	reshape=False, and with kind='complex' for complex modes so that the phase information
+	is kept. The y axis runs from 0 to 1 with a small headroom above 1 so that the fully
+	converged modes are visible, and a dashed reference line is drawn at mu = 0.95.
+
+	As every SPOD run sorts the columns of P by decreasing energy independently, the
+	column j of the modes need not be at the same frequency in every run. The columns
+	are realigned here by matching the frequencies of each run, given by fRef and fRed,
+	against those of the reference: only the frequencies present in every run are kept,
+	with a warning for the dropped ones, and they are plotted in increasing order.
 
 	For each reduced run, mu is the modulus of the W-weighted inner product of the
 	reference and the reduced modes normalized by their norms: the absolute value of
@@ -121,9 +126,10 @@ def plotConvergence(PRef, PRed:list, W=None, f=None, labels:list=None, fig:plt.f
 
 	Args:
 		PRef (np.ndarray): Reference modes (npoints,nmodes), as returned by extract_modes with reshape=False.
+		fRef (np.ndarray): Frequencies of the columns of PRef (nmodes,).
 		PRed (list): Modes of the reduced runs, each (npoints,nmodes) as PRef.
+		fRed (list): Frequencies of the columns of the modes of each reduced run, one array per run in the order of PRed. They must always be passed: as the columns of the modes of every run, and with them their frequencies, are sorted by decreasing energy independently, two runs sharing the same frequency set need not have it in the same order.
 		W (np.ndarray, optional): Diagonal of the inner product weight matrix (npoints,); no weighting when None (default: ``None``).
-		f (np.ndarray, optional): Frequencies of the columns of the modes, used as x axis in increasing order; the mode id when None (default: ``None``).
 		labels (list, optional): Legend label of each reduced run; ``'Run k'`` when None (default: ``None``).
 		fig (matplotlib.figure.Figure, optional): Figure to draw in; a new one is created when None (default: ``None``).
 		ax (matplotlib.axes.Axes, optional): Axes to draw in; new ones are created when None (default: ``None``).
@@ -133,6 +139,42 @@ def plotConvergence(PRef, PRed:list, W=None, f=None, labels:list=None, fig:plt.f
 	'''
 	p = cp if type(PRef) is cp.ndarray else np
 	w = 1. if W is None else W[:,None]
+	# Realign the columns of the modes by frequency before computing the
+	# sums below. Every run sorts the columns of P by decreasing energy
+	# independently, so column j may be at a different frequency in each
+	# run: locate every frequency of the reference in each run, keep the
+	# frequencies present in all of them and order them increasingly. This
+	# is done identically on every rank, as the frequencies are replicated,
+	# so the column selection below picks the same columns everywhere.
+	nred = len(PRed)
+	if len(fRed) != nred:
+		raiseError('plotConvergence needs one array of frequencies per reduced run, got %d for %d runs' % (len(fRed),nred))
+	fRef = np.atleast_1d(np.asarray(gpu_to_cpu(fRef)))
+	if fRef.shape[0] != PRef.shape[1]:
+		raiseError('plotConvergence: %d frequencies given for the %d columns of the reference modes' % (fRef.shape[0],PRef.shape[1]))
+	# Position of every frequency of the reference in each reduced run,
+	# -1 when the run does not contain it
+	matched = []
+	for k,(Pk,fk) in enumerate(zip(PRed,fRed)):
+		fk = np.atleast_1d(np.asarray(gpu_to_cpu(fk)))
+		if fk.shape[0] != Pk.shape[1]:
+			raiseError('plotConvergence: %d frequencies given for the %d columns of run %d' % (fk.shape[0],Pk.shape[1],k+1))
+		j = np.full(fRef.shape[0],-1,np.int64)
+		for i,fi in enumerate(fRef):
+			hit = np.flatnonzero(np.isclose(fk,fi))
+			if hit.size: j[i] = hit[0]
+		matched.append(j)
+	# Keep the frequencies present in every run, in increasing order
+	kept = np.all([j >= 0 for j in matched],axis=0)
+	if not kept.any():
+		raiseError('plotConvergence: no frequency of the reference is present in all the runs')
+	dropped = fRef[~kept]
+	if dropped.size:
+		raiseWarning('plotConvergence: dropping %d frequency(ies) not present in all the runs: %s' % (dropped.size,', '.join('%.6g' % v for v in dropped)))
+	order = np.argsort(fRef[kept])
+	cols  = np.flatnonzero(kept)[order]
+	x, PRef = fRef[cols], PRef[:,cols]
+	PRed = [Pk[:,j[kept][order]] for Pk,j in zip(PRed,matched)]
 	# Each rank only holds the local slice of the modes, so the per-mode
 	# sums (columns) are computed locally and reduced over the whole domain
 	# below: the inner products sum(w*Ref*conj(Red)) and the squared norms
@@ -143,7 +185,6 @@ def plotConvergence(PRef, PRed:list, W=None, f=None, labels:list=None, fig:plt.f
 	# collective call: every rank must reach this point. It is a no-op
 	# when running serially.
 	sums = mpi_reduce(gpu_to_cpu(p.stack(G+R)), op='sum', all=True)
-	nred = len(PRed)
 	G, Rf, R = sums[:nred], sums[nred].real, sums[nred+1:].real
 	mu = np.abs(G)/np.sqrt(Rf[None,:]*R)
 
@@ -156,15 +197,6 @@ def plotConvergence(PRef, PRed:list, W=None, f=None, labels:list=None, fig:plt.f
 		fig = plt.figure(figsize=(8,6),dpi=100)
 	if ax is None:
 		ax = fig.add_subplot(1,1,1)
-	if f is not None:
-		# Plot in increasing frequency order: the columns of the modes are
-		# sorted by energy, not by frequency, and an unsorted x axis would
-		# draw the curves as a set of crossing chords
-		f = gpu_to_cpu(f)
-		order = np.argsort(f)
-		x, mu = f[order], mu[:,order]
-	else:
-		x = np.arange(1,mu.shape[1]+1)
 	if labels is None:
 		labels = ['Run %d' % (k+1) for k in range(nred)]
 
@@ -174,33 +206,7 @@ def plotConvergence(PRef, PRed:list, W=None, f=None, labels:list=None, fig:plt.f
 	ax.set_ylim(0, 1.05)
 	for k in range(nred):
 		ax.plot(x, mu[k], 'o-', label=labels[k])
-	ax.set_xlabel('St' if f is not None else 'Mode')
-	ax.set_ylabel(r'$\mu$')
-	ax.legend()
-	return fig, ax
-
-	# Get or recover axis and figure
-	if fig is None:
-		fig = plt.figure(figsize=(8,6),dpi=100)
-	if ax is None:
-		ax = fig.add_subplot(1,1,1)
-	if f is not None:
-		# Plot in increasing frequency order: the columns of the modes are
-		# sorted by energy, not by frequency, and an unsorted x axis would
-		# draw the curves as a set of crossing chords
-		f = gpu_to_cpu(f)
-		order = np.argsort(f)
-		x, mu1, mu2 = f[order], mu1[order], mu2[order]
-	else:
-		x = np.arange(1,mu1.shape[0]+1)
-
-	ax.axhline(0.95, color='k', linestyle='--', label=r'$\mu = 0.95$')
-	# A little headroom above 1 so that the mu = 1 markers are not
-	# clipped by the top border of the axis
-	ax.set_ylim(0, 1.05)
-	ax.plot(x, mu1, 'o-', color='blue', label='Mode 1')
-	ax.plot(x, mu2, 'o-', color='red', label='Mode 2')
-	ax.set_xlabel('St' if f is not None else 'Mode')
+	ax.set_xlabel('St')
 	ax.set_ylabel(r'$\mu$')
 	ax.legend()
 	return fig, ax
