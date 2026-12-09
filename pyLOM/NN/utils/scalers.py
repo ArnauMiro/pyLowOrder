@@ -25,6 +25,14 @@ InputLike = Union[ArrayLike, BlockList]
 
 
 def _take_cols(a, cols, is_tensor: bool):
+    r'''
+    Columns of a 2D array or tensor, always as a 2D block.
+
+    Args:
+        a (np.ndarray or torch.Tensor): Data (N,M).
+        cols (slice, list, int or torch.Tensor): Columns to take.
+        is_tensor (bool): Whether the data is a tensor.
+    '''
     if is_tensor:
         if isinstance(cols, slice):
             block = a[:, cols]
@@ -43,6 +51,14 @@ def _take_cols(a, cols, is_tensor: bool):
 
 
 def _scale_block(block, params, feature_range):
+    r'''
+    Scale a block to the feature range with its minimum and maximum.
+
+    Args:
+        block (np.ndarray or torch.Tensor): Data.
+        params (dict): ``'min'`` and ``'max'`` of the block.
+        feature_range (tuple): Range of the scaled data.
+    '''
     min_val, max_val = params["min"], params["max"]
     data_range = max_val - min_val
     data_range = 1 if data_range == 0 else data_range
@@ -52,6 +68,14 @@ def _scale_block(block, params, feature_range):
 
 
 def _inv_block(block, params, feature_range):
+    r'''
+    Undo :func:`_scale_block`.
+
+    Args:
+        block (np.ndarray or torch.Tensor): Scaled data.
+        params (dict): ``'min'`` and ``'max'`` of the original block.
+        feature_range (tuple): Range of the scaled data.
+    '''
     min_val, max_val = params["min"], params["max"]
     data_range = max_val - min_val
     data_range = 1 if data_range == 0 else data_range
@@ -61,6 +85,12 @@ def _inv_block(block, params, feature_range):
 
 
 def _serialize_blocks(blocks):
+    r'''
+    Column blocks as JSON serializable dictionaries.
+
+    Args:
+        blocks (list): Blocks, each a slice or a list of columns, or None.
+    '''
     if blocks is None:
         return None
     serial = []
@@ -73,6 +103,12 @@ def _serialize_blocks(blocks):
 
 
 def _deserialize_blocks(serial):
+    r'''
+    Undo :func:`_serialize_blocks`.
+
+    Args:
+        serial (list): Serialized blocks, or None.
+    '''
     if serial is None:
         return None
     out = []
@@ -518,12 +554,24 @@ class StandardScaler:
         return self._is_fitted
 
     def _ensure_2d(self, x):
+        r'''
+        Data as a 2D array or tensor, a 1D input becoming one column.
+
+        Args:
+            x (np.ndarray or torch.Tensor): Data.
+        '''
         if isinstance(x, torch.Tensor):
             return x.unsqueeze(1) if x.ndim == 1 else x
         x = np.asarray(x)
         return x[:, None] if x.ndim == 1 else x
 
     def _orient(self, X2d):
+        r'''
+        Return the data unchanged: this scaler has no row or column option, unlike :class:`MinMaxScaler`.
+
+        Args:
+            X2d (np.ndarray or torch.Tensor): Data.
+        '''
         # No row/column toggle in this scaler (unlike MinMaxScaler), so this is a no-op.
         return X2d
 
@@ -716,16 +764,34 @@ class RobustScaler:
         return self._is_fitted
 
     def _ensure_2d(self, x):
+        r'''
+        Data as a 2D array or tensor, a 1D input becoming one column.
+
+        Args:
+            x (np.ndarray or torch.Tensor): Data.
+        '''
         if isinstance(x, torch.Tensor):
             return x.unsqueeze(1) if x.ndim == 1 else x
         x = np.asarray(x)
         return x[:, None] if x.ndim == 1 else x
 
     def _orient(self, X2d):
+        r'''
+        Return the data unchanged: this scaler has no row or column option, unlike :class:`MinMaxScaler`.
+
+        Args:
+            X2d (np.ndarray or torch.Tensor): Data.
+        '''
         # No row/column toggle in this scaler (unlike MinMaxScaler), so this is a no-op.
         return X2d
 
     def _quantiles(self, block):
+        r'''
+        Median and interquartile range of a block; the range is 1 when below ``eps``.
+
+        Args:
+            block (np.ndarray or torch.Tensor): Data.
+        '''
         arr = block.detach().cpu().numpy() if isinstance(block, torch.Tensor) else np.asarray(block)
         q1  = float(np.percentile(arr, 25.0))
         q2  = float(np.percentile(arr, 50.0))

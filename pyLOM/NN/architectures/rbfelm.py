@@ -206,6 +206,9 @@ class RBFELM(nn.Module):
         return self.hidden(x) @ self.beta
 
     def _is_fitted(self) -> bool:
+        r"""
+        Whether the output weights have been computed.
+        """
         return self.beta is not None
     
     @property
@@ -558,6 +561,9 @@ class RBFELM(nn.Module):
         return (all_predictions, all_targets) if return_targets else all_predictions
 
     def _define_checkpoint(self) -> Dict:
+        r"""
+        Dictionary with the constructor arguments, centers, widths and output weights, saved by :meth:`save`.
+        """
         return {
             "input_size":       self.input_size,
             "output_size":      self.output_size,
@@ -610,6 +616,14 @@ class RBFELM(nn.Module):
 
     @classmethod
     def _from_checkpoint(cls, checkpoint: dict, device: torch.device, verbose: bool):
+        r"""
+        Build a model from a checkpoint.
+
+        Args:
+            checkpoint (dict): Checkpoint, as written by :meth:`save`.
+            device (torch.device): Device of the model.
+            verbose (bool): Print the model information.
+        """
         model = cls(
             input_size      = checkpoint["input_size"],
             output_size     = checkpoint["output_size"],
@@ -851,13 +865,25 @@ class MultiRBFELM:
         self._log(f"MultiRBFELM — {n_clusters} clusters, up to {n_centers} centers each, overlap_factor={overlap_factor}")
 
     def _log(self, msg: str) -> None:
+        r"""
+        Print a message on rank 0 in verbose mode.
+
+        Args:
+            msg (str): Message.
+        """
         if self.verbose:
             pprint(0, msg)
 
     def _is_fitted(self) -> bool:
+        r"""
+        Whether the clustering and the model of every cluster have been fitted.
+        """
         return self._kmeans is not None and all(m is not None for m in self._models)
 
     def _build_kmeans(self) -> MiniBatchKMeans:
+        r"""
+        Build the MiniBatchKMeans that clusters the inputs.
+        """
         return MiniBatchKMeans(
             n_clusters   = self.n_clusters,
             random_state = self.seed,
@@ -866,11 +892,23 @@ class MultiRBFELM:
         )
 
     def _cluster_distances(self, X_np: np.ndarray) -> np.ndarray:
+        r"""
+        Squared distance of each sample to each cluster centroid.
+
+        Args:
+            X_np (np.ndarray): Inputs (N,D).
+        """
         centroids = self._kmeans.cluster_centers_                       # (K, D)
         diff = X_np[:, np.newaxis, :] - centroids[np.newaxis, :, :]     # Expand: (N,1,D) - (1,K,D) = (N,K,D)
         return (diff ** 2).sum(axis=-1)                                 # (N, K)
 
     def _active_clusters(self, dist_sq: np.ndarray) -> List[np.ndarray]:
+        r"""
+        Clusters of each sample: those within overlap_factor times the distance to its nearest centroid.
+
+        Args:
+            dist_sq (np.ndarray): Squared distances to the centroids (N,K).
+        """
         primary_dist_sq = dist_sq.min(axis=1, keepdims=True)            # (N, 1)
         threshold_sq = (self.overlap_factor ** 2) * primary_dist_sq     # (N, 1)
         active_mask = dist_sq <= threshold_sq                           # (N, K)
@@ -883,6 +921,15 @@ class MultiRBFELM:
         input_scaler,
         output_scaler,
     ):
+        r"""
+        Dataset with some samples of another, and the indices of those samples.
+
+        Args:
+            dataset (Dataset): Original dataset.
+            indices (np.ndarray): Indices of the samples to keep.
+            input_scaler (object): Scaler of the inputs of the new dataset.
+            output_scaler (object): Scaler of the outputs of the new dataset.
+        """
         idx_tensor = torch.tensor(indices, dtype=torch.long)
         X_full, y_full = dataset[:]
         X_sub = X_full[idx_tensor]
@@ -909,6 +956,15 @@ class MultiRBFELM:
         List[Optional[object]],     # output_scalers         — per-cluster fitted RobustScaler (outputs)
         List[Optional[object]],     # train_subs             — per-cluster NNDataset (scaled, ready for RBFELM.fit)
     ]:
+        r"""
+        Training samples of each cluster (own and overlap ones), with their scalers and scaled datasets.
+
+        Args:
+            train_dataset (Dataset): Training dataset.
+            kmeans (MiniBatchKMeans): Fitted clustering.
+            n_clusters (int): Number of clusters.
+            overlap_factor (float): Distance factor that adds samples of neighboring clusters.
+        """
         X_train, y_train = train_dataset[:]
         X_train_np = X_train.cpu().numpy()
 

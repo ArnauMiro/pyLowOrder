@@ -72,6 +72,14 @@ class Autoencoder(nn.Module):
             pprint(0, 'Total parameters: %d' % sum(p.numel() for p in self.parameters()), flush=True)
       
     def _lossfunc(self, x, recon_x, reduction):
+        r"""
+        Mean squared error between the input and its reconstruction.
+
+        Args:
+            x (torch.Tensor): Input batch.
+            recon_x (torch.Tensor): Reconstructed batch.
+            reduction (str): Reduction of the MSE, ``'mean'`` or ``'sum'``.
+        """
         return  F.mse_loss(recon_x.reshape(-1, self.N), x.reshape(-1, self.N),reduction=reduction)
     
     def forward(self, x):
@@ -335,6 +343,14 @@ class FullyConnectedAutoencoder(nn.Module):
         return None
 
     def _lossfunc(self, x, recon_x, reduction):
+        r"""
+        Mean squared error between the input and its reconstruction.
+
+        Args:
+            x (torch.Tensor): Input batch.
+            recon_x (torch.Tensor): Reconstructed batch.
+            reduction (str): Reduction of the MSE, ``'mean'`` or ``'sum'``.
+        """
         return  F.mse_loss(recon_x, x, reduction=reduction)
     
     def forward(self, x):
@@ -573,6 +589,13 @@ class VariationalAutoencoder(Autoencoder):
         self.lat_dim = latent_dim
 
     def _reparameterize(self, mu, logvar):
+        r"""
+        Sample the latent vector with the reparameterization trick, z = mu + exp(logvar/2)*epsilon.
+
+        Args:
+            mu (torch.Tensor): Mean of the latent distribution.
+            logvar (torch.Tensor): Log variance of the latent distribution.
+        """
         std = torch.exp(0.5*logvar)
         epsilon = torch.randn_like(std)  #we create a normal distribution (0 ,1 ) with the dimensions of std        
         sample = mu + std*epsilon
@@ -939,6 +962,13 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         self.lat_dim = latent_dim
 
     def _reparameterize(self, mu, logvar):
+        r"""
+        Sample the latent vector with the reparameterization trick, z = mu + exp(logvar/2)*epsilon.
+
+        Args:
+            mu (torch.Tensor): Mean of the latent distribution.
+            logvar (torch.Tensor): Log variance of the latent distribution.
+        """
         std = torch.exp(0.5*logvar)
         epsilon = torch.randn_like(std)  #we create a normal distribution (0 ,1 ) with the dimensions of std        
         sample = mu + std*epsilon
