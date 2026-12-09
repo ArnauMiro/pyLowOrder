@@ -4,7 +4,7 @@
 #
 # Last revision: 07/11/2025
 
-import numpy as np
+import os, numpy as np
 import pyLOM, pyLOM.NN
 
 import matplotlib.pyplot as plt
@@ -24,7 +24,7 @@ activations            = [pyLOM.NN.elu()]*len(hidden_layer_sizes_enc)
 ## Load pyLOM dataset and set up results output
 BASEDIR  = './DATA'
 CASESTR = 'CYLINDER'
-DSETDIR = '%s/%s.h5' % (BASEDIR, CASESTR)
+DSETDIR = os.path.join(BASEDIR, '%s.h5' % CASESTR)
 RESUDIR = 'ae_ld_%i' % (lat_dim)
 pyLOM.NN.create_results_folder(RESUDIR)
 
