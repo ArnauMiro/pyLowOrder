@@ -95,21 +95,15 @@ class KernelSelector:
         return kernel_func
 
     def get_kernel_parameters(self, kernel_name: str):
-        """
-        Retrieves the list of parameter names for a kernel and whether it supports ARD.
+        r'''
+        Parameter names of a kernel and whether it supports ARD.
 
         Args:
             kernel_name (str): Name of the kernel to inspect.
 
         Returns:
-            Dict[str, Any]: {
-                'parameters': List[str],  # Names of trainable parameters
-                'ARD': bool              # True if kernel uses Automatic Relevance Determination
-            }
-
-        Raises:
-            RuntimeError: If kernel_name is invalid or instantiation fails.
-        """
+            dict: ``'parameters'``, the names of the trainable parameters, and ``'ARD'``, True if the kernel uses automatic relevance determination.
+        '''
         kernel_class = self.available_kernels.get(kernel_name)
         if kernel_class is None:
             raiseError(f"Kernel class '{kernel_name}' not found.")
@@ -145,6 +139,7 @@ class GPRBase:
         input_dim (Optional[int]): Feature dimensionality.
     """
     def __init__(self):
+        r'''Start with no model and no input dimension.'''
         self.model = None
         self.input_dim = None
 
@@ -169,22 +164,20 @@ class GPRBase:
 
 # Single Fidelity GPR Model
 class SF_GPR(GPRBase):
-    """
-    Single-fidelity Gaussian process regression model.
+    r'''
+    Single fidelity Gaussian process regression model.
 
-    Interface:
-      - fit(X, y, kernel, noise_var, num_restarts, verbose)
-      - predict(X) → {'mean': array, 'std': array}
-
-    Automatically reshapes input arrays to column matrices for consistency.
-    """
+    Use fit(X, y, kernel, noise_var, num_restarts, verbose) and then predict(X),
+    which returns ``{'mean': array, 'std': array}``. The input arrays are reshaped to
+    column matrices.
+    '''
 
     def __init__(self, input_dim=None):
         """
         Initializes the SF_GPR model.
 
         Args:
-            input_dim (int, optional): Dimensionality of input features.
+            input_dim (int, optional): Dimensionality of input features (default: ``None``).
         """
         super().__init__()
         self._kernel_selector = None
@@ -221,9 +214,9 @@ class SF_GPR(GPRBase):
             X_train (array-like): Training features.
             y_train (array-like): Training targets.
             kernel (GPy.kern.Kern): Pre-configured kernel instance.
-            noise_var (float, optional): Fixed Gaussian noise variance.
-            num_restarts (int): Number of restarts for optimizer.
-            verbose (bool): Whether to print optimization progress.
+            noise_var (float, optional): Fixed Gaussian noise variance (default: ``None``).
+            num_restarts (int, optional): Number of restarts for optimizer (default: ``5``).
+            verbose (bool, optional): Whether to print optimization progress (default: ``True``).
 
         Returns:
             SF_GPR: The fitted model instance.
@@ -245,6 +238,7 @@ class SF_GPR(GPRBase):
         return self
 
     def predict(self, X_test):
+<<<<<<< HEAD
         """
         Predicts mean and standard deviation on new data.
         
@@ -261,6 +255,17 @@ class SF_GPR(GPRBase):
             RuntimeError: If called before fitting.
         
         """
+=======
+        r'''
+        Predict the mean and standard deviation on new data.
+
+        Args:
+            X_test (array-like): Test features.
+
+        Returns:
+            dict: ``'mean'`` and ``'std'``, the predicted means and standard deviations.
+        '''
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
         if self.model is None:
             raiseError("Fit the model before predicting.")
         X_test = self.ensure_column_matrix(X_test)
@@ -275,6 +280,7 @@ class SF_GPR(GPRBase):
 
 
 class MF_GPR(GPRBase):
+<<<<<<< HEAD
     """
     Multi-fidelity Gaussian process regression model.
     
@@ -288,13 +294,23 @@ class MF_GPR(GPRBase):
     
     Automatically reshapes input arrays to column matrices for consistency.
     """
+=======
+    r'''
+    Multi fidelity Gaussian process regression model.
+
+    Use fit(feature_list, label_list, kernels, noise_vars, num_restarts, verbose)
+    and then predict(feature_list), which returns one dictionary per fidelity,
+    ``{'fidelity_1': {'mean': array, 'std': array}, ...}``. The input arrays are
+    reshaped to column matrices.
+    '''
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
     def __init__(self, input_dim=None):
         """
         Initializes the multi-fidelity GPR model.
        
         Args:
-            input_dim (int, optional): Dimensionality of each fidelity feature space.
+            input_dim (int, optional): Dimensionality of each fidelity feature space (default: ``None``).
         """
         super().__init__()
         self.train_features_list = None
@@ -341,10 +357,17 @@ class MF_GPR(GPRBase):
             train_features_list (List[array-like]): Features per fidelity.
             train_labels_list (List[array-like]): Targets per fidelity.
             kernels (List[GPy.kern.Kern]): One kernel per fidelity.
+<<<<<<< HEAD
             noise_vars (float or List[float], optional): Noise variances.
             num_restarts (int): Number of optimization restarts.
             verbose (bool): Print optimization logs.
         
+=======
+            noise_vars (float or List[float], optional): Noise variances (default: ``None``).
+            num_restarts (int, optional): Number of optimization restarts (default: ``5``).
+            verbose (bool, optional): Print optimization logs (default: ``True``).
+
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
         Returns:
             MF_GPR: The fitted multi-fidelity model.
         
@@ -411,6 +434,7 @@ class MF_GPR(GPRBase):
             param.fix(noise_var)
 
     def predict(self, predict_features_list):
+<<<<<<< HEAD
         """
         Predicts outputs at each fidelity level for new data.
         
@@ -424,6 +448,17 @@ class MF_GPR(GPRBase):
         Raises:
             RuntimeError: If input is not a list of arrays.
         """
+=======
+        r'''
+        Predict the outputs at each fidelity level on new data.
+
+        Args:
+            predict_features_list (list): Test arrays, one per fidelity.
+
+        Returns:
+            dict: For each fidelity, ``'fidelity_i'``, a dictionary with the predicted ``'mean'`` and ``'std'``.
+        '''
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
         if not isinstance(predict_features_list, list):
             raiseError(
                 "predict_features_list must be a list of arrays (one per fidelity)."

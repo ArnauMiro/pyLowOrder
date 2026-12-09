@@ -4,16 +4,16 @@
 #
 # Last revision: 11/02/2025
 import numpy as np
-from scipy.sparse.csgraph import shortest_path
+from scipy.sparse.csgraph import shortest_path, connected_components
 from scipy.linalg import eigh
 
-from ..utils.gpu import cp
 from ..vmmath    import euclidean_d
-from ..utils     import cr_nvtx as cr, raiseError, pprint
+from ..utils     import cr_nvtx as cr, raiseError, pprint, gpu_to_cpu
 
 
 @cr('MANIFOLD.isomap')
 def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True):
+<<<<<<< HEAD
     """
     Computes Isomap embedding using the algorithm of Tenenbaum, de Silva, and Langford (2000).
     
@@ -32,16 +32,45 @@ def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True
     # Compute pairwise distances in a condensed form and convert to a square form
     D = cp.asnumpy(euclidean_d(X)) if type(X) is cp.ndarray else euclidean_d(X)
     
+=======
+    r'''
+    Isomap embedding (Tenenbaum, de Silva and Langford, 2000).
+
+    Each column of X is a sample (for example one simulation); the rows are the
+    points of the mesh, split over the MPI ranks. The neighbourhood graph keeps the
+    n_size nearest neighbours of each sample, the geodesic distances are the
+    shortest paths in that graph, and classical MDS embeds one connected component.
+
+    Args:
+        X (np.ndarray): Local rows of the data matrix (Ni,M).
+        dims (int): Dimension of the embedding.
+        n_size (int): Number of neighbours of each sample.
+        comp (int, optional): Connected component to embed, from 1 (the largest); the largest when out of range (default: ``1``).
+        verbose (bool, optional): Print progress information on rank 0 (default: ``True``).
+
+    Returns:
+        tuple[np.ndarray, float, np.ndarray]: Coordinates of the embedded samples (dims,Nc), with Nc the size of the component, residual variance of the embedding and edge matrix of the neighbourhood graph (M,M).
+    '''
+    # Compute pairwise distances in a condensed form and convert to a square form
+    D = gpu_to_cpu(euclidean_d(X))
+
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
     # Step 0: Initialization and Parameters
     N = D.shape[0]
+    # The neighborhood graph needs the distance between every pair of samples: a square matrix
     if D.shape[1] != N:
+<<<<<<< HEAD
         raise ValueError("D must be a square matrix")
     
+=======
+        raiseError(f'Distance matrix <D> is {N}x{D.shape[1]} but must be square')
+
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
     K = n_size
     if not isinstance(K, int) or K <= 0:
         raiseError("Number of neighbors for 'k' method must be a positive integer")
     
-    INF = 1000 * np.max(D) * N  # Effectively infinite distance
+    INF = np.inf  # Non-edge: scipy's csgraph reads infinite entries of a dense matrix as missing edges
         
     # Step 1: Construct neighborhood graph
     if verbose:
@@ -53,6 +82,7 @@ def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True
         D[i, sorted_indices[i, K+1:]] = INF  # Only keep the K nearest neighbors
     
     D = np.minimum(D, D.T)  # Ensure distance matrix is symmetric
+<<<<<<< HEAD
     
     E = (D != INF).astype(int)  # Edge matrix for neighborhood graph
     
@@ -62,10 +92,23 @@ def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True
     
     G = shortest_path(D, method='FW', directed=False, unweighted=False)
     
+=======
+
+    E = np.isfinite(D).astype(int)  # Edge matrix for neighborhood graph
+
+    # Step 2: Compute shortest paths using Floyd-Warshall algorithm
+    if verbose:
+        pprint(0,"Computing shortest paths...",flush=True)
+
+    # scipy computes the paths in double precision, the result keeps the precision of X
+    G = shortest_path(D, method='FW', directed=False, unweighted=False).astype(D.dtype,copy=False)
+
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
     # Step 3: Identify connected components
-    firsts = np.min((G == INF).astype(int) * np.arange(N), axis=1)
-    comps, indices = np.unique(firsts, return_inverse=True)
-    size_comps = np.array([np.sum(indices == i) for i in range(len(comps))])
+    # (points that cannot reach each other have an infinite geodesic distance)
+    _, firsts  = connected_components(E, directed=False)
+    comps      = np.unique(firsts)
+    size_comps = np.array([np.sum(firsts == c) for c in comps])
     
     sorted_indices = np.argsort(size_comps)[::-1]
     comps = comps[sorted_indices]
@@ -84,7 +127,7 @@ def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True
     N = len(index)
     
     # Step 4: Construct low-dimensional embeddings using Classical MDS
-    H = np.eye(N) - np.ones((N, N)) / N
+    H = np.eye(N,dtype=G.dtype) - np.ones((N, N),dtype=G.dtype) / N
     B = -0.5 * H @ (G**2) @ H  # Centering the matrix
     
     eigenvalues, eigenvectors = eigh(B, subset_by_index=[N - dims, N - 1])
@@ -115,6 +158,7 @@ def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True
 
 @cr('MANIFOLD.mds')
 def mds(X:np.ndarray, dims:int, verbose:bool = True):
+<<<<<<< HEAD
     """
     Computes the MDS embedding using a custom approach with squared distances and eigen-decomposition.
     
@@ -127,13 +171,29 @@ def mds(X:np.ndarray, dims:int, verbose:bool = True):
     Returns:
 		Y (ndarray) : Contains coordinates for d-dimensional embeddings in Y.
     """
+=======
+    r'''
+    Classical multidimensional scaling of the columns of a data matrix.
+
+    Each column of X is a sample; the rows are the points of the mesh, split over
+    the MPI ranks. Only the eigenvalues above a round off threshold are kept.
+
+    Args:
+        X (np.ndarray): Local rows of the data matrix (Ni,M).
+        dims (int): Dimension of the embedding.
+        verbose (bool, optional): Not used (default: ``True``).
+
+    Returns:
+        np.ndarray: Coordinates of the embedded samples (k,M), with k <= dims the number of positive eigenvalues kept.
+    '''
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
     # Step 1: Compute the pairwise Euclidean distance matrix and square it
-    D = cp.asnumpy(euclidean_d(X)) if type(X) is cp.ndarray else euclidean_d(X)
+    D = gpu_to_cpu(euclidean_d(X))
     D = D * D
     
     # Step 2: Apply the custom centering formula to get matrix B
     n = D.shape[0]
-    C = np.eye(n) - np.ones((n,n))/n
+    C = np.eye(n,dtype=D.dtype) - np.ones((n,n),dtype=D.dtype)/n
     B = -0.5*np.matmul(np.matmul(C,D),C)
     
     # Step 3: Compute eigen-decomposition
@@ -151,7 +211,7 @@ def mds(X:np.ndarray, dims:int, verbose:bool = True):
     threshold = np.max(np.abs(eigenvalues)) * np.finfo(eigenvalues.dtype).eps**(3 / 4)
     keep = eigenvalues > threshold
     if not np.any(keep):
-        Y = np.zeros((n, 1))
+        Y = np.zeros((n, 1),dtype=D.dtype)
     else:
         # Compute the embedding with kept eigenvalues and corresponding eigenvectors
         Y = eigenvectors[:, keep] * np.sqrt(eigenvalues[keep])

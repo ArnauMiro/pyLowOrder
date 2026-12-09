@@ -6,15 +6,14 @@ from ..utils import raiseWarning
 
 
 def create_airfoil_optimization_progress_plot(airfoils, rewards, airfoil_name='Airfoil Shape', save_path=None):
-    """
+    r"""
     Create a plot showing the evolution of airfoil shapes and their corresponding lift-to-drag ratios.
-    
+
     Args:
         airfoils (List[asb.Airfoil]): List of airfoil objects representing the evolution.
         rewards (List[float]): List of lift-to-drag ratios corresponding to each airfoil.
-        airfoil_name (str): Name of the airfoil for the plot title. Default: ``'Airfoil Shape'``.
-        save_path (Optional[str]): Path to save the plot. If None, the plot will not be saved. Default: ``None``.
-    
+        airfoil_name (str, optional): Name of the airfoil for the plot title (default: ``'Airfoil Shape'``).
+        save_path (str, optional): Path to save the plot. If ``None``, the plot will not be saved (default: ``None``).
     """
     fig, ax = plt.subplots(1, 2, figsize=(10, 4), dpi=300)
     plt.rcParams['figure.facecolor'] = 'white'
@@ -82,15 +81,17 @@ def create_airfoil_optimization_progress_plot(airfoils, rewards, airfoil_name='A
 try: 
     import manim
     class AirfoilEvolutionAnimation(manim.Scene):
-        """
+        r"""
         Generate an animation showing the evolution of airfoils and their corresponding lift-to-drag ratios.
-        Manim is required to run this animation, and it is recommended to install it with `conda install -c conda-forge manim`.
 
-        Properties:
-            - `airfoils`: List of airfoil objects representing the evolution.
-            - `rewards`: List of lift-to-drag ratios corresponding to each airfoil.
-            - `run_time`: Duration of the animation in seconds. Default: ``5``.
-            - `title`: Title of the animation. Default: ``"Airfoil evolution"``.
+        Manim is required to run this animation, and it is recommended to install it with ``conda install -c conda-forge manim``.
+        The data is given by setting the attributes below on the class or on an instance.
+
+        Attributes:
+            airfoils (list): List of airfoil objects representing the evolution.
+            rewards (list): List of lift-to-drag ratios corresponding to each airfoil.
+            run_time (float): Duration of the animation in seconds (default: ``5``).
+            title (str): Title of the animation (default: ``"Airfoil evolution"``).
 
         Examples:
             To use in a notebook:
@@ -98,7 +99,7 @@ try:
             >>> import manim
             >>> from pyLOM.RL import AirfoilEvolutionAnimation
 
-            >>> %%manim -qm -v WARNING AirfoilEvolution
+            >>> %%manim -qm -v WARNING AirfoilEvolutionAnimation
             >>> AirfoilEvolutionAnimation.airfoils = airfoils
             >>> AirfoilEvolutionAnimation.rewards = rewards
             >>> AirfoilEvolutionAnimation.title = "NACA0012 Evolution"
@@ -107,7 +108,7 @@ try:
 
             >>> from pyLOM.RL import AirfoilEvolutionAnimation
             >>> from manim import *
-            >>> from main import config
+            >>> from manim import config
             >>> # config.format = "gif"  # Change output format to GIF
             >>> config.output_file = "airfoil_evolution.mp4"  # Change output file name
             >>> config.quality = "production_quality"  # Set quality to maximum (Full HD)
@@ -123,6 +124,7 @@ try:
         title = "Airfoil evolution"
     
         def get_airfoil_coordinates(self, airfoil, axes):
+<<<<<<< HEAD
             """
             Get airfoil coordinates and map them to Axes coordinates.
         
@@ -133,10 +135,22 @@ try:
             Returns:
                 np.ndarray:
                     Airfoil coordinates.
+=======
+            r"""
+            Get the airfoil coordinates and map them to Axes coordinates.
+
+            Args:
+                airfoil (asb.Airfoil): Airfoil, its ``coordinates`` is assumed to be a (points, 2) numpy array.
+                axes (manim.Axes): Axes of the plot.
+
+            Returns:
+                np.ndarray: Coordinates of the points in the scene.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
             """
             return np.array([axes.c2p(x, y) for x, y in airfoil.coordinates])
         
         def interpolate_airfoils(self, start, end, alpha):
+<<<<<<< HEAD
             """
             Interpolate between two sets of coordinates using alpha.
 
@@ -148,10 +162,23 @@ try:
             Returns:
                 np.ndarray:
                     The interpolated array.
+=======
+            r"""
+            Interpolate linearly between two sets of coordinates.
+
+            Args:
+                start (np.ndarray): Initial coordinates.
+                end (np.ndarray): Final coordinates.
+                alpha (float): Interpolation weight, 0 gives ``start`` and 1 gives ``end``.
+
+            Returns:
+                np.ndarray: Interpolated coordinates.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
             """
             return (1 - alpha) * start + alpha * end
         
         def construct(self):
+            r"""Build the animation. Called by manim when the scene is rendered."""
             import manim
             
             # Configure manim to not use LaTeX
@@ -283,24 +310,26 @@ try:
             self.wait()
     
     class WingEvolutionAnimation(manim.ThreeDScene):
-        """
+        r"""
         Generate an animation showing the evolution of wings and their corresponding lift-to-drag ratios.
-        Manim is required to run this animation, and it is recommended to install it with `conda install -c conda-forge manim`.
 
-        Properties:
-            - `wings`: List of wing objects representing the evolution.
-            - `rewards`: List of lift-to-drag ratios corresponding to each airplane.
-            - `run_time_per_update`: Duration of each update in seconds. Default: ``0.25``.
-        
+        Manim is required to run this animation, and it is recommended to install it with ``conda install -c conda-forge manim``.
+        The data is given by setting the attributes below on the class or on an instance.
+
+        Attributes:
+            wings (list): List of wing objects representing the evolution.
+            rewards (list): List of lift-to-drag ratios corresponding to each wing.
+            run_time_per_update (float): Duration of each update in seconds (default: ``0.25``).
+
         Examples:
             To use in a notebook:
 
             >>> import manim
             >>> from pyLOM.RL import WingEvolutionAnimation
 
-            on a separete cell, define the wings and rewards:
+            On a separate cell, define the wings and rewards:
 
-            >>> %%manim -qm -v WARNING AirfoilEvolution 
+            >>> %%manim -qm -v WARNING WingEvolutionAnimation
             >>> WingEvolutionAnimation.wings = wings
             >>> WingEvolutionAnimation.rewards = rewards
             >>> WingEvolutionAnimation.run_time_per_update = 0.1
@@ -310,7 +339,15 @@ try:
         run_time_per_update = 0.25
 
         def get_mesh_from_airplane(self, airplane):
-            """Constructs a VGroup of polygons from an airplane's mesh data."""
+            r"""
+            Construct a VGroup of polygons from an airplane's mesh data, normalized so that y spans [-1, 1].
+
+            Args:
+                airplane (asb.Airplane): Airplane to draw.
+
+            Returns:
+                manim.VGroup: Triangles of the mesh.
+            """
             import manim
             points, faces = airplane.mesh_body(method='tri')
             # scale the points so that y is normalized to [-1, 1] and the aspect ratio is maintained
@@ -344,6 +381,7 @@ try:
             return mesh_polys
         
         def construct(self):
+            r"""Build the animation. Called by manim when the scene is rendered."""
             import manim
 
             manim.config.renderer = "cairo"  # Use Cairo renderer instead of LaTeX
@@ -411,15 +449,17 @@ try:
     
 except:
     class AirfoilEvolutionAnimation:
-        """
+        r"""
         Generate an animation showing the evolution of airfoils and their corresponding lift-to-drag ratios.
-        Manim is required to run this animation, and it is recommended to install it with `conda install -c conda-forge manim`.
 
-        Properties:
-            - `airfoils`: List of airfoil objects representing the evolution.
-            - `rewards`: List of lift-to-drag ratios corresponding to each airfoil.
-            - `run_time`: Duration of the animation in seconds. Default: ``5``.
-            - `title`: Title of the animation. Default: ``"Airfoil evolution"``.
+        Manim is required to run this animation, and it is recommended to install it with ``conda install -c conda-forge manim``.
+        The data is given by setting the attributes below on the class or on an instance.
+
+        Attributes:
+            airfoils (list): List of airfoil objects representing the evolution.
+            rewards (list): List of lift-to-drag ratios corresponding to each airfoil.
+            run_time (float): Duration of the animation in seconds (default: ``5``).
+            title (str): Title of the animation (default: ``"Airfoil evolution"``).
 
         Examples:
             To use in a notebook:
@@ -427,7 +467,7 @@ except:
             >>> import manim
             >>> from pyLOM.RL import AirfoilEvolutionAnimation
 
-            >>> %%manim -qm -v WARNING AirfoilEvolution
+            >>> %%manim -qm -v WARNING AirfoilEvolutionAnimation
             >>> AirfoilEvolutionAnimation.airfoils = airfoils
             >>> AirfoilEvolutionAnimation.rewards = rewards
             >>> AirfoilEvolutionAnimation.title = "NACA0012 Evolution"
@@ -436,7 +476,7 @@ except:
 
             >>> from pyLOM.RL import AirfoilEvolutionAnimation
             >>> from manim import *
-            >>> from main import config
+            >>> from manim import config
             >>> # config.format = "gif"  # Change output format to GIF
             >>> config.output_file = "airfoil_evolution.mp4"  # Change output file name
             >>> config.quality = "production_quality"  # Set quality to maximum (Full HD)
@@ -447,6 +487,13 @@ except:
             >>> animation.render()
         """
         def __init__(self, *args, **kwargs):
+            r"""
+            Warn that manim is not installed, which AirfoilEvolutionAnimation needs.
+
+            Args:
+                *args: Not used.
+                **kwargs: Not used.
+            """
             raiseWarning(
                 "AirfoilEvolutionAnimation requires manim to be installed."
                 "Please, install with: conda install -c conda-forge manim",
@@ -454,14 +501,16 @@ except:
             )
 
     class WingEvolutionAnimation:
-        """
+        r"""
         Generate an animation showing the evolution of wings and their corresponding lift-to-drag ratios.
-        Manim is required to run this animation, and it is recommended to install it with `conda install -c conda-forge manim`.
 
-        Properties:
-            - `wings`: List of wing objects representing the evolution.
-            - `rewards`: List of lift-to-drag ratios corresponding to each airplane.
-            - `run_time_per_update`: Duration of each update in seconds. Default: ``0.25``.
+        Manim is required to run this animation, and it is recommended to install it with ``conda install -c conda-forge manim``.
+        The data is given by setting the attributes below on the class or on an instance.
+
+        Attributes:
+            wings (list): List of wing objects representing the evolution.
+            rewards (list): List of lift-to-drag ratios corresponding to each wing.
+            run_time_per_update (float): Duration of each update in seconds (default: ``0.25``).
 
         Examples:
             To use in a notebook:
@@ -469,14 +518,21 @@ except:
             >>> import manim
             >>> from pyLOM.RL import WingEvolutionAnimation
 
-            on a separete cell, define the wings and rewards:
+            On a separate cell, define the wings and rewards:
 
-            >>> %%manim -qm -v WARNING AirfoilEvolution 
+            >>> %%manim -qm -v WARNING WingEvolutionAnimation
             >>> WingEvolutionAnimation.wings = wings
             >>> WingEvolutionAnimation.rewards = rewards
             >>> WingEvolutionAnimation.run_time_per_update = 0.1
         """
         def __init__(self, *args, **kwargs):
+            r"""
+            Warn that manim is not installed, which WingEvolutionAnimation needs.
+
+            Args:
+                *args: Not used.
+                **kwargs: Not used.
+            """
             raiseWarning(
                 "WingEvolutionAnimation requires manim to be installed."
                 "Please, install with: conda install -c conda-forge manim",

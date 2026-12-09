@@ -4,7 +4,7 @@
 #
 # NN config resolver routines.
 #
-# Last rev: 15/04/2026
+# Last rev: 25/11/2026
 import importlib
 import yaml
 import numpy as np
@@ -18,18 +18,30 @@ from torch import nn, optim
 from ...utils.errors import raiseError
 
 def load_yaml(path: Union[str, Path]) -> dict:
-    """Load a YAML file into a Python dict."""
+    r"""
+    Load a YAML file into a Python dict.
+
+    Args:
+        path (str or Path): Path of the YAML file.
+
+    Returns:
+        dict: Contents of the file.
+    """
     with open(path, "r") as f:
         return yaml.safe_load(f)
 
 
 def dataclass_from_dict(data_class, data: Mapping[str, Any], *, strict: bool = True):
-    """Instantiate a (possibly nested) dataclass from a dict.
+    r"""
+    Instantiate a (possibly nested) dataclass from a dict.
 
     Args:
-        data_class: Target dataclass type.
-        data: Input mapping.
-        strict: If True, unknown keys raise an error.
+        data_class (type): Target dataclass type.
+        data (Mapping[str, Any]): Input mapping.
+        strict (bool, optional): If ``True``, unknown keys raise an error (default: ``True``).
+
+    Returns:
+        object: Instance of ``data_class``.
     """
     if not is_dataclass(data_class):
         raiseError(f"{data_class} is not a dataclass.")
@@ -70,8 +82,17 @@ def dataclass_from_dict(data_class, data: Mapping[str, Any], *, strict: bool = T
     return data_class(**kwargs)
     
 def to_native(obj: Any) -> Any:
-    """Convert an object to a native Python type.
-    This handles NumPy arrays, PyTorch tensors, and other common types.
+    r"""
+    Convert an object to a native Python type.
+
+    This handles NumPy arrays and scalars, PyTorch tensors, devices and dtypes, dicts and sequences (recursively).
+    Any other object is converted to its string.
+
+    Args:
+        obj (Any): Object to convert.
+
+    Returns:
+        Any: The object as native Python types.
     """
     # Primitive types
     if obj is None or isinstance(obj, (str, int, float, bool)):
@@ -105,7 +126,15 @@ def to_native(obj: Any) -> Any:
 
 
 def resolve_import(path: str):
-    """Import a symbol from a fully-qualified import path."""
+    r"""
+    Import a symbol from a fully qualified import path.
+
+    Args:
+        path (str): Fully qualified import path, e.g. ``"torch.nn.SiLU"``.
+
+    Returns:
+        Any: The imported symbol.
+    """
     try:
         module, name = path.rsplit(".", 1)
         return getattr(importlib.import_module(module), name)
@@ -113,11 +142,27 @@ def resolve_import(path: str):
         raiseError(f"Cannot import '{path}'.")
 
 def resolve_device(device_str: str) -> torch.device:
-    """Resolve device string to torch.device."""
+    r"""
+    Resolve a device string to a torch.device.
+
+    Args:
+        device_str (str): Device name, e.g. ``"cpu"`` or ``"cuda:0"``.
+
+    Returns:
+        torch.device: The device.
+    """
     return torch.device(device_str)
 
 def resolve_activation(activation_path: str) -> nn.Module:
-    """Instantiate an activation nn.Module from an import path."""
+    r"""
+    Instantiate an activation nn.Module from an import path.
+
+    Args:
+        activation_path (str): Fully qualified import path, e.g. ``"torch.nn.SiLU"``.
+
+    Returns:
+        torch.nn.Module: The activation.
+    """
     cls = resolve_import(activation_path)
     obj = cls()
     if not isinstance(obj, nn.Module):
@@ -125,7 +170,15 @@ def resolve_activation(activation_path: str) -> nn.Module:
     return obj
 
 def resolve_loss(loss_path: str) -> nn.Module:
-    """Instantiate a loss nn.Module from an import path."""
+    r"""
+    Instantiate a loss nn.Module from an import path.
+
+    Args:
+        loss_path (str): Fully qualified import path, e.g. ``"torch.nn.SiLU"``.
+
+    Returns:
+        torch.nn.Module: The loss.
+    """
     cls = resolve_import(loss_path)
     obj = cls()
     if not isinstance(obj, nn.Module):
@@ -133,18 +186,34 @@ def resolve_loss(loss_path: str) -> nn.Module:
     return obj
 
 def resolve_optimizer(optimizer_path: str):
-    """Resolve optimizer class from an import path."""
+    r"""
+    Resolve an optimizer class from an import path.
+
+    Args:
+        optimizer_path (str): Fully qualified import path, e.g. ``"torch.nn.SiLU"``.
+
+    Returns:
+        type: The optimizer class, a subclass of torch.optim.Optimizer.
+    """
     cls = resolve_import(optimizer_path)
     if not isinstance(cls, type) or not issubclass(cls, optim.Optimizer):
         raiseError(f"Optimizer '{optimizer_path}' is not a torch.optim.Optimizer.")
     return cls
 
 def resolve_scheduler(scheduler_path: str):
-    """Resolve scheduler class from an import path."""
+    r"""
+    Resolve a scheduler class from an import path.
+
+    Args:
+        scheduler_path (str): Fully qualified import path, e.g. ``"torch.optim.lr_scheduler.StepLR"``, or ``None``.
+
+    Returns:
+        type: The scheduler class, or ``None`` if ``scheduler_path`` is ``None``.
+    """
     if scheduler_path is None:
         return None
     cls = resolve_import(scheduler_path)
-    # _LRScheduler is internal; comprobamos interfaz básica
+    # _LRScheduler is internal; check the basic interface only
     if not isinstance(cls, type):
         raiseError(f"Scheduler '{scheduler_path}' must be a class.")
     return cls
@@ -153,6 +222,7 @@ def resolve_scheduler(scheduler_path: str):
 
 
 def instantiate_from_config(spec: Optional[Mapping[str, Any]]) -> Any:
+<<<<<<< HEAD
     """
     Instantiate a Python object from a config dict with a `type` key.
     
@@ -169,17 +239,36 @@ def instantiate_from_config(spec: Optional[Mapping[str, Any]]) -> Any:
     --------
     object : Any
         Instantiated object.
+=======
+    r"""
+    Instantiate a Python object from a config dict with a ``type`` key.
+
+    Example of a spec::
+
+        spec = {
+            "type": "torch.optim.Adam",
+            "args": [[...]],          # optional positional args (list)
+            "lr": 0.001,              # keyword args
+            "weight_decay": 1e-4
+        }
+
+    Args:
+        spec (Mapping[str, Any]): The config dict, or ``None``.
+
+    Returns:
+        Any: Instantiated object, or ``None`` if ``spec`` is empty.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
     """
     if not spec:
         return None
     if "type" not in spec:
-        raise ValueError("Spec must contain a 'type' key.")
+        raiseError("Spec must contain a 'type' key.")
 
     cls_or_fn = resolve_import(spec["type"])
 
     args = spec.get("args", [])
     if not isinstance(args, (list, tuple)):
-        raise TypeError("'args' must be a list or tuple if provided.")
+        raiseError("'args' must be a list or tuple if provided.")
 
     kwargs = {k: v for k, v in spec.items() if k not in ("type", "args")}
     return cls_or_fn(*args, **kwargs)
