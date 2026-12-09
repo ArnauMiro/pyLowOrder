@@ -17,19 +17,19 @@ def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True
     Isomap embedding (Tenenbaum, de Silva and Langford, 2000).
 
     Each column of X is a sample (for example one simulation); the rows are the
-    points of the mesh, split over the MPI ranks. The neighbourhood graph keeps the
-    n_size nearest neighbours of each sample, the geodesic distances are the
+    points of the mesh, split over the MPI ranks. The neighborhood graph keeps the
+    n_size nearest neighbors of each sample, the geodesic distances are the
     shortest paths in that graph, and classical MDS embeds one connected component.
 
     Args:
         X (np.ndarray): Local rows of the data matrix (Ni,M).
         dims (int): Dimension of the embedding.
-        n_size (int): Number of neighbours of each sample.
+        n_size (int): Number of neighbors of each sample.
         comp (int, optional): Connected component to embed, from 1 (the largest); the largest when out of range (default: ``1``).
         verbose (bool, optional): Print progress information on rank 0 (default: ``True``).
 
     Returns:
-        tuple[np.ndarray, float, np.ndarray]: Coordinates of the embedded samples (dims,Nc), with Nc the size of the component, residual variance of the embedding and edge matrix of the neighbourhood graph (M,M).
+        tuple[np.ndarray, float, np.ndarray]: Coordinates of the embedded samples (dims,Nc), with Nc the size of the component, residual variance of the embedding and edge matrix of the neighborhood graph (M,M).
     '''
     # Compute pairwise distances in a condensed form and convert to a square form
     D = gpu_to_cpu(euclidean_d(X))

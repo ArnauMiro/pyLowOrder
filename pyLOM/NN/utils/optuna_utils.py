@@ -2,7 +2,7 @@
 #
 # pyLOM - Python Low Order Modeling.
 #
-# Utilities for seeding, devices and Optuna hyperparameter optimisation.
+# Utilities for seeding, devices and Optuna hyperparameter optimization.
 #
 # Last rev: 25/11/2026
 

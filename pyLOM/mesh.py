@@ -77,7 +77,7 @@ class Mesh(object):
 		_normal (np.ndarray): Cell normals; None until requested.
 		_wall_normal (np.ndarray): Wall normals of the cells; None until requested.
 		_conec (np.ndarray): Local connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
-		_cell_conec (np.ndarray): Neighbours of each cell; None until requested.
+		_cell_conec (np.ndarray): Neighbors of each cell; None until requested.
 		_eltype (np.ndarray): Element type of each cell (ncells,).
 		_cellO (np.ndarray): Global index of each local cell (ncells,).
 		_pointO (np.ndarray): Global index of each local point (npoints,).
@@ -186,10 +186,10 @@ class Mesh(object):
 	@cr('Mesh._compute_cell_connectivity')
 	def _compute_cell_connectivity(self):
 		r'''
-		Neighbours of each cell, the cells that share an edge with it.
+		Neighbors of each cell, the cells that share an edge with it.
 
 		Returns:
-			np.ndarray: Neighbours of each cell (ncells,nmax), padded with -1 to the largest number of neighbours.
+			np.ndarray: Neighbors of each cell (ncells,nmax), padded with -1 to the largest number of neighbors.
 		'''
 		# Step 1: Create a dictionary to store the edges and their corresponding cells
 		edge_dict = edge_to_cells(self.connectivity)  # Dictionary mapping edges to cells
@@ -446,7 +446,7 @@ class Mesh(object):
 	@property
 	def cell_connectivity(self):
 		r'''
-		np.ndarray: Neighbours of each cell through its edges (ncells,maxneighbours), padded with -1, computed on first use.
+		np.ndarray: Neighbors of each cell through its edges (ncells,maxneighbors), padded with -1, computed on first use.
 		'''
 		if self._cell_conec is None:
 			self._cell_conec = self._compute_cell_connectivity()

@@ -961,10 +961,10 @@ class Dataset(torch.utils.data.Dataset):
 
 class NeighborhoodDataset(Dataset):
     r'''
-    Dataset whose samples can include their geometric neighbours.
+    Dataset whose samples can include their geometric neighbors.
 
     In training mode (after train) each sample comes with the inputs and
-    outputs of its nearest neighbours in the mesh; in evaluation mode (after
+    outputs of its nearest neighbors in the mesh; in evaluation mode (after
     eval) it behaves as Dataset.
     '''
     def __init__(
@@ -976,13 +976,13 @@ class NeighborhoodDataset(Dataset):
         **kwargs,
     ):
         r'''
-        Build the dataset and its neighbour lists.
+        Build the dataset and its neighbor lists.
 
         Args:
             *args: Passed to Dataset.
-            n_neighbors (int, optional): Number of neighbours of each point (default: ``6``).
+            n_neighbors (int, optional): Number of neighbors of each point (default: ``6``).
             geom_dim (int, optional): Number of input columns used as coordinates, 2 or 3; min(3, number of inputs) when None (default: ``None``).
-            neighbors (torch.Tensor, optional): Precomputed neighbour indices (npoints,n_neighbors); computed with a ball tree when None (default: ``None``).
+            neighbors (torch.Tensor, optional): Precomputed neighbor indices (npoints,n_neighbors); computed with a ball tree when None (default: ``None``).
             **kwargs: Passed to Dataset; variables_in is required.
         '''
         super().__init__(*args, **kwargs)
@@ -1037,11 +1037,11 @@ class NeighborhoodDataset(Dataset):
 
     def compute_neighbors(self, coords: None, n_neighbors: int = None, geom_dim: int = None):
         r'''
-        Recompute the neighbour lists.
+        Recompute the neighbor lists.
 
         Args:
             coords (np.ndarray): New coordinates of the points, or None to keep the current ones.
-            n_neighbors (int, optional): New number of neighbours (default: ``None``, keep it).
+            n_neighbors (int, optional): New number of neighbors (default: ``None``, keep it).
             geom_dim (int, optional): New number of coordinates (default: ``None``, keep it).
         '''
         if coords is not None:
@@ -1056,7 +1056,7 @@ class NeighborhoodDataset(Dataset):
         self.neighbors = self._build_neighbors()
 
     def train(self):
-        r'''Return the neighbours with every sample.'''
+        r'''Return the neighbors with every sample.'''
         self.use_neighbors = True
 
     def eval(self):
@@ -1067,13 +1067,13 @@ class NeighborhoodDataset(Dataset):
 
         # Normalize idx
         r'''
-        Samples with the inputs and outputs of their neighbours.
+        Samples with the inputs and outputs of their neighbors.
 
         Args:
             idx (int, slice, list or torch.Tensor): Samples.
 
         Returns:
-            tuple: Inputs of the samples, inputs of their neighbours (..., n_neighbors, n_inputs), outputs of the samples and outputs of their neighbours.
+            tuple: Inputs of the samples, inputs of their neighbors (..., n_neighbors, n_inputs), outputs of the samples and outputs of their neighbors.
         '''
         if isinstance(idx, slice):
             idx = torch.arange(

@@ -196,7 +196,7 @@ class MinMaxScaler:
 
     def _orient(self, X2d):
         """With column=True the variables live along the rows, so transpose before
-        splitting into blocks. This restores the behaviour of the pre-refactor
+        splitting into blocks. This restores the behavior of the pre-refactor
         _cast_variables, where the transpose preceded the column split.
         The trailing `.T` already present in transform/inverse_transform then
         restores the caller's original orientation."""
