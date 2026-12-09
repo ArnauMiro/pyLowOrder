@@ -22,6 +22,7 @@ mpi_recv = MPI_COMM.recv
 
 
 def worksplit(istart,iend,whoAmI,nWorkers=MPI_SIZE):
+<<<<<<< HEAD
 	'''
 	Divide the work between the processors
 
@@ -35,6 +36,22 @@ def worksplit(istart,iend,whoAmI,nWorkers=MPI_SIZE):
 	Returns:
 		[(int), (int)]: The start and end indices of the range of work
 			corresponding to ``whoAmI``.
+=======
+	r'''
+	Range of items of one worker when the items istart to iend-1 are split evenly.
+
+	The first workers get one more item when the split is not exact; when there
+	are more workers than items, each gets one item and the rest none.
+
+	Args:
+		istart (int): First item.
+		iend (int): Last item (excluded).
+		whoAmI (int): Worker.
+		nWorkers (int, optional): Number of workers (default: the number of MPI ranks).
+
+	Returns:
+		tuple[int, int]: First and last (excluded) item of the worker.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	istart_l, iend_l = istart, iend
 	irange = iend - istart
@@ -53,13 +70,15 @@ def worksplit(istart,iend,whoAmI,nWorkers=MPI_SIZE):
 			iend_l   += remainder
 	else:
 		# Each process will forcefully conduct one instant.
-		istart_l = whoAmI   if whoAmI < iend else iend
-		iend_l   = whoAmI+1 if whoAmI < iend else iend
+		# One item per worker, counted from istart; the workers left over get none
+		istart_l = istart + whoAmI   if istart + whoAmI < iend else iend
+		iend_l   = istart + whoAmI+1 if istart + whoAmI < iend else iend
 
 	return istart_l, iend_l
 
 
 def writesplit(npoints,write_master):
+<<<<<<< HEAD
 	'''
 	Divide the write array between the processors.
 
@@ -70,6 +89,20 @@ def writesplit(npoints,write_master):
 	Returns:
 		[(int), (int)]: The start and end indices of the range of the global
 			array where this rank has to write.
+=======
+	r'''
+	Range of rows of this rank in a file written rank after rank.
+
+	Each rank receives the end of the previous one and passes its own end to the
+	next one.
+
+	Args:
+		npoints (int): Number of rows of this rank.
+		write_master (bool): Rank 0 also writes; otherwise the chain starts at rank 1.
+
+	Returns:
+		tuple[int, int]: First and last (excluded) row of this rank.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	rstart = 1 if not write_master else 0
 	istart, iend = 0, 0 
@@ -91,6 +124,7 @@ def writesplit(npoints,write_master):
 	return istart, iend
 
 def split(array,root=0):
+<<<<<<< HEAD
 	'''
 	Split an array among the processors.
 
@@ -104,10 +138,22 @@ def split(array,root=0):
 
 	See also
 		worksplit : Divide the work between the processors
+=======
+	r'''
+	Split an array by rows, one block per rank, with worksplit.
+
+	Args:
+		array (np.ndarray): Array to split; only read on root.
+		root (int, optional): Rank that splits (default: ``0``).
+
+	Returns:
+		list: Blocks of rows on root, None on the other ranks.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	return np.vsplit(array,[worksplit(0,array.shape[0],i)[1] for i in range(MPI_SIZE-1)]) if MPI_RANK==root else None
 
 def is_rank_or_serial(root=0):
+<<<<<<< HEAD
 	'''
 	Return whether the rank is active or True
 	in case of a serial run.
@@ -118,10 +164,21 @@ def is_rank_or_serial(root=0):
 	Returns:
 		bool:
 			``True`` iff ``root`` coincides with the rank or the MPI size is 1.
+=======
+	r'''
+	Whether this rank is the given one, or the run is serial.
+
+	Args:
+		root (int, optional): Rank to check (default: ``0``).
+
+	Returns:
+		bool: True on that rank or in a serial run.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	return MPI_RANK == root or MPI_SIZE == 1
 
 def pprint(rank,*args,**kwargs):
+<<<<<<< HEAD
 	'''
 	Print alternative for parallel codes. It works as
 	python's print with the rank variable, which can 
@@ -133,6 +190,17 @@ def pprint(rank,*args,**kwargs):
 		will print.
 		*arg : Arguments to be forwarded to the ``print`` function.
 		**kwargs : Arguments to be forwarded to the ``print`` function.
+=======
+	r'''
+	Print from one rank, or from every rank with a negative rank.
+
+	In parallel the output starts with the rank. Works as print otherwise.
+
+	Args:
+		rank (int): Rank that prints; negative for every rank.
+		*args: Passed to print.
+		**kwargs: Passed to print.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	if MPI_SIZE == 1:
 		print(*args,**kwargs)

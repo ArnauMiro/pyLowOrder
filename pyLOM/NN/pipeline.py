@@ -19,17 +19,17 @@ class Pipeline:
     To optimize a model, provide an optimizer and model class.
     To train a model with fixed parameters, provide a model and training parameters.
 
-    Args: 
-        train_dataset: The training dataset.
-        valid_dataset (optional): The validation dataset. Default is ``None``.
-        test_dataset (optional): The test dataset. Default is ``None``.
-        model (Model, optional): The model to train. Default is ``None``. 
+    Args:
+        train_dataset (Dataset): The training dataset.
+        valid_dataset (Dataset, optional): The validation dataset (default: ``None``).
+        test_dataset (Dataset, optional): The test dataset (default: ``None``).
+        model (Model, optional): The model to train (default: ``None``).
             If optimizer and model_class are provided, this is not used.
-        training_params (Dict, optional): The parameters for training the model. Default is ``None``. 
+        training_params (Dict, optional): The parameters for training the model (default: ``None``).
             If optimizer and model_class are provided, this is not used.
-        optimizer (OptunaOptimizer, optional): The optimizer to use for optimization. Default is ``None``.
-        model_class (Model, optional): The model class to use for optimization. Default is ``None``.
-        evaluators (List, optional): The evaluators to use for evaluating the model. Default is ``[]``.
+        optimizer (OptunaOptimizer, optional): The optimizer to use for optimization (default: ``None``).
+        model_class (Model, optional): The model class to use for optimization (default: ``None``).
+        evaluators (List, optional): The evaluators to use for evaluating the model (default: ``[]``).
     """
 
     def __init__(
@@ -71,7 +71,7 @@ class Pipeline:
         Run the pipeline, this will train the model and return the output of the model's fit method. If optuna is used, the model will be trained with the optimized parameters.
 
         Returns:
-            model_output (Any): The output of the model's fit method.
+            Any: The output of the model's fit method.
         """
         if self.optimizer is not None:
             if self.valid_dataset is None:
@@ -175,40 +175,54 @@ class ClusteredPipeline:
     Train one surrogate model per cluster.
     
     Args:
-        train_dataset: the training dataset.
+        train_dataset (Dataset): The training dataset.
         cluster_col_idx (int): the index of the column containing the cluster labels.
-        valid_dataset (optional): the validation dataset. Default is ``None``.
-        test_dataset (optional): the test dataset. Default is ``None``.
-        models_dict (Dict, optional): the dictionary of models to train for each cluster. Default is ``None``.
-        training_params_dict (Dict, optional): the dictionary of training parameters for each cluster. Default is ``None``.
-        optimizers_dict (Dict[OptunaOptimizer], optional): the dictionary of optimizers to use for each cluster. Default is ``None``.
-        model_classes_dict (Dict, optional): the dictionary of model classes to use for each cluster. Default is ``None``.
-        models_outputs_dict (Dict, optional): the dictionary to store the outputs of each model's fit method. Default is ``None``.
+        valid_dataset (Dataset, optional): The validation dataset (default: ``None``).
+        test_dataset (Dataset, optional): The test dataset (default: ``None``).
+        models_dict (Dict, optional): the dictionary of models to train for each cluster (default: ``None``).
+        training_params_dict (Dict, optional): the dictionary of training parameters for each cluster (default: ``None``).
+        optimizers_dict (Dict[OptunaOptimizer], optional): the dictionary of optimizers to use for each cluster (default: ``None``).
+        model_classes_dict (Dict, optional): the dictionary of model classes to use for each cluster (default: ``None``).
+        models_outputs_dict (Dict, optional): the dictionary to store the outputs of each model's fit method (default: ``None``).
+        scalers (List, optional): Input and output scalers ``[input_scaler, output_scaler]`` fitted over the dataset, if it was scaled before being passed in. The output scaler is used to unscale the cluster column (default: ``None``).
     """
     def __init__(
         self,
         train_dataset,
-        cluster_col_idx: int,
-        valid_dataset=None,
-        test_dataset=None, 
-        models_dict: Dict = None,
-        training_params_dict: Dict = None,
-        optimizers_dict: Dict = None,
-        model_classes_dict: Dict = None,
-        models_outputs_dict: Dict = None,
+        cluster_col_idx:        int,
+        valid_dataset:          torch.utils.data.Dataset | None = None,
+        test_dataset:           torch.utils.data.Dataset | None = None,
+        models_dict:            Dict = None,
+        training_params_dict:   Dict = None,
+        optimizers_dict:        Dict = None,
+        model_classes_dict:     Dict = None,
+        models_outputs_dict:    Dict = None,
+        scalers:                List = None,
     ):
-        self.train_dataset = train_dataset
-        self.test_dataset = test_dataset
-        self.valid_dataset = valid_dataset
-
         ok_opt_pipeline = (optimizers_dict is not None) and (model_classes_dict is not None)
         ok_fixed_train = (models_dict is not None) and (training_params_dict is not None)
         if not (ok_opt_pipeline or ok_fixed_train):
             raiseError(f"Either models_dict and training_params_dict or optimizers_dict and model_classes_dict must be provided.")
         if ok_opt_pipeline and ok_fixed_train:
             raiseError(f"Provide either models_dict and training_params_dict or optimizers_dict and model_classes_dict, not both.")
-        
+
         self.cluster_col_idx = cluster_col_idx
+
+        if scalers is not None:
+            if len(scalers) != 2:
+                raiseError("scalers must be a list of two elements: [input_scaler, output_scaler]")
+            input_scaler, output_scaler = scalers
+            if output_scaler is not None:
+                col_scaler = copy.deepcopy(output_scaler)
+                col_scaler.keep_columns([cluster_col_idx])
+                train_dataset = self._unscale_cluster_column(train_dataset, col_scaler)
+                valid_dataset = self._unscale_cluster_column(valid_dataset, col_scaler)
+                test_dataset  = self._unscale_cluster_column(test_dataset, col_scaler)
+
+        self.train_dataset = train_dataset
+        self.test_dataset = test_dataset
+        self.valid_dataset = valid_dataset
+
         self.n_clusters = self._get_n_clusters()
 
         self.dict_keys = ["classifier"]
@@ -262,7 +276,15 @@ class ClusteredPipeline:
 
     def _get_n_clusters(self):
         return len(self._get_cluster_ids())
-    
+
+    def _unscale_cluster_column(self, dataset, col_scaler):
+        if dataset is None:
+            return None
+        ds_new = copy.deepcopy(dataset)
+        col = ds_new.variables_out[:, self.cluster_col_idx:self.cluster_col_idx + 1]
+        ds_new.variables_out[:, self.cluster_col_idx:self.cluster_col_idx + 1] = col_scaler.inverse_transform(col)
+        return ds_new
+
     def _get_cluster_ids(self):
         cluster_col = self.train_dataset[:][1][:, self.cluster_col_idx]
         cluster_col_np = cluster_col.detach().cpu().numpy() if hasattr(cluster_col, "detach") else np.asarray(cluster_col)
@@ -332,12 +354,18 @@ class ClusteredPipeline:
 
     @property
     def models(self):
-        """
-        Get the trained models.
-        """
+        r"""Dict: The trained models, with the keys ``"classifier"`` and ``"regressor_<cluster id>"``."""
         return self._models
 
     def run(self):
+        r"""
+        Run the pipeline: train the classifier that predicts the cluster from the inputs, then one model per cluster.
+
+        Models that already have an output are skipped. If an optimizer is given for a model, it is trained with the optimized parameters.
+
+        Returns:
+            Dict: Output of the fit method of each model, with the keys ``"classifier"`` and ``"regressor_<cluster id>"``.
+        """
         cluster_ids = self._get_cluster_ids()
         pprint(0, f"Found {len(cluster_ids)} clusters: {cluster_ids}")
 
@@ -350,6 +378,7 @@ class ClusteredPipeline:
                     raiseWarning("Validation dataset not provided, using train dataset for evaluation on optimization")
 
                 pprint(0, "Optimizing classifier hyperparameters")
+                self.optimizers_dict["classifier"].optimization_params["n_classes"] = self.n_clusters
                 model_classifier, training_params_classifier = self.model_classes_dict["classifier"].create_optimized_model(
                     train_dataset = self.train_dataset_dict["classifier"],
                     eval_dataset = self.valid_dataset_dict["classifier"],
@@ -403,9 +432,28 @@ class ClusteredPipeline:
 
         return self.model_outputs_dict
 
-    def evaluate(self, evaluators_dict, scalers: List = [None, None], threshold: float = 0.5, set_to_use: str = "test", deep: bool = False, verbose: bool = True) -> Dict:
+    def evaluate(
+        self, 
+        evaluators_dict:    Dict,
+        scalers:            List = [None, None], 
+        threshold:          float = 0.5, 
+        set_to_use:         str = "test", 
+        deep:               bool = False, 
+        verbose:            bool = True
+    ) -> Dict:
         r"""
-        Evaluate the models on the test datasets.
+        Evaluate the classifier, the model of each cluster and the full clustered model on one of the datasets.
+
+        Args:
+            evaluators_dict (Dict): Evaluators for each model, with the keys ``"classifier"``, ``"regressor_<cluster id>"`` and ``"full_model"``. A ``None`` entry skips that model.
+            scalers (List, optional): Input and output scalers used to scale the data back before computing the metrics, ``None`` or ``[None, None]`` if the data is not scaled (default: ``[None, None]``).
+            threshold (float, optional): Probability of cluster 1 above which a binary classifier assigns a sample to it, not used by a multiclass classifier (default: ``0.5``).
+            set_to_use (str, optional): Dataset to evaluate, ``"train"``, ``"valid"`` or ``"test"`` (default: ``"test"``).
+            deep (bool, optional): Whether to also evaluate the full model on the true and false positives and negatives of the classifier, binary classifier only (default: ``False``).
+            verbose (bool, optional): Whether to print the metrics (default: ``True``).
+
+        Returns:
+            Dict: For each evaluated model, a tuple with its metrics and the list ``[x_true, y_true, y_pred]``.
         """
         if set_to_use == "train":
             if self.train_dataset is None:
@@ -426,14 +474,14 @@ class ClusteredPipeline:
         if self.training_params_dict is None:
             raiseError("Training parameters not available, cannot evaluate models")
 
+        input_scaler, output_scaler_regressors = None, None
         if scalers is not None:
             if len(scalers) != 2:
                 raiseError("scalers must be a list of two elements: [input_scaler, output_scaler]")
             input_scaler, output_scaler = scalers
-            output_scaler_classifier = copy.deepcopy(output_scaler)
-            output_scaler_classifier.keep_columns([self.cluster_col_idx])
-            output_scaler_regressors = copy.deepcopy(output_scaler)
-            output_scaler_regressors.drop_columns([self.cluster_col_idx])
+            if output_scaler is not None:
+                output_scaler_regressors = copy.deepcopy(output_scaler)
+                output_scaler_regressors.drop_columns([self.cluster_col_idx])
 
         cluster_ids = self._get_cluster_ids()
 
@@ -463,7 +511,7 @@ class ClusteredPipeline:
                 self.evaluation_dataset_dict["classifier"],
                 evaluators_dict["classifier"],
                 inputs_scaler = input_scaler,
-                outputs_scaler = output_scaler_classifier,
+                outputs_scaler = None,
                 kwargs={"given_threshold": threshold},
                 verbose = verbose,
             )
@@ -491,12 +539,14 @@ class ClusteredPipeline:
             probs = self._models["classifier"].predict(self.evaluation_dataset, **self.training_params_dict["classifier"])
             x_true , y_true = self._drop_cluster_column(self.evaluation_dataset)[:]
             y_pred = np.zeros_like(y_true)
+            # A binary classifier gives the probability of cluster 1, shape (N, 1); a multiclass classifier one column per cluster
+            predicted_class = (probs[:, 0] >= threshold).astype(np.int64) if probs.shape[1] == 1 else np.argmax(probs, axis=1)
             for idx, cid in enumerate(cluster_ids):
 
                 def _mask_filter_fn(inputs, outputs, mask_np):
                     return mask_np.tolist()
 
-                mask = (probs.flatten() < threshold) if cid == 0 else (probs.flatten() >= threshold)
+                mask = (predicted_class == cid)
                 if isinstance(mask, torch.Tensor):
                     mask_np = mask.detach().cpu().numpy().astype(bool)
                 else:
@@ -534,53 +584,56 @@ class ClusteredPipeline:
 
         # Error of the models conditioned to the classifier output
         if deep:
-            if verbose:
-                pprint(0, "\nDeep evaluation of the full clustered model:")
-            y_true_classifier = metrics_dict["classifier"][1][1]
-            y_pred_probs_classifier = metrics_dict["classifier"][1][2]
-            y_pred_classifier = torch.Tensor([0 if p < threshold else 1 for p in y_pred_probs_classifier.flatten()])
+            if self.n_clusters != 2:
+                raiseWarning("Deep evaluation is only supported for binary classification. Skipping deep evaluation.")
+            else: 
+                if verbose:
+                    pprint(0, "\nDeep evaluation of the full clustered model:")
+                y_true_classifier = metrics_dict["classifier"][1][1]
+                y_pred_probs_classifier = metrics_dict["classifier"][1][2]
+                y_pred_classifier = torch.Tensor([0 if p < threshold else 1 for p in y_pred_probs_classifier.flatten()])
 
-            mask_tp = ( (y_true_classifier.flatten() == 1) & (y_pred_classifier.flatten() == 1) )
-            mask_tn = ( (y_true_classifier.flatten() == 0) & (y_pred_classifier.flatten() == 0) )
-            mask_fp = ( (y_true_classifier.flatten() == 0) & (y_pred_classifier.flatten() == 1) )
-            mask_fn = ( (y_true_classifier.flatten() == 1) & (y_pred_classifier.flatten() == 0) )
-            masks = [mask_tp, mask_tn, mask_fp, mask_fn]
-            names = ['True Positive', 'True Negative', 'False Positive', 'False Negative']
+                mask_tp = ( (y_true_classifier.flatten() == 1) & (y_pred_classifier.flatten() == 1) )
+                mask_tn = ( (y_true_classifier.flatten() == 0) & (y_pred_classifier.flatten() == 0) )
+                mask_fp = ( (y_true_classifier.flatten() == 0) & (y_pred_classifier.flatten() == 1) )
+                mask_fn = ( (y_true_classifier.flatten() == 1) & (y_pred_classifier.flatten() == 0) )
+                masks = [mask_tp, mask_tn, mask_fp, mask_fn]
+                names = ['True Positive', 'True Negative', 'False Positive', 'False Negative']
 
-            x_true_model = metrics_dict["full_model"][1][0]
-            y_true_model = metrics_dict["full_model"][1][1]
-            y_pred_model = metrics_dict["full_model"][1][2]
+                x_true_model = metrics_dict["full_model"][1][0]
+                y_true_model = metrics_dict["full_model"][1][1]
+                y_pred_model = metrics_dict["full_model"][1][2]
 
-            for midx, mask in enumerate(masks):
-                if isinstance(mask, torch.Tensor):
-                    mask_np = mask.detach().cpu().numpy().astype(bool)
-                else:
-                    mask_np = np.asarray(mask, dtype=bool)
+                for midx, mask in enumerate(masks):
+                    if isinstance(mask, torch.Tensor):
+                        mask_np = mask.detach().cpu().numpy().astype(bool)
+                    else:
+                        mask_np = np.asarray(mask, dtype=bool)
 
-                if mask_np.size != len(self.evaluation_dataset):
-                    raiseError(f"Mask length {mask_np.size} != dataset length {len(self.evaluation_dataset)}")
+                    if mask_np.size != len(self.evaluation_dataset):
+                        raiseError(f"Mask length {mask_np.size} != dataset length {len(self.evaluation_dataset)}")
 
-                x_true_cond = x_true_model[mask_np]
-                y_true_cond = y_true_model[mask_np]
-                y_pred_cond = y_pred_model[mask_np]
+                    x_true_cond = x_true_model[mask_np]
+                    y_true_cond = y_true_model[mask_np]
+                    y_pred_cond = y_pred_model[mask_np]
 
-                metrics_cond = {}
-                for evaluator in evaluators_dict["full_model"]:
-                    metrics_cond.update(evaluator(y_true_cond, y_pred_cond))
-                    if verbose:
-                        pprint(0, f"\nConditioned on {names[midx]}:")
-                        evaluator.print_metrics()
+                    metrics_cond = {}
+                    for evaluator in evaluators_dict["full_model"]:
+                        metrics_cond.update(evaluator(y_true_cond, y_pred_cond))
+                        if verbose:
+                            pprint(0, f"\nConditioned on {names[midx]}:")
+                            evaluator.print_metrics()
 
-                key_suffix = ""
-                if np.all(mask_np == (mask_tp.detach().cpu().numpy().astype(bool))):
-                    key_suffix = "TP"
-                elif np.all(mask_np == (mask_tn.detach().cpu().numpy().astype(bool))):
-                    key_suffix = "TN"
-                elif np.all(mask_np == (mask_fp.detach().cpu().numpy().astype(bool))):
-                    key_suffix = "FP"
-                elif np.all(mask_np == (mask_fn.detach().cpu().numpy().astype(bool))):
-                    key_suffix = "FN"
+                    key_suffix = ""
+                    if np.all(mask_np == (mask_tp.detach().cpu().numpy().astype(bool))):
+                        key_suffix = "TP"
+                    elif np.all(mask_np == (mask_tn.detach().cpu().numpy().astype(bool))):
+                        key_suffix = "TN"
+                    elif np.all(mask_np == (mask_fp.detach().cpu().numpy().astype(bool))):
+                        key_suffix = "FP"
+                    elif np.all(mask_np == (mask_fn.detach().cpu().numpy().astype(bool))):
+                        key_suffix = "FN"
 
-                metrics_dict[f"full_model_{key_suffix}"] = metrics_cond, [x_true_cond, y_true_cond, y_pred_cond]
+                    metrics_dict[f"full_model_{key_suffix}"] = metrics_cond, [x_true_cond, y_true_cond, y_pred_cond]
 
         return metrics_dict

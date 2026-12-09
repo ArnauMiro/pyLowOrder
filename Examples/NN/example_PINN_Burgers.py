@@ -98,6 +98,7 @@ training_params = {
 pipeline_adam = pyLOM.NN.Pipeline(
     model=burgers_pinn,
     train_dataset=train_dataset,
+    valid_dataset=test_dataset, # the test loss is computed on the validation dataset
     test_dataset=test_dataset,
     training_params=training_params
 )
@@ -126,6 +127,7 @@ training_params = {
 pipeline_lbfgs = pyLOM.NN.Pipeline(
     model=burgers_pinn,
     train_dataset=train_dataset,
+    valid_dataset=test_dataset, # the test loss is computed on the validation dataset
     test_dataset=test_dataset,
     training_params=training_params
 )

@@ -11,7 +11,7 @@ import os, numpy as np
 from collections import defaultdict
 
 from .       import inp_out as io
-from .vmmath import cellCenters, normals, cell_adjacency, edge_to_cells, wall_normals
+from .vmmath import cellCenters, normals, cell_adjacency, edge_to_cells, mesh_wall_normals
 from .utils  import cr_nvtx as cr, mem, raiseError, mpi_reduce
 
 
@@ -82,6 +82,7 @@ class Mesh(object):
 	'''
 	def __init__(self,mtype,xyz,connectivity,eltype,cellOrder,pointOrder,ptable):
 		r'''
+<<<<<<< HEAD
 		Class constructor.
 
 		Args:
@@ -92,6 +93,18 @@ class Mesh(object):
 			cellOrder (int) : Cell order.
 			pointOrder (int) : Point order.
 			ptable (PartitionTable) : Partition table.
+=======
+		Build a mesh from its points and cells.
+
+		Args:
+			mtype (str): Mesh type, ``'STRUCT2D'``, ``'STRUCT3D'`` or ``'UNSTRUCT'``.
+			xyz (np.ndarray): Local point coordinates (npoints,ndim).
+			connectivity (np.ndarray): Local connectivity (ncells,nnodcell), with local point indices; -1 pads cells with fewer nodes.
+			eltype (np.ndarray): Element type of each cell (ncells,): 2 triangle, 3 quadrangle, 4 tetrahedron, 5 hexahedron, 6 prism, 7 pyramid.
+			cellOrder (np.ndarray): Global index of each local cell (ncells,).
+			pointOrder (np.ndarray): Global index of each local point (npoints,).
+			ptable (PartitionTable): Partition table of the mesh.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		self._type   = mtype
 		self._xyz    = xyz
@@ -113,11 +126,13 @@ class Mesh(object):
 			str:
 		'''
 		s   = 'Mesh (%s) of %d nodes and %d elements:\n' % (self.type,self.npoints,self.ncells)
-		s  += '  > xyz  - max = ' + str(np.nanmax(self._xyz,axis=0)) + ', min = ' + str(np.nanmin(self._xyz,axis=0)) + '\n'
+		s  += '  > xyz  - max = ' + str(np.nanmax(self._xyz,axis=0)) + ', min = ' + str(np.nanmin(self._xyz,axis=0)) + '\n' \
+				if self.npoints > 0 else '  > xyz  - empty!\n'
 		return s
 
 	def find_point(self,xyz:np.array):
 		r'''
+<<<<<<< HEAD
 		Return all the points where self._xyz == xyz.
 
 		Args:
@@ -127,11 +142,21 @@ class Mesh(object):
 			np.ndarray:
 				Indices of points that match ``xyz``.
 
+=======
+		Local indices of the points with given coordinates.
+
+		Args:
+			xyz (np.ndarray): Coordinates to look for (ndim,).
+
+		Returns:
+			np.ndarray: Indices of the points with exactly these coordinates.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		return np.where(np.all(self._xyz == xyz,axis=1))[0]
 
 	def find_cell(self,eltype:int):
 		r'''
+<<<<<<< HEAD
 		Return all the elements where self._elemList == elem.
 
 		Args:
@@ -140,11 +165,21 @@ class Mesh(object):
 		Returns:
 			np.ndarray:
 				Indices of elements that math the ``eltype`` type.
+=======
+		Local indices of the cells of a given element type.
+
+		Args:
+			eltype (int): Element type.
+
+		Returns:
+			np.ndarray: Indices of the cells of that type.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
-		return np.where(np.all(self._eltype == eltype))[0]
+		return np.where(self._eltype == eltype)[0]
 
 	def find_point_in_cell(self,inode:int):
 		r'''
+<<<<<<< HEAD
 		Return all the elements where the node is.
 
 		Args:
@@ -152,11 +187,21 @@ class Mesh(object):
 
 		Returns:
 			np.ndarray : Array containing all elements which contain ``inode``.
+=======
+		Local indices of the cells that contain a point.
+
+		Args:
+			inode (int): Local index of the point.
+
+		Returns:
+			np.ndarray: Indices of the cells that contain it.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		return np.where(np.any(np.isin(self._conec,inode),axis=1))[0]
 
 	def size(self,pointData:bool):
 		r'''
+<<<<<<< HEAD
 		Return the size accoding to the type of data.
 
 		Args:
@@ -165,49 +210,41 @@ class Mesh(object):
 		Returns:
 			int:
 				Number of points if ``pointData == True``, number of cells otherwise.
+=======
+		Number of local points or cells.
+
+		Args:
+			pointData (bool): Return the number of points (True) or cells (False).
+
+		Returns:
+			int: Number of local points or cells.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		return self.npoints if pointData else self.ncells
 
 	@cr('Mesh.cellcenters')
 	def cellcenters(self):
 		r'''
+<<<<<<< HEAD
 		Computes and returns the cell centers.
 
 		Returns:
 			np.ndarray:
 				Cell centers.
+=======
+		Compute the cell centers.
+
+		Returns:
+			np.ndarray: Cell centers (ncells,ndim); (ncells,2) for a 2D structured mesh.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
-		if self.type == 'STRUCT2D':
-			# Recover unique X, Y coordinates
-			x = np.unique(self.x)
-			y = np.unique(self.y)
-			# Compute cell centers
-			xc = x[:-1] + np.diff(x)/2.
-			yc = y[:-1] + np.diff(y)/2.
-			# Build xyzc
-			xx, yy    = np.meshgrid(xc,yc,indexing='ij')
-			xyzc      = np.zeros((self.ncells,2),dtype=np.double)
-			xyzc[:,0] = xx.reshape((self.ncells,),order='C')
-			xyzc[:,1] = yy.reshape((self.ncells,),order='C')
-		# Connectivity for a 3D mesh
-		if self.type == 'STRUCT3D':
-			# Recover unique X, Y, Z coordinates
-			x = np.unique(self.x)
-			y = np.unique(self.y)
-			z = np.unique(self.z)
-			# Compute cell centers
-			xc = x[:-1] + np.diff(x)/2.
-			yc = y[:-1] + np.diff(y)/2.
-			zc = z[:-1] + np.diff(z)/2.
-			# Build xyzc
-			xx, yy, zz = np.meshgrid(xc,yc,zc,indexing='ij')
-			xyzc       = np.zeros((self.ncells,3),dtype=np.double)
-			xyzc[:,0]  = xx.reshape((self.ncells,),order='C')
-			xyzc[:,1]  = yy.reshape((self.ncells,),order='C')		
-			xyzc[:,2]  = zz.reshape((self.ncells,),order='C')		
-		# Connectivity for a unstructured mesh
-		if self.type == 'UNSTRUCT':
-			xyzc = cellCenters(self._xyz,self._conec)
+		# Average of the nodes of each cell, from the local connectivity. This
+		# works on any partition; rebuilding a structured grid from the unique
+		# coordinates (as done before) only works when a rank holds the whole
+		# grid, so it failed in parallel. Same result as the grid on a full mesh
+		xyzc = cellCenters(self._xyz,self._conec)
+		# A 2D structured mesh keeps (ncells,2)
+		if self.type == 'STRUCT2D': xyzc = np.ascontiguousarray(xyzc[:,:2])
 		return xyzc
 	
 	@cr('Mesh._compute_cell_connectivity')
@@ -234,32 +271,30 @@ class Mesh(object):
 	@cr('Mesh.wall_normals')
 	def wall_normals(self) -> np.ndarray:
 		r'''
+<<<<<<< HEAD
 		Computes the normalized wall normals of the cells in the mesh.
 		Wall normals are the vectors normal to the edges and tangent to the cell.
 			
 		Returns:
 			np.ndarray:
 				Array with the edge normals of each cell concatenated along axis 1.
+=======
+		Compute the unit wall normals of every cell, tangent to the cell and normal to its walls.
+
+		Every cell must have the same number of nodes.
+
+		Returns:
+			np.ndarray: Wall normals (ncells,3*nnodcell), in the dtype of xyz; wall i joins nodes i and i+1 and its normal is in columns 3*i to 3*i+2.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 
-		# Array to store the edge normals of each cell. Assumes every cell has the same number of edges.
-		wall_normals_arr = np.zeros((self.ncells, 3*self.nnodcell))
-
-		# Iterate over each cell
-		for cell_id in range(self.ncells):
-			cell_normal = self.normal[cell_id]
-			cell_nodes = self.connectivity[cell_id]
-			nodes_xyz = self.xyz[cell_nodes]  # Get the nodes of the cell
-
-			_, cell_normals_list = wall_normals(cell_nodes, nodes_xyz, cell_normal)  # Compute the edge normals of the cell
-
-			wall_normals_arr[cell_id] = np.concatenate(cell_normals_list)  # Store the edge normals of the cell
-
-		return wall_normals_arr
+		# All the cells at once. Assumes every cell has the same number of edges.
+		return mesh_wall_normals(self._xyz,self._conec,self.normal)
 
 	@cr('Mesh.reshape')
 	def reshape_var(self,var:str,info:dict):
 		r'''
+<<<<<<< HEAD
 		Reshape a variable according to the mesh.
 
 		Args:
@@ -271,6 +306,19 @@ class Mesh(object):
 		Returns:
 			np.ndarray:
 				Reshaped variable.
+=======
+		Reshape a field with several components to one row per point or cell.
+
+		A 2D structured mesh gets a zero third component for vectors with two
+		components.
+
+		Args:
+			var (np.ndarray): Field values (ndim*n,).
+			info (dict): Field information: ``'point'`` and ``'ndim'``, as returned by Dataset.info.
+
+		Returns:
+			np.ndarray: Field as (n,ndim), or unchanged if it has one component.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		# Obtain number of points from the mesh
 		npoints = self.size(info['point'])
@@ -284,6 +332,7 @@ class Mesh(object):
 	@cr('Mesh.save')
 	def save(self,fname:str,**kwargs):
 		r'''
+<<<<<<< HEAD
 		Store the mesh in various formats.
 
 		Args:
@@ -297,6 +346,13 @@ class Mesh(object):
 				  and ``False`` (default) to store it.
 				- The rest of arguments are forwarded to ``io.h5_save_dset`` or
 				  ``io.h5_append_dset``.
+=======
+		Save the mesh; the format comes from the extension (.pkl or .h5).
+
+		Args:
+			fname (str): Path of the file.
+			**kwargs: For h5 files: ``mode`` (``'w'``, or ``'a'`` when the file exists), ``mpio`` (parallel IO, default True) and ``nopartition`` (save without repeated points, so any number of ranks can read the file, default False).
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		# Guess format from extension
 		fmt = os.path.splitext(fname)[1][1:] # skip the .
@@ -315,6 +371,7 @@ class Mesh(object):
 	@classmethod
 	@cr('Mesh.load')
 	def load(cls,fname:str,**kwargs):
+<<<<<<< HEAD
 		'''
 		Load a field from various formats.
 
@@ -327,6 +384,20 @@ class Mesh(object):
 
 		Returns:
 			Mesh:
+=======
+		r'''
+		Load a mesh; the format comes from the extension (.pkl or .h5).
+
+		An h5 file saved in serial, or in parallel with nopartition=True, can be
+		read on any number of ranks.
+
+		Args:
+			fname (str): Path of the file.
+			**kwargs: For h5 files: ``mpio`` (parallel IO, default True).
+
+		Returns:
+			Mesh: The loaded mesh.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		# Guess format from extension
 		fmt = os.path.splitext(fname)[1][1:] # skip the .
@@ -342,6 +413,7 @@ class Mesh(object):
 
 	@classmethod
 	@cr('Mesh.new_struct2D')
+<<<<<<< HEAD
 	def new_struct2D(cls,nx:int,ny:int,x:np.ndarray,y:np.ndarray,dimsx:np.ndarray,dimsy:np.ndarray,
 				  ptable=None):
 		'''
@@ -360,6 +432,25 @@ class Mesh(object):
 		Returns:
 			Mesh:
 				Structured two dimensional mesh.
+=======
+	def new_struct2D(cls,nx:int,ny:int,x:float,y:float,dimsx:float,dimsy:float,ptable=None):
+		r'''
+		New 2D structured mesh of quadrangles.
+
+		The coordinates are given either explicitly or as equispaced points between two bounds.
+
+		Args:
+			nx (int): Number of points in x.
+			ny (int): Number of points in y.
+			x (np.ndarray): Coordinates in x (nx,), or None to use dimsx.
+			y (np.ndarray): Coordinates in y (ny,), or None to use dimsy.
+			dimsx (list): Bounds [xmin, xmax], used when x is None.
+			dimsy (list): Bounds [ymin, ymax], used when y is None.
+			ptable (PartitionTable, optional): Partition table of the mesh (default: ``None``).
+
+		Returns:
+			Mesh: Mesh of nx*ny points (with z = 0) and (nx-1)*(ny-1) cells.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		xyz    = _struct2d_compute_xyz(nx,ny,x,y,dimsx,dimsy)
 		conec  = _struct2d_compute_conec(nx,ny,xyz)
@@ -371,6 +462,7 @@ class Mesh(object):
 	@classmethod
 	@cr('Mesh.new_struct3D')
 	def new_struct3D(cls,nx:int,ny:int,nz:int,x:float,y:float,z:float,dimsx:float,dimsy:float,dimsz:float,ptable=None):
+<<<<<<< HEAD
 		'''
 		Generate a structured three dimensional mesh.
 
@@ -390,6 +482,27 @@ class Mesh(object):
 		Returns:
 			Mesh:
 				Structured three dimensional mesh.
+=======
+		r'''
+		New 3D structured mesh of hexahedra.
+
+		The coordinates are given either explicitly or as equispaced points between two bounds.
+
+		Args:
+			nx (int): Number of points in x.
+			ny (int): Number of points in y.
+			nz (int): Number of points in z.
+			x (np.ndarray): Coordinates in x (nx,), or None to use dimsx.
+			y (np.ndarray): Coordinates in y (ny,), or None to use dimsy.
+			z (np.ndarray): Coordinates in z (nz,), or None to use dimsz.
+			dimsx (list): Bounds [xmin, xmax], used when x is None.
+			dimsy (list): Bounds [ymin, ymax], used when y is None.
+			dimsz (list): Bounds [zmin, zmax], used when z is None.
+			ptable (PartitionTable, optional): Partition table of the mesh (default: ``None``).
+
+		Returns:
+			Mesh: Mesh of nx*ny*nz points and (nx-1)*(ny-1)*(nz-1) cells.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		xyz    = _struct3d_compute_xyz(nx,ny,nz,x,y,z,dimsx,dimsy,dimsz)
 		conec  = _struct3d_compute_conec(nx,ny,nz,xyz)
@@ -401,6 +514,7 @@ class Mesh(object):
 	@classmethod
 	@cr('Mesh.from_pyQvarsi')
 	def from_pyQvarsi(cls,mesh,ptable=None,sod:bool=False):
+<<<<<<< HEAD
 		'''
 		Create the mesh structure from a pyQvarsi mesh structure.
 
@@ -412,21 +526,37 @@ class Mesh(object):
 		Returns:
 			Mesh:
 				The created mesh.
+=======
+		r'''
+		Build an unstructured mesh from a pyQvarsi mesh.
+
+		Args:
+			mesh (pyQvarsi.Mesh): Mesh to convert.
+			ptable (PartitionTable, optional): Partition table of the mesh (default: ``None``).
+			sod (bool, optional): Use the VTK connectivity of a spectral element mesh (default: ``False``).
+
+		Returns:
+			Mesh: The converted mesh.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		eltype = np.array([ALYA2ELTYP[t] for t in mesh.eltype_linear],np.uint8)
 		return cls('UNSTRUCT',mesh.xyz,mesh.connectivity_vtk if sod else mesh.connectivity,eltype,mesh.leinv_linear,mesh.lninv,ptable)
 
 	@property
 	def type(self):
+		r'''str: Mesh type, ``'STRUCT2D'``, ``'STRUCT3D'`` or ``'UNSTRUCT'``.'''
 		return self._type
 	@property
 	def npoints(self):
+		r'''int: Number of local points.'''
 		return self._xyz.shape[0]
 	@property
 	def npointsG(self):
+		r'''int: Sum of the local points over the ranks (shared points counted once per rank).'''
 		return mpi_reduce(self.npoints,op='sum',all=True)
 	@property
 	def npointsG2(self):
+		r'''int: Number of global points, from the largest global point index.'''
 		if self.pointOrder.shape[0] > 0:
 			npoints = self.pointOrder.max()
 		else:
@@ -434,62 +564,81 @@ class Mesh(object):
 		return mpi_reduce(npoints,op='max',all=True) + 1
 	@property
 	def ndim(self):
+		r'''int: Number of coordinates of the points.'''
 		return self._xyz.shape[1]
 	@property
 	def ncells(self):
+		r'''int: Number of local cells.'''
 		return self._eltype.shape[0]
 	@property
 	def ncellsG(self):
+		r'''int: Number of global cells, summed over the ranks.'''
 		return mpi_reduce(self.ncells,op='sum',all=True)
 	@property
 	def ncellsG2(self):
+		r'''int: Number of global cells, from the largest global cell index.'''
 		return mpi_reduce(self.cellOrder.max() if self.cellOrder.shape[0] > 0 else 0,op='max',all=True) + 1
 	@property
 	def nnodcell(self):
+		r'''int: Number of nodes per cell (columns of the connectivity).'''
 		return self._conec.shape[1]
 
 	@property
 	def xyz(self):
+		r'''np.ndarray: Local point coordinates (npoints,ndim).'''
 		return self._xyz
 	@property
 	def x(self):
+		r'''np.ndarray: Local x coordinates (npoints,).'''
 		return self._xyz[:,0]
 	@property
 	def y(self):
+		r'''np.ndarray: Local y coordinates (npoints,).'''
 		return self._xyz[:,1]
 	@property
 	def z(self):
+		r'''np.ndarray: Local z coordinates (npoints,).'''
 		return self._xyz[:,2]
 	@property
 	def xyzc(self):
+		r'''np.ndarray: Cell centers (ncells,ndim), computed on first use.'''
 		if self._xyzc is None: self._xyzc = self.cellcenters()
 		return self._xyzc
 	@property
 	def normal(self):
+		r'''np.ndarray: Cell normals (ncells,3), with the area of the cell as length, computed on first use.'''
 		if self._normal is None: self._normal = normals(self._xyz,self._conec)
 		return self._normal
 	@property
 	def wall_normal(self):
+		r'''np.ndarray: Unit wall normals (ncells,3*nnodcell), computed on first use; see wall_normals.'''
 		if self._wall_normal is None: self._wall_normal = self.wall_normals()
 		return self._wall_normal
 
 	@property
 	def connectivity(self):
+		r'''np.ndarray: Local connectivity (ncells,nnodcell).'''
 		return self._conec
 	@property
 	def cell_connectivity(self):
+		r'''
+		np.ndarray: Neighbours of each cell through its edges (ncells,maxneighbours), padded with -1, computed on first use.
+		'''
 		if self._cell_conec is None:
 			self._cell_conec = self._compute_cell_connectivity()
 		return self._cell_conec
 	@property
 	def cellOrder(self):
+		r'''np.ndarray: Global index of each local cell (ncells,).'''
 		return self._cellO
 	@property
 	def pointOrder(self):
+		r'''np.ndarray: Global index of each local point (npoints,).'''
 		return self._pointO
 
 	@property
 	def partition_table(self):
+		r'''PartitionTable: Partition table of the mesh.'''
 		return self._ptable
 	@partition_table.setter
 	def partition_table(self,value):
@@ -497,12 +646,15 @@ class Mesh(object):
 
 	@property
 	def eltype(self):
+		r'''np.ndarray: Element type of each cell (ncells,).'''
 		return self._eltype
 	@property
 	def eltype2VTK(self):
+		r'''np.ndarray: VTK cell type of each cell (ncells,).'''
 		return np.array([ELTYPE2VTK[t] for t in self._eltype],np.uint8)
 	@property
 	def eltype2ENSI(self):
+		r'''str: EnSight element type of the first cell.'''
 		return ELTYPE2ENSI[self._eltype[0]]
 
 

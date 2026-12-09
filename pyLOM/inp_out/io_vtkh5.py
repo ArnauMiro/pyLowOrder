@@ -7,7 +7,7 @@ from __future__ import print_function, division
 
 import numpy as np, h5py
 
-from ..utils import cr, MPI_RANK, MPI_SIZE, MPI_COMM, mpi_reduce, mpi_bcast
+from ..utils import cr, MPI_RANK, MPI_SIZE, MPI_COMM, mpi_reduce, mpi_bcast, mpi_gather
 
 VTKTYPE = np.bytes_('UnstructuredGrid')
 VTKVERS = np.array([1,0],np.int32)
@@ -48,13 +48,13 @@ def _vtkh5_connectivity_and_offsets(lnods):
 	'''
 	# Compute the number of points per cell
 	ppcell = np.sum(lnods >= 0,axis=1)
-	# Compute the number of zeros per cell
-	zpcell = np.sum(lnods < 0,axis=1)
-	# Flatten the connectivity array
+	# Flatten the connectivity array, dropping the -1 that pad the cells
+	# with fewer nodes in a mixed mesh (they are not point ids)
 	lnodsf = lnods.flatten('c')
+	lnodsf = lnodsf[lnodsf >= 0]
 	# Now build the offsets vector
 	offset = np.zeros((ppcell.shape[0]+1,),np.int32)
-	offset[1:] = np.cumsum(ppcell) + np.cumsum(zpcell)
+	offset[1:] = np.cumsum(ppcell)
 	return lnodsf, offset
 
 def _vtkh5_write_mesh_serial(file,xyz,lnods,ltype):
@@ -109,9 +109,9 @@ def _vtkh5_write_mesh_mpio(file,xyz,lnods,ltype, ptable):
 	npoints_dset = file.create_dataset('NumberOfPoints',(nparts,),dtype=int)
 	points_dset  = file.create_dataset('Points',(npG,3),dtype=xyz.dtype)
 	# Create datasets for cell data
-	ncells, npcells = ltype.shape[0], lnods.shape[1]
+	ncells          = ltype.shape[0]
 	lnods, offsets  = _vtkh5_connectivity_and_offsets(lnods)
-	ncsize      = ncells*npcells
+	ncsize      = lnods.shape[0] # point ids of this partition, without the padding
 	ncG, nsG    = int(mpi_reduce(ncells,op='sum',all=True)), int(mpi_reduce(ncsize,op='sum',all=True))
 	ncells_dset = file.create_dataset('NumberOfCells',(nparts,),dtype=int)
 	nids_dset   = file.create_dataset('NumberOfConnectivityIds',(nparts,),dtype=int)
@@ -129,9 +129,11 @@ def _vtkh5_write_mesh_mpio(file,xyz,lnods,ltype, ptable):
 	nids_dset[myrank]   = ncsize
 	offst_dset[istart+myrank:iend+(myrank+1)] = offsets
 	types_dset[istart:iend] = ltype
-	# Connectivity
-	istart, iend = ptable.partition_bounds(myrank,ndim=npcells,points=False)
-	conec_dset[istart:iend] = lnods
+	# Connectivity: the cells may have different sizes, so each partition starts
+	# after the point ids of the partitions before it
+	sizes  = mpi_gather(ncsize,all=True)
+	istart = int(np.sum(sizes[:myrank]))
+	conec_dset[istart:istart+ncsize] = lnods
 	# Return some parameters
 	return npG, ncG
 
@@ -154,6 +156,7 @@ def _vtkh5_link_mesh(file,lname):
 
 @cr('vtkh5IO.save_mesh')
 def vtkh5_save_mesh(fname,mesh,ptable,mpio=True,mode='w'):
+<<<<<<< HEAD
 	'''
 	Save the mesh component into a VTKH5 file.
 
@@ -165,6 +168,17 @@ def vtkh5_save_mesh(fname,mesh,ptable,mpio=True,mode='w'):
 			``False`` for the serial
 		mode (str, optional) : ``'w'`` (default) for overwrite and
 			``'a'`` for append.
+=======
+	r'''
+	Save a mesh to a VTKHDF file, in serial or in parallel.
+
+	Args:
+		fname (str): Path of the file.
+		mesh (Mesh): Mesh to save.
+		ptable (PartitionTable): Partition table of the mesh.
+		mpio (bool, optional): Use parallel IO when running on several ranks (default: ``True``).
+		mode (str, optional): Mode to open the file (default: ``'w'``).
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	if mpio and not MPI_SIZE == 1:
 		vtkh5_save_mesh_mpio(fname,mode,mesh.xyz,mesh.connectivity,mesh.eltype2VTK,ptable)
@@ -172,6 +186,7 @@ def vtkh5_save_mesh(fname,mesh,ptable,mpio=True,mode='w'):
 		vtkh5_save_mesh_serial(fname,mode,mesh.xyz,mesh.connectivity,mesh.eltype2VTK)
 
 def vtkh5_save_mesh_serial(fname,mode,xyz,lnods,ltype):
+<<<<<<< HEAD
 	'''
 	Save the mesh component into a VTKH5 file. Serial version.
 
@@ -182,6 +197,17 @@ def vtkh5_save_mesh_serial(fname,mode,xyz,lnods,ltype):
 		xyz (np.ndarray) : Coordinates array.
 		lnods (np.ndarray) : List of nodes.
 		ltype (np.ndarray) : List of types.
+=======
+	r'''
+	Save a mesh to a VTKHDF file in serial.
+
+	Args:
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		xyz (np.ndarray): Point coordinates (npoints,ndim).
+		lnods (np.ndarray): Connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
+		ltype (np.ndarray): VTK cell type of each cell (ncells,).
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	# Open file for writing
 	file = h5py.File(fname,mode)
@@ -193,6 +219,7 @@ def vtkh5_save_mesh_serial(fname,mode,xyz,lnods,ltype):
 	file.close()
 
 def vtkh5_save_mesh_mpio(fname,mode,xyz,lnods,ltype,ptable):
+<<<<<<< HEAD
 	'''
 	Save the mesh component into a VTKH5 file. Parallel version.
 
@@ -203,6 +230,18 @@ def vtkh5_save_mesh_mpio(fname,mode,xyz,lnods,ltype,ptable):
 		xyz (np.ndarray) : Coordinates array.
 		lnods (np.ndarray) : List of nodes.
 		ltype (np.ndarray) : List of types.
+=======
+	r'''
+	Save a mesh to a VTKHDF file in parallel, one VTK partition per rank.
+
+	Args:
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		xyz (np.ndarray): Local point coordinates (npoints,3).
+		lnods (np.ndarray): Local connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
+		ltype (np.ndarray): VTK cell type of each local cell (ncells,).
+		ptable (PartitionTable): Partition table of the mesh.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	# Open file for writing
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM)
@@ -216,6 +255,7 @@ def vtkh5_save_mesh_mpio(fname,mode,xyz,lnods,ltype,ptable):
 
 @cr('vtkh5IO.link_mesh')
 def vtkh5_link_mesh(fname,lname,mpio=True,mode='w'):
+<<<<<<< HEAD
 	'''
 	Link the mesh component into a VTKH5 file.
 
@@ -226,6 +266,16 @@ def vtkh5_link_mesh(fname,lname,mpio=True,mode='w'):
 			``False`` for the serial
 		mode (str, optional) : ``'w'`` (default) for overwrite and
 			``'a'`` for append.
+=======
+	r'''
+	Create a VTKHDF file that links the mesh stored in another file.
+
+	Args:
+		fname (str): Path of the new file.
+		lname (str): Path of the mesh file, relative to the new file.
+		mpio (bool, optional): Use parallel IO when running on several ranks (default: ``True``).
+		mode (str, optional): Mode to open the file (default: ``'w'``).
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	if mpio and not MPI_SIZE == 1:
 		vtkh5_link_mesh_mpio(fname,mode,lname)
@@ -233,6 +283,7 @@ def vtkh5_link_mesh(fname,lname,mpio=True,mode='w'):
 		vtkh5_link_mesh_serial(fname,mode,lname)
 
 def vtkh5_link_mesh_serial(fname,mode,lname):
+<<<<<<< HEAD
 	'''
 	Save the mesh component into a VTKH5 file. Serial version.
 
@@ -240,6 +291,15 @@ def vtkh5_link_mesh_serial(fname,mode,lname):
 		fname (str): File name.
 		mode (str) : ``'w'`` for overwrite and ``'a'`` for append.
 		lname (str): Link name.
+=======
+	r'''
+	Create a VTKHDF file that links the mesh stored in another file, in serial.
+
+	Args:
+		fname (str): Path of the new file.
+		mode (str): Mode to open the file.
+		lname (str): Path of the mesh file, relative to the new file.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	# Open file for writing
 	file = h5py.File(fname,mode)
@@ -251,6 +311,7 @@ def vtkh5_link_mesh_serial(fname,mode,lname):
 	file.close()
 
 def vtkh5_link_mesh_mpio(fname,mode,lname):
+<<<<<<< HEAD
 	'''
 	Save the mesh component into a VTKH5 file. Parallel version.
 
@@ -258,6 +319,15 @@ def vtkh5_link_mesh_mpio(fname,mode,lname):
 		fname (str): File name.
 		mode (str) : ``'w'`` for overwrite and ``'a'`` for append.
 		lname (str): Link name.
+=======
+	r'''
+	Create a VTKHDF file that links the mesh stored in another file, in parallel.
+
+	Args:
+		fname (str): Path of the new file.
+		mode (str): Mode to open the file.
+		lname (str): Path of the mesh file, relative to the new file.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	# Open file for writing
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM)
@@ -271,6 +341,7 @@ def vtkh5_link_mesh_mpio(fname,mode,lname):
 
 @cr('vtkh5IO.save_field')
 def vtkh5_save_field(fname,instant,time,point,varDict,ptable,mpio=True,mode='a'):
+<<<<<<< HEAD
 	'''
 	Save the mesh component into a VTKH5 file.
 
@@ -286,6 +357,20 @@ def vtkh5_save_field(fname,instant,time,point,varDict,ptable,mpio=True,mode='a')
 			``False`` for the serial
 		mode (str, optional) : ``'w'`` (default) for overwrite and
 			``'a'`` for append.
+=======
+	r'''
+	Write fields of one instant in a VTKHDF file, in serial or in parallel.
+
+	Args:
+		fname (str): Path of the file, which must already hold or link the mesh.
+		instant (int): Index of the instant.
+		time (float): Time of the instant.
+		point (bool): Whether the data is on points (True) or cells (False).
+		varDict (dict): Fields, name to local array (n,) or (n,ndim).
+		ptable (PartitionTable): Partition table of the data.
+		mpio (bool, optional): Use parallel IO when running on several ranks (default: ``True``).
+		mode (str, optional): Mode to open the file (default: ``'a'``).
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	if mpio and not MPI_SIZE == 1:
 		vtkh5_save_field_mpio(fname,mode,instant,time,point,varDict,ptable)
@@ -293,6 +378,7 @@ def vtkh5_save_field(fname,instant,time,point,varDict,ptable,mpio=True,mode='a')
 		vtkh5_save_field_serial(fname,mode,instant,time,point,varDict)
 
 def vtkh5_save_field_serial(fname,mode,instant,time,point,varDict):
+<<<<<<< HEAD
 	'''
 	Save the mesh component into a VTKH5 file. Serial version.
 
@@ -304,6 +390,18 @@ def vtkh5_save_field_serial(fname,mode,instant,time,point,varDict):
 		point (bool) : Indicates if the data is given at the points in contrast
 			to the case where it is given at the cells.
 		varDict (dict) : Dictionary of variables.
+=======
+	r'''
+	Write fields of one instant in a VTKHDF file in serial.
+
+	Args:
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		instant (int): Index of the instant.
+		time (float): Time of the instant.
+		point (bool): Whether the data is on points (True) or cells (False).
+		varDict (dict): Fields, name to array (n,) or (n,ndim).
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	# Open file for writing (append to a mesh)
 	file = h5py.File(fname,mode)
@@ -321,6 +419,7 @@ def vtkh5_save_field_serial(fname,mode,instant,time,point,varDict):
 	file.close()
 
 def vtkh5_save_field_mpio(fname,mode,instant,time,point,varDict,ptable):
+<<<<<<< HEAD
 	'''
 	Save the mesh component into a VTKH5 file. Parallel version.
 
@@ -333,6 +432,19 @@ def vtkh5_save_field_mpio(fname,mode,instant,time,point,varDict,ptable):
 			to the case where it is given at the cells.
 		varDict (dict) : Dictionary of variables.
 		ptable (PartitionTable).
+=======
+	r'''
+	Write fields of one instant in a VTKHDF file in parallel.
+
+	Args:
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		instant (int): Index of the instant.
+		time (float): Time of the instant.
+		point (bool): Whether the data is on points (True) or cells (False).
+		varDict (dict): Fields, name to local array (n,) or (n,ndim).
+		ptable (PartitionTable): Partition table of the data.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	myrank = MPI_RANK
 	# Open file for writing
