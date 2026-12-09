@@ -275,9 +275,19 @@ class ClusteredPipeline:
             self.model_outputs_dict = {k: None for k in self.dict_keys}
 
     def _get_n_clusters(self):
+        r"""
+        Number of clusters in the training dataset.
+        """
         return len(self._get_cluster_ids())
 
     def _unscale_cluster_column(self, dataset, col_scaler):
+        r"""
+        Copy of a dataset with the cluster column unscaled.
+
+        Args:
+            dataset (Dataset): Dataset, or None.
+            col_scaler (object): Scaler of the cluster column.
+        """
         if dataset is None:
             return None
         ds_new = copy.deepcopy(dataset)
@@ -286,12 +296,18 @@ class ClusteredPipeline:
         return ds_new
 
     def _get_cluster_ids(self):
+        r"""
+        Cluster identifiers in the training dataset, sorted.
+        """
         cluster_col = self.train_dataset[:][1][:, self.cluster_col_idx]
         cluster_col_np = cluster_col.detach().cpu().numpy() if hasattr(cluster_col, "detach") else np.asarray(cluster_col)
         unique = np.unique(cluster_col_np)
         return np.rint(unique).astype(np.int64).tolist()
     
     def _create_dataset_dict(self):
+        r"""
+        Training, validation and test datasets of the classifier and of the regressor of each cluster.
+        """
         self.train_dataset_dict, self.valid_dataset_dict, self.test_dataset_dict = {}, {}, {}
         self.train_dataset_dict["classifier"] = self._keep_cluster_column(self.train_dataset)
         self.valid_dataset_dict["classifier"] = self._keep_cluster_column(self.valid_dataset) if self.valid_dataset is not None else None
@@ -305,6 +321,13 @@ class ClusteredPipeline:
         return self.train_dataset_dict, self.valid_dataset_dict, self.test_dataset_dict
 
     def _filter_one_cluster(self, dataset, cluster_id):
+        r"""
+        Samples of one cluster, without the cluster column.
+
+        Args:
+            dataset (Dataset): Dataset.
+            cluster_id (int): Cluster identifier.
+        """
 
         def filter_by_cluster(inputs, outputs, cluster_id, cluster_col):
             arr = outputs.detach().cpu().numpy() if hasattr(outputs, "detach") else np.asarray(outputs)
@@ -323,6 +346,12 @@ class ClusteredPipeline:
         return ds_filtered
 
     def _keep_cluster_column(self, dataset):
+        r"""
+        Copy of a dataset with only the cluster column as output.
+
+        Args:
+            dataset (Dataset): Dataset.
+        """
         ds_new = copy.deepcopy(dataset)
         ncols = ds_new[:][1].shape[1]
 
@@ -347,6 +376,12 @@ class ClusteredPipeline:
         return ds_new
 
     def _drop_cluster_column(self, dataset):
+        r"""
+        Copy of a dataset without the cluster column.
+
+        Args:
+            dataset (Dataset): Dataset.
+        """
         ds_new = copy.deepcopy(dataset)
         ds_new.remove_column(self.cluster_col_idx, from_variables_out=True)
         ds_new.num_channels = ds_new.num_channels - 1

@@ -147,6 +147,13 @@ class MulticlassClassifier:
 
     @staticmethod
     def _compute_sample_weights(y: np.ndarray, strategy: str = "balanced") -> np.ndarray:
+        r"""
+        Weight of each sample from the weight of its class.
+
+        Args:
+            y (np.ndarray): Class labels.
+            strategy (str, optional): Class weight strategy of ``sklearn.utils.class_weight.compute_class_weight`` (default: ``'balanced'``).
+        """
         classes = np.unique(y)
         weights = compute_class_weight(class_weight=strategy, classes=classes, y=y)
         weight_map = dict(zip(classes, weights))
@@ -157,6 +164,13 @@ class MulticlassClassifier:
         include_intercept: bool = False,
         only_used_trees: bool = True,
     ) -> int:
+        r"""
+        Number of leaves of the trained trees, read from the JSON dump of the booster.
+
+        Args:
+            include_intercept (bool, optional): Add one for the intercept (default: ``False``).
+            only_used_trees (bool, optional): Count only the boosting rounds up to the best iteration (default: ``True``).
+        """
         booster = self.model.get_booster()
 
         if only_used_trees:
@@ -341,6 +355,9 @@ class MulticlassClassifier:
         return (all_prob, all_targets) if return_targets else all_prob
 
     def _define_checkpoint(self):
+        r"""
+        Dictionary with the constructor arguments and the pickled XGBoost model, saved by :meth:`save`.
+        """
         return {
             "input_size":            self.input_size,
             "n_classes":             self.n_classes,

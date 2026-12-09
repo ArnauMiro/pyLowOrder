@@ -32,6 +32,12 @@ from ...utils import raiseError
 
 
 def _to_tensor_dict_strict(features: Dict[str, Any]) -> Dict[str, torch.Tensor]:
+    r"""
+    Convert the features read from HDF5 to tensors, keeping their precision; non numeric features raise an error.
+
+    Args:
+        features (dict): Features by name.
+    """
     out: Dict[str, torch.Tensor] = {}
     for key, arr in features.items():
         a = np.asarray(arr)
@@ -42,6 +48,13 @@ def _to_tensor_dict_strict(features: Dict[str, Any]) -> Dict[str, torch.Tensor]:
 
 
 def _canon_pair(u: int, v: int) -> tuple[int, int]:
+    r"""
+    Edge as an ordered pair of nodes, the smallest first.
+
+    Args:
+        u (int): First node.
+        v (int): Second node.
+    """
     return (u, v) if u < v else (v, u)
 
 
@@ -131,6 +144,9 @@ class Graph(Data):
         return self
 
     def _validate_node_features(self):
+        r"""
+        Check the node features: tensors without NaNs, one row per node, and matching ``x``.
+        """
         assert isinstance(self.node_features_dict, dict), "node_features_dict must be a dictionary"
         assert len(set(self.node_features_dict)) == len(self.node_features_dict), "Duplicate keys in node_features_dict"
         
@@ -146,6 +162,9 @@ class Graph(Data):
         assert torch.allclose(self.x, x_cat, atol=1e-6), "x does not match concatenated node_features_dict"
 
     def _validate_edge_features(self):
+        r"""
+        Check the edge features: tensors without NaNs, one row per edge, and matching ``edge_attr``.
+        """
         assert isinstance(self.edge_features_dict, dict), "edge_features_dict must be a dictionary"
         assert len(set(self.edge_features_dict)) == len(self.edge_features_dict), "Duplicate keys in edge_features_dict"
         
@@ -159,6 +178,9 @@ class Graph(Data):
         assert torch.allclose(self.edge_attr, edge_attr_cat, atol=1e-6), "edge_attr does not match concatenated edge_features_dict"
 
     def _validate_edge_index(self):
+        r"""
+        Check that ``edge_index`` is an integer tensor (2,num_edges) with valid node indices.
+        """
         assert isinstance(self.edge_index, torch.Tensor), "edge_index must be a tensor"
         assert self.edge_index.dtype in (torch.int32, torch.int64), "edge_index must be integer typed"
         assert self.edge_index.shape[0] == 2, "edge_index must have shape [2, num_edges]"

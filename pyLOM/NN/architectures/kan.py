@@ -423,6 +423,9 @@ class KAN(nn.Module):
             return all_predictions
         
     def _define_checkpoint(self):
+        r"""
+        Dictionary with the constructor arguments and the weights, saved by :meth:`save`.
+        """
         checkpoint = {
             "input_size": self.input_size,
             "output_size": self.output_size,
@@ -702,6 +705,9 @@ class KAN_SIN(KAN):
                 pprint(0, f"   {key}: {getattr(self, key)}")
                 
     def _define_checkpoint(self):
+        r"""
+        Checkpoint of :class:`KAN` plus the arguments of the sine layer.
+        """
         checkpoint = super().define_checkpoint()
         checkpoint["sigma"] = self.sigma
         checkpoint["nneuron_sin"] = self.nneuron_sin
