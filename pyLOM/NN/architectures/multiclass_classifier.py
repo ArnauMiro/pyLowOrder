@@ -387,8 +387,7 @@ class MulticlassClassifier:
         """
         self.checkpoint = self._define_checkpoint()
         if os.path.isdir(path):
-            filename = "/" + str(self.mname) + ".pth"
-            path = path + filename
+            path = os.path.join(path, f"{self.mname}.pth")
         torch.save(self.checkpoint, path)
 
     @classmethod
