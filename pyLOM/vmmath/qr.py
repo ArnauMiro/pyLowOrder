@@ -164,6 +164,8 @@ def qr_streaming(Ai, r, q, seed, local):
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r), projection B = Q^T A (r,N) and local rows of the sketch Y (Mi,r).
 	'''
 	qrfun = qr if local else tsqr
+	# A local QR uses only the rows of this rank: no sum of the products over the ranks
+	mmp   = matmul if local else matmulp
 	p = cp if type(Ai) is cp.ndarray else np
 	_, n  = Ai.shape
 	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
@@ -177,11 +179,11 @@ def qr_streaming(Ai, r, q, seed, local):
 	# QR factorization on A
 	for j in range(q):
 		Qi,_ = qrfun(Yi)
-		Q2i  = matmulp(transpose(Ai),Qi)
+		Q2i  = mmp(transpose(Ai),Qi)
 		Yi   = matmul(Ai,Q2i)
 
 	Qi,_ = qrfun(Yi)
-	B    = matmulp(transpose(Qi),Ai)
+	B    = mmp(transpose(Qi),Ai)
 
 	return Qi, B, Yi
 
@@ -202,6 +204,8 @@ def qr_streaming2(Ai, r, q, seed, local):
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r), projection B = Q^T A (r,N) and local rows of the sketch Y (Mi,r).
 	'''
 	qrfun = qr if local else tsqr
+	# A local QR uses only the rows of this rank: no sum of the products over the ranks
+	mmp   = matmul if local else matmulp
 	Ai = gpu_to_cpu(Ai) # Ensure Ai is on CPU
 	_, n = Ai.shape
 	# Random seed and Omega as in qr_streaming
@@ -212,11 +216,11 @@ def qr_streaming2(Ai, r, q, seed, local):
 	# QR factorization on A
 	for j in range(q):
 		Qi,_ = qrfun(Yi) # on GPU
-		Q2i  = matmulp(transpose(Ai),gpu_to_cpu(Qi)) # on CPU
+		Q2i  = mmp(transpose(Ai),gpu_to_cpu(Qi)) # on CPU
 		Yi   = cpu_to_gpu(matmul(Ai,Q2i)) # on CPU to GPU
 
 	Qi,_ = qrfun(Yi) # on GPU
-	B    = cpu_to_gpu(matmulp(transpose(gpu_to_cpu(Qi)),Ai))
+	B    = cpu_to_gpu(mmp(transpose(gpu_to_cpu(Qi)),Ai))
 
 	return Qi, B, Yi
 
