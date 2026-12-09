@@ -1683,7 +1683,7 @@ def h5_save_VAE(fname, kld, mse, val_loss, train_loss_avg, corrcoef, mode='w'):
 	group.create_dataset('correlation',data=np.asarray(corrcoef))
 	file.close()
 
-def h5_save_SPOD(fname,L,P,f,ptable,nvars=1,pointData=True,mode='w'):
+def h5_save_SPOD(fname,L,P,f,ptable,nvars=1,pointData=True,mode='w',A=None):
 	r'''
 	Save SPOD results to an HDF5 file.
 
@@ -1696,6 +1696,7 @@ def h5_save_SPOD(fname,L,P,f,ptable,nvars=1,pointData=True,mode='w'):
 		nvars (int, optional): Number of variables stacked in the data (default: ``1``).
 		pointData (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
 		mode (str, optional): Mode to open the file, ``'w'`` to overwrite it or ``'a'`` to add to it; in append mode the version and partition table are not written again (default: ``'w'``).
+		A (np.ndarray, optional): Block expansion coefficients (nBlks*nBlks,nf), the same on every rank; not saved when None (default: ``None``).
 	'''
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,mode)
 	# Store attributes and partition table
@@ -1715,11 +1716,13 @@ def h5_save_SPOD(fname,L,P,f,ptable,nvars=1,pointData=True,mode='w'):
 	dsP = group.create_dataset('P',Psz,dtype=P.dtype)
 	dsL = group.create_dataset('L',L.shape,dtype=L.dtype)
 	dsf = group.create_dataset('f',f.shape,dtype=f.dtype)
-	# Store L and f that are repeated across the ranks (nblocks,nfreq)
+	dsA = group.create_dataset('A',A.shape,dtype=A.dtype) if not A is None else None
+	# Store L, f and A that are repeated across the ranks (nblocks,nfreq)
 	# So it is enough that one rank stores them
 	if is_rank_or_serial(0):
 		dsL[:,:] = L
 		dsf[:]   = f
+		if not A is None: dsA[:,:] = A
 	# Store P in parallel (nblocks*nvars*npoints,nfreq)
 	istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars*nblocks,points=pointData)
 	dsP[istart:iend,:] = P
@@ -1731,12 +1734,12 @@ def h5_load_SPOD(fname,vars,nmod,ptable=None):
 
 	Args:
 		fname (str): Path of the file.
-		vars (list): Arrays to load, any of ``'P'``, ``'L'`` and ``'f'``.
-		nmod (int): Number of modes (frequencies) of P to load; -1 loads them all.
+		vars (list): Arrays to load, any of ``'L'``, ``'P'``, ``'f'`` and ``'A'`` (only if it was saved).
+		nmod (int): Number of modes (frequencies) of P and A to load; -1 loads them all.
 		ptable (PartitionTable, optional): Partition table to read the distributed array with; the one in the file when None (default: ``None``).
 
 	Returns:
-		list: The requested arrays, in the order L, P, f.
+		list: The requested arrays, in the order L, P, f, A.
 	'''
 	file = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,'r')
 	# Check the file version
@@ -1759,6 +1762,11 @@ def h5_load_SPOD(fname,vars,nmod,ptable=None):
 		varList.append( file['SPOD']['P'][istart:iend,:] if nmod < 0 else file['SPOD']['P'][istart:iend,:nmod] )
 	if 'f' in vars: 
 		varList.append( file['SPOD']['f'][:] )
+	if 'A' in vars and 'A' in file['SPOD']:
+		# The leading nmod frequencies (columns), as for P; all the ranks are
+		# kept, as reconstruct needs them. Sliced while reading, so the array
+		# is contiguous
+		varList.append( file['SPOD']['A'][:,:] if nmod < 0 else file['SPOD']['A'][:,:nmod] )
 	# Return
 	file.close()
 	return varList

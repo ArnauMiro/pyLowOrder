@@ -3,6 +3,7 @@
 */
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <complex.h>
 #include <math.h>
 typedef float  _Complex fcomplex_t;
@@ -38,117 +39,264 @@ void dhammwin(double *out, const int N) {
 		out[i] = 0.54 - 0.46*cos(2.*M_PI*(double)(i)/(double)(N-1));
 }
 
-void sfft1D(fcomplex_t *out, float *y, const int n) {
+void sfft1D_many(scomplex_t *out, float *y, const int n, const int howmany) {
 	/*
-		Compute FFT of an array y of size n.
-		Uses MKL or FFTW libraries depending on compilation settings.
+		Compute the FFT of the howmany rows of size n of y with a single plan.
+		Uses MKL, FFTW or KISSFFT libraries depending on compilation settings.
 
-		y(n)    is the vector where to compute the FFT.
+		y(howmany,n)    are the rows where to compute the FFT.
 
-		out(n)  is the FFT of y and must come preallocated.
+		out(howmany,n)  is the FFT of each row of y and must come preallocated.
 	*/
+	if (howmany <= 0) return; // e.g. a rank with an empty partition
 	#ifdef USE_MKL
-		// Copy y to out and store the frequency on y
+		// Copy y to out and transform in place
 		#ifdef USE_OMP
-		#pragma omp parallel for shared(out,y) firstprivate(n)
+		#pragma omp parallel for shared(out,y) firstprivate(n,howmany)
 		#endif
-		for (int ii=0; ii<n; ++ii)
+		for (long ii=0; ii<(long)n*howmany; ++ii)
 			out[ii] = y[ii] + 0.*I;
 		// Create descriptor
 		DFTI_DESCRIPTOR_HANDLE handle;
 		DftiCreateDescriptor(&handle,DFTI_SINGLE,DFTI_COMPLEX,1,n);
 		DftiSetValue(handle,DFTI_PLACEMENT,DFTI_INPLACE);
+		DftiSetValue(handle,DFTI_NUMBER_OF_TRANSFORMS,howmany);
+		DftiSetValue(handle,DFTI_INPUT_DISTANCE,n);
+		DftiSetValue(handle,DFTI_OUTPUT_DISTANCE,n);
 		DftiCommitDescriptor(handle);
 		DftiComputeForward(handle,out);
 		DftiFreeDescriptor(&handle);
 	#elif USE_FFTW3
-		// Use FFTW libraries
-		fftwf_plan     p;
-		// Create the FFT plan
-		// If your program performs many transforms of the same size and initialization time
-		// is not important, use FFTW_MEASURE; otherwise use  FFTW_ESTIMATE.
-		p = fftwf_plan_dft_r2c_1d(n,y,out,FFTW_ESTIMATE);
-		// Execute the plan
+		// Use FFTW libraries, one plan for all the rows
+		int nn[1] = {n};
+		fftwf_plan p = fftwf_plan_many_dft_r2c(1,nn,howmany,y,NULL,1,n,(fftwf_complex*)out,NULL,1,n,FFTW_ESTIMATE);
 		fftwf_execute(p);
-		// Clean-up
 		fftwf_destroy_plan(p);
-		// The real to complex transform only returns the first n/2+1 terms, the rest
-		// follow from the symmetry of the FFT of a real signal: out[n-k] = conj(out[k])
-		for (int ii=n/2+1; ii<n; ++ii)
-			out[ii] = conjf(out[n-ii]);
+		// The real to complex transform only returns the first n/2+1 terms of each row,
+		// the rest follow from the symmetry of the FFT of a real signal: out[n-k] = conj(out[k])
+		#ifdef USE_OMP
+		#pragma omp parallel for shared(out) firstprivate(n,howmany)
+		#endif
+		for (int r=0; r<howmany; ++r)
+			for (int ii=n/2+1; ii<n; ++ii)
+				out[(long)n*r+ii] = conjf(out[(long)n*r+n-ii]);
 	#else
-		// Use KISSFFT libraries
+		// Use KISSFFT libraries, one configuration for all the rows
 		// KISSFFT is built in double precision, so we operate in double precision
 		// and convert back to single. The complex transform is used because the real
 		// one (kiss_fftr) only accepts an even n.
+		kiss_fft_cfg cfg = kiss_fft_alloc(n,0,NULL,NULL);
+		#ifdef USE_OMP
+		#pragma omp parallel shared(out,y,cfg) firstprivate(n,howmany)
+		#endif
+		{
 		dcomplex_t *in  = (dcomplex_t*)malloc(n*sizeof(dcomplex_t));
 		dcomplex_t *aux = (dcomplex_t*)malloc(n*sizeof(dcomplex_t));
-		for (int ii=0; ii<n; ++ii)
-			in[ii] = (double)(y[ii]) + 0.*I;
-		kiss_fft_cfg cfg = kiss_fft_alloc(n,0,NULL,NULL);
-		kiss_fft(cfg,(kiss_fft_cpx*)in,(kiss_fft_cpx*)aux);
-		kiss_fft_free(cfg);
 		#ifdef USE_OMP
-		#pragma omp parallel for shared(out,aux) firstprivate(n)
+		#pragma omp for
 		#endif
-		for (int ii=0; ii<n; ++ii)
-			out[ii] = (float)creal(aux[ii]) + (float)cimag(aux[ii])*I;
+		for (int r=0; r<howmany; ++r) {
+			for (int ii=0; ii<n; ++ii)
+				in[ii] = (double)(y[(long)n*r+ii]) + 0.*I;
+			kiss_fft(cfg,(kiss_fft_cpx*)in,(kiss_fft_cpx*)aux);
+			for (int ii=0; ii<n; ++ii)
+				out[(long)n*r+ii] = (float)creal(aux[ii]) + (float)cimag(aux[ii])*I;
+		}
 		free(in);
 		free(aux);
+		}
+		kiss_fft_free(cfg);
 	#endif
 }
 
-void dfft1D(double complex *out, double *y, const int n) {
+void dfft1D_many(dcomplex_t *out, double *y, const int n, const int howmany) {
 	/*
-		Compute FFT of an array y of size n.
-		Uses MKL or FFTW libraries depending on compilation settings.
+		Compute the FFT of the howmany rows of size n of y with a single plan.
+		Uses MKL, FFTW or KISSFFT libraries depending on compilation settings.
 
-		y(n)    is the vector where to compute the FFT.
+		y(howmany,n)    are the rows where to compute the FFT.
 
-		out(n)  is the FFT of y and must come preallocated.
+		out(howmany,n)  is the FFT of each row of y and must come preallocated.
 	*/
+	if (howmany <= 0) return; // e.g. a rank with an empty partition
 	#ifdef USE_MKL
-		// Copy y to out and store the frequency on y
+		// Copy y to out and transform in place
 		#ifdef USE_OMP
-		#pragma omp parallel for shared(out,y) firstprivate(n)
+		#pragma omp parallel for shared(out,y) firstprivate(n,howmany)
 		#endif
-		for (int ii=0; ii<n; ++ii)
+		for (long ii=0; ii<(long)n*howmany; ++ii)
 			out[ii] = y[ii] + 0.*I;
 		// Create descriptor
 		DFTI_DESCRIPTOR_HANDLE handle;
 		DftiCreateDescriptor(&handle,DFTI_DOUBLE,DFTI_COMPLEX,1,n);
 		DftiSetValue(handle,DFTI_PLACEMENT,DFTI_INPLACE);
+		DftiSetValue(handle,DFTI_NUMBER_OF_TRANSFORMS,howmany);
+		DftiSetValue(handle,DFTI_INPUT_DISTANCE,n);
+		DftiSetValue(handle,DFTI_OUTPUT_DISTANCE,n);
 		DftiCommitDescriptor(handle);
 		DftiComputeForward(handle,out);
 		DftiFreeDescriptor(&handle);
 	#elif USE_FFTW3
-		// Use FFTW libraries
-		fftw_plan     p;
-		// Create the FFT plan
-		// If your program performs many transforms of the same size and initialization time
-		// is not important, use FFTW_MEASURE; otherwise use  FFTW_ESTIMATE.
-		p = fftw_plan_dft_r2c_1d(n,y,out,FFTW_ESTIMATE);
-		// Execute the plan
+		// Use FFTW libraries, one plan for all the rows
+		int nn[1] = {n};
+		fftw_plan p = fftw_plan_many_dft_r2c(1,nn,howmany,y,NULL,1,n,(fftw_complex*)out,NULL,1,n,FFTW_ESTIMATE);
 		fftw_execute(p);
-		// Clean-up
 		fftw_destroy_plan(p);
-		// The real to complex transform only returns the first n/2+1 terms, the rest
-		// follow from the symmetry of the FFT of a real signal: out[n-k] = conj(out[k])
-		for (int ii=n/2+1; ii<n; ++ii)
-			out[ii] = conj(out[n-ii]);
+		// The real to complex transform only returns the first n/2+1 terms of each row,
+		// the rest follow from the symmetry of the FFT of a real signal: out[n-k] = conj(out[k])
+		#ifdef USE_OMP
+		#pragma omp parallel for shared(out) firstprivate(n,howmany)
+		#endif
+		for (int r=0; r<howmany; ++r)
+			for (int ii=n/2+1; ii<n; ++ii)
+				out[(long)n*r+ii] = conj(out[(long)n*r+n-ii]);
 	#else
-		// Use KISSFFT libraries
+		// Use KISSFFT libraries, one configuration for all the rows
 		// The complex transform is used because the real one (kiss_fftr) only accepts an even n
-		dcomplex_t *in = (dcomplex_t*)malloc(n*sizeof(dcomplex_t));
-		for (int ii=0; ii<n; ++ii)
-			in[ii] = y[ii] + 0.*I;
 		kiss_fft_cfg cfg = kiss_fft_alloc(n,0,NULL,NULL);
-		kiss_fft(cfg,(kiss_fft_cpx*)in,(kiss_fft_cpx*)out);
-		kiss_fft_free(cfg);
+		#ifdef USE_OMP
+		#pragma omp parallel shared(out,y,cfg) firstprivate(n,howmany)
+		#endif
+		{
+		dcomplex_t *in = (dcomplex_t*)malloc(n*sizeof(dcomplex_t));
+		#ifdef USE_OMP
+		#pragma omp for
+		#endif
+		for (int r=0; r<howmany; ++r) {
+			for (int ii=0; ii<n; ++ii)
+				in[ii] = y[(long)n*r+ii] + 0.*I;
+			kiss_fft(cfg,(kiss_fft_cpx*)in,(kiss_fft_cpx*)(out+(long)n*r));
+		}
 		free(in);
+		}
+		kiss_fft_free(cfg);
 	#endif
 }
 
+void sfft1D(scomplex_t *out, float *y, const int n) {
+	/*
+		Compute FFT of an array y of size n.
+
+		y(n)    is the vector where to compute the FFT.
+
+		out(n)  is the FFT of y and must come preallocated.
+	*/
+	sfft1D_many(out,y,n,1);
+}
+
+void dfft1D(dcomplex_t *out, double *y, const int n) {
+	/*
+		Compute FFT of an array y of size n.
+
+		y(n)    is the vector where to compute the FFT.
+
+		out(n)  is the FFT of y and must come preallocated.
+	*/
+	dfft1D_many(out,y,n,1);
+}
+
+void cifft1D_many(scomplex_t *out, scomplex_t *y, const int n, const int howmany) {
+	/*
+		Compute the inverse FFT (backward, unnormalized transform) of the
+		howmany complex rows of size n of y with a single plan.
+		Uses MKL, FFTW or KISSFFT libraries depending on compilation settings.
+
+		y(howmany,n)    are the rows where to compute the inverse FFT.
+
+		out(howmany,n)  is the inverse FFT of each row of y and must come
+		                preallocated. It must not be the same buffer as y.
+	*/
+	if (howmany <= 0) return; // e.g. a rank with an empty partition
+	#ifdef USE_MKL
+		// Copy y to out and transform in place
+		memcpy(out,y,(size_t)n*howmany*sizeof(scomplex_t));
+		// Create descriptor
+		DFTI_DESCRIPTOR_HANDLE handle;
+		DftiCreateDescriptor(&handle,DFTI_SINGLE,DFTI_COMPLEX,1,n);
+		DftiSetValue(handle,DFTI_PLACEMENT,DFTI_INPLACE);
+		DftiSetValue(handle,DFTI_NUMBER_OF_TRANSFORMS,howmany);
+		DftiSetValue(handle,DFTI_INPUT_DISTANCE,n);
+		DftiSetValue(handle,DFTI_OUTPUT_DISTANCE,n);
+		DftiCommitDescriptor(handle);
+		DftiComputeBackward(handle,out);
+		DftiFreeDescriptor(&handle);
+	#elif USE_FFTW3
+		// Use FFTW libraries, one plan for all the rows
+		int nn[1] = {n};
+		fftwf_plan p = fftwf_plan_many_dft(1,nn,howmany,(fftwf_complex*)y,NULL,1,n,(fftwf_complex*)out,NULL,1,n,FFTW_BACKWARD,FFTW_ESTIMATE);
+		fftwf_execute(p);
+		fftwf_destroy_plan(p);
+	#else
+		// Use KISSFFT libraries, one configuration for all the rows
+		// KISSFFT does not support single precision, we operate in double precision
+		// and convert back to single
+		kiss_fft_cfg cfg = kiss_fft_alloc(n,1,NULL,NULL);
+		#ifdef USE_OMP
+		#pragma omp parallel shared(out,y,cfg) firstprivate(n,howmany)
+		#endif
+		{
+		dcomplex_t *yin  = (dcomplex_t*)malloc(n*sizeof(dcomplex_t));
+		dcomplex_t *yout = (dcomplex_t*)malloc(n*sizeof(dcomplex_t));
+		#ifdef USE_OMP
+		#pragma omp for
+		#endif
+		for (int r=0; r<howmany; ++r) {
+			for (int ii=0; ii<n; ++ii)
+				yin[ii] = (double)crealf(y[(long)n*r+ii]) + (double)cimagf(y[(long)n*r+ii])*I;
+			kiss_fft(cfg,(const kiss_fft_cpx*)yin,(kiss_fft_cpx*)yout);
+			for (int ii=0; ii<n; ++ii)
+				out[(long)n*r+ii] = (float)creal(yout[ii]) + (float)cimag(yout[ii])*I;
+		}
+		free(yin);
+		free(yout);
+		}
+		kiss_fft_free(cfg);
+	#endif
+}
+
+void zifft1D_many(dcomplex_t *out, dcomplex_t *y, const int n, const int howmany) {
+	/*
+		Compute the inverse FFT (backward, unnormalized transform) of the
+		howmany complex rows of size n of y with a single plan.
+		Uses MKL, FFTW or KISSFFT libraries depending on compilation settings.
+
+		y(howmany,n)    are the rows where to compute the inverse FFT.
+
+		out(howmany,n)  is the inverse FFT of each row of y and must come
+		                preallocated. It must not be the same buffer as y.
+	*/
+	if (howmany <= 0) return; // e.g. a rank with an empty partition
+	#ifdef USE_MKL
+		// Copy y to out and transform in place
+		memcpy(out,y,(size_t)n*howmany*sizeof(dcomplex_t));
+		// Create descriptor
+		DFTI_DESCRIPTOR_HANDLE handle;
+		DftiCreateDescriptor(&handle,DFTI_DOUBLE,DFTI_COMPLEX,1,n);
+		DftiSetValue(handle,DFTI_PLACEMENT,DFTI_INPLACE);
+		DftiSetValue(handle,DFTI_NUMBER_OF_TRANSFORMS,howmany);
+		DftiSetValue(handle,DFTI_INPUT_DISTANCE,n);
+		DftiSetValue(handle,DFTI_OUTPUT_DISTANCE,n);
+		DftiCommitDescriptor(handle);
+		DftiComputeBackward(handle,out);
+		DftiFreeDescriptor(&handle);
+	#elif USE_FFTW3
+		// Use FFTW libraries, one plan for all the rows
+		int nn[1] = {n};
+		fftw_plan p = fftw_plan_many_dft(1,nn,howmany,(fftw_complex*)y,NULL,1,n,(fftw_complex*)out,NULL,1,n,FFTW_BACKWARD,FFTW_ESTIMATE);
+		fftw_execute(p);
+		fftw_destroy_plan(p);
+	#else
+		// Use KISSFFT libraries, one configuration for all the rows;
+		// the configuration is only read by kiss_fft, so the threads can share it
+		kiss_fft_cfg cfg = kiss_fft_alloc(n,1,NULL,NULL);
+		#ifdef USE_OMP
+		#pragma omp parallel for shared(out,y,cfg) firstprivate(n,howmany)
+		#endif
+		for (int r=0; r<howmany; ++r)
+			kiss_fft(cfg,(const kiss_fft_cpx*)(y+(long)n*r),(kiss_fft_cpx*)(out+(long)n*r));
+		kiss_fft_free(cfg);
+	#endif
+}
 
 void sfft(float *psd, float *y, const float dt, const int n) {
 	/*

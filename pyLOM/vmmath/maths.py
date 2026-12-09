@@ -335,3 +335,17 @@ def dagger(A:np.ndarray) -> np.ndarray:
 		np.ndarray: Conjugate transpose of A (N,M).
 	'''
 	return conj(transpose(A))
+
+@cr('math.abs')
+def abs(v:np.ndarray) -> np.ndarray:
+	r'''
+	Pointwise absolute value (modulus for complex values).
+
+	Args:
+		v (np.ndarray): Vector (M,) or matrix (M,N), real or complex.
+
+	Returns:
+		np.ndarray: Absolute value of v, real, with the shape of v.
+	'''
+	p = cp if type(v) is cp.ndarray else np
+	return p.abs(v)
