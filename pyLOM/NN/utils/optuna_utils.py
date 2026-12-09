@@ -1,3 +1,11 @@
+#!/usr/bin/env python
+#
+# pyLOM - Python Low Order Modeling.
+#
+# Utilities for seeding, devices and Optuna hyperparameter optimisation.
+#
+# Last rev: 25/11/2026
+
 from typing import Optional, Union, Dict, Tuple, List, Any
 import os
 import random
@@ -7,37 +15,31 @@ import torch
 from torch import Tensor
 
 from .. import DEVICE
+from ...utils.errors import raiseError
+from ...utils.parall import pprint
 
-def set_seed(seed: Optional[int] = None) -> None:
-    """
+def set_seed(seed:int=-1) -> None:
+    r"""
     Set the random seed for full reproducibility across Python, NumPy, and PyTorch.
-    
-    This function enforces determinism in all major sources of randomness:
-    - Python's built-in random module
-    - NumPy
-    - PyTorch (CPU and CUDA)
-    - cuBLAS/cuDNN kernels
-    
-    It also sets relevant environment variables to avoid hidden sources
-    of non-determinism (e.g., Python hash seed, cuBLAS workspace).
-    
-    Note
-    ----
-    - Setting `torch.use_deterministic_algorithms(True)` may raise an error 
-      if your code calls non-deterministic ops. In that case, rewrite those ops 
-      or handle them explicitly.
-    - Some performance optimizations (e.g., `torch.backends.cudnn.benchmark`) 
-      are disabled to guarantee determinism.
-    
-    Args
-    ----
-    seed : int, optional
-        The seed value to use for all RNGs. If ``None``, uses current UNIX time.
+
+    It enforces determinism in all major sources of randomness (Python's built-in random module,
+    NumPy, PyTorch on CPU and CUDA, cuBLAS/cuDNN kernels). It also sets relevant environment variables
+    to avoid hidden sources of non-determinism (e.g., Python hash seed, cuBLAS workspace).
+
+    Note:
+        - Setting ``torch.use_deterministic_algorithms(True)`` may raise an error
+          if your code calls non-deterministic ops. In that case, rewrite those ops
+          or handle them explicitly.
+        - Some performance optimizations (e.g., ``torch.backends.cudnn.benchmark``)
+          are disabled to guarantee determinism.
+
+    Args:
+        seed (int, optional): The seed value to use for all RNGs. If ``-1``, uses the current UNIX time (default: ``-1``).
     """
     # -------------------------------
     # Python & NumPy RNGs
     # -------------------------------
-    if seed is None:
+    if seed == -1:
         seed = int(time.time())
 
     os.environ["PYTHONHASHSEED"] = str(seed)  # enforce deterministic hashing in Python
@@ -79,6 +81,7 @@ def _worker_init_fn(_):
 
     Notes
     -----
+
     - torch.initial_seed() already incorporates rank/worker id.
     - Use % 2**32 to obtain a numpy valid integer.
     - Do not use torch.manual_seed() here: Pytorch already sets each worker internally.
@@ -94,14 +97,14 @@ def create_results_folder(RESUDIR: str, verbose: bool=True):
 
     Args:
         RESUDIR (str): Path to the folder to be created.
-        verbose (bool): If True, print messages to the console. Default is ``True``.
+        verbose (bool, optional): If True, print messages to the console (default: ``True``).
     """    
     if not os.path.exists(RESUDIR):
         os.makedirs(RESUDIR)
         if verbose: 
-            print(f"Folder created: {RESUDIR}")
+            pprint(0, f"Folder created: {RESUDIR}")
     elif verbose:
-        print(f"Folder already exists: {RESUDIR}")
+        pprint(0, f"Folder already exists: {RESUDIR}")
         
 
 def select_device(device: str = DEVICE):
@@ -109,7 +112,10 @@ def select_device(device: str = DEVICE):
     Select the device to be used for the training.
 
     Args:
-        device (str): Device to be used. Default is cuda if available, otherwise cpu.
+        device (str, optional): Device to be used (default: ``DEVICE``, CUDA if available, otherwise CPU).
+
+    Returns:
+        str: The device, checked by building a torch.device with it.
     """
     torch.device(device)
     return device
@@ -126,25 +132,40 @@ def count_trainable_params(model: torch.nn.Module) -> int:
 
 
 def cleanup_tensors(tensors: Union[Tensor, Dict, None, Tuple, List]) -> None:
+    r"""
+    Drop the references held in a dict or list and empty the CUDA cache, if available.
+
+    Args:
+        tensors (torch.Tensor, dict, list, tuple or None): Tensors to release. The entries of a dict or a list are set to ``None``.
+            A single tensor or a tuple cannot be emptied here, the caller must drop its own references; only the cache is emptied.
+    """
     if tensors is None:
         return
 
-    # Eliminar referencias dentro de estructuras
+    # Remove the references inside mutable containers
     if isinstance(tensors, dict):
         for key in list(tensors.keys()):
             tensors[key] = None
-    elif isinstance(tensors, (list, tuple)):
+    elif isinstance(tensors, list):
         for i in range(len(tensors)):
             tensors[i] = None
-    else:
-        tensors = None  # Tensor individual
 
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
 
 
 def get_optimizing_value(name: str, spec: Any, trial):
-    """Suggest a single hyperparameter value from a spec."""
+    r"""
+    Suggest a single hyperparameter value from a spec.
+
+    Args:
+        name (str): Name of the parameter in the trial.
+        spec (Any): A fixed value, or a dict with ``"type"`` (``"int"``, ``"float"`` or ``"categorical"``) and its options (``"low"``, ``"high"``, ``"step"``, ``"log"``, ``"choices"``).
+        trial (optuna.trial.Trial): Optuna trial.
+
+    Returns:
+        Any: The fixed value, or the value suggested by the trial.
+    """
     if not isinstance(spec, dict) or "type" not in spec:
         return spec  # fixed value
 
@@ -169,17 +190,20 @@ def get_optimizing_value(name: str, spec: Any, trial):
     elif ptype == "categorical":
         return trial.suggest_categorical(name, spec["choices"])
     else:
-        raise ValueError(f"Unsupported param type '{ptype}' for '{name}'")
+        raiseError(f"Unsupported param type '{ptype}' for '{name}'")
 
 
 def sample_params(space: dict, trial, prefix="") -> dict:
-    """
+    r"""
     Recursively sample an Optuna search space dict.
 
     Args:
-        space: Nested dict with fixed values or {type: ...} specs.
-        trial: Optuna trial.
-        prefix: Name prefix for hierarchical parameters.
+        space (dict): Nested dict with fixed values or ``{type: ...}`` specs.
+        trial (optuna.trial.Trial): Optuna trial.
+        prefix (str, optional): Name prefix for hierarchical parameters (default: ``""``).
+
+    Returns:
+        dict: Dict with the same structure as ``space`` and the sampled values.
     """
     result = {}
     for k, v in space.items():
@@ -196,15 +220,15 @@ def _is_dist_spec(x: object) -> bool:
 
 def _materialize_space(space: dict, flat: dict, prefix: str = "") -> dict:
     """
-    Reemplaza specs {type:...} en `space` por valores de `flat` (claves punteadas).
-    Mantiene constantes y recorre recursivamente dicts anidados.
+    Replace the {type:...} specs in `space` with the values in `flat` (dotted keys).
+    Constants are kept and nested dicts are walked recursively.
     """
     out = {}
     for k, v in space.items():
         path = f"{prefix}.{k}" if prefix else k
         if _is_dist_spec(v):
             if path not in flat:
-                raise ValueError(f"Missing sampled value for '{path}'")
+                raiseError(f"Missing sampled value for '{path}'")
             out[k] = flat[path]
         elif isinstance(v, dict):
             out[k] = _materialize_space(v, flat, path)

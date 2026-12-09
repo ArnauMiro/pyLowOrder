@@ -31,6 +31,7 @@ CONVERSION = {
 
 
 class channel(object):
+<<<<<<< HEAD
 	r'''
 	This is a channel for the cr counter.
 
@@ -53,6 +54,20 @@ class channel(object):
 			tsum: Total memory of the channel.
 			nop: Number of operations.
 			mini: Initial instant (if == 0 channel is not being taken into account).
+=======
+	r'''Memory channel: number of calls and minimum, maximum and total change of free memory.'''
+	def __init__(self, name, mmax, mmin, msum, nop, mini):
+		r'''
+		Build a channel.
+
+		Args:
+			name (str): Name of the channel.
+			mmax (float): Maximum change of one call.
+			mmin (float): Minimum change of one call.
+			msum (float): Total change.
+			nop (int): Number of calls.
+			mini (float): Free memory when the running call started; 0 when the channel is stopped.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		self._name = name # Name of the channel
 		self._mmax = mmax # Maximum of the channel
@@ -107,6 +122,7 @@ class channel(object):
 		return self
 
 	def reset(self):
+<<<<<<< HEAD
 		'''
 		Reset the channel.
 
@@ -116,6 +132,9 @@ class channel(object):
 		Returns:
 			None.
 		'''
+=======
+		r'''Reset all the counters of the channel.'''
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		self._mmax = 0.0
 		self._mmin = 0.0
 		self._msum = 0.0
@@ -123,6 +142,7 @@ class channel(object):
 		self._mini = 0.0
 
 	def restart(self):
+<<<<<<< HEAD
 		'''
 		Restart the initial instant.
 
@@ -143,10 +163,22 @@ class channel(object):
 
 		Returns:
 			None.
+=======
+		r'''Mark the channel as stopped.'''
+		self._mini = 0.0
+
+	def start(self,mini):
+		r'''
+		Start a call.
+
+		Args:
+			mini (float): Free memory at the start.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		self._mini = mini
 
 	def increase_nop(self):
+<<<<<<< HEAD
 		'''
 		Increment the number of operations by one.
 
@@ -168,10 +200,22 @@ class channel(object):
 
 		Returns:
 			None
+=======
+		r'''Count one more call.'''
+		self._nop += 1
+
+	def increase_value(self,value):
+		r'''
+		Add a change to the total.
+
+		Args:
+			value (float): Change to add.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		self._msum += value
 
 	def set_max(self,value):
+<<<<<<< HEAD
 		'''
 		Sets the maximum memory of the channel.
 
@@ -181,10 +225,18 @@ class channel(object):
 
 		Returns:
 			None.
+=======
+		r'''
+		Update the maximum change with a new call.
+
+		Args:
+			value (float): Change of the call.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		if value > self._mmax or self._nop == 1: self._mmax = value
 
 	def set_min(self,value):
+<<<<<<< HEAD
 		'''
 		Sets the minimum memory of the channel.
 
@@ -194,10 +246,18 @@ class channel(object):
 
 		Returns:
 			None.
+=======
+		r'''
+		Update the minimum change with a new call.
+
+		Args:
+			value (float): Change of the call.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		if value < self._mmin or self._nop == 1: self._mmin = value
 
 	def elapsed(self,value):
+<<<<<<< HEAD
 		'''
 		Elapsed time since the initial time.
 
@@ -210,10 +270,21 @@ class channel(object):
 		Returns:
 			The elapsed time since selt._tini.
 			
+=======
+		r'''
+		Change of free memory since the running call started, clipped at zero.
+
+		Args:
+			value (float): Current free memory.
+
+		Returns:
+			float: Change since the start, or 0 if negative.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		return max(value - self._mini,0.)
 
 	def is_running(self):
+<<<<<<< HEAD
 		'''
 		Checks if the channel is running.
 
@@ -223,11 +294,19 @@ class channel(object):
 		Returns:
 			bool:
 				If the channel is running.
+=======
+		r'''
+		Whether a call is running.
+
+		Returns:
+			bool: True if the channel was started and not stopped.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		return not self._mini == 0
 
 	@classmethod
 	def new(cls,name):
+<<<<<<< HEAD
 		'''
 		Create a new channel.
 
@@ -238,26 +317,42 @@ class channel(object):
 		Returns:
 			channel:
 				Initialised with the given name.
+=======
+		r'''
+		New channel with all the counters at zero.
+
+		Args:
+			name (str): Name of the channel.
+
+		Returns:
+			channel: The new channel.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		return cls(name,0,0,0,0,0)
 
 	@property
 	def name(self):
+		r'''str: Name of the channel.'''
 		return self._name
 	@property
 	def nop(self):
+		r'''int: Number of calls.'''
 		return self._nop
 	@property
 	def mmin(self):
+		r'''float: Minimum change of one call.'''
 		return self._mmin
 	@property
 	def mmax(self):
+		r'''float: Maximum change of one call.'''
 		return self._mmax
 	@property
 	def mavg(self):
+		r'''float: Average change of one call.'''
 		return self._msum/(1.* self._nop)
 	@property
 	def msum(self):
+		r'''float: Total change.'''
 		return self._msum
 
 
@@ -400,12 +495,12 @@ def _info_parallel(units):
 
 
 def mem_reset():
-	'''
-	Delete all channels and start again
-	'''
-	CHANNEL_DICT = {}
+	r'''Delete all the memory channels.'''
+	# clear() empties the module dictionary, an assignment would only create a local variable
+	CHANNEL_DICT.clear()
 
 def mem_info(rank=-1,units='kB'):
+<<<<<<< HEAD
 	'''
 	Print information - order by major sum.
 
@@ -414,6 +509,14 @@ def mem_info(rank=-1,units='kB'):
 			If negative (as default) the information of all ranks is printed.
 		units (str, optional): Units in which to print the output.
 			Should be 'kB' (default), 'mB' or 'gB'.
+=======
+	r'''
+	Print the memory channels, sorted by total change.
+
+	Args:
+		rank (int, optional): Rank that prints only its own channels; with a negative value the channels of all the ranks are combined and printed on rank 0 (default: ``-1``).
+		units (str, optional): Units of the output, a key of CONVERSION (default: ``'kB'``).
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	if rank >= 0 and rank == MPI_RANK:
 		_info_serial(units)
@@ -421,12 +524,21 @@ def mem_info(rank=-1,units='kB'):
 		_info_parallel(units)
 
 def mem_start(ch_name,suff):
+<<<<<<< HEAD
 	'''
 	Start the chrono of a channel.
 
 	Args:
 		ch_name (str): The name of the channel to start.
 		suff (int): The suffix of the channel to start.
+=======
+	r'''
+	Start measuring a channel, creating it if needed; reads the free memory of the system (Linux only).
+
+	Args:
+		ch_name (str): Name of the channel.
+		suff (int): Suffix added to the name as two digits when positive; 0 for none.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	name_tmp = _addsuff(ch_name,suff)
 	channel  = _findch_create(name_tmp)
@@ -435,12 +547,21 @@ def mem_start(ch_name,suff):
 	channel.start( _getvalue() )
 
 def mem_stop(ch_name,suff):
+<<<<<<< HEAD
 	'''
 	Stop the chrono of a channel.
 
 	Args:
 		ch_name (str): The name of the channel to stop.
 		suff (int): The suffix of the channel to stop.
+=======
+	r'''
+	Stop measuring a channel and add the change of free memory to it.
+
+	Args:
+		ch_name (str): Name of the channel.
+		suff (int): Suffix added to the name as two digits when positive; 0 for none.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	end      = _getvalue()
 	name_tmp = _addsuff(ch_name,suff)
@@ -455,6 +576,7 @@ def mem_stop(ch_name,suff):
 	channel.restart()
 
 def mem_value(ch_name,suff):
+<<<<<<< HEAD
 	'''
 	Get the value of a channel that is running; channel keeps running. Aborts if
 	there does not exist a channel with the given name and suffix.
@@ -465,6 +587,17 @@ def mem_value(ch_name,suff):
 
 	Returns:
 		The elapsed time of the channel sice the time of call.
+=======
+	r'''
+	Change of free memory since a running channel started; the channel keeps running.
+
+	Args:
+		ch_name (str): Name of the channel.
+		suff (int): Suffix added to the name as two digits when positive; 0 for none.
+
+	Returns:
+		float: Change since the start, or 0 if negative.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	end = _getvalue()
 	name_tmp = _addsuff(ch_name,suff)
@@ -472,6 +605,7 @@ def mem_value(ch_name,suff):
 	return channel.elapsed(end)
 
 def mem(ch_name,suff=0):
+<<<<<<< HEAD
 	'''
 	CR decorator.
 
@@ -481,6 +615,17 @@ def mem(ch_name,suff=0):
 
 	Returns:
 		The decorator function.
+=======
+	r'''
+	Decorator that measures the change of free memory of every call of a function in a channel.
+
+	Args:
+		ch_name (str): Name of the channel.
+		suff (int, optional): Suffix added to the name as two digits when positive (default: ``0``).
+
+	Returns:
+		callable: The decorator.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	def decorator(func):
 		@functools.wraps(func)

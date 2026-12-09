@@ -9,11 +9,23 @@ import re
 from aerosandbox import XFoil as XFoilAero
 
 class XFoil(XFoilAero):
+<<<<<<< HEAD
     '''
     This class is an adatpation of aerosandbox.XFoil to make it work.
     The installation of xfoil tested is
     https://github.com/RobotLocomotion/xfoil/
     '''
+=======
+    r"""
+    Adaptation of ``aerosandbox.XFoil`` that works with the XFoil installation from https://github.com/RobotLocomotion/xfoil/.
+
+    The XFoil commands load the airfoil and panel it, and skip the hinge moment.
+
+    Args:
+        *args: Passed to ``aerosandbox.XFoil``.
+        **kwargs: Passed to ``aerosandbox.XFoil``.
+    """
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
     def __init__(self, *args, **kwargs):
         '''
         Constructor. Forwards all arguments to its super class.
@@ -338,6 +350,7 @@ class XFoil(XFoilAero):
         alpha: Union[float, np.ndarray],
         start_at: Union[float, None] = 0,
     ) -> Dict[str, np.ndarray]:
+<<<<<<< HEAD
         """
         Execute XFoil at a given angle of attack, or at a sequence of angles of
         attack.
@@ -368,6 +381,23 @@ class XFoil(XFoilAero):
                     arrays; they may not be the same shape as your input array
                     if some points did not converge.
 
+=======
+        r"""
+        Execute XFoil at a given angle of attack, or at a sequence of angles of attack.
+
+        Args:
+            alpha (float or np.ndarray): The angle of attack [degrees]. Can be either a float or an iterable of floats, such as an array.
+            start_at (float, optional): Chooses whether to split a large sweep into two runs that diverge away from some central value,
+                to improve convergence. As an example, if you wanted to sweep from alpha=-20 to alpha=20, you might want
+                to instead do two sweeps and stitch them together: 0 to 20, and 0 to -20. ``start_at`` can be either
+                ``None``, in which case the alpha inputs are run as a single sequence in the order given, or a float that
+                corresponds to an angle of attack (in degrees), in which case the alpha inputs are split into two sequences
+                that diverge from the ``start_at`` value. Successful runs are then sorted by ``alpha`` before returning (default: ``0``).
+
+        Returns:
+            Dict[str, np.ndarray]: The XFoil results. Dictionary values are arrays; they may not be the same shape as
+            your input array if some points did not converge.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
         """
         alphas = np.reshape(np.array(alpha), -1)
         alphas = np.sort(alphas)

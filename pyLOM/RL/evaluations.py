@@ -13,19 +13,18 @@ import pyLOM
 airfoil_database_root = _asb_root / "geometry" / "airfoil" / "airfoil_database"
 
 def run_episode(rl_model, env, initial_shape=None, seed=None, keep_unconverged=False):
-    """
-    Runs a single episode of the RL agent in the given environment.
+    r"""
+    Run a single episode of the RL agent in the given environment.
 
     Args:
-        rl_model: The RL model to evaluate.
-        env: The environment in which to run the episode.
-        initial_shape: An initial airfoil shape to start the episode with. Default: ``None``, which means a random shape will be generated.
-        seed: A seed for reproducibility. Default: ``None``.
-        keep_unconverged: If True, keeps the last state and reward even if the episode was truncated. Default: ``False``.
+        rl_model (object): The RL model to evaluate, with a ``predict`` method (e.g. a stable_baselines3 model).
+        env (gym.Env): The environment in which to run the episode.
+        initial_shape (object, optional): An initial airfoil shape to start the episode with. ``None`` means a random shape will be generated (default: ``None``).
+        seed (int, optional): A seed for reproducibility (default: ``None``).
+        keep_unconverged (bool, optional): If ``True``, keeps the last state and reward even if the episode was truncated (default: ``False``).
 
     Returns:
-        rewards: A list of cumulative rewards at each step.
-        states: A list of airfoil shapes at each step.
+        tuple[list, list]: The cumulative rewards at each step, and the airfoil shapes at each step.
     """
     done = False
     truncated = False
@@ -57,18 +56,17 @@ def run_episode(rl_model, env, initial_shape=None, seed=None, keep_unconverged=F
 
 
 def evaluate_airfoil_agent(agent, env, num_episodes=200, save_path=None):
-    """
-    Evaluates an RL agent on a set of airfoils from the UIUC airfoil database and prints a summary of the results.
+    r"""
+    Evaluate an RL agent on a random set of airfoils from the UIUC airfoil database and print a summary of the results.
 
     Args:
-        agent: The RL agent to evaluate.
-        env: The environment in which to run the episodes.
-        num_episodes: The number of airfoils to evaluate. Default: 200.
-        save_path: If provided, saves the results to a CSV file at this path. Default: ``None``.
+        agent (object): The RL agent to evaluate.
+        env (gym.Env): The environment in which to run the episodes.
+        num_episodes (int, optional): The number of airfoils to evaluate (default: ``200``).
+        save_path (str, optional): If provided, saves the results to a CSV file at this path (default: ``None``).
 
     Returns:
-        all_rewards: A list with the lists of cumulative rewards for each airfoil optimization.
-        states: A list with lists of airfoil shapes for each step of the optimization of each airfoil.
+        tuple[list, list]: The lists of cumulative rewards for each airfoil optimization, and the lists of airfoil shapes for each step of the optimization of each airfoil.
     """
     all_rewards, states = [], []
     airfoil_list = random.sample(os.listdir(airfoil_database_root), num_episodes)
@@ -90,15 +88,16 @@ def evaluate_airfoil_agent(agent, env, num_episodes=200, save_path=None):
 
 
 def evaluate_airfoil_agent_whole_uiuc(agent, env, save_path=None):
-    """
-    Evaluates an RL agent on all airfoils in the UIUC airfoil database and prints a summary of the results.
+    r"""
+    Evaluate an RL agent on all airfoils in the UIUC airfoil database and print a summary of the results.
+
     Args:
-        agent: The RL agent to evaluate.
-        env: The environment in which to run the episodes.
-        save_path: If provided, saves the results to a CSV file at this path. Default: ``None``.
+        agent (object): The RL agent to evaluate.
+        env (gym.Env): The environment in which to run the episodes.
+        save_path (str, optional): If provided, saves the results to a CSV file at this path (default: ``None``).
+
     Returns:
-        all_rewards: A list with the lists of cumulative rewards for each airfoil optimization.
-        states: A list with lists of airfoil shapes for each step of the optimization of each airfoil.
+        tuple[list, list]: The lists of cumulative rewards for each airfoil optimization, and the lists of airfoil shapes for each step of the optimization of each airfoil.
     """
     return evaluate_airfoil_agent(
         agent,
@@ -108,14 +107,16 @@ def evaluate_airfoil_agent_whole_uiuc(agent, env, save_path=None):
     )
 
 def evaluate_airfoil_agent_whole_uiuc_mpi(agent, env, save_results_path):
-    """
-    Evaluates an RL agent on all airfoils in the UIUC airfoil database using MPI for parallel processing and saves the results to a CSV file.
-    If this function is used on a script, it should be run with `mpiexec -n <num_processes> python <script_name>.py`.
+    r"""
+    Evaluate an RL agent on all airfoils in the UIUC airfoil database using MPI and save the results to a CSV file.
+
+    Rank 0 distributes the airfoils and gathers the results, so at least two ranks are needed.
+    If this function is used in a script, it should be run with ``mpiexec -n <num_processes> python <script_name>.py``.
 
     Args:
-        agent: The RL agent to evaluate.
-        env: The environment in which to run the episodes.
-        save_results_path: If provided, saves the results to a CSV file at this path.
+        agent (object): The RL agent to evaluate.
+        env (gym.Env): The environment in which to run the episodes.
+        save_results_path (str): Path of the CSV file with the results; nothing is saved if ``None``.
     """
     rank = MPI_RANK
     size = MPI_SIZE
@@ -175,6 +176,7 @@ def evaluate_airfoil_agent_whole_uiuc_mpi(agent, env, save_results_path):
 
 
 def extract_metrics(rewards, states):
+<<<<<<< HEAD
     """
     Extract initial, final and best metrics from the rewards and states.
 
@@ -186,6 +188,17 @@ def extract_metrics(rewards, states):
         [np.ndarray, np.ndarray, np.ndarray, list, list]:
             Initial rewards, final rewards, best rewards, initial states, best
                 states.
+=======
+    r"""
+    Extract the initial, final and best rewards and the initial and best shapes of each optimization.
+
+    Args:
+        rewards (list): Cumulative rewards at each step of each optimization.
+        states (list): Shapes at each step of each optimization.
+
+    Returns:
+        tuple: Initial rewards, final rewards and best rewards (np.ndarray), and initial states and best states (list).
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
     """
     initial_rewards = np.array([reward[0] for reward in rewards])
     final_rewards = np.array([reward[-1] for reward in rewards])
@@ -197,6 +210,7 @@ def extract_metrics(rewards, states):
 
 
 def save_results_to_csv(rewards, states, save_results_path):
+<<<<<<< HEAD
     """
     Saves the results in csv format.
 
@@ -204,6 +218,15 @@ def save_results_to_csv(rewards, states, save_results_path):
         rewards (list[float]).
         states (list).
         save_results_path (str).
+=======
+    r"""
+    Save the initial and best parameters and CL/CD of each optimization to a CSV file.
+
+    Args:
+        rewards (list): Cumulative rewards at each step of each optimization.
+        states (list): Shapes at each step of each optimization.
+        save_results_path (str): Path of the CSV file.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
     """
     initial_rewards, _, best_rewards, initial_states, best_states = extract_metrics(rewards, states)
     columns_names = ["initial_param_" + str(i) for i in range(initial_states[0].shape[0])]
@@ -216,12 +239,21 @@ def save_results_to_csv(rewards, states, save_results_path):
 
 
 def print_metric_summary(rewards, states):
+<<<<<<< HEAD
     """
     Print a summary for the metrics.
 
     Args:
         rewards (list[float]).
         states (list).
+=======
+    r"""
+    Print the number of converged airfoils and the statistics of the best CL/CD and its increment.
+
+    Args:
+        rewards (list): Cumulative rewards at each step of each optimization.
+        states (list): Shapes at each step of each optimization.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
     """
     initial_rewards, _, best_rewards, _, _ = extract_metrics(rewards, states)
     # remove states that didn't converge

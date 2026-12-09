@@ -47,6 +47,7 @@ def get_git_commit(
 	repo_hint: Optional[Union[str, Path]] = None,
 	obj: Optional[Any] = None,
 ) -> str:
+<<<<<<< HEAD
 	"""
 	Return the current Git commit hash for the repository that contains `repo_hint` or `obj`.
 	Falls back to the location of this file if neither is provided.
@@ -70,6 +71,25 @@ def get_git_commit(
 	# Quick exit if git is not installed
 	if shutil.which("git") is None:
 		return "unknown"
+=======
+    r'''
+    Git commit hash of the repository that contains a path or an object.
+
+    Without repo_hint or obj, the repository of this file is used. For
+    example, ``get_git_commit(repo_hint=Path(__file__).parent)`` or
+    ``get_git_commit(obj=GNS)``.
+
+    Args:
+        repo_hint (str or Path, optional): Path inside the repository (default: ``None``).
+        obj (object, optional): Module, class or function defined in a file inside the repository (default: ``None``).
+
+    Returns:
+        str: Commit hash, or ``'unknown'`` if git is not available or the path is not in a repository.
+    '''
+    # Quick exit if git is not installed
+    if shutil.which("git") is None:
+        return "unknown"
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
 	start_path = _resolve_start_path(repo_hint, obj)
 	workdir = start_path if start_path.is_dir() else start_path.parent
@@ -98,6 +118,7 @@ def get_git_commit(
 
 
 def is_git_dirty() -> bool:
+<<<<<<< HEAD
 	"""
 	Checks if git is updated.
 
@@ -110,3 +131,16 @@ def is_git_dirty() -> bool:
 		return len(output.strip()) > 0
 	except Exception:
 		return False
+=======
+    r'''
+    Whether the git repository of the current directory has uncommitted changes.
+
+    Returns:
+        bool: True if git status lists changes; False otherwise or if git fails.
+    '''
+    try:
+        output = subprocess.check_output(["git", "status", "--porcelain"])
+        return len(output.strip()) > 0
+    except Exception:
+        return False
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35

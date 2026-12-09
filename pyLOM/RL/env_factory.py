@@ -33,9 +33,9 @@ class AirfoilOperatingConditions:
     including angle of attack, Reynolds number, and Mach number.
     
     Args:
-        alpha (float): Angle of attack in degrees. Default is ``2`` degrees.
-        reynolds (float): Reynolds number for the simulation. Default is ``1e6``.
-        mach (float): Mach number for the simulation. Default is ``0.5``.
+        alpha (float, optional): Angle of attack in degrees (default: ``2``).
+        Reynolds (float, optional): Reynolds number for the simulation (default: ``1e6``).
+        mach (float, optional): Mach number for the simulation (default: ``0.5``).
     """
     alpha: float = 2  # degrees
     Reynolds: float = 1e6
@@ -45,12 +45,12 @@ class AirfoilOperatingConditions:
 @dataclass
 class WingOperatingConditions:
     """
-    Configuration for wing operating conditions
+    Configuration for wing operating conditions.
     
     Args:
-        velocity (float): Flight velocity in m/s. Default is ``150`` m/s.
-        altitude (float): Altitude in meters. Default is ``500`` m.
-        alpha (float): Angle of attack in degrees. Default is ``2``.
+        velocity (float, optional): Flight velocity in m/s (default: ``150``).
+        altitude (float, optional): Altitude in meters (default: ``500``).
+        alpha (float, optional): Angle of attack in degrees (default: ``2``).
     """
     velocity: float = 150  # m/s
     altitude: float = 500  # m
@@ -70,15 +70,15 @@ class AirfoilParameterizerConfig:
     points and their bounds for both upper and lower surfaces.
     
     Args:
-        n_weights_per_side (int): Number of control points per surface side. Default is ``8``.
+        n_weights_per_side (int, optional): Number of control points per surface side (default: ``8``).
         leading_edge_weight_bounds (Tuple[float, float]): Min and max values for 
-            the leading edge weight parameter. Default is ``(-0.05, 0.75)``.
+            the leading edge weight parameter (default: ``(-0.05, 0.75)``).
         te_thickness_bounds (Tuple[float, float]): Min and max values for 
-            trailing edge thickness. Default is ``(0.0005, 0.01)``.
+            trailing edge thickness (default: ``(0.0005, 0.01)``).
         upper_edge_bounds (Tuple[float, float]): Min and max values for 
-            upper surface control points. Default is ``(-1.5, 1.25)``.
+            upper surface control points (default: ``(-1.5, 1.25)``).
         lower_edge_bounds (Tuple[float, float]): Min and max values for 
-            lower surface control points. Default is ``(-0.75, 1.5)``.
+            lower surface control points (default: ``(-0.75, 1.5)``).
     """
     n_weights_per_side: int = 8
     leading_edge_weight_bounds: Tuple[float, float] = (-0.05, 0.75)
@@ -114,19 +114,19 @@ class AirfoilParameterizerConfig:
 @dataclass
 class WingParameterizerConfig:
     """
-    Configuration for wing parameterization
+    Configuration for wing parameterization.
     
     This class defines the parameters used to create a wing shape, including
     airfoil type, chord, twist, span, sweep, and dihedral angles. It provides
     methods to create a WingParameterizer instance based on these settings.
 
     Args:
-        airfoil_name (str): Name of an airfoil from the UIUC airfoil dataset to use for the wing. If a custom `asb.Airfoil` wants to me used, pleas create the parameterizere directly with `pyLOM.RL.WingParameterizer`. Default is "naca0012".
-        chord_bounds (List[List[float]]): Bounds for the chord length. Default is [[0.75, 0.45], [1.25, 0.75]].
-        twist_bounds (List[List[float]]): Bounds for the twist angle in degrees. Default is [[-2, -2], [2, 2]].
-        span_bounds (List[List[float]]): Bounds for the span length. Default is [[1.5], [2]].
-        sweep_bounds (List[List[float]]): Bounds for the sweep angle in degrees. Default is [[-5], [15]].
-        dihedral_bounds (List[List[float]]): Bounds for the dihedral angle in degrees. Default is [[-2], [7]].
+        airfoil_name (str, optional): Name of an airfoil from the UIUC airfoil dataset to use for the wing. To use a custom ``asb.Airfoil``, create the parameterizer directly with ``pyLOM.RL.WingParameterizer`` (default: ``"naca0012"``).
+        chord_bounds (List[List[float]], optional): Bounds for the chord length (default: ``[[0.75, 0.45], [1.25, 0.75]]``).
+        twist_bounds (List[List[float]], optional): Bounds for the twist angle in degrees (default: ``[[-2, -2], [2, 2]]``).
+        span_bounds (List[List[float]], optional): Bounds for the span length (default: ``[[1.5], [2]]``).
+        sweep_bounds (List[List[float]], optional): Bounds for the sweep angle in degrees (default: ``[[-5], [15]]``).
+        dihedral_bounds (List[List[float]], optional): Bounds for the dihedral angle in degrees (default: ``[[-2], [7]]``).
     """
     airfoil_name: str = "naca0012"
     chord_bounds: List[List[float]] = field(default_factory=lambda: [[0.75, 0.45], [1.25, 0.75]])
@@ -136,7 +136,12 @@ class WingParameterizerConfig:
     dihedral_bounds: List[List[float]] = field(default_factory=lambda: [[-2], [7]])
     
     def create_parameterizer(self):
-        """Creates a WingParameterizer based on this configuration"""
+        """
+        Create a WingParameterizer based on this configuration.
+
+        Returns:
+            WingParameterizer: The parameterizer.
+        """
         return WingParameterizer(
             airfoil=asb.Airfoil(self.airfoil_name),
             chord_bounds=self.chord_bounds,
@@ -225,14 +230,14 @@ class SolverFactory:
         
         Args:
             solver_name (str): The name of the solver to create.
-            conditions (Optional[AirfoilOperatingConditions]): Configuration parameters 
-                for the solver. If None, default values will be used.
+            conditions (AirfoilOperatingConditions, optional): Configuration parameters
+                for the solver. If ``None``, default values will be used (default: ``None``).
                 
         Returns:
             BaseSolver: The created solver instance.
             
-        Raises:
-            ValueError: If the solver name is not recognized.
+        Note:
+            The run is aborted with ``raiseError`` if the solver name is not recognized.
         """
         solver_name = solver_name.lower()
         
@@ -241,9 +246,7 @@ class SolverFactory:
         elif SolverRegistry.is_wing_solver(solver_name):
             return SolverFactory.create_wing_solver(solver_name, conditions)
         else:
-            raise ValueError(
-                f"Solver {solver_name} not recognized. Available solvers: {SolverRegistry.get_all_solvers()}"
-            )
+            raiseError(f"Solver {solver_name} not recognized. Available solvers: {SolverRegistry.get_all_solvers()}")
     
     @staticmethod
     def create_airfoil_solver(solver_name: str, conditions: Optional[AirfoilOperatingConditions] = None) -> BaseSolver:
@@ -254,14 +257,14 @@ class SolverFactory:
         
         Args:
             solver_name (str): The name of the airfoil solver to create.
-            conditions (Optional[AirfoilOperatingConditions]): Configuration parameters 
-                for the solver. If None, default values will be used.
+            conditions (AirfoilOperatingConditions, optional): Configuration parameters
+                for the solver. If ``None``, default values will be used (default: ``None``).
                 
         Returns:
             BaseSolver: The created airfoil solver instance.
             
-        Raises:
-            ValueError: If the solver name is not recognized as a valid airfoil solver.
+        Note:
+            The run is aborted with ``raiseError`` if the solver name is not recognized as a valid airfoil solver.
         """
         if conditions is None:
             conditions = AirfoilOperatingConditions()
@@ -281,7 +284,7 @@ class SolverFactory:
         elif solver_name == "dummy":
             return DummySolver()
         else:
-            raise raiseError(f"Solver {solver_name} not recognized")
+            raiseError(f"Solver {solver_name} not recognized")
     
     @staticmethod
     def create_wing_solver(solver_name: str, conditions: Optional[WingOperatingConditions] = None):
@@ -289,8 +292,16 @@ class SolverFactory:
         Create a wing solver.
 
         Args:
+<<<<<<< HEAD
             solver_name (str).
             contiions (WingOperatingConditions, optional) : Default is ``None``.
+=======
+            solver_name (str): Name of the solver, ``"avl"`` or ``"aerosandbox"``.
+            conditions (WingOperatingConditions, optional): Operating conditions, the defaults of WingOperatingConditions if ``None`` (default: ``None``).
+
+        Returns:
+            object: The wing solver.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
         """
         if conditions is None:
             conditions = WingOperatingConditions()
@@ -305,7 +316,7 @@ class SolverFactory:
                 atmosphere=conditions.atmosphere,
             )
         else:
-            raise raiseError(f"Solver {solver_name} not recognized")
+            raiseError(f"Solver {solver_name} not recognized")
 
 
 def create_env(
@@ -322,15 +333,15 @@ def create_env(
 
     Args:
         solver_name (str): Name of the solver to use.
-        parameterizer: Parameterizer object that defines the shape to optimize (if None, a default will be used)
-        num_envs (int): Number of parallel environments to create. If greater than 1, you need to wrap the code in ``if __name__ == "__main__":`` to avoid issues with multiprocessing. Ref: https://stable-baselines3.readthedocs.io/en/master/guide/vec_envs.html. Default is ``1``.
-        episode_max_length (int): Maximum episode length. Default is ``64``.
-        operating_conditions (Optional[AirfoilOperatingConditions]): Operating conditions for the solver. Default is ``None``.
-        thickness_penalization_factor (float): Penalty factor for thickness changes. Default is ``0``.
-        initial_seed (Optional[int]): Initial random seed. Default is ``None``.
+        parameterizer (BaseParameterizer, optional): Parameterizer object that defines the shape to optimize; a default one is used if ``None`` (default: ``None``).
+        num_envs (int, optional): Number of parallel environments to create. If greater than 1, you need to wrap the code in ``if __name__ == "__main__":`` to avoid issues with multiprocessing. Ref: https://stable-baselines3.readthedocs.io/en/master/guide/vec_envs.html (default: ``1``).
+        episode_max_length (int, optional): Maximum episode length (default: ``64``).
+        operating_conditions (AirfoilOperatingConditions or WingOperatingConditions, optional): Operating conditions for the solver (default: ``None``).
+        thickness_penalization_factor (float, optional): Penalty factor for thickness changes (default: ``0``).
+        initial_seed (int, optional): Initial random seed (default: ``None``).
         
     Returns:
-        gym.Env: The created environment
+        gym.Env: The created environment.
     """
     solver_name = solver_name.lower()
     
@@ -360,7 +371,7 @@ def create_env(
         elif SolverRegistry.is_wing_solver(solver_name):
             parameterizer = WingParameterizerConfig().create_parameterizer()
         else:
-            raise ValueError(f"Solver {solver_name} not recognized")
+            raiseError(f"Solver {solver_name} not recognized")
     
     # Create the environment
     env_args = dict(

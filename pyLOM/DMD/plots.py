@@ -16,6 +16,7 @@ from ..utils.plots import plotResidual, plotFieldStruct2D, plotSnapshot, plotLay
 
 
 def plotMode(Phi, omega, mesh, dset, ivar, pointData=True, modes=np.array([1],np.int32),**kwargs):
+<<<<<<< HEAD
 	'''
 	Plot the real and imaginary parts of a mode.
 
@@ -29,6 +30,20 @@ def plotMode(Phi, omega, mesh, dset, ivar, pointData=True, modes=np.array([1],np
 			represent data of the node meshes, ``False`` if represent data of
 			the cell meshes.
 		- modes : Array of modes to plot.
+=======
+	r'''
+	Plot the real and imaginary parts of some DMD modes on the mesh with pyvista.
+
+	Args:
+		Phi (np.ndarray): Modes (nvars*npoints,K).
+		omega (np.ndarray): Angular frequency of the modes (K,), used in the title as St = abs(omega)/(2 pi).
+		mesh (Mesh): Mesh of the data.
+		dset (Dataset): Dataset of the case; two temporary fields are added and removed.
+		ivar (int): Position of the variable among the stacked ones, from 1.
+		pointData (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
+		modes (np.ndarray, optional): Modes to plot, from 1 (default: ``[1]``).
+		**kwargs: Passed to the pyvista plotter; ``screenshot`` may contain a %d for the mode, ``off_screen`` renders without a window.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	Phi, omega = gpu_to_cpu(Phi), gpu_to_cpu(omega)
 	# Extract the modes to be plotted
@@ -43,13 +58,14 @@ def plotMode(Phi, omega, mesh, dset, ivar, pointData=True, modes=np.array([1],np
 	off_screen = kwargs.pop('off_screen',False)
 	for imode, mode in enumerate(modes):
 		if screenshot is not None: kwargs['screenshot'] = screenshot % imode
-		plotLayout(mesh,dset,2,1,mode-1,vars=['PHI_REAL','PHI_IMAG'],title='Mode %d St = %.3f' % (mode-1, np.abs(omega[mode-1])/(2*np.pi)),off_screen=off_screen,**kwargs)
+		plotLayout(mesh,dset,2,1,imode,vars=['PHI_REAL','PHI_IMAG'],title='Mode %d St = %.3f' % (mode-1, np.abs(omega[mode-1])/(2*np.pi)),off_screen=off_screen,**kwargs)
 	# Remove from dataset
 	dset.delete('PHI_REAL')
 	dset.delete('PHI_IMAG')
 
 
 def ritzSpectrum(real, imag, fig = None, ax = None, cmap = None):
+<<<<<<< HEAD
 	'''
 	Given the real and imaginary part of the eigenvalues, plot the Ritz Spectrum
 	together with the unit circle.
@@ -65,6 +81,20 @@ def ritzSpectrum(real, imag, fig = None, ax = None, cmap = None):
 		
 	Returns:
 		[plt.figure, plt.axes]: figure and axes objects of the plot
+=======
+	r'''
+	Plot the eigenvalues (Ritz spectrum) with the unit circle.
+
+	Args:
+		real (np.ndarray): Real part of the eigenvalues (K,).
+		imag (np.ndarray): Imaginary part of the eigenvalues (K,).
+		fig (matplotlib.figure.Figure, optional): Figure to draw in; a new one is created when None (default: ``None``).
+		ax (matplotlib.axes.Axes, optional): Axes to draw in; new ones are created when None (default: ``None``).
+		cmap (str, optional): Color of the markers (default: ``'r'``).
+
+	Returns:
+		tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]: Figure and axes of the plot.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	real, imag = gpu_to_cpu(real), gpu_to_cpu(imag)
 	if fig is None:
@@ -80,6 +110,7 @@ def ritzSpectrum(real, imag, fig = None, ax = None, cmap = None):
 	ax.set(xlabel = r'$\mu_{Re}$', ylabel = r'$\mu_{Imag}$', title = 'Ritz spectrum')
 	return fig, ax
 
+<<<<<<< HEAD
 def amplitudeFrequency(omega, amplitude, fig = None, ax = None, cmap = None,
 	mark = None, norm = False):
 	'''
@@ -99,6 +130,23 @@ def amplitudeFrequency(omega, amplitude, fig = None, ax = None, cmap = None,
 		
 	Returns:
 		[plt.figure, plt.axes]: figure and axes objects of the plot
+=======
+def amplitudeFrequency(omega, amplitude, fig = None, ax = None, cmap = None, mark = None, norm = False):
+	r'''
+	Plot the amplitude of the modes against their frequency, St = omega/(2 pi).
+
+	Args:
+		omega (np.ndarray): Angular frequency of the modes (K,).
+		amplitude (np.ndarray): Amplitudes of the modes (K,).
+		fig (matplotlib.figure.Figure, optional): Figure to draw in; a new one is created when None (default: ``None``).
+		ax (matplotlib.axes.Axes, optional): Axes to draw in; new ones are created when None (default: ``None``).
+		cmap (str, optional): Color of the markers (default: ``'r'``).
+		mark (str, optional): Marker style (default: ``'X'``).
+		norm (bool, optional): Divide the amplitudes by the largest one (default: ``False``).
+
+	Returns:
+		tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]: Figure and axes of the plot.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	omega, amplitude = gpu_to_cpu(omega), gpu_to_cpu(amplitude)
 	if fig is None:
@@ -119,6 +167,7 @@ def amplitudeFrequency(omega, amplitude, fig = None, ax = None, cmap = None,
 	return fig, ax
 
 def dampingFrequency(omega, delta, fig = None, ax = None, cmap = None, mark = None):
+<<<<<<< HEAD
 	'''
 	Given the frequency and the damping ratio of the DMD modes,
 	plot the amplitude against the Strouhal number.
@@ -135,6 +184,21 @@ def dampingFrequency(omega, delta, fig = None, ax = None, cmap = None, mark = No
 		
 	Returns:
 		[plt.figure, plt.axes]: figure and axes objects of the plot
+=======
+	r'''
+	Plot the absolute growth rate of the modes against their frequency, St = omega/(2 pi).
+
+	Args:
+		omega (np.ndarray): Angular frequency of the modes (K,).
+		delta (np.ndarray): Growth rate of the modes (K,).
+		fig (matplotlib.figure.Figure, optional): Figure to draw in; a new one is created when None (default: ``None``).
+		ax (matplotlib.axes.Axes, optional): Axes to draw in; new ones are created when None (default: ``None``).
+		cmap (str, optional): Color of the markers (default: ``'r'``).
+		mark (str, optional): Marker style (default: ``'X'``).
+
+	Returns:
+		tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]: Figure and axes of the plot.
+>>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	omega, delta = gpu_to_cpu(omega), gpu_to_cpu(delta)
 	if fig is None:
