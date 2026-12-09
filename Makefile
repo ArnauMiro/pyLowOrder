@@ -15,22 +15,31 @@ include options.cfg
 
 # Compilers
 #
-# Automatically detect if the intel compilers are installed and use
-# them, otherwise default to the GNU compilers
-ifeq (,$(shell which mpiicc))
+# Automatically detect if the intel compilers are installed and use them:
+# the LLVM based ones (icx, the only ones from oneAPI 2024.0 on) through
+# their Intel MPI wrappers, otherwise the classic ones (icc, older oneAPI).
+# Without them, default to the GNU compilers (same logic as setup.py)
+ifneq (,$(shell which mpiicx 2>/dev/null))
 	# C Compiler
-	CC  = mpicc
+	CC  = mpiicx
 	# C++ Compiler
-	CXX = mpicxx
+	CXX = mpiicpx
 	# Fortran Compiler
-	FC  = mpif90
-else
+	FC  = mpiifx
+else ifneq (,$(and $(shell which icc 2>/dev/null),$(shell which mpiicc 2>/dev/null)))
 	# C Compiler
 	CC  = mpiicc
 	# C++ Compiler
 	CXX = mpiicpc
 	# Fortran Compiler
 	FC  = mpiifort
+else
+	# C Compiler
+	CC  = mpicc
+	# C++ Compiler
+	CXX = mpicxx
+	# Fortran Compiler
+	FC  = mpif90
 endif
 # Force use GCC compilers
 ifeq ($(USE_GCC),ON)
@@ -60,8 +69,10 @@ CFLAGS   += -fPIC
 CXXFLAGS += -fPIC
 FFLAGS   += -fPIC
 ifeq ($(CC),mpicc)
-	# Using GCC as a compiler
-	ifeq ($(USE_GCC),ON)
+	# Using GCC as a compiler: forced with USE_GCC, or the default when the
+	# Intel compilers are not found; without this the code was built with no
+	# optimization flags
+	ifneq ($(USE_NVHPC),ON)
 		ifeq ($(DEBUGGING),ON)
 			# Debugging flags
 			CFLAGS   += -O0 -g -rdynamic
