@@ -28,10 +28,10 @@ PSI,S,V = pyLOM.POD.run(X,**PARAMS['run']) # PSI are POD modes
 if pyLOM.utils.is_rank_or_serial(root=0): 
 	fig,_ = pyLOM.POD.plotResidual(S)
 	os.makedirs(OUTDIR,exist_ok=True)
-	fig.savefig(f'{OUTDIR}/residuals.png',dpi=300)
+	fig.savefig(os.path.join(OUTDIR, 'residuals.png'),dpi=300)
 # Truncate according to a residual
 PSI,S,V = pyLOM.POD.truncate(PSI,S,V,r=PARAMS['r_trunc'])
-pyLOM.POD.save(f'{OUTDIR}/results.h5',PSI,S,V,d.partition_table,nvars=len(VARIABLES),pointData=d.point)
+pyLOM.POD.save(os.path.join(OUTDIR, 'results.h5'),PSI,S,V,d.partition_table,nvars=len(VARIABLES),pointData=d.point)
 # Reconstruct the flow
 X_POD = pyLOM.POD.reconstruct(PSI,S,V)
 # Compute RMSE
@@ -52,18 +52,18 @@ pyLOM.pprint(0,'TSUITE bits  =',*[np.finfo(a.dtype).bits for a in (PSI,S,V,X_POD
 ## Dump to ParaView
 # Spatial modes
 d.add_field('spatial_modes',len(PARAMS['modes']),pyLOM.POD.extract_modes(PSI,1,len(d),modes=PARAMS['modes']))
-pyLOM.io.pv_writer(m,d,'modes',basedir=f'{OUTDIR}/modes',instants=[0],times=[0.],vars=['spatial_modes'],fmt='vtkh5')
+pyLOM.io.pv_writer(m,d,'modes',basedir=os.path.join(OUTDIR, 'modes'),instants=[0],times=[0.],vars=['spatial_modes'],fmt='vtkh5')
 
 # Temporal evolution
 d.add_field('RECON',len(VARIABLES),X_POD)
-pyLOM.io.pv_writer(m,d,'flow',basedir=f'{OUTDIR}/flow',instants=np.arange(t.shape[0],dtype=np.int32),times=t,vars=VARIABLES+['RECON'],fmt='vtkh5')
+pyLOM.io.pv_writer(m,d,'flow',basedir=os.path.join(OUTDIR, 'flow'),instants=np.arange(t.shape[0],dtype=np.int32),times=t,vars=VARIABLES+['RECON'],fmt='vtkh5')
 
 
 ## Plot POD mode
 if pyLOM.utils.is_rank_or_serial(0):
 	# 0 - module, 1,2 - components
 	fig, _ = pyLOM.POD.plotMode(V[:,:-1],t[:-1],modes=PARAMS['modes'])
-	for i,f in enumerate(fig): f.savefig(f'{OUTDIR}/modes_%d.png'%i,dpi=300)
+	for i,f in enumerate(fig): f.savefig(os.path.join(OUTDIR,'modes_%d.png'%i),dpi=300)
 
 
 ## Show and print timings

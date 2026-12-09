@@ -42,8 +42,8 @@ U,S,V  = pyLOM.POD.truncate(U,S,V,r=PARAMS['r_trunc'])
 X_POD  = pyLOM.POD.reconstruct(U,S,V)
 rmse   = pyLOM.math.RMSE(X_POD,pyLOM.math.subtract_mean(X,pyLOM.math.temporal_mean(X)))
 # Save and load back with the master
-pyLOM.POD.save(f'{OUTDIR}/results.h5',U,S,V,d.partition_table,nvars=len(VARIABLES),pointData=d.point)
-U2,S2,V2 = pyLOM.POD.load(f'{OUTDIR}/results.h5',ptable=d.partition_table)
+pyLOM.POD.save(os.path.join(OUTDIR, 'results.h5'),U,S,V,d.partition_table,nvars=len(VARIABLES),pointData=d.point)
+U2,S2,V2 = pyLOM.POD.load(os.path.join(OUTDIR, 'results.h5'),ptable=d.partition_table)
 reload = max(mpi_reduce(np.abs(U2-U).max() if U.size > 0 else 0.,op='max',all=True),np.abs(S2-S).max(),np.abs(V2-V).max())
 
 

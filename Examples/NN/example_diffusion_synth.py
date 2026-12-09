@@ -1,6 +1,6 @@
 from generate_synthetic_2d_data import AnalyticalFunctionDataset
 
-import numpy as np
+import os, numpy as np
 import torch
 from torch.utils.data import TensorDataset
 
@@ -72,9 +72,9 @@ diffusion.fit(
     split_batches=True
 )
 
-diffusion.save(f"{results_folder}/final_model.pt")
+diffusion.save(os.path.join(results_folder, "final_model.pt"))
 
-diffusion.load(f"{results_folder}/final_model.pt")
+diffusion.load(os.path.join(results_folder, "final_model.pt"))
 
 samples = diffusion.predict(test_data, batch_size=16)
 
