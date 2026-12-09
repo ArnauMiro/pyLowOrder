@@ -572,7 +572,7 @@ class VariationalAutoencoder(Autoencoder):
         super(VariationalAutoencoder, self).__init__(in_shape, input_channels, encoder, decoder, device)
         self.lat_dim = latent_dim
 
-    def _reparamatrizate(self, mu, logvar):
+    def _reparameterize(self, mu, logvar):
         std = torch.exp(0.5*logvar)
         epsilon = torch.randn_like(std)  #we create a normal distribution (0 ,1 ) with the dimensions of std        
         sample = mu + std*epsilon
@@ -603,7 +603,7 @@ class VariationalAutoencoder(Autoencoder):
             tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]: Reconstruction, mean and log variance of the latent distribution, and the sampled latent vector.
         """
         mu, logvar = self.encoder(x)
-        z = self._reparamatrizate(mu, logvar)
+        z = self._reparameterize(mu, logvar)
         recon = self.decoder(z)
         return recon, mu, logvar, z
     
@@ -835,7 +835,7 @@ class VariationalAutoencoder(Autoencoder):
         with torch.no_grad():
             batch      = next(iter(loader)).to(self._device, dtype=self._dtype)
             mu, logvar = self.encoder(batch)
-            z          = self._reparamatrizate(mu, logvar) if sample else mu
+            z          = self._reparameterize(mu, logvar) if sample else mu
         if was_training:
             self.train()
         return z
@@ -938,7 +938,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         super(FullyConnectedVariationalAutoencoder, self).__init__(in_size, encoder, decoder, device)
         self.lat_dim = latent_dim
 
-    def _reparamatrizate(self, mu, logvar):
+    def _reparameterize(self, mu, logvar):
         std = torch.exp(0.5*logvar)
         epsilon = torch.randn_like(std)  #we create a normal distribution (0 ,1 ) with the dimensions of std        
         sample = mu + std*epsilon
@@ -969,7 +969,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
             tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]: Reconstruction, mean and log variance of the latent distribution, and the sampled latent vector.
         """
         mu, logvar = self.encoder(x)
-        z = self._reparamatrizate(mu, logvar)
+        z = self._reparameterize(mu, logvar)
         recon = self.decoder(z)
         return recon, mu, logvar, z
     
@@ -1142,7 +1142,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         with torch.no_grad():
             batch      = next(iter(loader)).to(self._device, dtype=self._dtype)
             mu, logvar = self.encoder(batch)
-            z          = self._reparamatrizate(mu, logvar) if sample else mu
+            z          = self._reparameterize(mu, logvar) if sample else mu
         if was_training:
             self.train()
         return z
