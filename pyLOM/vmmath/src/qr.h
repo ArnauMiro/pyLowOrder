@@ -1,5 +1,5 @@
 /*
-	QR - QR ecomposition of a matrix
+	QR - QR decomposition of a matrix
 */
 #include <complex.h>
 typedef float  _Complex scomplex_t;

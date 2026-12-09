@@ -313,7 +313,7 @@ def h5_load_meshes(file,ptable,repart):
 	# Read point related variables
 	if repart:
 		# Warning! Repartition will only work if the input file is serial
-		# i.e., it does not have any repeated nodes, otherwise it wont work
+		# i.e., it does not have any repeated nodes, otherwise it won't work
 		ptable.create_partition_points(conec)
 		inods  = h5_rows(ptable.partition_points())
 		if not nopartition: raiseWarning(f'Repartition of mesh will only work if the input file is serial!')
@@ -483,7 +483,7 @@ def h5_load_points(file,ptable,point):
 	parts       = file.attrs.get('PARTS',1)
 	if ptable.nodes is None or not point:
 		# Warning! Repartition will only work if the input file is serial
-		# i.e., it does not have any repeated nodes, otherwise it wont work
+		# i.e., it does not have any repeated nodes, otherwise it won't work
 		istart, iend = ptable.partition_bounds(MPI_RANK,points=point)
 		ptable.nodes = np.arange(istart,iend,dtype=np.int32)
 		if not nopartition and parts != ptable.n_partitions: raiseWarning(f'Repartition of dataset will only work if the input file is serial!')
