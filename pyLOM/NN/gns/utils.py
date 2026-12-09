@@ -101,14 +101,12 @@ class InputsInjector:
     Args:
         device (Union[str, torch.device]): Target device where the batched graph will reside.
 
-    Notes
-    -----
-
-    - Node features are repeated B times and concatenated with the B input conditions.
-    - Edge indices are offset by N per replica; edge attributes are repeated.
-    - When later constructing subgraphs with ``k_hop_subgraph``, PyG may return a boolean
-      ``edge_mask``; prefer boolean indexing for ``edge_attr`` on CUDA to avoid
-      ``index_select_out_cuda_impl not implemented for 'Bool'``.
+    Note:
+        - Node features are repeated B times and concatenated with the B input conditions.
+        - Edge indices are offset by N per replica; edge attributes are repeated.
+        - When later constructing subgraphs with ``k_hop_subgraph``, PyG may return a boolean
+          ``edge_mask``; prefer boolean indexing for ``edge_attr`` on CUDA to avoid
+          ``index_select_out_cuda_impl not implemented for 'Bool'``.
     """
 
     def __init__(self, device: torch.device) -> None:

@@ -34,6 +34,17 @@ class XGBPruningCallback(xgb.callback.TrainingCallback):
         self.metric = metric
 
     def after_iteration(self, model, epoch, evals_log) -> bool:
+        r"""
+        Report the last validation loss to the trial and prune it if the pruner says so.
+
+        Args:
+            model (xgboost.Booster): Model being trained.
+            epoch (int): Boosting round.
+            evals_log (dict): Evaluation history of XGBoost.
+
+        Returns:
+            bool: False, so that XGBoost goes on training.
+        """
         self.trial.report(evals_log["validation_0"][self.metric][-1], epoch)
         if self.trial.should_prune():
             raise TrialPruned()
