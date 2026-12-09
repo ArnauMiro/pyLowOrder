@@ -2,7 +2,7 @@
 #
 # Example of SPOD.
 #
-# Last revision: 17/03/2023
+# Last revision: 09/12/2026
 from __future__ import print_function, division
 
 import mpi4py
@@ -68,6 +68,16 @@ Xb = pyLOM.utils.gpu_to_cpu(pyLOM.SPOD.reconstruct(P,A,f,nDFT=npwin,nolap=nolap,
 dot, nrmb = pyLOM.utils.mpi_reduce(np.array([np.sum(Xf*Xb),np.sum(Xb**2)]),op='sum',all=True)
 frac = dot**2/(nrm*nrmb)
 pyLOM.pprint(0,'band-passed reconstruction at St = %g explaining %.1f%% of the fluctuation energy'%(float(pyLOM.utils.gpu_to_cpu(f)[0]),100.*frac))
+
+
+## Dump to ParaView
+# Reconstructed flow: full reconstruction and band-passed at the most
+# energetic frequency. Only the nt snapshots covered by the window grid
+# are recovered (nt <= number of snapshots), so the instants written are
+# truncated to nt for all the fields.
+d.add_field('VELOR',2,Xr)
+d.add_field('VELBAND',2,Xb)
+pyLOM.io.pv_writer(m,d.to_cpu(['VELOC','VELOR','VELBAND']),'flow',basedir='out/flow',instants=np.arange(nt,dtype=np.int32),times=t[:nt],vars=['VELOC','VELOR','VELBAND'],fmt='vtkh5')
 
 
 ## Show and print timings
