@@ -617,6 +617,39 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"SPOD_Cylinder_rec": {
+		"name"   : "SPOD Cylinder 2D complex, weighted, reconstruction",
+		"module" : "SPOD",
+		"file"   : "runs/tsuite_SPOD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"npwin":10,"nolap":2,"complex":true,"weights":true,"reconstruct":true},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"SPOD_Cylinder_rec1": {
+		"name"   : "SPOD Cylinder 2D complex, weighted, reconstruction (parallel)",
+		"module" : "SPOD",
+		"file"   : "runs/tsuite_SPOD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"npwin":10,"nolap":2,"complex":true,"weights":true,"reconstruct":true},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"SPOD_Cylinder_rec_odd": {
+		"name"   : "SPOD Cylinder 2D complex, weighted, reconstruction, odd window, float32",
+		"module" : "SPOD",
+		"file"   : "runs/tsuite_SPOD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"npwin":9,"nolap":3,"complex":true,"weights":true,"reconstruct":true,"dtype":"float32"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
 	
 	"comment": "MANIFOLD tests",
 	"ISOMAP_Cylinder": {

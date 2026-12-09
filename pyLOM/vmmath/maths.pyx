@@ -24,10 +24,10 @@ from libc.stdlib   cimport malloc, free
 from libc.string   cimport memcpy, memset
 from libc.math     cimport sqrt, atan2
 from .cfuncs       cimport real, real_complex, real_full
-from .cfuncs       cimport c_stranspose, c_svector_sum, c_svector_norm, c_svector_mean, c_smatmul, c_smatmulp, c_svecmat, c_svecmatT, c_sinv, c_scholesky, c_ssort, c_sargsort, c_sflip, c_sdiag, c_sdiag2
-from .cfuncs       cimport c_dtranspose, c_dvector_sum, c_dvector_norm, c_dvector_mean, c_dmatmul, c_dmatmulp, c_dvecmat, c_dvecmatT, c_dinv, c_dcholesky, c_dsort, c_dargsort, c_dflip, c_ddiag, c_ddiag2
-from .cfuncs       cimport c_ctranspose, c_cmatmul, c_cmatmulp, c_cvecmat, c_cvecmatT, c_cinv, c_ceigen, c_ccholesky, c_cvandermonde, c_cvandermonde_time, c_csort, c_cargsort, c_cflip, c_cconj, c_cdagger, c_cdiag, c_cdiag2
-from .cfuncs       cimport c_ztranspose, c_zmatmul, c_zmatmulp, c_zvecmat, c_zvecmatT,c_zinv, c_zeigen, c_zcholesky, c_zvandermonde, c_zvandermonde_time, c_zsort, c_zargsort, c_zflip, c_zconj, c_zdagger, c_zdiag, c_zdiag2
+from .cfuncs       cimport c_stranspose, c_svector_sum, c_svector_norm, c_svector_mean, c_svector_abs, c_smatmul, c_smatmulp, c_svecmat, c_svecmatT, c_sinv, c_scholesky, c_ssort, c_sargsort, c_sflip, c_sdiag, c_sdiag2
+from .cfuncs       cimport c_dtranspose, c_dvector_sum, c_dvector_norm, c_dvector_mean, c_dvector_abs, c_dmatmul, c_dmatmulp, c_dvecmat, c_dvecmatT, c_dinv, c_dcholesky, c_dsort, c_dargsort, c_dflip, c_ddiag, c_ddiag2
+from .cfuncs       cimport c_ctranspose, c_cmatmul, c_cmatmulp, c_cvecmat, c_cvecmatT, c_cvector_abs, c_cinv, c_ceigen, c_ccholesky, c_cvandermonde, c_cvandermonde_time, c_csort, c_cargsort, c_cflip, c_cconj, c_cdagger, c_cdiag, c_cdiag2
+from .cfuncs       cimport c_ztranspose, c_zmatmul, c_zmatmulp, c_zvecmat, c_zvecmatT, c_zvector_abs, c_zinv, c_zeigen, c_zcholesky, c_zvandermonde, c_zvandermonde_time, c_zsort, c_zargsort, c_zflip, c_zconj, c_zdagger, c_zdiag, c_zdiag2
 
 from ..utils.cr     import cr
 from ..utils.errors import raiseError
@@ -35,6 +35,15 @@ from ..utils.errors import raiseError
 ctypedef fused complexM:
 	np.complex64_t[::1]
 	np.complex128_t[::1]
+	np.complex64_t[:,::1]
+	np.complex128_t[:,::1]
+ctypedef fused fullM:
+	float[::1]
+	double[::1]
+	np.complex64_t[::1]
+	np.complex128_t[::1]
+	float[:,::1]
+	double[:,::1]
 	np.complex64_t[:,::1]
 	np.complex128_t[:,::1]
 
@@ -1449,3 +1458,86 @@ def dagger(real_full[:,::1] A):
 		return _dtranspose(A)
 	else:
 		return _stranspose(A)
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.float32_t,ndim=1] _sabs(float[::1] v):
+	'''
+	Pointwise absolute value of a real vector
+	'''
+	cdef int n = v.shape[0]
+	cdef np.ndarray[np.float32_t,ndim=1] out = np.empty((n,),dtype=np.float32)
+	c_svector_abs(&out[0],&v[0],n)
+	return out
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.double_t,ndim=1] _dabs(double[::1] v):
+	'''
+	Pointwise absolute value of a real vector
+	'''
+	cdef int n = v.shape[0]
+	cdef np.ndarray[np.double_t,ndim=1] out = np.empty((n,),dtype=np.double)
+	c_dvector_abs(&out[0],&v[0],n)
+	return out
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.float32_t,ndim=1] _cabs(np.complex64_t[::1] v):
+	'''
+	Pointwise modulus of a complex vector
+	'''
+	cdef int n = v.shape[0]
+	cdef np.ndarray[np.float32_t,ndim=1] out = np.empty((n,),dtype=np.float32)
+	c_cvector_abs(&out[0],&v[0],n)
+	return out
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.ndarray[np.double_t,ndim=1] _zabs(np.complex128_t[::1] v):
+	'''
+	Pointwise modulus of a complex vector
+	'''
+	cdef int n = v.shape[0]
+	cdef np.ndarray[np.double_t,ndim=1] out = np.empty((n,),dtype=np.double)
+	c_zvector_abs(&out[0],&v[0],n)
+	return out
+
+@cr('math.abs')
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def abs(fullM v):
+	r'''
+	Pointwise absolute value (modulus for complex values).
+
+	Args:
+		v (np.ndarray): Vector (M,) or matrix (M,N), real or complex.
+
+	Returns:
+		np.ndarray: Absolute value of v, real, with the shape of v.
+	'''
+	# The entries are processed as a flat vector and the result takes the shape of v
+	a = np.asarray(v)
+	if fullM is np.complex128_t[::1] or fullM is np.complex128_t[:,::1]:
+		return _zabs(a.reshape(-1)).reshape(a.shape)
+	elif fullM is np.complex64_t[::1] or fullM is np.complex64_t[:,::1]:
+		return _cabs(a.reshape(-1)).reshape(a.shape)
+	elif fullM is double[::1] or fullM is double[:,::1]:
+		return _dabs(a.reshape(-1)).reshape(a.shape)
+	else:
+		return _sabs(a.reshape(-1)).reshape(a.shape)

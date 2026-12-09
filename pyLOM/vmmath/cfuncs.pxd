@@ -16,6 +16,8 @@ cdef extern from "vector_matrix.h" nogil:
 	cdef float  c_svector_sum        "svector_sum"(float *v, int start, int n)
 	cdef float  c_svector_norm       "svector_norm"(float *v, int start, int n)
 	cdef float  c_svector_mean       "svector_mean"(float *v, int start, int n)
+	cdef void   c_svector_abs        "svector_abs"(float *out, const float *v, const int n)
+	cdef void   c_cvector_abs        "cvector_abs"(float *out, const np.complex64_t *v, const int n)
 	cdef void   c_smatmult           "smatmult"(float *C, float *A, float *B, const int m, const int n, const int k, const char *TA, const char *TB)
 	cdef void   c_smatmul            "smatmul"(float *C, float *A, float *B, const int m, const int n, const int k)
 	cdef void   c_smatmulp           "smatmulp"(float *C, float *A, float *B, const int m, const int n, const int k)
@@ -34,6 +36,8 @@ cdef extern from "vector_matrix.h" nogil:
 	cdef double c_dvector_sum        "dvector_sum"(double *v, int start, int n)
 	cdef double c_dvector_norm       "dvector_norm"(double *v, int start, int n)
 	cdef double c_dvector_mean       "dvector_mean"(double *v, int start, int n)
+	cdef void   c_dvector_abs        "dvector_abs"(double *out, const double *v, const int n)
+	cdef void   c_zvector_abs        "zvector_abs"(double *out, const np.complex128_t *v, const int n)
 	cdef void   c_dmatmult           "dmatmult"(double *C, double *A, double *B, const int m, const int n, const int k, const char *TA, const char *TB)
 	cdef void   c_dmatmul            "dmatmul"(double *C, double *A, double *B, const int m, const int n, const int k)
 	cdef void   c_dmatmulp           "dmatmulp"(double *C, double *A, double *B, const int m, const int n, const int k)
@@ -152,11 +156,15 @@ cdef extern from "fft.h" nogil:
 	# Single precision
 	cdef void c_shammwin             "shammwin"(float *out, const int N)
 	cdef void c_sfft1D               "sfft1D"(np.complex64_t *out, float *y, const int n)
+	cdef void c_sfft1D_many          "sfft1D_many"(np.complex64_t *out, float *y, const int n, const int howmany)
+	cdef void c_cifft1D_many         "cifft1D_many"(np.complex64_t *out, np.complex64_t *y, const int n, const int howmany)
 	cdef void c_sfft                 "sfft"(float *psd, float *y, const float dt, const int n)
 	cdef void c_snfft                "snfft"(float *psd, float *freq, float *y, float *t, const int n)
 	# Double precision
 	cdef void c_dhammwin             "dhammwin"(double *out, const int N)
 	cdef void c_dfft1D               "dfft1D"(np.complex128_t *out, double *y, const int n)
+	cdef void c_dfft1D_many          "dfft1D_many"(np.complex128_t *out, double *y, const int n, const int howmany)
+	cdef void c_zifft1D_many         "zifft1D_many"(np.complex128_t *out, np.complex128_t *y, const int n, const int howmany)
 	cdef void c_dfft                 "dfft"(double *psd, double *y, const double dt, const int n)
 	cdef void c_dnfft                "dnfft"(double *psd, double *freq, double *y, double *t, const int n)
 cdef extern from "geometric.h" nogil:

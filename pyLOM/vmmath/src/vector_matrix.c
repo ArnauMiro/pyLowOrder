@@ -107,6 +107,60 @@ double dvector_sum(double *v, int start, int n) {
 	return sum;
 }
 
+void svector_abs(float *out, const float *v, const int n) {
+	/*
+		Pointwise absolute value of the n-dim vector v
+	*/
+	#ifdef USE_OMP
+	#pragma omp parallel for shared(out,v) firstprivate(n)
+	#endif
+	for(int ii = 0; ii < n; ++ii)
+		out[ii] = fabsf(v[ii]);
+}
+
+void dvector_abs(double *out, const double *v, const int n) {
+	/*
+		Pointwise absolute value of the n-dim vector v
+	*/
+	#ifdef USE_OMP
+	#pragma omp parallel for shared(out,v) firstprivate(n)
+	#endif
+	for(int ii = 0; ii < n; ++ii)
+		out[ii] = fabs(v[ii]);
+}
+
+void cvector_abs(float *out, const scomplex_t *v, const int n) {
+	/*
+		Pointwise modulus of the n-dim complex vector v, scaled by the
+		largest part so that it does not overflow where re^2 + im^2 would
+		(with -ffast-math, cabsf becomes the unscaled sqrt(re^2 + im^2))
+	*/
+	#ifdef USE_OMP
+	#pragma omp parallel for shared(out,v) firstprivate(n)
+	#endif
+	for(int ii = 0; ii < n; ++ii) {
+		float a = fabsf(crealf(v[ii])), b = fabsf(cimagf(v[ii]));
+		float mx = a > b ? a : b, mn = a > b ? b : a;
+		out[ii] = (mx == 0) ? 0 : mx*sqrtf(1 + (mn/mx)*(mn/mx));
+	}
+}
+
+void zvector_abs(double *out, const dcomplex_t *v, const int n) {
+	/*
+		Pointwise modulus of the n-dim complex vector v, scaled by the
+		largest part so that it does not overflow where re^2 + im^2 would
+		(with -ffast-math, cabs becomes the unscaled sqrt(re^2 + im^2))
+	*/
+	#ifdef USE_OMP
+	#pragma omp parallel for shared(out,v) firstprivate(n)
+	#endif
+	for(int ii = 0; ii < n; ++ii) {
+		double a = fabs(creal(v[ii])), b = fabs(cimag(v[ii]));
+		double mx = a > b ? a : b, mn = a > b ? b : a;
+		out[ii] = (mx == 0) ? 0 : mx*sqrt(1 + (mn/mx)*(mn/mx));
+	}
+}
+
 float svector_norm(float *v, int start, int n) {
 	/*
 		Compute the norm of the n-dim vector v from the position start
@@ -1037,82 +1091,102 @@ int zcompare(const void* a, const void* b) {
 
 void ssort(float *v, int *index, int n){
 	/*
-		Returns the ordered indexes of a complex array according to the 
-		absolute value of its elements
+		Returns the ordered indexes of a real array according to the 
+		absolute value of its elements. Ties are broken by the original
+		order (stable) and every sorted position is consumed once, so
+		index is guaranteed to be a permutation of 0..n-1.
 	*/
 	int ii, jj;
+	int *used;
 	float *w;
-	w = (float*)malloc(n*sizeof(float));
+	w    = (float*)malloc(n*sizeof(float));
+	used = (int*)calloc(n,sizeof(int));
 
 	memcpy(w,v,n*sizeof(float));
 	qsort(w,n,sizeof(float),scompare);
-	
+
 	for (ii = 0; ii < n; ++ii) {
 		for (jj = 0; jj < n; ++jj) {
-			if (v[ii] == w[jj]) { index[ii] = jj; break; }
+			if (!used[jj] && (v[ii] == w[jj])) { index[ii] = jj; used[jj] = 1; break; }
 		}
 	}
 	free(w);
+	free(used);
 }
 
 void dsort(double *v, int *index, int n){
 	/*
-		Returns the ordered indexes of a complex array according to the 
-		absolute value of its elements
+		Returns the ordered indexes of a real array according to the 
+		absolute value of its elements. Ties are broken by the original
+		order (stable) and every sorted position is consumed once, so
+		index is guaranteed to be a permutation of 0..n-1.
 	*/
 	int ii, jj;
+	int *used;
 	double *w;
-	w = (double*)malloc(n*sizeof(double));
+	w    = (double*)malloc(n*sizeof(double));
+	used = (int*)calloc(n,sizeof(int));
 
 	memcpy(w,v,n*sizeof(double));
 	qsort(w,n,sizeof(double),dcompare);
-	
+
 	for (ii = 0; ii < n; ++ii) {
 		for (jj = 0; jj < n; ++jj) {
-			if (v[ii] == w[jj]) { index[ii] = jj; break; }
+			if (!used[jj] && (v[ii] == w[jj])) { index[ii] = jj; used[jj] = 1; break; }
 		}
 	}
 	free(w);
+	free(used);
 }
 
 void csort(scomplex_t *v, int *index, int n){
 	/*
 		Returns the ordered indexes of a complex array according to the 
-		absolute value of its elements
+		absolute value of its elements. Ties are broken by the original
+		order (stable) and every sorted position is consumed once, so
+		index is guaranteed to be a permutation of 0..n-1.
 	*/
 	int ii, jj;
+	int *used;
 	scomplex_t *w;
-	w = (scomplex_t*)malloc(n*sizeof(scomplex_t));
+	w    = (scomplex_t*)malloc(n*sizeof(scomplex_t));
+	used = (int*)calloc(n,sizeof(int));
 
 	memcpy(w,v,n*sizeof(scomplex_t));
 	qsort(w,n,sizeof(scomplex_t),ccompare);
 
 	for (ii = 0; ii < n; ++ii) {
 		for (jj = 0; jj < n; ++jj) {
-			if ((creal(v[ii]) == creal(w[jj])) & (cimag(v[ii]) == cimag(w[jj]))) { index[ii] = jj; break; }
+			if (!used[jj] && (creal(v[ii]) == creal(w[jj])) && (cimag(v[ii]) == cimag(w[jj]))) { index[ii] = jj; used[jj] = 1; break; }
 		}
 	}
 	free(w);
+	free(used);
 }
 
 void zsort(dcomplex_t *v, int *index, int n){
 	/*
 		Returns the ordered indexes of a complex array according to the 
-		absolute value of its elements
+		absolute value of its elements. Ties are broken by the original
+		order (stable) and every sorted position is consumed once, so
+		index is guaranteed to be a permutation of 0..n-1.
 	*/
 	int ii, jj;
+	int *used;
 	dcomplex_t *w;
-	w = (dcomplex_t*)malloc(n*sizeof(dcomplex_t));
+	w    = (dcomplex_t*)malloc(n*sizeof(dcomplex_t));
+	used = (int*)calloc(n,sizeof(int));
 
 	memcpy(w,v,n*sizeof(dcomplex_t));
 	qsort(w,n,sizeof(dcomplex_t),zcompare);
 
 	for (ii = 0; ii < n; ++ii) {
 		for (jj = 0; jj < n; ++jj) {
-			if ((creal(v[ii]) == creal(w[jj])) & (cimag(v[ii]) == cimag(w[jj]))) { index[ii] = jj; break; }
+			if (!used[jj] && (creal(v[ii]) == creal(w[jj])) && (cimag(v[ii]) == cimag(w[jj]))) { index[ii] = jj; used[jj] = 1; break; }
 		}
 	}
 	free(w);
+	free(used);
 }
 
 typedef struct { float v; int i; } sargpair_t;

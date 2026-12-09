@@ -25,14 +25,20 @@ options['MODULES_COMPILED'] = options['MODULES_COMPILED'].lower().split(',')
 
 
 ## Set up compiler options and flags
-ICC = 'icx'    if 'ACC' in options['PLATFORM'] else 'icc'
-CC  = 'mpicc'  if not os.system('which %s > /dev/null'%ICC) == 0 else 'mpiicc'
-CXX = 'mpicxx' if not os.system('which %s > /dev/null'%ICC) == 0 else 'mpiicpc'
-FC  = 'mpif90' if not os.system('which %s > /dev/null'%ICC) == 0 else 'mpiifort'
+# Automatically detect the Intel compilers and use them, unless GCC or NVHPC
+# are forced: the LLVM based ones (icx, the only ones from oneAPI 2024.0 on)
+# through their Intel MPI wrappers, otherwise the classic ones (icc, older
+# oneAPI). Without them, default to the GNU compilers through the MPI wrappers.
+def which(cmd): return os.system('which %s > /dev/null 2>&1'%cmd) == 0
 if options['USE_GCC'] or options['USE_NVHPC']:
-	CC  = 'mpicc'
-	CXX = 'mpicxx'
-	FC  = 'mpif90'
+	CC, CXX, FC = 'mpicc',  'mpicxx',  'mpif90'
+elif which('mpiicx'):
+	CC, CXX, FC = 'mpiicx', 'mpiicpx', 'mpiifx'
+elif which('icc') and which('mpiicc'):
+	CC, CXX, FC = 'mpiicc', 'mpiicpc', 'mpiifort'
+else:
+	CC, CXX, FC = 'mpicc',  'mpicxx',  'mpif90'
+USE_INTEL = CC in ('mpiicx','mpiicc')
 
 CFLAGS   = ' -fPIC'
 CXXFLAGS = ' -fPIC -std=c++11'
@@ -42,8 +48,10 @@ if options['USE_MKL']:   DFLAGS += ' -DUSE_MKL'
 if options['USE_FFTW']:  DFLAGS += ' -DUSE_FFTW3'
 if options['USE_GESVD']: DFLAGS += ' -DUSE_LAPACK_DGESVD'
 if CC == 'mpicc':
-	# Using GCC as a compiler
-	if options['USE_GCC']:
+	# Using GCC as a compiler: forced with USE_GCC, or the default when the
+	# Intel compilers are not found (oneAPI 2024.0 and later have no icc);
+	# without this the extensions were built with no optimization flags
+	if not options['USE_NVHPC']:
 		if options['DEBUGGING']:
 			CFLAGS   += ' -O0 -g -rdynamic'
 			CXXFLAGS += ' -O0 -g -rdynamic'
@@ -84,9 +92,9 @@ if CC == 'mpicc':
 			DFLAGS   += ' -DUSE_OMP'
 else:
 	# Using INTEL as a compiler
-	CFLAGS   += ' -O0 -g -traceback -fPIC' if options['DEBUGGING'] else ' -O%s -fPIC' % options['OPTL']
-	CXXFLAGS += ' -O0 -g -traceback -fPIC' if options['DEBUGGING'] else ' -O%s -fPIC' % options['OPTL']
-	FFLAGS   += ' -O0 -g -traceback -fPIC' if options['DEBUGGING'] else ' -O%s -fPIC' % options['OPTL']
+	CFLAGS   += ' -O0 -g -traceback' if options['DEBUGGING'] else ' -O%s' % options['OPTL']
+	CXXFLAGS += ' -O0 -g -traceback' if options['DEBUGGING'] else ' -O%s' % options['OPTL']
+	FFLAGS   += ' -O0 -g -traceback' if options['DEBUGGING'] else ' -O%s' % options['OPTL']
 	# Vectorization flags
 	if options['VECTORIZATION']:
 		CFLAGS   += ' -x%s -mtune=%s' % (options['HOST'],options['TUNE'])
@@ -123,7 +131,6 @@ if options['USE_FFTW']:
 	include_dirs  += ['Deps/fftw/include']
 	extra_objects += ['Deps/fftw/lib/libfftw3.a','Deps/fftw/lib/libfftw3f.a']
 	if options['OPENMP_PARALL']: extra_objects += ['Deps/fftw/lib/libfftw3_omp.a','Deps/fftw/lib/libfftw3f_omp.a']
-	DFLAGS        += ' -DUSE_FFTW3'
 else:
 	# KISSFFT
 	include_dirs  += ['Deps/kissfft/include/kissfft']
@@ -136,9 +143,9 @@ if options['USE_MKL']:
 	mklroot        = 'Deps/oneAPI/mkl'
 	include_dirs  += [os.path.join(mklroot,'include')]
 	if options['OPENMP_PARALL']:
-		extra_objects += [os.path.join(mklroot,'libmkl_intel_thread.a' if CC == 'mpiicc' else 'libmkl_gcc_thread.a')]
+		extra_objects += [os.path.join(mklroot,'libmkl_intel_thread.a' if USE_INTEL else 'libmkl_gcc_thread.a')]
 	else:
-		extra_objects += [os.path.join(mklroot,'libmkl_intel.a' if CC == 'mpiicc' else 'libmkl_gcc.a')]
+		extra_objects += [os.path.join(mklroot,'libmkl_intel.a' if USE_INTEL else 'libmkl_gcc.a')]
 else:
 	# Link with OpenBLAS which has a decent performance but is not
 	# as fast as Intel MKL
