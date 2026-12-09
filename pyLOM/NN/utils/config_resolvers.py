@@ -222,24 +222,6 @@ def resolve_scheduler(scheduler_path: str):
 
 
 def instantiate_from_config(spec: Optional[Mapping[str, Any]]) -> Any:
-<<<<<<< HEAD
-    """
-    Instantiate a Python object from a config dict with a `type` key.
-    
-    Example spec:
-    -------------
-    spec = {
-        "type": "torch.optim.Adam",
-        "args": [[...]],          # optional positional args (list)
-        "lr": 0.001,              # keyword args
-        "weight_decay": 1e-4
-        }
-    
-    Returns:
-    --------
-    object : Any
-        Instantiated object.
-=======
     r"""
     Instantiate a Python object from a config dict with a ``type`` key.
 
@@ -257,7 +239,6 @@ def instantiate_from_config(spec: Optional[Mapping[str, Any]]) -> Any:
 
     Returns:
         Any: Instantiated object, or ``None`` if ``spec`` is empty.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
     """
     if not spec:
         return None

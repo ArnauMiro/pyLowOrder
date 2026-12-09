@@ -304,11 +304,7 @@ class FocalMSELoss(BaseLossFunction):
     r"""
     Focal-style Mean Squared Error for regression.
 
-<<<<<<< HEAD
-    Emphasizes harder examples by scaling the squared error with \|error\|\^gamma.
-=======
     Emphasizes harder examples by scaling the squared error with :math:`|e|^\gamma`, with :math:`e` the error.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
     Args:
         gamma (float, optional): Focusing parameter (>=0). Common values: 1.0-2.0 (default: ``1.0``).
