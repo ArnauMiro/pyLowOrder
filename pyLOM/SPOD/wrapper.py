@@ -16,6 +16,15 @@ from ..utils     import cr_nvtx as cr, cr_nvtx_block, raiseError
 
 
 def _fft(Xf, winWeight, nDFT, nf):
+	r'''
+	One sided FFT of the windowed snapshots of a block, along time, scaled by the window gain.
+
+	Args:
+		Xf (np.ndarray): Windowed snapshots of the block (M,nDFT).
+		winWeight (float): Gain correction of the window.
+		nDFT (int): Number of snapshots of the block.
+		nf (int): Number of frequencies to keep.
+	'''
 	fft = cp.fft.fft2 if type(Xf) is cp.ndarray else scipy.fft.fft2
 	return (winWeight/nDFT)*fft(Xf,axes=(-1,))[:,:nf]
 

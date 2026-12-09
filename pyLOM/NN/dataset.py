@@ -26,6 +26,14 @@ from ..               import pprint
 
 
 def _filter_outputs_by_spatial_mask(target, mask_flat: torch.Tensor, size_to_match: int) -> None:
+    r'''
+    Keep in place only the outputs of the points selected by a mask.
+
+    Args:
+        target (Dataset): Dataset to filter.
+        mask_flat (torch.Tensor): Boolean mask of the points, flattened.
+        size_to_match (int): Number of points of the mesh.
+    '''
     mask_for_out = mask_flat.to(target.variables_out.device)
     rest_shape = target.variables_out.shape[1 + len(target.mesh_shape) :]
     reshaped = target.variables_out.reshape(
@@ -207,6 +215,13 @@ class Dataset(torch.utils.data.Dataset):
 
 
     def _process_parameters(self, parameters, combine_parameters_with_cartesian_prod):
+        r'''
+        Tensor with the parameters of every sample.
+
+        Args:
+            parameters (List[List[float]]): Parameter values, or None.
+            combine_parameters_with_cartesian_prod (bool): Combine the lists with a cartesian product instead of zipping them.
+        '''
         if parameters is None:
             return None
         if not combine_parameters_with_cartesian_prod:
@@ -342,10 +357,27 @@ class Dataset(torch.utils.data.Dataset):
         return self.__add__(other)
 
     def _crop2D(self, nh, nw, squeeze_last_dim):
+        r'''
+        Crop the 2D outputs in place.
+
+        Args:
+            nh (int): Height after cropping.
+            nw (int): Width after cropping.
+            squeeze_last_dim (bool): Whether the outputs have no channel dimension.
+        '''
         self.variables_out = self.variables_out[:, :, :nh, :nw] if not squeeze_last_dim else self.variables_out[:, :nh, :nw]
         self.mesh_shape    = (nh, nw)
 
     def _crop3D(self, nh, nw, nd, squeeze_last_dim):
+        r'''
+        Crop the 3D outputs in place.
+
+        Args:
+            nh (int): Height after cropping.
+            nw (int): Width after cropping.
+            nd (int): Depth after cropping.
+            squeeze_last_dim (bool): Whether the outputs have no channel dimension.
+        '''
         self.variables_out = self.variables_out[:, :, :nh, :nw, :nd] if not squeeze_last_dim else self.variables_out[:, :nh, :nw, :nd]
         self.mesh_shape    = (nh, nw, nd)
 
@@ -365,11 +397,26 @@ class Dataset(torch.utils.data.Dataset):
             raiseError(f'Invalid number of dimensions {len(args)} for mesh {self.mesh_shape}')
 
     def _pad2D(self, n0h, n0w):
+        r'''
+        Pad the 2D outputs with zeros in place.
+
+        Args:
+            n0h (int): Height after padding.
+            n0w (int): Width after padding.
+        '''
         nh, nw = self.mesh_shape
         self.variables_out = F.pad(self.variables_out, (0, n0w-nw, 0, n0h-nh), mode='constant', value=0)
         self.mesh_shape    = (n0h,n0w)
 
     def _pad3D(self, n0h, n0w, n0d):
+        r'''
+        Pad the 3D outputs with zeros in place.
+
+        Args:
+            n0h (int): Height after padding.
+            n0w (int): Width after padding.
+            n0d (int): Depth after padding.
+        '''
         nh, nw, nd = self.mesh_shape
         self.variables_out = F.pad(self.variables_out, (0, n0d-nd, 0, n0w-nw, 0, n0h-nh), mode='constant', value=0)
         self.mesh_shape    = (n0h, n0w, n0d)
@@ -389,6 +436,12 @@ class Dataset(torch.utils.data.Dataset):
             raiseError(f'Invalid number of dimensions {len(args)} for mesh {self.mesh_shape}')
 
     def _build_new(self, **kwargs):
+        r'''
+        Build a new dataset of the same class.
+
+        Args:
+            **kwargs: Arguments of the constructor.
+        '''
         return Dataset(**kwargs)
 
     def get_splits(
@@ -718,6 +771,13 @@ class Dataset(torch.utils.data.Dataset):
         return tuple(out[:, i] for i in range(self.num_channels))
 
     def _create_subset_from_indices(self, indices, return_views):
+        r'''
+        Dataset with the samples of the given indices.
+
+        Args:
+            indices (list): Indices of the samples.
+            return_views (bool): Return a ``torch.utils.data.Subset`` view instead of a copy.
+        '''
         if not return_views:
             data = self[indices]
             dataset = self._build_new(
@@ -1028,6 +1088,12 @@ class NeighborhoodDataset(Dataset):
         return torch.tensor(indices[:, 1:], dtype=torch.long)
 
     def _build_new(self, **kwargs):
+        r'''
+        Build a new dataset of the same class, with the same neighbors.
+
+        Args:
+            **kwargs: Arguments of the constructor.
+        '''
         return NeighborhoodDataset(
             n_neighbors=self.n_neighbors,
             geom_dim=self.geom_dim,

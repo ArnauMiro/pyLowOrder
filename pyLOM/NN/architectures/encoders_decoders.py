@@ -77,6 +77,9 @@ class Encoder1D(nn.Module):
 		self._reset_parameters()
 	
 	def _reset_parameters(self):
+		r"""
+		Initialize the weights of the convolutional and linear layers with Xavier uniform.
+		"""
 		for layer in self.modules():
 			if isinstance(layer, (nn.Conv1d, nn.Linear)):
 				nn.init.xavier_uniform_(layer.weight)
@@ -168,6 +171,9 @@ class Decoder1D(nn.Module):
 		self._reset_parameters()
 
 	def _reset_parameters(self):
+		r"""
+		Initialize the weights of the convolutional and linear layers with Xavier uniform.
+		"""
 		for layer in self.modules():
 			if isinstance(layer, (nn.ConvTranspose1d, nn.Linear)):
 				nn.init.xavier_uniform_(layer.weight)
@@ -272,6 +278,9 @@ class Encoder2D(nn.Module):
 		self._reset_parameters()
 	
 	def _reset_parameters(self):
+		r"""
+		Initialize the weights of the convolutional and linear layers with Xavier uniform.
+		"""
 		for layer in self.modules():
 			if isinstance(layer, nn.Conv2d):
 				nn.init.xavier_uniform_(layer.weight)
@@ -349,6 +358,9 @@ class FullyConnectedEncoder2D(nn.Module):
 		return None
 	
 	def _reset_parameters(self):
+		r"""
+		Initialize the weights of the convolutional and linear layers with Xavier uniform.
+		"""
 		for layer in self.modules():
 			if isinstance(layer, nn.Linear):
 				nn.init.xavier_uniform_(layer.weight)
@@ -447,6 +459,9 @@ class Decoder2D(nn.Module):
 		self._reset_parameters()
 
 	def _reset_parameters(self):
+		r"""
+		Initialize the weights of the convolutional and linear layers with Xavier uniform.
+		"""
 		for layer in self.modules():
 			if isinstance(layer, nn.ConvTranspose2d):
 				nn.init.xavier_uniform_(layer.weight)
@@ -512,6 +527,9 @@ class FullyConnectedDecoder2D(nn.Module):
 		return None
 	
 	def _reset_parameters(self):
+		r"""
+		Initialize the weights of the convolutional and linear layers with Xavier uniform.
+		"""
 		for layer in self.modules():
 			if isinstance(layer, nn.Linear):
 				nn.init.xavier_uniform_(layer.weight)
@@ -614,6 +632,9 @@ class Encoder3D(nn.Module):
 		self._reset_parameters()
 	
 	def _reset_parameters(self):
+		r"""
+		Initialize the weights of the convolutional and linear layers with Xavier uniform.
+		"""
 		for layer in self.modules():
 			if isinstance(layer, nn.Conv3d):
 				nn.init.xavier_uniform_(layer.weight)
@@ -719,6 +740,9 @@ class Decoder3D(nn.Module):
 		self._reset_parameters()
 
 	def _reset_parameters(self):
+		r"""
+		Initialize the weights of the convolutional and linear layers with Xavier uniform.
+		"""
 		for layer in self.modules():
 			if isinstance(layer, nn.ConvTranspose3d):
 				nn.init.xavier_uniform_(layer.weight)
@@ -832,6 +856,9 @@ class Encoder1DNoLatent(nn.Module):
 		self._reset_parameters()
 	
 	def _reset_parameters(self):
+		r"""
+		Initialize the weights of the convolutional and linear layers with Xavier uniform.
+		"""
 		for layer in self.modules():
 			if isinstance(layer, (nn.Conv1d, nn.Linear)):
 				nn.init.xavier_uniform_(layer.weight)
@@ -916,6 +943,9 @@ class Decoder1DNoLatent(nn.Module):
 		self._reset_parameters()
 
 	def _reset_parameters(self):
+		r"""
+		Initialize the weights of the convolutional and linear layers with Xavier uniform.
+		"""
 		for layer in self.modules():
 			if isinstance(layer, (nn.ConvTranspose1d, nn.Linear)):
 				nn.init.xavier_uniform_(layer.weight)

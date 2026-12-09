@@ -150,6 +150,9 @@ class MLP(nn.Module):
         self._model_name = value
 
     def _count_n_parameters(self) -> int:
+        r"""
+        Number of trainable parameters.
+        """
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
 
     def unpack_batch(self, batch):
@@ -453,6 +456,9 @@ class MLP(nn.Module):
             return all_predictions
 
     def _define_checkpoint(self):
+        r"""
+        Dictionary with the constructor arguments and the weights, saved by :meth:`save`.
+        """
         return {
             "input_size": self.input_size,
             "output_size": self.output_size,
