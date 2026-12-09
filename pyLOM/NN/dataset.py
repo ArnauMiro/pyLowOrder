@@ -52,7 +52,7 @@ class Dataset(torch.utils.data.Dataset):
         >>> dataset = pyLOM.NN.Dataset(
         ...     variables_out=(original_dataset["CP"],),
         ...     variables_in=original_dataset.xyz,
-        ...     parameters=[[*zip(original_dataset.get_variable('AoA'), original_dataset.get_variable('Mach'))]], # to have each Mach and AoA pair just once. To have all possibnle combinations, use [original_dataset.get_variable('AoA'), original_dataset.get_variable("Mach")]
+        ...     parameters=[[*zip(original_dataset.get_variable('AoA'), original_dataset.get_variable('Mach'))]], # to have each Mach and AoA pair just once. To have all possible combinations, use [original_dataset.get_variable('AoA'), original_dataset.get_variable("Mach")]
         ...     inputs_scaler=input_scaler,
         ...     outputs_scaler=output_scaler,
         ... )
@@ -60,7 +60,7 @@ class Dataset(torch.utils.data.Dataset):
 
     Args:
         variables_out (Tuple): Tuple of variables to be used as output. Each variable should be a 2d numpy array or torch tensor. If only one variable wants to be provided, it should be passed as a tuple with one element. E.g. ``(variable,)``.
-        mesh_shape (Tuple, optional): Shape of the mesh. If not mesh is used and the data is considered as points, leave this as default (default: ``(1,)``).
+        mesh_shape (Tuple, optional): Shape of the mesh. If no mesh is used and the data is considered as points, leave this as default (default: ``(1,)``).
         variables_in (np.ndarray, optional): Input variables (default: ``None``).
         parameters (List[List[float]], optional): List of parameters to be used as input. All possible combinations of these parameters, i.e. its cartesian product, will appear along with variables_in. If there is only one inner list and its elements are tuples, they will be treated as a single element for the cartesiand produt, which is useful when the combination of the parameters was predefined (default: ``None``).
         inputs_scaler (MinMaxScaler, optional): Scaler to scale the input variables. If the scaler is not fitted, it will be fitted (default: ``None``).

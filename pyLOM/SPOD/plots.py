@@ -119,10 +119,10 @@ def plotConvergence(PRef:np.ndarray, fRef:np.ndarray, PRed:list, fRed:list, W=No
 	its modes.
 
 	.. note::
-	As the spatial modes are distributed over the processors, the per-mode sums are
-	computed on the local slice and reduced over the whole domain before the plot is
-	drawn. The reduction is collective, so every rank must call this function; only
-	the root rank produces the figure.
+		As the spatial modes are distributed over the processors, the per-mode sums are
+		computed on the local slice and reduced over the whole domain before the plot is
+		drawn. The reduction is collective, so every rank must call this function; only
+		the root rank produces the figure.
 
 	Args:
 		PRef (np.ndarray): Reference modes (npoints,nmodes), as returned by extract_modes with reshape=False.

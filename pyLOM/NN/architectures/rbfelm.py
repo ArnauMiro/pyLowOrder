@@ -67,7 +67,7 @@ class RBFLayer(nn.Module):
         Set the gamma parameter(s) for the RBF layer.
 
         Args:
-            gamma (float or torch.Tensor): If a float or a integer, all centers share the same gamma. If a tensor, must have shape (n_centers,) to specify a separate gamma for each center.
+            gamma (float or torch.Tensor): If a float or an integer, all centers share the same gamma. If a tensor, must have shape (n_centers,) to specify a separate gamma for each center.
         """
         if isinstance(gamma, float) or isinstance(gamma, int):
             gamma_tensor = torch.full(
