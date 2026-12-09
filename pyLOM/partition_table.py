@@ -105,7 +105,7 @@ class PartitionTable(object):
 		return (ndim*self._inods[:,None] + np.arange(ndim,dtype=self._inods.dtype)).ravel()
 
 	@cr('PartTable.reorder')
-	def reorder_points(self,xyz,conectivity):
+	def reorder_points(self,xyz,connectivity):
 		r'''
 		Reorder the points to follow the partition table, in serial.
 
@@ -115,7 +115,7 @@ class PartitionTable(object):
 
 		Args:
 			xyz (np.ndarray): Point coordinates (npoints,ndim).
-			conectivity (np.ndarray): Connectivity of all the cells, partition after partition; -1 pads cells with fewer nodes.
+			connectivity (np.ndarray): Connectivity of all the cells, partition after partition; -1 pads cells with fewer nodes.
 
 		Returns:
 			np.ndarray: Reordered coordinates.
@@ -125,7 +125,7 @@ class PartitionTable(object):
 		for ipart in range(self.n_partitions):
 			istart = int(np.sum(self.Elements[:ipart]))
 			iend   = istart + int(self.Elements[ipart])
-			conec  = conectivity[istart:iend].flatten()
+			conec  = connectivity[istart:iend].flatten()
 			# Negative entries pad the elements with fewer nodes
 			mynods.append(np.unique(conec[conec >= 0]))
 		# Return
