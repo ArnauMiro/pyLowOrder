@@ -232,7 +232,7 @@ def edge_to_cells(int[:,:] conec):
 		cell_nodes = conec[cid]
 		nnodcells  = len(cell_nodes)
 		for i in range(nnodcells):
-			# We are assuming the nodes are ciclically ordered.
+			# We are assuming the nodes are cyclically ordered.
 			v1, v2 = sorted([cell_nodes[i], cell_nodes[(i+1) % nnodcells]]) # Sort IDs
 			edge_to_cells[(v1, v2)].add(cid)  # Associate the cell with the edge
 

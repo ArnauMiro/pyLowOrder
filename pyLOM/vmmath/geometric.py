@@ -42,7 +42,7 @@ def euclidean_d(X):
 			# Fill output
 			D[i,j] = dG
 			D[j,i] = dG
-	# Return the mdistance matrix
+	# Return the distance matrix
 	return D
 
 
@@ -119,7 +119,7 @@ def edge_to_cells(conec:np.ndarray) -> dict:
 		# Get the nodes of the cell
 		cell_nodes = conec[cell_id]
 		for i in range(len(cell_nodes)):
-			# We are assuming the nodes are ciclically ordered.
+			# We are assuming the nodes are cyclically ordered.
 			v1, v2 = sorted([cell_nodes[i], cell_nodes[(i+1) % len(cell_nodes)]]) # Sort IDs
 			# Edges are undirected: the sorted pair is the only key, as the compiled version
 			edge_to_cells[(v1, v2)].add(cell_id)  # Associate the cell with the edge

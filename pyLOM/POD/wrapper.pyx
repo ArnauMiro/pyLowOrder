@@ -75,7 +75,7 @@ def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, int method, in
 			X_mean = <float*>malloc(m*sizeof(float))
 			# Compute temporal mean
 			c_stemporal_mean(X_mean,&X[0,0],m,n)
-			# Compute substract temporal mean
+			# Compute and subtract the temporal mean
 			c_ssubtract_mean(Z,&X[0,0],X_mean,m,n)
 			if divide_variance:
 				X_var = <float*>malloc(m*sizeof(float))
@@ -139,7 +139,7 @@ def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, int method, c
 			X_mean = <double*>malloc(m*sizeof(double))
 			# Compute temporal mean
 			c_dtemporal_mean(X_mean,&X[0,0],m,n)
-			# Compute substract temporal mean
+			# Compute and subtract the temporal mean
 			c_dsubtract_mean(Z,&X[0,0],X_mean,m,n)
 			if divide_variance:
 				X_var = <double*>malloc(m*sizeof(double))
