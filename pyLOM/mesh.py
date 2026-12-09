@@ -65,35 +65,26 @@ ID2MTYPE = {
 
 class Mesh(object):
 	r'''
-	The Mesh class wraps the mesh details of the case.
+	Mesh of the case, split over the MPI ranks: points, cells and their global order.
+
+	The cell centers, normals, wall normals and cell connectivity are computed
+	the first time they are requested.
 
 	Attributes:
-		_type (int) : Mesh type.
-		_xyz (np.ndarray) : Node coordinates.
-		_xyzc (np.ndarray) : Cell coordinares.
-		_normal (np.ndarray) : Cell normals. Initialised lazily.
-		_wall_normal (np.ndarray) : Wall normals. Initialised lazily.
-		_conec (np.ndarray) : Connectivity array.
-		_cell_connec (np.ndarray) : Cell connectivity array. Initialised lazily.
-		_eltype (int) : Element type.
-		_cellO (int) : Cell order.
-		_pointO (int) : Point order.
-		_ptable (PartitionTable) : Partition table.
+		_type (str): Mesh type, ``'STRUCT2D'``, ``'STRUCT3D'`` or ``'UNSTRUCT'``.
+		_xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		_xyzc (np.ndarray): Cell centers (ncells,ndim); None until requested.
+		_normal (np.ndarray): Cell normals; None until requested.
+		_wall_normal (np.ndarray): Wall normals of the cells; None until requested.
+		_conec (np.ndarray): Local connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
+		_cell_conec (np.ndarray): Neighbours of each cell; None until requested.
+		_eltype (np.ndarray): Element type of each cell (ncells,).
+		_cellO (np.ndarray): Global index of each local cell (ncells,).
+		_pointO (np.ndarray): Global index of each local point (npoints,).
+		_ptable (PartitionTable): Partition table of the mesh.
 	'''
 	def __init__(self,mtype,xyz,connectivity,eltype,cellOrder,pointOrder,ptable):
 		r'''
-<<<<<<< HEAD
-		Class constructor.
-
-		Args:
-			mtype (int) : Mesh type.
-			xyz (np.ndarray) : Node coordinates.
-			connectivity (np.ndarray) : Connectivity array.
-			eltype (int) : Element type.
-			cellOrder (int) : Cell order.
-			pointOrder (int) : Point order.
-			ptable (PartitionTable) : Partition table.
-=======
 		Build a mesh from its points and cells.
 
 		Args:
@@ -104,7 +95,6 @@ class Mesh(object):
 			cellOrder (np.ndarray): Global index of each local cell (ncells,).
 			pointOrder (np.ndarray): Global index of each local point (npoints,).
 			ptable (PartitionTable): Partition table of the mesh.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		self._type   = mtype
 		self._xyz    = xyz
@@ -120,10 +110,8 @@ class Mesh(object):
 
 	def __str__(self):
 		r'''
-		String representation.
-
 		Returns:
-			str:
+			str: Summary of the mesh: type, number of points and cells and coordinate bounds.
 		'''
 		s   = 'Mesh (%s) of %d nodes and %d elements:\n' % (self.type,self.npoints,self.ncells)
 		s  += '  > xyz  - max = ' + str(np.nanmax(self._xyz,axis=0)) + ', min = ' + str(np.nanmin(self._xyz,axis=0)) + '\n' \
@@ -132,17 +120,6 @@ class Mesh(object):
 
 	def find_point(self,xyz:np.array):
 		r'''
-<<<<<<< HEAD
-		Return all the points where self._xyz == xyz.
-
-		Args:
-			xyz (np.ndarray) : Coordinates to find.
-
-		Returns:
-			np.ndarray:
-				Indices of points that match ``xyz``.
-
-=======
 		Local indices of the points with given coordinates.
 
 		Args:
@@ -150,22 +127,11 @@ class Mesh(object):
 
 		Returns:
 			np.ndarray: Indices of the points with exactly these coordinates.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		return np.where(np.all(self._xyz == xyz,axis=1))[0]
 
 	def find_cell(self,eltype:int):
 		r'''
-<<<<<<< HEAD
-		Return all the elements where self._elemList == elem.
-
-		Args:
-			eltype (int) : Element type to find.
-
-		Returns:
-			np.ndarray:
-				Indices of elements that math the ``eltype`` type.
-=======
 		Local indices of the cells of a given element type.
 
 		Args:
@@ -173,21 +139,11 @@ class Mesh(object):
 
 		Returns:
 			np.ndarray: Indices of the cells of that type.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		return np.where(self._eltype == eltype)[0]
 
 	def find_point_in_cell(self,inode:int):
 		r'''
-<<<<<<< HEAD
-		Return all the elements where the node is.
-
-		Args:
-			inode (int).
-
-		Returns:
-			np.ndarray : Array containing all elements which contain ``inode``.
-=======
 		Local indices of the cells that contain a point.
 
 		Args:
@@ -195,22 +151,11 @@ class Mesh(object):
 
 		Returns:
 			np.ndarray: Indices of the cells that contain it.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		return np.where(np.any(np.isin(self._conec,inode),axis=1))[0]
 
 	def size(self,pointData:bool):
 		r'''
-<<<<<<< HEAD
-		Return the size accoding to the type of data.
-
-		Args:
-			pointData (bool).
-
-		Returns:
-			int:
-				Number of points if ``pointData == True``, number of cells otherwise.
-=======
 		Number of local points or cells.
 
 		Args:
@@ -218,25 +163,16 @@ class Mesh(object):
 
 		Returns:
 			int: Number of local points or cells.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		return self.npoints if pointData else self.ncells
 
 	@cr('Mesh.cellcenters')
 	def cellcenters(self):
 		r'''
-<<<<<<< HEAD
-		Computes and returns the cell centers.
-
-		Returns:
-			np.ndarray:
-				Cell centers.
-=======
 		Compute the cell centers.
 
 		Returns:
 			np.ndarray: Cell centers (ncells,ndim); (ncells,2) for a 2D structured mesh.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		# Average of the nodes of each cell, from the local connectivity. This
 		# works on any partition; rebuilding a structured grid from the unique
@@ -249,12 +185,11 @@ class Mesh(object):
 	
 	@cr('Mesh._compute_cell_connectivity')
 	def _compute_cell_connectivity(self):
-		'''Computes the connectivity between cells that share an edge.
+		r'''
+		Neighbours of each cell, the cells that share an edge with it.
 
 		Returns:
-			list:
-				Connectivity array of neighbors for each cell.
-				Each list is padded with -1s to have a fixed length.
+			np.ndarray: Neighbours of each cell (ncells,nmax), padded with -1 to the largest number of neighbours.
 		'''
 		# Step 1: Create a dictionary to store the edges and their corresponding cells
 		edge_dict = edge_to_cells(self.connectivity)  # Dictionary mapping edges to cells
@@ -271,21 +206,12 @@ class Mesh(object):
 	@cr('Mesh.wall_normals')
 	def wall_normals(self) -> np.ndarray:
 		r'''
-<<<<<<< HEAD
-		Computes the normalized wall normals of the cells in the mesh.
-		Wall normals are the vectors normal to the edges and tangent to the cell.
-			
-		Returns:
-			np.ndarray:
-				Array with the edge normals of each cell concatenated along axis 1.
-=======
 		Compute the unit wall normals of every cell, tangent to the cell and normal to its walls.
 
 		Every cell must have the same number of nodes.
 
 		Returns:
 			np.ndarray: Wall normals (ncells,3*nnodcell), in the dtype of xyz; wall i joins nodes i and i+1 and its normal is in columns 3*i to 3*i+2.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 
 		# All the cells at once. Assumes every cell has the same number of edges.
@@ -294,19 +220,6 @@ class Mesh(object):
 	@cr('Mesh.reshape')
 	def reshape_var(self,var:str,info:dict):
 		r'''
-<<<<<<< HEAD
-		Reshape a variable according to the mesh.
-
-		Args:
-			var (str) : Variable name.
-			info (dict) : Dictionary containg:
-				- ``'point'`` (int) : Number of points.
-				- ``'ndim'`` (int) : Number of dimensions of the variable.
-
-		Returns:
-			np.ndarray:
-				Reshaped variable.
-=======
 		Reshape a field with several components to one row per point or cell.
 
 		A 2D structured mesh gets a zero third component for vectors with two
@@ -318,7 +231,6 @@ class Mesh(object):
 
 		Returns:
 			np.ndarray: Field as (n,ndim), or unchanged if it has one component.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		# Obtain number of points from the mesh
 		npoints = self.size(info['point'])
@@ -332,27 +244,11 @@ class Mesh(object):
 	@cr('Mesh.save')
 	def save(self,fname:str,**kwargs):
 		r'''
-<<<<<<< HEAD
-		Store the mesh in various formats.
-
-		Args:
-			fname (str) : File name
-			**kwargs :
-				- 'mode' (str) : ``'w'`` for overwrite (default) and ``'a'`` for
-					append.
-				- 'mpio' (bool) : ``True`` (default) for parallel and ``False``
-					for serial.
-				- 'nopartition' (bool) : ``True`` to not store the partition table
-				  and ``False`` (default) to store it.
-				- The rest of arguments are forwarded to ``io.h5_save_dset`` or
-				  ``io.h5_append_dset``.
-=======
 		Save the mesh; the format comes from the extension (.pkl or .h5).
 
 		Args:
 			fname (str): Path of the file.
 			**kwargs: For h5 files: ``mode`` (``'w'``, or ``'a'`` when the file exists), ``mpio`` (parallel IO, default True) and ``nopartition`` (save without repeated points, so any number of ranks can read the file, default False).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		# Guess format from extension
 		fmt = os.path.splitext(fname)[1][1:] # skip the .
@@ -371,20 +267,6 @@ class Mesh(object):
 	@classmethod
 	@cr('Mesh.load')
 	def load(cls,fname:str,**kwargs):
-<<<<<<< HEAD
-		'''
-		Load a field from various formats.
-
-		Args:
-			fname (str) : File name
-			**kwargs :
-				- 'mpio' (bool) : ``True`` (default) for parallel and ``False``
-					for serial.
-				- The rest of arguments are forwarded to ``io.h5_load_dset``.
-
-		Returns:
-			Mesh:
-=======
 		r'''
 		Load a mesh; the format comes from the extension (.pkl or .h5).
 
@@ -397,7 +279,6 @@ class Mesh(object):
 
 		Returns:
 			Mesh: The loaded mesh.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		# Guess format from extension
 		fmt = os.path.splitext(fname)[1][1:] # skip the .
@@ -413,27 +294,7 @@ class Mesh(object):
 
 	@classmethod
 	@cr('Mesh.new_struct2D')
-<<<<<<< HEAD
-	def new_struct2D(cls,nx:int,ny:int,x:np.ndarray,y:np.ndarray,dimsx:np.ndarray,dimsy:np.ndarray,
-				  ptable=None):
-		'''
-		Generate a structured two dimensional mesh.
-
-		Args:
-			nx (int) : Number of points in the x direction if ``x`` is ``None``.
-			ny (int) : Similar to ``nx``.
-			x (np.ndarray or None) : Array of coordinates in the x direction. If ``None``, it will
-			be constructed as equispaced between ``(dimsx[0], dimsy[1])`` using ``nx`` points.
-			y (np.ndarray or None) : Similar to ``x``.
-			dimsx (np.ndarray) : Dimensions of the domain in the x direction if ``x`` is ``None``.
-			dimsy (np.ndarray) : Similar to ``dimsx``.
-			ptable (PartitionTable, optional) : Partition table of the mesh. Default is ``None``.
-
-		Returns:
-			Mesh:
-				Structured two dimensional mesh.
-=======
-	def new_struct2D(cls,nx:int,ny:int,x:float,y:float,dimsx:float,dimsy:float,ptable=None):
+	def new_struct2D(cls,nx:int,ny:int,x:np.ndarray,y:np.ndarray,dimsx:list,dimsy:list,ptable=None):
 		r'''
 		New 2D structured mesh of quadrangles.
 
@@ -450,7 +311,6 @@ class Mesh(object):
 
 		Returns:
 			Mesh: Mesh of nx*ny points (with z = 0) and (nx-1)*(ny-1) cells.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		xyz    = _struct2d_compute_xyz(nx,ny,x,y,dimsx,dimsy)
 		conec  = _struct2d_compute_conec(nx,ny,xyz)
@@ -461,28 +321,7 @@ class Mesh(object):
 
 	@classmethod
 	@cr('Mesh.new_struct3D')
-	def new_struct3D(cls,nx:int,ny:int,nz:int,x:float,y:float,z:float,dimsx:float,dimsy:float,dimsz:float,ptable=None):
-<<<<<<< HEAD
-		'''
-		Generate a structured three dimensional mesh.
-
-		Args:
-			nx (int) : Number of points in the x direction if ``x`` is ``None``.
-			ny (int) : Similar to ``nx``.
-			nz (int) : Similar to ``nx``.
-			x (np.ndarray or None) : Array of coordinates in the x direction. If ``None``, it will
-			be constructed as equispaced between ``(dimsx[0], dimsy[1])`` using ``nx`` points.
-			y (np.ndarray or None) : Similar to ``x``.
-			z (np.ndarray or None) : Similar to ``x``.
-			dimsx (np.ndarray) : Dimensions of the domain in the x direction if ``x`` is ``None``.
-			dimsy (np.ndarray) : Similar to ``dimsx``.
-			dimsz (np.ndarray) : Similar to ``dimsx``.
-			ptable (PartitionTable, optional) : Partition table of the mesh. Default is ``None``.
-
-		Returns:
-			Mesh:
-				Structured three dimensional mesh.
-=======
+	def new_struct3D(cls,nx:int,ny:int,nz:int,x:np.ndarray,y:np.ndarray,z:np.ndarray,dimsx:list,dimsy:list,dimsz:list,ptable=None):
 		r'''
 		New 3D structured mesh of hexahedra.
 
@@ -502,7 +341,6 @@ class Mesh(object):
 
 		Returns:
 			Mesh: Mesh of nx*ny*nz points and (nx-1)*(ny-1)*(nz-1) cells.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		xyz    = _struct3d_compute_xyz(nx,ny,nz,x,y,z,dimsx,dimsy,dimsz)
 		conec  = _struct3d_compute_conec(nx,ny,nz,xyz)
@@ -514,19 +352,6 @@ class Mesh(object):
 	@classmethod
 	@cr('Mesh.from_pyQvarsi')
 	def from_pyQvarsi(cls,mesh,ptable=None,sod:bool=False):
-<<<<<<< HEAD
-		'''
-		Create the mesh structure from a pyQvarsi mesh structure.
-
-		Args:
-			mesh : Mesh from pyQvarsi.
-			ptable (PartitionTable, optional) : Partition table. Default is ``None``.
-			sod (bool, optional) : Indicates if the mesh is in `sod` format. Default is ``False``.
-
-		Returns:
-			Mesh:
-				The created mesh.
-=======
 		r'''
 		Build an unstructured mesh from a pyQvarsi mesh.
 
@@ -537,7 +362,6 @@ class Mesh(object):
 
 		Returns:
 			Mesh: The converted mesh.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		eltype = np.array([ALYA2ELTYP[t] for t in mesh.eltype_linear],np.uint8)
 		return cls('UNSTRUCT',mesh.xyz,mesh.connectivity_vtk if sod else mesh.connectivity,eltype,mesh.leinv_linear,mesh.lninv,ptable)
@@ -658,23 +482,20 @@ class Mesh(object):
 		return ELTYPE2ENSI[self._eltype[0]]
 
 
-def _struct2d_compute_xyz(nx:int,ny:int,x:np.ndarray,y:np.ndarray,
-						  dimsx:np.ndarray,dimsy:np.ndarray):
+def _struct2d_compute_xyz(nx:int,ny:int,x:np.ndarray,y:np.ndarray,dimsx:list,dimsy:list):
 	r'''
-	Compute points for a 2D structured mesh.
+	Points of a 2D structured mesh.
 
 	Args:
-		nx (int) : Number of points in the x direction if ``x`` is ``None``.
-		ny (int) : Similar to ``nx``.
-		x (np.ndarray or None) : Array of coordinates in the x direction. If ``None``, it will
-		be constructed as equispaced between ``(dimsx[0], dimsy[1])`` using ``nx`` points.
-		y (np.ndarray or None) : Similar to ``x``.
-		dimsx (np.ndarray) : Dimensions of the domain in the x direction if ``x`` is ``None``.
-		dimsy (np.ndarray) : Similar to ``dimsx``.
+		nx (int): Number of points in x.
+		ny (int): Number of points in y.
+		x (np.ndarray): Coordinates in x (nx,), or None for nx equispaced points in dimsx.
+		y (np.ndarray): Coordinates in y (ny,), or None for ny equispaced points in dimsy.
+		dimsx (list): Bounds [xmin, xmax], used when x is None.
+		dimsy (list): Bounds [ymin, ymax], used when y is None.
 
 	Returns:
-		np.ndarray:
-			Array of coordinates.
+		np.ndarray: Point coordinates (nx*ny,3), with z = 0 and x the slowest index.
 	'''
 	if x is None:
 		dx = (dimsx[1] - dimsx[0])/(nx - 1.)
@@ -690,16 +511,15 @@ def _struct2d_compute_xyz(nx:int,ny:int,x:np.ndarray,y:np.ndarray,
 
 def _struct2d_compute_conec(nx:int,ny:int,xyz:np.ndarray):
 	r'''
-	Compute connectivity for a 2D structured mesh.
+	Connectivity of a 2D structured mesh of quadrangles.
 
 	Args:
-		nx (int) : Number of points in the x direction.
-		ny (int) : Similar to ``nx``.
-		xyz (np.ndarray) : Coordinates array.
+		nx (int): Number of points in x.
+		ny (int): Number of points in y.
+		xyz (np.ndarray): Point coordinates (nx*ny,3).
 
 	Returns:
-		np.ndarray:
-			Array of connectivities.
+		np.ndarray: Connectivity ((nx-1)*(ny-1),4).
 	'''
 	# Obtain the ids
 	idx  = np.lexsort((xyz[:,1],xyz[:,0]))
@@ -713,26 +533,23 @@ def _struct2d_compute_conec(nx:int,ny:int,xyz:np.ndarray):
 	return conec
 
 
-def _struct3d_compute_xyz(nx:int,ny:int,nz:int,x:np.ndarray,y:np.ndarray,z:np.ndarray,
-						  dimsx:np.ndarray,dimsy:np.ndarray,dimsz:np.ndarray):
-	'''
-	Compute points for a 3d structured mesh.
+def _struct3d_compute_xyz(nx:int,ny:int,nz:int,x:np.ndarray,y:np.ndarray,z:np.ndarray,dimsx:list,dimsy:list,dimsz:list):
+	r'''
+	Points of a 3D structured mesh.
 
 	Args:
-		nx (int) : Number of points in the x direction if ``x`` is ``None``.
-		ny (int) : Similar to ``nx``.
-		nz (int) : Similar to ``nx``.
-		x (np.ndarray or None) : Array of coordinates in the x direction. If ``None``, it will
-		be constructed as equispaced between ``(dimsx[0], dimsy[1])`` using ``nx`` points.
-		y (np.ndarray or None) : Similar to ``x``.
-		z (np.ndarray or None) : Similar to ``x``.
-		dimsx (np.ndarray) : Dimensions of the domain in the x direction if ``x`` is ``None``.
-		dimsy (np.ndarray) : Similar to ``dimsx``.
-		dimsz (np.ndarray) : Similar to ``dimsx``.
+		nx (int): Number of points in x.
+		ny (int): Number of points in y.
+		nz (int): Number of points in z.
+		x (np.ndarray): Coordinates in x (nx,), or None for nx equispaced points in dimsx.
+		y (np.ndarray): Coordinates in y (ny,), or None for ny equispaced points in dimsy.
+		z (np.ndarray): Coordinates in z (nz,), or None for nz equispaced points in dimsz.
+		dimsx (list): Bounds [xmin, xmax], used when x is None.
+		dimsy (list): Bounds [ymin, ymax], used when y is None.
+		dimsz (list): Bounds [zmin, zmax], used when z is None.
 
 	Returns:
-		np.ndarray:
-			Array of coordinates.
+		np.ndarray: Point coordinates (nx*ny*nz,3), with x the slowest index.
 	'''
 	if x is None:
 		dx = (dimsx[1] - dimsx[0])/(nx - 1.)
@@ -750,19 +567,18 @@ def _struct3d_compute_xyz(nx:int,ny:int,nz:int,x:np.ndarray,y:np.ndarray,z:np.nd
 	xyz[:,2] = zz.reshape((nx*ny*nz,),order='C')
 	return xyz
 
-def _struct3d_compute_conec(nx:int,ny:int,nz:int,xyz:np.array):
+def _struct3d_compute_conec(nx:int,ny:int,nz:int,xyz:np.ndarray):
 	r'''
-	Compute connectivity for a 2D structured mesh.
+	Connectivity of a 3D structured mesh of hexahedra.
 
 	Args:
-		nx (int) : Number of points in the x direction.
-		ny (int) : Similar to ``nx``.
-		nz (int) : Similar to ``nx``.
-		xyz (np.ndarray) : Coordinates array.
+		nx (int): Number of points in x.
+		ny (int): Number of points in y.
+		nz (int): Number of points in z.
+		xyz (np.ndarray): Point coordinates (nx*ny*nz,3).
 
 	Returns:
-		np.ndarray:
-			Array of connectivities.
+		np.ndarray: Connectivity ((nx-1)*(ny-1)*(nz-1),8).
 	'''
 	# Obtain the ids
 	idx  = np.lexsort((xyz[:,2],xyz[:,1],xyz[:,0]))
@@ -778,4 +594,3 @@ def _struct3d_compute_conec(nx:int,ny:int,nz:int,xyz:np.array):
 	conec[:,6] = idx2[1:,1:,1:].ravel()
 	conec[:,7] = idx2[1:,1:,:-1].ravel()
 	return conec
-

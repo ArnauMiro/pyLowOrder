@@ -69,16 +69,6 @@ def data_splitting(Nt:int, ptrain:int, mode:str, seed:int=-1, root:int=0):
 
 def time_delay_embedding(X, dimension=50):
 	r'''
-<<<<<<< HEAD
-	Extract time-series of lenght equal to lag from longer time series in data, whose dimension is (number of time series, sequence length, data shape)
-
-	Args:
-		X (np.ndarray) : Shape is [Points, Time].
-		dimension (int, optional) : Default is 50.
-
-	Returns:
-		np.ndarray: Shape is [Points, Time, Delays]
-=======
 	Time delay embedding of time series.
 
 	Entry [i,j,:] holds the last ``dimension`` values of series i up to instant j;
@@ -90,7 +80,6 @@ def time_delay_embedding(X, dimension=50):
 
 	Returns:
 		np.ndarray: Embedded series (npoints,nt,dimension).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	
 	X_delay = np.zeros((X.shape[0], X.shape[1], dimension), dtype=X.dtype)

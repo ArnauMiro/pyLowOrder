@@ -44,7 +44,6 @@ class BaseParameterizer(ABC):
     def get_params_from_shape(self, shape: asb.Airfoil) -> np.ndarray:
         """
         Get the parameters from the given shape.
-
         Args:
             shape (asb.Airfoil): Shape to get the parameters from.
 
@@ -336,9 +335,6 @@ class WingParameterizer(BaseParameterizer):
         return new_params
     
     def get_optimizable_bounds(self):
-<<<<<<< HEAD
-        return self.lower_bounds[~self.non_optimizable_params_mask], self.upper_bounds[~self.non_optimizable_params_mask]
-=======
         r"""
         Get the bounds of the optimizable parameters.
 
@@ -346,4 +342,3 @@ class WingParameterizer(BaseParameterizer):
             tuple[np.ndarray, np.ndarray]: Lower and upper bounds of the optimizable parameters.
         """
         return self.lower_bounds[~self.non_optimizable_params_mask], self.upper_bounds[~self.non_optimizable_params_mask]
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35

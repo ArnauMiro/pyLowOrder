@@ -40,25 +40,6 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 		complex (bool, optional): Return the complex modes instead of their real part (default: ``False``).
 
 	Returns:
-<<<<<<< HEAD
-		[(np.ndarray), (np.ndarray), (np.ndarray)]: where the first array is L, the modal energy spectra, the second array is  P, SPOD modes, whose spatial dimensions are identical to those of X and finally f is the frequency vectors
-	''' 
-	# Check if the input has any error or inconsistency
-	if (np.shape(t)[0] < 2):
-		raiseError("In SPOD.run: Invalid time array.")
-	dt  = t[1] - t[0]
-
-	if (dt <= 0):
-		raiseError("In SPOD.run: Invalid time array.")
-
-	for i in range(1, np.shape(t)[0]):
-		if (np.abs(t[i] - t[i - 1] - dt) > dt * 1E-5):
-			raiseError("In SPOD.run: The time array is not equispaced.")
-	
-	cnp = cp if type(X) is cp.ndarray else np
-	M,N = X.shape
-	cdtype = np.complex128 if X.dtype is np.double else np.complex64
-=======
 		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: Modal energy L (nf,nBlks), local rows of the modes P (M*nBlks,nf), complex if ``complex`` is True and their real part otherwise, with the M rows of block b in rows b*M to (b+1)*M - 1, frequencies f (nf,) and block expansion coefficients A (nBlks*nBlks,nf), complex, where row r*nBlks + b pairs mode r with block b. The columns of P, A and L are sorted as f. A is needed by :func:`reconstruct`.
 	'''
 	cnp = cp if type(X) is cp.ndarray else np
@@ -69,25 +50,15 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 	# Inner-product weight matrix W (given by its diagonal); it is the
 	# user's responsibility to provide a valid weight vector
 	W_sqrt = None if W is None else cnp.sqrt(W)
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	
 	if nDFT == 0:
 		nDFT = int(np.power(2,np.floor(np.log2(N/10))))
 	window = cpu_to_gpu(hammwin(nDFT))
 	if nolap == 0:
 		nolap = int(np.floor(nDFT/2))
-
-	if (N <= nolap or nDFT <= nolap):
-		raiseError(
-			"In SPOD.run: Invalid combination of nDFT and nolap parameters")
-
 	nBlks = int(np.floor((N-nolap)/(nDFT-nolap)))
-<<<<<<< HEAD
-
-=======
 	# The SVD of each frequency uses TSQR on the (M,nBlks) block
 	if 0 < M < nBlks: raiseError(f'SPOD needs at least as many rows as blocks on each rank with rows, but this rank has {M} rows and {nBlks} blocks. Use fewer ranks, or a larger nDFT.')
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	# Correction for FFT window gain
 	winWeight = 1/np.mean(window)
 
@@ -105,22 +76,12 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 		Y = Y*W_sqrt[:,None]
 
 	# Set frequency axis
-<<<<<<< HEAD
-	f  = cnp.arange(np.ceil(nDFT / 2) + 1) / dt / nDFT
-	nf = f.shape[0]
-
-	if (nf == 0):
-		raiseError(
-			"In SPOD.run: Invalid combination of nDFT and nolap parameters")
-
-=======
 	# One-sided spectrum: nDFT//2 + 1 frequencies, in the precision of the data
 	nf = nDFT//2 + 1
 	f  = cnp.arange(nf,dtype=X.dtype) / dt / nDFT
 	# Interior bins, doubled in the one-sided spectrum: all but f = 0 and,
 	# for an even nDFT, the Nyquist frequency
 	iend = nf if nDFT % 2 else nf-1
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	qk = cnp.zeros((M,nf),cdtype)
 	Q  = cnp.zeros((M*nf,nBlks),cdtype)
 	with cr_nvtx_block('SPOD.fft'):

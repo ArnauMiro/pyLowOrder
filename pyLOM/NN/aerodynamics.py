@@ -29,19 +29,11 @@ def global_coeff(
         SRef (float): Reference area.
         MomentCenter (torch.Tensor): Tensor of shape (3,) with the moment center coordinates.
         cRef (float): Reference chord length.
-<<<<<<< HEAD
-        CoefSkinFriction (torch.Tensor, optional): Tensor of shape (n,3) with the skin friction coefficients of the surface (default: `None`).
-        alpha (torch.Tensor): Angle of attack in deg.
-        coordinates (torch.Tensor): Tensor of shape (n,3) with the coordinates of the surface points.
-        normals (torch.Tensor): Tensor of shape (n,3) with the normal vectors of the surface.
-        components (set[str]): Set containing any combination of "CL", "CD", "CMx", "CMy", "CMz" indicating what to compute.
-=======
         CoefSkinFriction (torch.Tensor, optional): Tensor of shape (n,3) with the skin friction coefficients of the surface (default: ``None``).
         alpha (torch.Tensor or float, optional): Angle of attack in deg (default: ``0``).
         coordinates (torch.Tensor): Tensor of shape (n,3) with the coordinates of the surface points. Required despite its ``None`` default.
         normals (torch.Tensor): Tensor of shape (n,3) with the normal vectors of the surface, scaled by the area of each element. Required despite its ``None`` default.
         components (tuple[str, ...], optional): Any combination of "CL", "CD", "CMx", "CMy", "CMz" indicating what to compute (default: ``("CL", "CD", "CMx", "CMy", "CMz")``).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
     Returns:
         tuple[torch.Tensor, ...]: The requested aerodynamic coefficients, in the order of ``components``.

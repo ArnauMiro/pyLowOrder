@@ -13,40 +13,22 @@ from .mpi    import MPI, MPI_RANK, MPI_SIZE, mpi_reduce
 from .errors import raiseError, raiseWarning
 
 
-'''
-Dictionary to store all created channels using its name as key.
-'''
+#: Timing channels by name.
 CHANNEL_DICT = {}
 
 
 class channel(object):
-<<<<<<< HEAD
 	r'''
-	This is a channel for the cr counter.
+	Timing channel: number of calls and minimum, maximum and total time.
 
 	Attributes:
-		_name: Name of the channel.
-		_tmax: Maximum time of the channel.
-		_tmin: Minimum time of the channel.
-		_tsum: Total time of the channel.
-		_nop: Number of operations.
-		_tini: Initial instant (if == 0 channel is not being taken into
-				    account).
+		_name (str): Name of the channel.
+		_tmax (float): Maximum time of one call.
+		_tmin (float): Minimum time of one call.
+		_tsum (float): Total time.
+		_nop (int): Number of calls.
+		_tini (float): Start time of the running call; 0 when the channel is stopped.
 	'''
-	def __init__(self, name, tmax, tmin, tsum, nop, tini):
-		r'''
-		Initialise a channel instance. 
-
-		Args:
-			name: Name of the channel.
-			tmax: Maximum time of the channel.
-			tmin: Minimum time of the channel.
-			tsum: Total time of the channel.
-			nop: Number of operations.
-			tini: Initial instant (if == 0 channel is not being
-				            taken into account).
-=======
-	r'''Timing channel: number of calls and minimum, maximum and total time.'''
 	def __init__(self, name, tmax, tmin, tsum, nop, tini):
 		r'''
 		Build a channel.
@@ -58,7 +40,6 @@ class channel(object):
 			tsum (float): Total time.
 			nop (int): Number of calls.
 			tini (float): Start time of the running call; 0 when the channel is stopped.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		self._name = name # Name of the channel
 		self._tmax = tmax # Maximum time of the channel
@@ -68,25 +49,22 @@ class channel(object):
 		self._tini = tini # Initial instant (if == 0 channel is not being taken into account)
 
 	def __str__(self):
-		'''
+		r'''
 		Returns:
-			str:
-				Contains all the attributes.
+			str: Name, number of calls and minimum, maximum, average and total time.
 		'''
 		return 'name %-30s n %9d tmin %e tmax %e tavg %e tsum %e' % (self.name,self.nop,self.tmin,self.tmax,self.tavg,self.tsum)
 
 	def __add__(self, other):
-		'''
-		Addition.
+		r'''
+		Combine two channels: the number of calls and total times add up, and
+		the minimum and maximum are those of both.
 
 		Args:
-			self: First summand.
-			other: Second summand.
+			other (channel): Channel to add.
 
 		Returns:
-			channel:
-				The total time and number of operation is the
-				                sum of both arguments.
+			channel: New combined channel.
 		'''
 		new = copy.deepcopy(self)
 		new._tmax  = max(new._tmax,other._tmax)
@@ -96,17 +74,14 @@ class channel(object):
 		return new
 
 	def __iadd__(self, other):
-		'''
-		Addition assignment.
+		r'''
+		Add another channel to this one, as :meth:`__add__` but in place.
 
 		Args:
-			self: First summand.
-			other: Second summand.
+			other (channel): Channel to add.
 
-		Rteturns:
-			channel:
-				The total time and number of operation is the
-				                sum of both arguments.
+		Returns:
+			channel: This channel.
 		'''
 		self._tmax  = max(self._tmax,other._tmax)
 		self._tmin  = min(self._tmin,other._tmin)
@@ -115,19 +90,7 @@ class channel(object):
 		return self
 
 	def reset(self):
-<<<<<<< HEAD
-		'''
-		Reset the channel.
-
-		Args:
-			self:
-
-		Returns:
-			None.
-		'''
-=======
 		r'''Reset all the counters of the channel.'''
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		self._tmax = 0.0
 		self._tmin = 0.0
 		self._tsum = 0.0
@@ -135,28 +98,6 @@ class channel(object):
 		self._tini = 0.0
 
 	def restart(self):
-<<<<<<< HEAD
-		'''
-		Restart the initial instant.
-
-		Args self:
-
-		Returns:
-			None.
-		'''
-		self._tini = 0.0
-
-	def start(self,tini):
-		'''
-		Start the channel.
-
-		Args:
-			self:
-			tini: Initial instant.
-
-		Returns:
-			None.
-=======
 		r'''Mark the channel as stopped.'''
 		self._tini = 0.0
 
@@ -166,34 +107,10 @@ class channel(object):
 
 		Args:
 			tini (float): Start time.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		self._tini = tini
 
 	def increase_nop(self):
-<<<<<<< HEAD
-		'''
-		Increment the number of operations by one.
-
-		Args:
-			self:
-
-		Returns:
-			None.
-		'''
-		self._nop += 1
-
-	def increase_time(self,time):
-		'''
-		Increment the total time of the channel.
-
-		Args:
-			self:
-			time: The amount of time to increase.
-
-		Returns:
-			None
-=======
 		r'''Count one more call.'''
 		self._nop += 1
 
@@ -203,65 +120,28 @@ class channel(object):
 
 		Args:
 			time (float): Time to add.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		self._tsum += time
 
 	def set_max(self,time):
-<<<<<<< HEAD
-		'''
-		Sets the maximum time of the channel.
-
-		Args:
-			self:
-			time: The maximum time of the channel.
-
-		Returns:
-			None.
-=======
 		r'''
 		Update the maximum time with a new call.
 
 		Args:
 			time (float): Time of the call.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		if time > self._tmax or self._nop == 1: self._tmax = time
 
 	def set_min(self,time):
-<<<<<<< HEAD
-		'''
-		Sets the minimum time of the channel.
-
-		Args:
-			self:
-			time: The minimum time of the channel.
-
-		Returns:
-			None.
-=======
 		r'''
 		Update the minimum time with a new call.
 
 		Args:
 			time (float): Time of the call.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		if time < self._tmin or self._nop == 1: self._tmin = time
 
 	def elapsed(self,time):
-<<<<<<< HEAD
-		'''
-		Elapsed time since the initial time.
-
-		Args:
-			self:
-			time: Time to compare to the initial time.
-
-		Returns:
-			The elapsed time since selt._tini.
-			
-=======
 		r'''
 		Time since the running call started.
 
@@ -270,45 +150,20 @@ class channel(object):
 
 		Returns:
 			float: Elapsed time.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		return time - self._tini
 
 	def is_running(self):
-<<<<<<< HEAD
-		'''
-		Checks if the channel is running.
-
-		Args:
-			self:
-
-		Returns:
-			bool:
-				If the channel is running.
-=======
 		r'''
 		Whether a call is running.
 
 		Returns:
 			bool: True if the channel was started and not stopped.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		return not self._tini == 0
 
 	@classmethod
 	def new(cls,name):
-<<<<<<< HEAD
-		'''
-		Create a new channel.
-
-		Args:
-			cls:
-			name: Name of the created instance.
-
-		Returns:
-			channel:
-				Initialised with the given name.
-=======
 		r'''
 		New channel with all the counters at zero.
 
@@ -317,7 +172,6 @@ class channel(object):
 
 		Returns:
 			channel: The new channel.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		return cls(name,0,0,0,0,0)
 
@@ -348,71 +202,66 @@ class channel(object):
 
 
 def _newch(ch_name):
-	'''
-	Add a new channel to the list.
+	r'''
+	Create a timing channel and store it.
 
 	Args:
-		ch_name: Name of the new channel to create.
+		ch_name (str): Name of the channel.
 
 	Returns:
-		channel:
-			The newly created channel.
+		channel: The new channel.
 	'''
 	CHANNEL_DICT[ch_name] = channel.new(ch_name)
 	return CHANNEL_DICT[ch_name]
 
 def _findch(ch_name):
-	'''
-	Look for the channel.
+	r'''
+	Find a channel by its name.
 
 	Args:
-		ch_name: The name of the channel to look at.
+		ch_name (str): Name of the channel.
 
 	Returns:
-		channel or None:
-			The channel with the given name or None if not was found.
+		channel: The channel, or None if it does not exist.
 	'''
 	return CHANNEL_DICT[ch_name] if ch_name in CHANNEL_DICT.keys() else None
 
 def _addsuff(ch_name,suff=-1):
-	'''
-	Append a suffix to the channel name.
+	r'''
+	Append a two digit suffix to a channel name.
 
 	Args:
-		ch_name (str): The channel name.
-		suff (int, optional): The suffix to append.
+		ch_name (str): Name of the channel.
+		suff (int, optional): Suffix; none is added when it is not positive (default: ``-1``).
 
 	Returns:
-		str:
-			ch_name with the appended suffix (only if it was positive).
+		str: Name of the channel with the suffix.
 	'''
 	return ch_name if suff <= 0 else '%s%02d' % (ch_name,suff)
 
 def _findch_crash(ch_name):
-	'''
-	Look for the channel and crash if it does not exist.
+	r'''
+	Find a channel by its name and raise an error if it does not exist.
 
 	Args:
-		ch_name: The name of the channel to look at.
+		ch_name (str): Name of the channel.
 
 	Returns:
-		channel:
-			The channel with the given name.
+		channel: The channel.
 	'''
 	if not ch_name in CHANNEL_DICT.keys():
 		raiseError('Channel %s does not exist!' % ch_name)
 	return CHANNEL_DICT[ch_name]
 
 def _findch_create(ch_name):
-	'''
-	Find the channel and if not found create it.
+	r'''
+	Find a channel by its name, creating it if it does not exist.
 
 	Args:
-		ch_name: The name of the channel to look at.
+		ch_name (str): Name of the channel.
 
 	Returns:
-		channel:
-			The channel with the given name.
+		channel: The channel.
 	'''
 	return CHANNEL_DICT[ch_name] if ch_name in CHANNEL_DICT.keys() else _newch(ch_name)
 
@@ -424,17 +273,17 @@ def _gettime():
 	return MPI.Wtime()
 
 def _reduce_cr(cr1,cr2,dtype):
-	'''
-	Reduces two channels dictionaries by adding the dictionaries with the same
-	key.
+	r'''
+	Merge two dictionaries of channels, adding the channels with the same
+	name; used as the MPI reduction operation of the channels.
 
 	Args:
-		cr1: Fisrt dictionary.
-		cr2: Second dictionary.
-		dtype:
+		cr1 (dict): Channels by name; it is updated and returned.
+		cr2 (dict): Channels by name to add.
+		dtype (MPI.Datatype): MPI datatype, required by the MPI reduction interface.
 
 	Returns:
-		The reduced dictionaries.
+		dict: cr1 with the channels of cr2 added.
 	'''
 	for key in cr2.keys():
 		if key in cr1.keys():
@@ -447,8 +296,8 @@ def _reduce_cr(cr1,cr2,dtype):
 cr_reduce = MPI.Op.Create(_reduce_cr, commute=True)
 
 def _info_serial():
-	'''
-	Prints name and tsom of all channels in the dictionary. Serial version.
+	r'''
+	Print the channels of this rank, sorted by total time.
 	'''
 	tsum_array = np.array([CHANNEL_DICT[key].tsum for key in CHANNEL_DICT.keys()])
 	name_array = np.array([CHANNEL_DICT[key].name for key in CHANNEL_DICT.keys()])
@@ -461,8 +310,8 @@ def _info_serial():
 	print('',flush=True)
 
 def _info_parallel():
-	'''
-	Prints name and tsom of all channels in the dictionary. Parallel version.
+	r'''
+	Combine the channels of all the ranks and print them on rank 0, sorted by total time.
 	'''
 	CHANNEL_DICT_G = mpi_reduce(CHANNEL_DICT,root=0,op=cr_reduce,all=False)
 
@@ -484,21 +333,11 @@ def cr_reset():
 	CHANNEL_DICT.clear()
 
 def cr_info(rank=-1):
-<<<<<<< HEAD
-	'''
-	Print information - order by major sum.
-
-	Args:
-		rank (int, optional): The rank which has to print the info.
-			If negative (as default) the information of all ranks is
-			printed.
-=======
 	r'''
 	Print the timing channels, sorted by total time.
 
 	Args:
 		rank (int, optional): Rank that prints only its own channels; with a negative value the channels of all the ranks are combined and printed on rank 0 (default: ``-1``).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	if rank >= 0 and rank == MPI_RANK:
 		_info_serial()
@@ -506,22 +345,12 @@ def cr_info(rank=-1):
 		_info_parallel()
 
 def cr_start(ch_name,suff):
-<<<<<<< HEAD
-	'''
-	Start the chrono of a channel. Aborts if there is an already running channel 
-	with the given name and suffix.
-
-	Args:
-		ch_name (str): The name of the channel to start.
-		suff (int): The suffix of the channel to start.
-=======
 	r'''
 	Start the timer of a channel, creating it if needed.
 
 	Args:
 		ch_name (str): Name of the channel.
 		suff (int): Suffix added to the name as two digits when positive; 0 for none.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	name_tmp = _addsuff(ch_name,suff)
 	channel  = _findch_create(name_tmp)
@@ -530,22 +359,12 @@ def cr_start(ch_name,suff):
 	channel.start( _gettime() )
 
 def cr_stop(ch_name,suff):
-<<<<<<< HEAD
-	'''
-	Stop the chrono of a channel. Aborts if there does not exist a channel
-	with the given name and suffix.
-
-	Args:
-		ch_name (str): The name of the channel to stop.
-		suff (int): The suffix of the channel to stop.
-=======
 	r'''
 	Stop the timer of a channel and add the elapsed time to it.
 
 	Args:
 		ch_name (str): Name of the channel.
 		suff (int): Suffix added to the name as two digits when positive; 0 for none.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	end      = _gettime()
 	name_tmp = _addsuff(ch_name,suff)
@@ -560,18 +379,6 @@ def cr_stop(ch_name,suff):
 	channel.restart()
 
 def cr_time(ch_name,suff):
-<<<<<<< HEAD
-	'''
-	Get the time of a channel that is running; channel keeps running. Aborts if
-	there does not exist a channel with the given name and suffix.
-
-	Args:
-		ch_name (str): The name of the channel.
-		suff (int): The suffix of the channel.
-
-	Returns:
-		The elapsed time of the channel sice the time of call.
-=======
 	r'''
 	Time since a running channel started; the channel keeps running.
 
@@ -581,7 +388,6 @@ def cr_time(ch_name,suff):
 
 	Returns:
 		float: Elapsed time in seconds.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	end = _gettime()
 	name_tmp = _addsuff(ch_name,suff)
@@ -589,17 +395,6 @@ def cr_time(ch_name,suff):
 	return channel.elapsed(end)
 
 def cr(ch_name,suff=0):
-<<<<<<< HEAD
-	'''
-	CR decorator.
-
-	Args:
-		ch_name (str): The name of the channel.
-		suff (int): The suffix of the channel.
-
-	Returns:
-		The decorator function.
-=======
 	r'''
 	Decorator that times every call of a function in a channel.
 
@@ -611,7 +406,6 @@ def cr(ch_name,suff=0):
 
 	Returns:
 		callable: The decorator.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	def decorator(func):
 		@functools.wraps(func)
@@ -660,18 +454,6 @@ try:
 	import nvtx
 
 	def cr_nvtx(ch_name,suff=0,color="green"):
-<<<<<<< HEAD
-		'''
-		CR NVTX decorator.
-
-		Args:
-			ch_name (str): The name of the channel.
-			suff (int, optional): The suffix of the channel.
-			color (str, optional): The color to anotate the message.
-
-		Returns:
-			The decorator function.
-=======
 		r'''
 		Decorator that times every call of a function in a channel and marks it as an NVTX range.
 
@@ -685,7 +467,6 @@ try:
 
 		Returns:
 			callable: The decorator.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		def decorator(func):
 			@functools.wraps(func)
@@ -738,18 +519,6 @@ except:
 	raiseWarning('Import - NVTX not present!',False)
 
 	def cr_nvtx(ch_name,suff=0,color="green"):
-<<<<<<< HEAD
-		'''
-		CR NVTX decorator.
-
-		Args:
-			ch_name (str): The name of the channel.
-			suff (int, optional): The suffix of the channel.
-			color (str, optional): The color to anotate the message.
-
-		Returns:
-			The decorator function.
-=======
 		r'''
 		Decorator that times every call of a function in a channel and marks it as an NVTX range.
 
@@ -763,7 +532,6 @@ except:
 
 		Returns:
 			callable: The decorator.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		def decorator(func):
 			@functools.wraps(func)
