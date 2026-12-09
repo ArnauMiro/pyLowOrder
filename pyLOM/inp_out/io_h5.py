@@ -7,7 +7,7 @@
 # Last rev: 31/07/2021
 from __future__ import print_function, division
 
-import numpy as np, h5py
+import os, numpy as np, h5py
 
 from collections import OrderedDict
 
@@ -1814,7 +1814,7 @@ def h5_create_compressed(fname:str,basedir:str,r:int,nmod:int,nvars:int,nlayers:
 		nptxAE (int): Number of points of each autoencoder.
 		dtype (np.dtype): Precision of the stored arrays.
 	'''
-	file  = h5py.File('%s/%s.h5' % (basedir, fname), mode="w", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File('%s/%s.h5' % (basedir, fname), mode="w")
+	file  = h5py.File(os.path.join(basedir, '%s.h5' % fname), mode="w", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(os.path.join(basedir, '%s.h5' % fname), mode="w")
 	stats = file.create_group("STATS")
 	stats.create_dataset("mean", shape=(nAEsG,nvars), dtype=dtype)
 	stats.create_dataset("std",  shape=(nAEsG,nvars), dtype=dtype)
@@ -1849,7 +1849,7 @@ def h5_flush_compressed(fname:str,basedir:str,ist:int,ien:int,means:np.ndarray,s
 		Q (np.ndarray): Q matrices of the factorized latent vectors.
 		B (np.ndarray): B matrices of the factorized latent vectors.
 	'''
-	file  = h5py.File('%s/%s.h5' % (basedir, fname), mode="a", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File('%s/%s.h5' % (basedir, fname), mode="a")
+	file  = h5py.File(os.path.join(basedir, '%s.h5' % fname), mode="a", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(os.path.join(basedir, '%s.h5' % fname), mode="a")
 	file['STATS/mean'][ist:ien,:] = means
 	file['STATS/std'][ist:ien,:]  = stds
 	file['DECODER/weights'][ist:ien,:,:,:] = weights
@@ -1881,7 +1881,7 @@ def h5_load_compressed(fname:str, basedir:str, ptable:PartitionTable, nelxAE:int
 	'''
 	ist,ien = ptable.partition_bounds(MPI_RANK,points=False)
 	ist,ien = int(ist/nelxAE), int(ien/nelxAE)
-	file    = h5py.File('%s/%s' % (basedir,fname), mode="r", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File('%s/%s' % (basedir,fname), mode="r")
+	file    = h5py.File(os.path.join(basedir,fname), mode="r", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(os.path.join(basedir,fname), mode="r")
 	Qmeans  = file['/STATS/mean'][ist:ien,:]
 	Qstds   = file['/STATS/std'][ist:ien,:]
 	weights = file['/DECODER/weights'][ist:ien,:,:,:]

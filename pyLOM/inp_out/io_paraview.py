@@ -75,7 +75,7 @@ def VTKHDF5Writer(mesh,dset,casestr,basedir,instants,times,varnames,idim,mode,le
 		fieldname = os.path.join(basedir,vtkh5_field_fmt%(casestr,instant))
 		# Link the mesh on the file
 		# We set the mode at vtkh5_link_mesh as it will create the file
-		vtkh5_link_mesh(fieldname,'./%s'%(vtkh5_mesh_fmt%casestr),mode=mode)
+		vtkh5_link_mesh(fieldname,os.path.join('.',vtkh5_mesh_fmt%casestr),mode=mode)
 		# Write the data on the file
 		varDict = {}
 		for v in varnames:

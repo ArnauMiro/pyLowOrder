@@ -12,6 +12,7 @@
 # default, float64 if the model is converted after building (.double() or
 # .to(torch.float64)) or built after torch.set_default_dtype(torch.float64).
 
+import os
 import torch
 import torch.nn            as nn
 import torch.nn.functional as F
@@ -199,7 +200,7 @@ class Autoencoder(nn.Module):
             writer.flush()
             writer.close()
         if self._save:
-            torch.save(self.state_dict(), f'{BASEDIR}/model_state.pth')
+            torch.save(self.state_dict(), os.path.join(BASEDIR, 'model_state.pth'))
 
     def reconstruct(self, dataset: torch.utils.data.Dataset):
         r"""
@@ -461,7 +462,7 @@ class FullyConnectedAutoencoder(nn.Module):
         # Cleanup
         writer.flush()
         writer.close()
-        torch.save(self.state_dict(), f'{BASEDIR}/model_state.pth')
+        torch.save(self.state_dict(), os.path.join(BASEDIR, 'model_state.pth'))
 
     def reconstruct(self, dataset: torch.utils.data.Dataset):
         r"""
@@ -737,7 +738,7 @@ class VariationalAutoencoder(Autoencoder):
 
         writer.flush()
         writer.close()
-        torch.save(self.state_dict(), '%s/%s.pth' % (BASEDIR, MODELSTR))
+        torch.save(self.state_dict(), os.path.join(BASEDIR, '%s.pth' % MODELSTR))
 
     @cr('VAE.reconstruct')
     def reconstruct(self, dataset):
@@ -939,9 +940,9 @@ class VariationalAutoencoder(Autoencoder):
 
         writer.flush()
         writer.close()
-        torch.save(decoder_model.state_dict(), '%s/decoder_state.pth' % BASEDIR)
+        torch.save(decoder_model.state_dict(), os.path.join(BASEDIR, 'decoder_state.pth'))
         
-        self.decoder.load_state_dict(torch.load('%s/decoder_state.pth' % BASEDIR, weights_only=True))
+        self.decoder.load_state_dict(torch.load(os.path.join(BASEDIR, 'decoder_state.pth'), weights_only=True))
 
         return 0
 
@@ -1108,7 +1109,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
 
         writer.flush()
         writer.close()
-        torch.save(self.state_dict(), '%s/model_state.pth' % BASEDIR)
+        torch.save(self.state_dict(), os.path.join(BASEDIR, 'model_state.pth'))
 
     @cr('VAEfc.reconstruct')
     def reconstruct(self, dataset):
@@ -1253,8 +1254,8 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
 
         writer.flush()
         writer.close()
-        torch.save(decoder_model.state_dict(), '%s/decoder_state.pth' % BASEDIR)
+        torch.save(decoder_model.state_dict(), os.path.join(BASEDIR, 'decoder_state.pth'))
         
-        self.decoder.load_state_dict(torch.load('%s/decoder_state.pth' % BASEDIR, weights_only=True))
+        self.decoder.load_state_dict(torch.load(os.path.join(BASEDIR, 'decoder_state.pth'), weights_only=True))
 
         return 0
