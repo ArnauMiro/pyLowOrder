@@ -7,7 +7,7 @@
 # Last rev: 25/11/2026
 
 """
-Utilites for running and saving experiments with NN modules in pyLOM.
+Utilities for running and saving experiments with NN modules in pyLOM.
 """
 
 from pathlib import Path

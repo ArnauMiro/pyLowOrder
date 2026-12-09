@@ -194,7 +194,7 @@ class Mesh(object):
 		# Step 1: Create a dictionary to store the edges and their corresponding cells
 		edge_dict = edge_to_cells(self.connectivity)  # Dictionary mapping edges to cells
 
-		# Neighbors dictionary asigning the neighbors to each cell
+		# Neighbors dictionary assigning the neighbors to each cell
 		adjacency_dict = cell_adjacency(edge_dict)
 
 		# Step 3: Pad the neighbors list with -1s

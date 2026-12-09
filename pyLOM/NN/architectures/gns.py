@@ -785,7 +785,7 @@ class GNS(torch.nn.Module):
                 raiseError("Training returned no validation losses; cannot score the trial.")
             val_loss = float(losses["test_loss"][-1])
 
-            # 8) Cleanup memoria
+            # 8) Clean up memory
             with torch.no_grad():
                 del model
                 if torch.cuda.is_available():

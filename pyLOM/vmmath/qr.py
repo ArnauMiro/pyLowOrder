@@ -93,7 +93,7 @@ def tsqr(Ai):
 	for ilevel in range(nlevels):
 		# Store R in the upper part of the C matrix
 		C[:n, :] = R
-		# Decide who sends and who recieves, use R as buffer
+		# Decide who sends and who receives, use R as buffer
 		prank = MPI_RANK ^ blevel
 		if MPI_RANK & blevel:
 			if prank < MPI_SIZE:

@@ -189,7 +189,7 @@ class KAN(nn.Module):
 
         if verbose:
             pprint(0, "")
-            pprint(0, f"TRAINNING MODEL {self._model_name}")
+            pprint(0, f"TRAINING MODEL {self._model_name}")
             pprint(0, "")
             pprint(0, "Conditions:")
             pprint(0, f"\tepochs:     {epochs}")

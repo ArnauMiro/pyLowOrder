@@ -1,5 +1,5 @@
 /*
-	QR - QR ecomposition of a matrix
+	QR - QR decomposition of a matrix
 */
 #include <stdlib.h>
 #include <string.h>
@@ -293,7 +293,7 @@ int stsqr(float *Qi, float *R, float *Ai, const int m, const int n) {
 		for (ii=0; ii<n; ++ii)
 			for (jj=0; jj<n; ++jj)
 				AC_MAT(C,n,ii,jj) = AC_MAT(R,n,ii,jj);
-		// Decide who sends and who recieves, use R as buffer
+		// Decide who sends and who receives, use R as buffer
 		prank = mpi_rank^blevel;
 		if (mpi_rank&blevel) {
 			if (prank < mpi_size) MPI_Send(R,n*n,MPI_FLOAT,prank,0,MPI_COMM_WORLD);
@@ -340,7 +340,7 @@ int stsqr(float *Qi, float *R, float *Ai, const int m, const int n) {
 				// Communications scheme
 				prank = mpi_rank^blevel;
 				if ( ((mpi_rank^0)&blevel)) {
-					if (prank < mpi_size) { // Recieve
+					if (prank < mpi_size) { // Receive
 						MPI_Recv(C,n2*n,MPI_FLOAT,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
 						// Recover R from the upper part of C and QW from the lower part
 						for (ii=0; ii<n; ++ii)
@@ -416,7 +416,7 @@ int dtsqr(double *Qi, double *R, double *Ai, const int m, const int n) {
 		for (ii=0; ii<n; ++ii)
 			for (jj=0; jj<n; ++jj)
 				AC_MAT(C,n,ii,jj) = AC_MAT(R,n,ii,jj);
-		// Decide who sends and who recieves, use R as buffer
+		// Decide who sends and who receives, use R as buffer
 		prank = mpi_rank^blevel;
 		if (mpi_rank&blevel) {
 			if (prank < mpi_size) MPI_Send(R,n*n,MPI_DOUBLE,prank,0,MPI_COMM_WORLD);
@@ -463,7 +463,7 @@ int dtsqr(double *Qi, double *R, double *Ai, const int m, const int n) {
 				// Communications scheme
 				prank = mpi_rank^blevel;
 				if ( ((mpi_rank^0)&blevel)) {
-					if (prank < mpi_size) { // Recieve
+					if (prank < mpi_size) { // Receive
 						MPI_Recv(C,n2*n,MPI_DOUBLE,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
 						// Recover R from the upper part of C and QW from the lower part
 						for (ii=0; ii<n; ++ii)
@@ -539,7 +539,7 @@ int ctsqr(scomplex_t *Qi, scomplex_t *R, scomplex_t *Ai, const int m, const int 
 		for (ii=0; ii<n; ++ii)
 			for (jj=0; jj<n; ++jj)
 				AC_MAT(C,n,ii,jj) = AC_MAT(R,n,ii,jj);
-		// Decide who sends and who recieves, use R as buffer
+		// Decide who sends and who receives, use R as buffer
 		prank = mpi_rank^blevel;
 		if (mpi_rank&blevel) {
 			if (prank < mpi_size) MPI_Send(R,n*n,MPI_C_FLOAT_COMPLEX,prank,0,MPI_COMM_WORLD);
@@ -586,7 +586,7 @@ int ctsqr(scomplex_t *Qi, scomplex_t *R, scomplex_t *Ai, const int m, const int 
 				// Communications scheme
 				prank = mpi_rank^blevel;
 				if ( ((mpi_rank^0)&blevel)) {
-					if (prank < mpi_size) { // Recieve
+					if (prank < mpi_size) { // Receive
 						MPI_Recv(C,n2*n,MPI_C_FLOAT_COMPLEX,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
 						// Recover R from the upper part of C and QW from the lower part
 						for (ii=0; ii<n; ++ii)
@@ -662,7 +662,7 @@ int ztsqr(dcomplex_t *Qi, dcomplex_t *R, dcomplex_t *Ai, const int m, const int 
 		for (ii=0; ii<n; ++ii)
 			for (jj=0; jj<n; ++jj)
 				AC_MAT(C,n,ii,jj) = AC_MAT(R,n,ii,jj);
-		// Decide who sends and who recieves, use R as buffer
+		// Decide who sends and who receives, use R as buffer
 		prank = mpi_rank^blevel;
 		if (mpi_rank&blevel) {
 			if (prank < mpi_size) MPI_Send(R,n*n,MPI_C_DOUBLE_COMPLEX,prank,0,MPI_COMM_WORLD);
@@ -709,7 +709,7 @@ int ztsqr(dcomplex_t *Qi, dcomplex_t *R, dcomplex_t *Ai, const int m, const int 
 				// Communications scheme
 				prank = mpi_rank^blevel;
 				if ( ((mpi_rank^0)&blevel)) {
-					if (prank < mpi_size) { // Recieve
+					if (prank < mpi_size) { // Receive
 						MPI_Recv(C,n2*n,MPI_C_DOUBLE_COMPLEX,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
 						// Recover R from the upper part of C and QW from the lower part
 						for (ii=0; ii<n; ++ii)
