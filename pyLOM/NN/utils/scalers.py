@@ -157,29 +157,6 @@ class ScalerProtocol(Protocol):
 
 
 class MinMaxScaler:
-<<<<<<< HEAD
-    r"""
-    Min-max scaling to scale variables to a desired range.
-    
-    By default (blocks=None), each column is treated as an independent variable
-    (fully backward-compatible with previous behavior).
-    
-    If `blocks` is provided, it defines groups of columns (blocks) that are scaled
-    together sharing the same (min, max). This is ideal when each "variable"
-    is actually a vector quantity with multiple components.
-    
-    Args:
-        feature_range (Tuple): Desired range of transformed data. Default: (0, 1).
-        column (bool): Scale over column or row space. Default: False.
-        blocks (Optional[List[Union[slice, Sequence[int]]]]): Column groupings.
-            - None (default): each column is its own variable (old behavior).
-            - List of slices or list of index lists. E.g.:
-                
-                -blocks=[slice(0,1), slice(1,3), slice(3,6)]
-                -blocks=[[0], [1,2], [3,4,5]]
-                
-    """
-=======
     r'''
     Min-max scaling of each variable to a target range.
 
@@ -192,7 +169,6 @@ class MinMaxScaler:
         column (bool, optional): The variables are the rows instead of the columns (default: ``False``).
         blocks (list, optional): Groups of columns scaled together, as slices or lists of indices, for example ``[slice(0,1), slice(1,3)]`` or ``[[0], [1,2]]``; None makes each column a variable (default: ``None``).
     '''
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
     def __init__(self, feature_range=(0, 1), column=False, blocks=None):
         self.feature_range = feature_range
@@ -315,21 +291,6 @@ class MinMaxScaler:
         self.blocks = self._reindex_blocks(kept_positions)
 
     # ------------------------------ API ------------------------------
-<<<<<<< HEAD
-    def fit(self, variables: Union[List[Union[np.ndarray, torch.tensor]], np.ndarray, torch.tensor]):
-        """
-        Compute the min and max per variable.
-        - If `blocks is None`:
-            
-            - Backward compatible: if `variables` is array/tensor, split by columns.
-            - If `variables` is a list, each item is treated as an independent variable.
-
-        - If `blocks` provided and `variables` is array/tensor:
-
-            - Group by the blocks for min/max.
-
-        """
-=======
     def fit(self, variables: Union[List[Union[np.ndarray, torch.Tensor]], np.ndarray, torch.Tensor]):
         r'''
         Compute the minimum and maximum of each variable.
@@ -340,7 +301,6 @@ class MinMaxScaler:
         Returns:
             MinMaxScaler: The fitted scaler, so calls can be chained.
         '''
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
         # Normalize inputs to a single 2D matrix for easier handling
         is_array  = isinstance(variables, np.ndarray)
         is_tensor = isinstance(variables, torch.Tensor)
@@ -373,16 +333,6 @@ class MinMaxScaler:
     def transform(
         self, variables: Union[List[Union[np.ndarray, torch.Tensor]], np.ndarray, torch.Tensor]
     ):
-<<<<<<< HEAD
-        """
-        Scale variables using min-max.
-        
-        Returns:
-            - If input was np.ndarray/torch.Tensor: returns same type (2D), preserving shape.
-            - If input was list: returns list of same length with each block scaled.
-        
-        """
-=======
         r'''
         Scale the variables.
 
@@ -392,7 +342,6 @@ class MinMaxScaler:
         Returns:
             np.ndarray, torch.Tensor or list: Data of the same type and shape as the input.
         '''
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
         if not self._is_fitted:
             raiseError("Scaler must be fitted before transform")
 

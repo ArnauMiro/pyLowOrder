@@ -25,18 +25,8 @@ def euclidean_d(X):
 	Args:
 		X (np.ndarray): Local rows of the data matrix (Ni,M).
 
-<<<<<<< HEAD
-	Args:
-
-		- X: NxM Data matrix with N points in the mesh for M simulations
-
-	Returns:
-
-		- D: MxM distance matrix 
-=======
 	Returns:
 		np.ndarray: Distance matrix (M,M), the same on every rank.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	p = cp if type(X) is cp.ndarray else np
 	# Extract dimensions
@@ -161,20 +151,6 @@ def cell_adjacency(edge_dict) -> dict:
 
 @cr('math.fix_coherence')
 def fix_normals_coherence(normals, edge_dict, adjacency, num_cells) -> np.ndarray:
-<<<<<<< HEAD
-	'''
-	Ensure that the normals of the cells are coherent. (i.e. they point all in the same direction).
-
-	Args:
-		- normals: Array of normals of the cells
-		- edge_dict: Dictionary mapping edges to cells sharing that edge.
-		- adjacency: Dictionary mapping cells to their neighbors.
-		- num_cells: Number of cells in the mesh
-	
-	Returns:
-		- normals: Array of normals of the cells
-	
-=======
 	r'''
 	Make the normals of a surface mesh point to the same side.
 
@@ -191,7 +167,6 @@ def fix_normals_coherence(normals, edge_dict, adjacency, num_cells) -> np.ndarra
 
 	Returns:
 		np.ndarray: Coherent normals (ncells,ndim).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	# Find the cells that are on the border
 	border_cells = set()
@@ -232,16 +207,9 @@ def wall_normals(nodes_idx, nodes_xyz, surf_normal) -> list:
 	r'''
 	Unit normals to the walls of one cell of a surface mesh.
 
-<<<<<<< HEAD
-	Args:
-		- nodes_idx (list or np.ndarray) : List or array of the node indices of the cell
-		- nodes_xyz (list or np.ndarray) : List or array of the node coordinates of the cell
-		- surf_normal (np.ndarray) : Normal to the plane of the cell
-=======
 	For a triangle, the wall normals are the three vectors normal to its sides.
 	They lie in the plane of the cell (orthogonal to its normal) and point
 	outwards; convex cells are assumed.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
 	Args:
 		nodes_idx (np.ndarray): Node indices of the cell, in cyclic order (nnod,).
@@ -249,15 +217,7 @@ def wall_normals(nodes_idx, nodes_xyz, surf_normal) -> list:
 		surf_normal (np.ndarray): Normal of the cell (3,).
 
 	Returns:
-<<<<<<< HEAD
-		[list, list]:	
-
-			- cell_edges: List of graph edges representing the element walls (node indices)
-			- wall_normals: List of the unitary wall normals
-
-=======
 		tuple[list, list]: Walls as pairs of node indices (i, i+1) and their unit normals, one array (3,) per wall.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	num_nodes = len(nodes_xyz)
 	wall_normals = []

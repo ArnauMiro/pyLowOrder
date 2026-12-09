@@ -198,41 +198,6 @@ class Graph(Data):
         r"""
         Persist the graph to disk. Supports .h5, .pt, .pkl.
 
-<<<<<<< HEAD
-        HDF5 schema (strict, graph_flat_v2)
-        -----------------------------------
-        - /GRAPH attrs['schema'] = "graph_flat_v2"
-        - /GRAPH/numNodes : i4[1]
-        - /GRAPH/numEdges : i4[1]
-        - /GRAPH/edgeIndex : i4[2,E]
-        - /GRAPH/NODEFEATRS : group
-        
-            * attrs['feature_names'] : S[]
-            * <feat_name> : float32[N, k_i]
-        
-        - /GRAPH/EDGEFEATRS : group
-        
-            * attrs['feature_names'] : S[]
-            * <feat_name> : float32[E, k_i]
-        
-        Parameters
-        ----------
-        fname : str
-            Output file path.
-        mode : {'w','a'} or None
-            HDF5 file mode when saving to .h5. Use 'a' to preserve other
-            root groups and only replace /GRAPH. Ignored for .pt/.pkl. When
-            omitted, defaults to 'w' if ``fname`` does not exist and 'a'
-            otherwise (matching ``Dataset.save``).
-        
-        Notes
-        -----
-        * Only numeric features are stored under NODEFEATRS/EDGEFEATRS.
-            Text metadata must be stored elsewhere (e.g., /GRAPH/METADATA).
-        * Only the /GRAPH group is created/overwritten;
-            other root groups (e.g., /DATASET) remain untouched.
-        
-=======
         The HDF5 schema (strict, graph_flat_v2) is::
 
             /GRAPH attrs['schema'] = "graph_flat_v2"
@@ -253,7 +218,6 @@ class Graph(Data):
         Args:
             fname (str): Output file path.
             **kwargs: Only ``mode`` is used: the HDF5 file mode, ``'w'`` or ``'a'``, when saving to .h5. Use ``'a'`` to preserve other root groups and only replace /GRAPH. Ignored for .pt/.pkl. When omitted, it is ``'w'`` if ``fname`` does not exist and ``'a'`` otherwise (matching ``Dataset.save``).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
         """
         fmt = os.path.splitext(fname)[1][1:].lower()
 

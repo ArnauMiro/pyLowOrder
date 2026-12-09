@@ -16,15 +16,11 @@ from ..utils.cr  import cr_nvtx as cr
 @cr('PCA.T2')
 def T2score(P:np.ndarray, ncomp:int=1, confidence:float=0.8):
 	r'''
-<<<<<<< HEAD
-	Summarize the scores over the ncomp and return the limit for the confidence interval according to its probabilistic distribution.
-=======
 	Hotelling T2 score of each sample and its limit at a confidence level.
 
 	Uses the first ncomp components, each divided by its own variance. The limit
 	is ncomp (n-1)/(n-ncomp) F(ncomp, n-ncomp) at the given confidence, with n
 	the number of samples.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
 	Args:
 		P (np.ndarray): Scores (n,K), one row per sample, with zero mean.

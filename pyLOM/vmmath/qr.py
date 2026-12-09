@@ -15,16 +15,6 @@ from ..utils     import cr_nvtx as cr, MPI_RANK, MPI_SIZE, mpi_send, mpi_recv, m
 
 
 def next_power_of_2(n):
-<<<<<<< HEAD
-	'''
-	Find the next power of 2 of n.
-
-	Args:
-		n (int).
-
-	Returns:
-		int : Next power of 2 of n.
-=======
 	r'''
 	Smallest power of 2 that is greater than or equal to n.
 
@@ -33,7 +23,6 @@ def next_power_of_2(n):
 
 	Returns:
 		int: The next power of 2 (n itself if it already is one).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	p = 1
 	if (n and not(n & (n - 1))):
@@ -44,18 +33,6 @@ def next_power_of_2(n):
 
 @cr('math.qr')
 def qr(A):
-<<<<<<< HEAD
-	'''
-	QR factorization using Lapack.
-
-	Args:
-		A (np.ndarray of cp.ndarray) : Matrix of shape (m, n).
-
-	Returns:
-		[np.linalg or cp.linalg, np.linalg or cp.linalg]:
-			- Q(m,n) is the Q matrix.
-			- R(n,n) is the R matrix semipositive.
-=======
 	r'''
 	QR factorization with LAPACK.
 
@@ -66,7 +43,6 @@ def qr(A):
 
 	Returns:
 		tuple[np.ndarray, np.ndarray]: Matrix Q (M,N) with orthonormal columns and upper triangular matrix R (N,N). An empty A (M = 0, e.g. the empty partition of a rank) gives an empty Q and a zero R.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	p = cp if type(A) is cp.ndarray else np
 	# An empty matrix (no rows, e.g. the empty partition of a rank): no Q and a zero R
@@ -102,21 +78,8 @@ def tsqr(Ai):
 	Returns:
 		tuple[np.ndarray, np.ndarray]: Local rows of Q (Mi,N) and the matrix R (N,N), the same on every rank.
 	'''
-<<<<<<< HEAD
-	Parallel QR factorization of a real array using Lapack
-
-	Args:
-		Ai (np.ndarray of cp.ndarray) : Matrix of shape (m, n).
-
-	Returns:
-		[np.linalg or cp.linalg, np.linalg or cp.linalg]:
-			- Q(m,n) is the Q matrix.
-			- R(n,n) is the R matrix semipositive.
-	'''
-=======
 	m, n = Ai.shape
 	if 0 < m < n: raiseError(f'TSQR needs at least as many rows as columns on each rank with rows, but this rank has {m} rows and {n} columns. Use svd instead, or fewer ranks.')
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	p = cp if type(Ai) is cp.ndarray else np
 	# Algorithm 1 from Demmel et al (2012)
 	# 1: QR Factorization on Ai to obtain Q1i and Ri (an empty partition gives a zero Ri)
@@ -187,23 +150,6 @@ def tsqr(Ai):
 	return Qi,R
 
 def qr_streaming(Ai, r, q, seed, local):
-<<<<<<< HEAD
-	'''
-	Internal function.
-	
-	Args:
-		Ai (np.ndarray or cp.ndarray) :  Data matrix of shape (m, n) dispersed on each processor.
-		r (int) : Target number of modes.
-		q (int) : Number of power iterations.
-		seed (int) : Seed of the random engine. Use a negative value to avoid seeding.
-		local (bool) : ``True`` to use the serial version, ``False`` to use the parallel version.
-
-	Returns:
-		[np.ndarray of cp.ndarray, np.ndarray of cp.ndarray, np.ndarray of cp.ndarray]:
-			- Qi(m,r)  
-			- B (r,n) 
-			- Yi (m,r)
-=======
 	r'''
 	Randomized QR factorization, returning also the sketch (internal function).
 
@@ -216,7 +162,6 @@ def qr_streaming(Ai, r, q, seed, local):
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r), projection B = Q^T A (r,N) and local rows of the sketch Y (Mi,r).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	qrfun = qr if local else tsqr
 	p = cp if type(Ai) is cp.ndarray else np
@@ -241,26 +186,6 @@ def qr_streaming(Ai, r, q, seed, local):
 	return Qi, B, Yi
 
 def qr_streaming2(Ai, r, q, seed, local):
-<<<<<<< HEAD
-	'''
-	Internal function.
-	
-	Here we only perform the tsqr on GPU while
-	matmul happens on CPU.
-
-	Args:
-		Ai (np.ndarray or cp.ndarray) :  Data matrix of shape (m, n) dispersed on each processor.
-		r (int) : Target number of modes.
-		q (int) : Number of power iterations.
-		seed (int) : Seed of the random engine. Use a negative value to avoid seeding.
-		local (bool) : ``True`` to use the serial version, ``False`` to use the parallel version.
-
-	Returns:
-		[np.ndarray of cp.ndarray, np.ndarray of cp.ndarray, np.ndarray of cp.ndarray]:
-			- Qi(m,r)  
-			- B (r,n) 
-			- Yi (m,r)
-=======
 	r'''
 	Randomized QR factorization with the products on the CPU and the QR on the GPU (internal function).
 
@@ -275,7 +200,6 @@ def qr_streaming2(Ai, r, q, seed, local):
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r), projection B = Q^T A (r,N) and local rows of the sketch Y (Mi,r).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	qrfun = qr if local else tsqr
 	Ai = gpu_to_cpu(Ai) # Ensure Ai is on CPU
@@ -298,24 +222,6 @@ def qr_streaming2(Ai, r, q, seed, local):
 
 @cr('math.randomized_qr')
 def randomized_qr(Ai, r, q, seed=-1, local=False, hybrid=False):
-<<<<<<< HEAD
-	'''
-	Randomized qr algorithm.
-
-	Args:
-		Ai (np.ndarray) : Data matrix of shape (m,n) dispersed on each processor.
-		r (int) : Target number of modes.
-		q (int) : Number of power iterations.
-		seed (int) : Seed of the random engine. Use a negative value to avoid seeding.
-		local (bool) : ``True`` to use the serial version, ``False`` to use the parallel version.
-		hybrid (bool, optional) : ``True`` to perform tsqr on gpu and matmul on CPU, ``False``
-			(as default) to perform all the work on the GPU.
-
-	Returns:
-		[np.ndarray of cp.ndarray, np.ndarray of cp.ndarray]:
-			- Qi(m,r)  
-			- B(r,n)
-=======
 	r'''
 	Randomized QR factorization A ~ Q B.
 
@@ -329,7 +235,6 @@ def randomized_qr(Ai, r, q, seed=-1, local=False, hybrid=False):
 
 	Returns:
 		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^T A (r,N).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	if 0 < Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
 	Qi,B,_ = qr_streaming2(Ai,r,q,seed,local) if hybrid else qr_streaming(Ai,r,q,seed,local)
@@ -337,27 +242,6 @@ def randomized_qr(Ai, r, q, seed=-1, local=False, hybrid=False):
 
 @cr('math.init_qr_streaming')
 def init_qr_streaming(Ai, r, q, seed=-1, local=False, hybrid=False):
-<<<<<<< HEAD
-	'''
-	Randomized qr algorithm.
-
-	Args:
-		Ai (np.ndarray) : Data matrix of shape (m,n) dispersed on each processor.
-		r (int) : Target number of modes.
-		q (int) : Number of power iterations.
-		seed (int, optional) : Seed of the random engine.
-			Use a negative value (as default) to avoid seeding.
-		local (bool, optional) : ``True`` to use the serial version,
-			``False`` (as default) to use the parallel version.
-		hybrid (bool, optional) : ``True`` to perform tsqr on gpu and matmul on CPU, ``False``
-			(as default) to perform all the work on the GPU.
-
-	Returns:
-		[np.ndarray of cp.ndarray, np.ndarray of cp.ndarray]:
-			- Qi(m,r)  
-			- B(r,n)
-
-=======
 	r'''
 	First step of a streaming randomized QR factorization.
 
@@ -374,31 +258,12 @@ def init_qr_streaming(Ai, r, q, seed=-1, local=False, hybrid=False):
 
 	Returns:
 		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^T A (r,N).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	if 0 < Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
 	Qi,B,_ = qr_streaming2(Ai,r,q,seed,local) if hybrid else qr_streaming(Ai,r,q,seed,local)
 	return Qi, B
 
 @cr('math.qr_iteration')
-<<<<<<< HEAD
-def update_qr_streaming(Ai, Q1, B1, Yo, r, q):
-	'''
-	Args:
-		Ai (np.ndarray) : Data matrix of shape (m,n) dispersed on each processor.
-		Q1 (np.ndarray) : Data matrix.
-		B1 (np.ndarray) : Data matrix.
-		Yo (np.ndarray) : Data matrix.
-		r (int) : Target number of modes.
-		q (int) : Number of power iterations.
-
-	Returns:
-		[np.ndarray of cp.ndarray, np.ndarray of cp.ndarray, np.ndarray of cp.ndarray]:
-			- Q2(m,r)  
-			- B2(r,n) 
-			- Yo (m,r)
-
-=======
 def update_qr_streaming(Ai, Q1, B1, r, q, seed=-1):
 	r'''
 	Add a new block of data to a streaming randomized QR factorization.
@@ -416,7 +281,6 @@ def update_qr_streaming(Ai, Q1, B1, r, q, seed=-1):
 
 	Returns:
 		tuple[np.ndarray, np.ndarray]: Local rows of the new basis Q2 (Mi,r) and projection of all the data B2 (r,N1+N).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	if 0 < Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
 	p = cp if type(Ai) is cp.ndarray else np
@@ -447,8 +311,4 @@ def update_qr_streaming(Ai, Q1, B1, r, q, seed=-1):
 	B2n   = matmulp (transpose(Q2), Ai)
 	B2    = p.hstack((B2o, B2n))
 
-<<<<<<< HEAD
-	return Q2, B2, Yo
-=======
 	return Q2, B2
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
