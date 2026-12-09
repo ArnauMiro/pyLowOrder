@@ -671,47 +671,59 @@ class KAN(nn.Module):
 
 
 class KAN_SIN(KAN):
-    """
-    KAN model with a sine layer at the beginning. This model adds a sine layer at the beginning of a KAN model.
-    
+    r"""
+    KAN model with a sine layer at the beginning: the inputs go through a sine layer of ``nneuron_sin`` neurons, whose outputs feed the KAN.
+
     Args:
-        nneuron_sin (int): The number of neurons in the sine layer.
-        sigma (float, optional): The sigma (standard deviation of the weights) parameter for the sine layer (default: ``1.0``).
-        *args: Additional positional arguments to pass to the KAN class.
-        **kwargs: Additional keyword arguments to pass to the KAN class.
-    
+        *args: Positional arguments of :class:`KAN`.
+        nneuron_sin (int): Number of neurons of the sine layer.
+        sigma (float, optional): Standard deviation of the initial weights of the sine layer (default: ``1.0``).
+        **kwargs: Keyword arguments of :class:`KAN`.
     """
-    
+
     def __init__(
         self,
-        nneuron_sin:int,
-        sigma:float = 1.0,
         *args,
+        nneuron_sin: int,
+        sigma: float = 1.0,
         **kwargs
     ):
         super().__init__(*args, **kwargs)
         self.nneuron_sin = nneuron_sin
         self.sigma = sigma
 
-        self.input = SineLayer(self.ninput, self.nneuron_sin, self.sigma)
-
-        self.kan_layers[0] = self.layer_type(self.nneuron_sin, self.hidden_neur, self.degree)
+        # Sine layer in front of the KAN; the input layer of the KAN now takes its outputs
+        self.sine  = SineLayer(self.input_size, self.nneuron_sin, self.sigma)
+        self.input = self.layer_type(self.nneuron_sin, self.hidden_size, self.degree)
         self.to(self.device)
 
-        if self.intro:
-            pprint(0, 'Adding sin layer at the beginning:')
-            keys_print = ['nneuron_sin', 'sigma']
-            for key in keys_print:
-                pprint(0, f"   {key}: {getattr(self, key)}")
-                
+        if kwargs.get("verbose", True):
+            pprint(0, "Adding sin layer at the beginning:")
+            for key in ["nneuron_sin", "sigma"]:
+                pprint(0, f"\t{key}: {getattr(self, key)}")
+            pprint(0,
+                f"\ttotal_size (trained params):\t{sum(p.numel() for p in self.parameters() if p.requires_grad)}"
+            )
+
+    def forward(self, x):
+        r"""
+        Do a forward evaluation of the data: the sine layer followed by the KAN.
+
+        Args:
+            x (torch.Tensor): Input data to the neural network.
+
+        Returns:
+            torch.Tensor: Prediction of the neural network.
+        """
+        return super().forward(self.sine(x))
+
     def _define_checkpoint(self):
         r"""
         Checkpoint of :class:`KAN` plus the arguments of the sine layer.
         """
-        checkpoint = super().define_checkpoint()
+        checkpoint = super()._define_checkpoint()
         checkpoint["sigma"] = self.sigma
         checkpoint["nneuron_sin"] = self.nneuron_sin
-        checkpoint["state_dict"] = self.state_dict()
 
         return checkpoint
 
