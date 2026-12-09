@@ -157,37 +157,13 @@ class Mesh(object):
 		Returns:
 			np.ndarray: Cell centers (ncells,ndim); (ncells,2) for a 2D structured mesh.
 		'''
-		if self.type == 'STRUCT2D':
-			# Recover unique X, Y coordinates
-			x = np.unique(self.x)
-			y = np.unique(self.y)
-			# Compute cell centers
-			xc = x[:-1] + np.diff(x)/2.
-			yc = y[:-1] + np.diff(y)/2.
-			# Build xyzc
-			xx, yy    = np.meshgrid(xc,yc,indexing='ij')
-			xyzc      = np.zeros((self.ncells,2),dtype=np.double)
-			xyzc[:,0] = xx.reshape((self.ncells,),order='C')
-			xyzc[:,1] = yy.reshape((self.ncells,),order='C')
-		# Connectivity for a 3D mesh
-		if self.type == 'STRUCT3D':
-			# Recover unique X, Y, Z coordinates
-			x = np.unique(self.x)
-			y = np.unique(self.y)
-			z = np.unique(self.z)
-			# Compute cell centers
-			xc = x[:-1] + np.diff(x)/2.
-			yc = y[:-1] + np.diff(y)/2.
-			zc = z[:-1] + np.diff(z)/2.
-			# Build xyzc
-			xx, yy, zz = np.meshgrid(xc,yc,zc,indexing='ij')
-			xyzc       = np.zeros((self.ncells,3),dtype=np.double)
-			xyzc[:,0]  = xx.reshape((self.ncells,),order='C')
-			xyzc[:,1]  = yy.reshape((self.ncells,),order='C')		
-			xyzc[:,2]  = zz.reshape((self.ncells,),order='C')		
-		# Connectivity for a unstructured mesh
-		if self.type == 'UNSTRUCT':
-			xyzc = cellCenters(self._xyz,self._conec)
+		# Average of the nodes of each cell, from the local connectivity. This
+		# works on any partition; rebuilding a structured grid from the unique
+		# coordinates (as done before) only works when a rank holds the whole
+		# grid, so it failed in parallel. Same result as the grid on a full mesh
+		xyzc = cellCenters(self._xyz,self._conec)
+		# A 2D structured mesh keeps (ncells,2)
+		if self.type == 'STRUCT2D': xyzc = np.ascontiguousarray(xyzc[:,:2])
 		return xyzc
 	
 	@cr('Mesh._compute_cell_connectivity')
