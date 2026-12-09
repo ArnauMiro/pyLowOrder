@@ -244,6 +244,22 @@ def randomized_qr(Ai, r, q, seed=-1, local=False, hybrid=False):
 	Qi,B,_ = qr_streaming2(Ai,r,q,seed,local) if hybrid else qr_streaming(Ai,r,q,seed,local)
 	return Qi, B
 
+@cr('math.local_randomized_qr')
+def local_randomized_qr(A, r, q, seed=-1):
+	r'''
+	Randomized QR factorization A ~ Q B of the rows of each rank on their own, without the parallel TSQR.
+
+	Args:
+		A (np.ndarray): Local rows of the data matrix A (Mi,N), with Mi >= r or Mi = 0 on every rank.
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a negative value picks a random seed on each rank, without a broadcast (default: ``-1``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local basis Q (Mi,r) and projection B = Q^T A (r,N).
+	'''
+	return randomized_qr(A,r,q,seed,local=True)
+
 @cr('math.init_qr_streaming')
 def init_qr_streaming(Ai, r, q, seed=-1, local=False, hybrid=False):
 	r'''
