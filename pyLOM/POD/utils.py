@@ -24,20 +24,11 @@ def extract_modes(U:np.ndarray,ivar:int,npoints:int,modes:list=[],reshape:bool=T
 	nvars*p, ..., nvars*p + nvars - 1.
 
 	Args:
-<<<<<<< HEAD
-		U (np.ndarray): POD spatial modes
-		ivar (int): ID of the variable, i. e. position in which it was concatenated to the rest of data (min=1, max=number of concatenated variables)
-		npoints (int): number of points in the domain per variable
-		modes (list, optional): list containing the id of the modes to separate (default ``[]``).
-		reshape (bool, optional): if true the output will be given as ``(len(modes)*npoints,)``
-			if not it the result will be (npoints, len(modes)) (default `` True``)
-=======
 		U (np.ndarray): Spatial modes (nvars*npoints,K).
 		ivar (int): Position of the variable among the stacked ones, from 1.
 		npoints (int): Number of points of each variable.
 		modes (list, optional): Modes to extract, from 1; all of them when empty (default: ``[]``).
 		reshape (bool, optional): Return the modes interleaved in one vector (len(modes)*npoints,) instead of a matrix (npoints,len(modes)) (default: ``True``).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
 	Returns:
 		np.ndarray: Modes of the variable.

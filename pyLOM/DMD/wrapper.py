@@ -16,24 +16,18 @@ from ..utils     import cr_nvtx as cr, cr_nvtx_block, check_svd_method
 
 
 def _order_modes(muReal, muImag, Phi, bJov):
-	'''
-	Order the modes according to its amplitude, forcing that in case of a
-	conjugate eigenvalue, the positive part always is the first one.
+	r'''
+	Sort the modes by decreasing amplitude, with the positive frequency of each
+	conjugate pair first. The arrays are reordered and modified in place.
 
 	Args:
-		muReal : Array of the real part of the eigenvalues.
-		muImag : Array of the imaginary part of the eigenvalues.
-		Phi : DMD modes.
-		bJov : Amplitudes of the DMD modes.
+		muReal (np.ndarray): Real part of the eigenvalues (K,).
+		muImag (np.ndarray): Imaginary part of the eigenvalues (K,).
+		Phi (np.ndarray): Local rows of the modes (M,K).
+		bJov (np.ndarray): Amplitudes of the modes (K,).
 
 	Returns:
-		[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-
-			-muReal : Array of the real part of the eigenvalues.
-			-muImag : Array of the imaginary part of the eigenvalues.
-			-Phi : DMD modes.
-			-bJov : Amplitudes of the DMD modes.
-
+		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: muReal, muImag, Phi and bJov, sorted.
 	'''
 	cnp    = cp if type(muReal) is cp.ndarray else np
 	idx    = cnp.abs(bJov).argsort()[::-1]
@@ -62,23 +56,6 @@ def _order_modes(muReal, muImag, Phi, bJov):
 	return muReal, muImag, Phi, bJov
 
 @cr('DMD.run')
-<<<<<<< HEAD
-def run(X, r, remove_mean = True):
-	'''
-	DMD analysis of snapshot matrix X.
-
-	Args:
-		X (np.ndarray) : Size = [ndims*nmesh,n_temp_snapshots] data matrix.
-		r : Truncation parameter of the SVD.
-		remove_mean (bool, optional) : whether or not to remove the mean flow.
-
-	Returns:
-		[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-			- Phi:      DMD Modes
-			- muReal:   Real part of the eigenvalues
-			- muImag:   Imaginary part of the eigenvalues
-			- b:        Amplitude of the DMD modes
-=======
 def run(X, r, remove_mean=True, method='tsqr_svd', q=3, seed=-1):
 	r'''
 	Dynamic mode decomposition of a snapshot matrix.
@@ -100,7 +77,6 @@ def run(X, r, remove_mean=True, method='tsqr_svd', q=3, seed=-1):
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: Real part of the eigenvalues muReal (K,), imaginary part muImag (K,), local rows of the modes Phi (M,K) and amplitudes bJov (K,).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	# The SVD is on the first N-1 snapshots
 	check_svd_method(method,X.shape[0],X.shape[1]-1,int(r),caller='DMD.run')
@@ -179,25 +155,8 @@ def frequency_damping(muReal, muImag, dt):
 	Returns:
 		tuple[np.ndarray, np.ndarray]: Growth rate delta = log(abs(mu))/dt and angular frequency omega = arg(mu)/dt.
 	'''
-<<<<<<< HEAD
-	Computation of the damping ratio and the frequency of each mode.
-
-	Args:
-		- real:		Real part of the eigenvalues.
-		- imag:		Imaginary part of the eigenvalues.
-		- dt:		Time interval
-
-	Returns:
-		[np.ndarray, np.ndarray]:
-			- delta:	Damping ratio of the modes.
-			- omega:	Frequency of the modes.
-	'''
-	p = cp if type(real) is cp.ndarray else np
-	mod, arg = polar(real, imag) #Create vmmath/complex.c?
-=======
 	p = cp if type(muReal) is cp.ndarray else np
 	mod, arg = polar(muReal, muImag) #Create vmmath/complex.c?
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	# Computation of the damping ratio of the mode
 	delta = p.log(mod)/dt
 	# Computation of the frequency of the mode
@@ -220,28 +179,8 @@ def mode_computation(X, V, S, W):
 	Returns:
 		np.ndarray: Local rows of the modes (M,K).
 	'''
-<<<<<<< HEAD
-	Computation of DMD Modes.
-
-	WARNING: abs may be a bug. The normalisation used is not consistent
-	(cf. line 111).
-
-	Args:
-		X : Data_matrix. 
-		V : Right singular vectors of X.
-		S : Singular values of X.
-		W : DMD modes in the reduced basis.
-
-	Returns:
-		np.ndarray:
-			The DMD modes in the snapshot basis.
-	'''
-	p = cp if type(X) is cp.ndarray else np
-	return  matmul(matmul(matmul(X, transpose(V)), diag(1/S)), p.abs(W))
-=======
 	XVS = matmul(matmul(X, transpose(V)), diag(1/S))
 	return matmul(XVS.astype(np.result_type(XVS.dtype, W.dtype)), W)
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
 @cr('DMD.reconstruction_jovanovic')
 def reconstruction_jovanovic(Phi, muReal, muImag, t, bJov):
@@ -261,22 +200,5 @@ def reconstruction_jovanovic(Phi, muReal, muImag, t, bJov):
 	Returns:
 		np.ndarray: Real part of the reconstructed snapshots (M,Nt).
 	'''
-<<<<<<< HEAD
-	Reconstruction of the DMD modes according to the Jovanovic method.
-
-	Args:
-		- Phi:      DMD Modes.
-		- real: 	Real part of the eigenvalues.
-		- imag:     Imaginary part of the eigenvalues.
-		- t:		Time instant.
-		- bJov:     Amplitude of the DMD modes.
-
-	Returns:
-		np.ndarray:
-			The reconstructed field.
-	'''
-	Vand = vandermondeTime(real, imag, real.shape[0], t)
-=======
 	Vand = vandermondeTime(muReal, muImag, muReal.shape[0], t)
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	return matmul(Phi, matmul(diag(bJov), Vand)).real

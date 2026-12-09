@@ -17,26 +17,6 @@ from .wrapper     import reconstruction_jovanovic
 
 @cr('DMD.extract_modes')
 def extract_modes(Phi,ivar,npoints,real=True,modes=[],reshape=True):
-<<<<<<< HEAD
-	'''
-	Extract modes for a certain variables.
-
-	Args:
-		Phi (np.ndarray or cp.ndarray) : DMD modes.
-		ivar (int): Variable to extract.
-		npoints (int): Number of points of the mesh.
-		real (bool, optional) : If ``True`` (as default) returns the real part
-			of the modes, otherwise the imaginary part.
-		modes (list, optional) : List of modes to extract. The default is the
-			empty list.
-		reshape (bool, optional) : If ``True`` (as default) returns the output
-			as a vector, otherwise the modes form the columns of the return
-			matrix.
-
-	Returns:
-		np.ndarray:
-			Requested modes.
-=======
 	r'''
 	Real or imaginary part of the DMD modes of one variable from a decomposition of several stacked variables.
 
@@ -53,7 +33,6 @@ def extract_modes(Phi,ivar,npoints,real=True,modes=[],reshape=True):
 
 	Returns:
 		np.ndarray: Real or imaginary part of the modes of the variable.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	p = cp if type(Phi) is cp.ndarray else np
 	nvars = Phi.shape[0]//npoints
@@ -69,24 +48,6 @@ def extract_modes(Phi,ivar,npoints,real=True,modes=[],reshape=True):
 
 @cr('DMD.save',color='blue')
 def save(fname,muReal,muImag,Phi,bJov,ptable,nvars=1,pointData=True,mode='w'):
-<<<<<<< HEAD
-	'''
-	Store DMD variables in serial or parallel
-	according to the partition used to compute the DMD.
-
-	Args:
-		fname (str) : File name.
-		muReal (np.ndarray or cp.ndarray) : Real part of the eigenvalues.
-		muImag (np.ndarray or cp.ndarray) : Imaginary part of the eigenvalues.
-		Phi (np.ndarray or cp.ndarray) : DMD modes.
-		bJov (np.ndarray or cp.ndarray) : Amplitude of the DMD modes.
-		ptable (pyLOM.PartitionTable) : Partition table.
-		nvars (int, optional) : Number of variables of the field.
-		pointData (bool, optional) : ``True`` if the data corresponds to the
-			nodes of the mesh, ``False`` if it corresponds to the cells.
-		mode (str, optional) : Writing mode. Set to ``'a'`` to append to another
-			hdf file. Then no partition table will be saved.
-=======
 	r'''
 	Save DMD results to an HDF5 file, in serial or in parallel.
 
@@ -100,29 +61,12 @@ def save(fname,muReal,muImag,Phi,bJov,ptable,nvars=1,pointData=True,mode='w'):
 		nvars (int, optional): Number of variables stacked in the data (default: ``1``).
 		pointData (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
 		mode (str, optional): Mode to open the file, ``'w'`` to overwrite it or ``'a'`` to add to it; in append mode the partition table is not saved again (default: ``'w'``).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	io.h5_save_DMD(fname,gpu_to_cpu(muReal),gpu_to_cpu(muImag),gpu_to_cpu(Phi),gpu_to_cpu(bJov),ptable,nvars=nvars,pointData=pointData,mode=mode)
 
 
 @cr('DMD.load',color='blue')
 def load(fname,vars=['Phi','mu','bJov','delta','omega'],nmod=-1,ptable=None):
-<<<<<<< HEAD
-	'''
-	Load DMD variables in serial or parallel
-	according to the partition used to compute the DMD.
-
-	Args:
-		fname (str) : File name.
-		vars (list, optional) : List of strings to be loaded.
-		nmod (int, optional) : Apparently unused argument.
-		ptable (pyLOM.PartitionTable, optional) : If given, the parition table
-			will not be loaded from the file.
-
-	Returns:
-		list[np.ndarray]:
-			List with the arrays of the requested variables.
-=======
 	r'''
 	Load DMD results from an HDF5 file, in serial or in parallel.
 
@@ -134,7 +78,6 @@ def load(fname,vars=['Phi','mu','bJov','delta','omega'],nmod=-1,ptable=None):
 
 	Returns:
 		list: The requested arrays: Phi, then muReal and muImag, then bJov.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	return io.h5_load_DMD(fname,vars,nmod,ptable)
 

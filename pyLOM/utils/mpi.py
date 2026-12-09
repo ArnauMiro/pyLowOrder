@@ -37,27 +37,12 @@ mpi_nansum = mpi_create_op(lambda v1,v2,dtype : np.nansum([v1,v2]),commute=True)
 
 
 def mpi_barrier():
-<<<<<<< HEAD
-	'''
-	Implements the barrier.
-	'''
-=======
 	r'''Wait until every rank reaches this point.'''
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	MPI_COMM.Barrier()
 
 
 @nvtxp('mpi_send',color='red')
 def mpi_send(f,dest,tag=0):
-<<<<<<< HEAD
-	'''
-	Implements the send operation.
-
-	Args:
-		f: The buffer to send.
-		dest (int): Rank of the destination.
-		tag (int, optional): Tag of the message.
-=======
 	r'''
 	Send a Python object to another rank.
 
@@ -65,23 +50,12 @@ def mpi_send(f,dest,tag=0):
 		f (object): Object to send.
 		dest (int): Destination rank.
 		tag (int, optional): Message tag (default: ``0``).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	MPI_COMM.send(f,dest,tag=tag)
 
 
 @nvtxp('mpi_recv',color='red')
 def mpi_recv(**kwargs):
-<<<<<<< HEAD
-	'''
-	Implements the recieve operation.
-
-	Args:
-		**kwargs: Arguments are forwarded to the recv function.
-
-	Returns:
-		The received buffer.
-=======
 	r'''
 	Receive a Python object from another rank.
 
@@ -90,24 +64,12 @@ def mpi_recv(**kwargs):
 
 	Returns:
 		object: The received object.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	return MPI_COMM.recv(**kwargs)
 
 
 @nvtxp('mpi_sendrecv',color='red')
 def mpi_sendrecv(buff,**kwargs):
-<<<<<<< HEAD
-	'''
-	Implements the sendrecv operation.
-
-	Args:
-		buff: The buffer.
-		**kwargs: Additional arguments are forwarded to the sendrecv function.
-
-	Returns:
-		The received buffer.
-=======
 	r'''
 	Send a Python object and receive another one in a single call.
 
@@ -117,25 +79,12 @@ def mpi_sendrecv(buff,**kwargs):
 
 	Returns:
 		object: The received object.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	return MPI_COMM.sendrecv(buff,**kwargs)
 
 
 @nvtxp('mpi_scatter',color='red')
 def mpi_scatter(sendbuff,root=0,do_split=False):
-<<<<<<< HEAD
-	'''
-	Send an array among the processors and split if necessary.
-
-	Args:
-		sendbuff: The array to send.
-		root (int, optional): The root rank.
-		do_split (bool, optional): Split flag. The default is ``False``.
-
-	Returns:
-		The scattered buffer.
-=======
 	r'''
 	Scatter a list of objects (one per rank) from a root rank.
 
@@ -146,7 +95,6 @@ def mpi_scatter(sendbuff,root=0,do_split=False):
 
 	Returns:
 		object: The object of this rank; sendbuff itself in serial.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	if MPI_SIZE > 1:
 		return MPI_COMM.scatter(split(sendbuff,root=root),root=root) if do_split else MPI_COMM.scatter(sendbuff,root=root)
@@ -155,20 +103,6 @@ def mpi_scatter(sendbuff,root=0,do_split=False):
 
 @nvtxp('mpi_gather',color='red')
 def mpi_gather(sendbuff,root=0,all=False):
-<<<<<<< HEAD
-	'''
-	Gather an array from all the processors.
-
-	Args:
-		sendbuff: The array to gather.
-		root (int, optional): The rank where to gather the array if ``all`` is
-			``False``.
-		all (bool, optional): If ``true`` gathers to all ranks, otherwise only
-			to ``root``.
-
-	Returns:
-		The gathered array or None.
-=======
 	r'''
 	Gather arrays or values of all the ranks, joined along the first axis.
 
@@ -179,7 +113,6 @@ def mpi_gather(sendbuff,root=0,all=False):
 
 	Returns:
 		np.ndarray: The joined arrays on root (or on every rank when all is True), None on the other ranks; sendbuff itself in serial.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	if MPI_SIZE > 1:
 		if not isinstance(sendbuff,np.ndarray) and not isinstance(sendbuff,list): sendbuff = [sendbuff]
@@ -218,22 +151,6 @@ def mpi_alltoallv(sendbuff,sendcounts):
 
 @nvtxp('mpi_reduce',color='red')
 def mpi_reduce(sendbuff,root=0,op='sum',all=False):
-<<<<<<< HEAD
-	'''
-	Reduce an array from all the processors.
-
-	Args:
-		sendbuff: The buffer to reduce.
-		root (int, optional): The rank where to reduce the buffer if ``all`` is
-			``False``.
-		op (optional): The reduce operation.
-		all (bool, optional): If ``true`` the buffer will be reduced to all
-			ranks, otherwise only to ``root``.
-
-	Returns:
-		The result of the reduce operation if the rank should receive it
-		according to its arguments, otherwise ``senduff``.
-=======
 	r'''
 	Reduce a value or array over all the ranks.
 
@@ -245,7 +162,6 @@ def mpi_reduce(sendbuff,root=0,op='sum',all=False):
 
 	Returns:
 		object: The reduced value on root (or on every rank when all is True); the local value on the other ranks and in serial.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	if MPI_SIZE > 1:
 		if isinstance(op,str):
@@ -270,18 +186,6 @@ def mpi_reduce(sendbuff,root=0,op='sum',all=False):
 
 @nvtxp('mpi_bcast',color='red')
 def mpi_bcast(sendbuff,root=0):
-<<<<<<< HEAD
-	'''
-	Implements the broadcast operation.
-
-	Args:
-		sendbuff: The buffer to broadcast.
-		root (int, optional): The rank of the broadcast operation. The default
-			is 0.
-
-	Returns:
-		The result of the broadcast operation.
-=======
 	r'''
 	Broadcast a Python object from a root rank.
 
@@ -291,6 +195,5 @@ def mpi_bcast(sendbuff,root=0):
 
 	Returns:
 		object: The broadcast object.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	return MPI_COMM.bcast(sendbuff,root=root)

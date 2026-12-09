@@ -17,32 +17,22 @@ from .vmmath          import data_splitting, find_random_sensors
 
 
 class Dataset(object):
-	'''
-	The Dataset class wraps the position of the nodes and the time instants
-	with the number of variables and relates them so that the operations 
-	in parallel are easier.
+	r'''
+	Data on the points (or cells) of a mesh, split over the MPI ranks.
+
+	A dataset holds the local coordinates, the fields, with one or more
+	components per point, and the variables that the fields depend on (for
+	example the time instants), so that the parallel operations are easier.
 
 	Attributes:
-		_xyz (np.ndarray) :    coordinates of the points.
-		_vardict (dict) : dictionary containing the variable name and their value.
-		_fieldict (dict) : dictionary containing the field name and their value.
-		_ptable (PartitionTable) : partition table used.
-		_order (np.ndarray) :  ordering of the points.
-		_point (bool) :  ``True`` if point data, ``False`` if cell data.
+		_xyz (np.ndarray): Local point (or cell center) coordinates (npoints,ndim).
+		_vardict (dict): Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		_fieldict (dict): Fields, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		_ptable (PartitionTable): Partition table of the data.
+		_order (np.ndarray): Global index of each local point (npoints,).
+		_point (bool): Whether the data is on points (True) or cells (False).
 	'''
 	def __init__(self, xyz=None, ptable=None, vars=None, order=None, point=True, **kwargs):
-<<<<<<< HEAD
-		'''
-		Class constructor
-		
-		Arguments:
-			xyz (np.ndarray, optional) : coordinates of the points.
-			ptable (PartitionTable, optional) : partition table used.
-			vars (dict, optional) : dictionary containing the variable name and their value. 
-			order (np.ndarray) :  ordering of the points (automatically created if none).
-			point (bool, optional) :  ``True`` (as default) if point data, ``False`` if cell data.
-			kwargs:  dictionary containing the field name and their value.
-=======
 		r'''
 		Build a dataset from its points, variables and fields.
 
@@ -53,7 +43,6 @@ class Dataset(object):
 			order (np.ndarray, optional): Global index of each local point; 0 to npoints-1 when None (default: ``None``).
 			point (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
 			**kwargs: Fields, ``name={'ndim': int, 'value': np.ndarray}``, with ndim components per point interleaved in the rows: the rows of point p are ndim*p, ..., ndim*p + ndim - 1.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		self._xyz      = xyz
 		self._vardict  = {} if vars is None else vars # a {} default would be shared by every Dataset
@@ -63,18 +52,16 @@ class Dataset(object):
 		self._point    = point
 
 	def __len__(self):
-		'''
+		r'''
 		Returns:
-			int : Number of points.
+			int: Number of local points.
 		'''
 		return self._xyz.shape[0]
 
 	def __str__(self):
-		'''
-		String representation.
-
+		r'''
 		Returns:
-			str : Summary of the dataset state.
+			str: Summary of the variables and fields, with their maximum, minimum and whether they have NaNs.
 		'''
 		s  = 'Dataset of %d variables:\n' % len(self.varnames)
 		for key in self.varnames:
@@ -94,44 +81,29 @@ class Dataset(object):
 		
 	# Set and get functions
 	def __getitem__(self,key):
-		'''
-		Dataset[key]
-
-		Recover the value of a field given its key
+		r'''
+		Values of a field, as ``Dataset[key]``.
 
 		Args:
-			key (str) : key of the field
+			key (str): Name of the field.
 
 		Returns:
-			(np.ndarray) : value of the field
+			np.ndarray: Values of the field.
 		'''
 		return self._fieldict[key]['value']
 
 	def __setitem__(self,key,value):
-		'''
-		Dataset[key] = value
-
-		Set the field of a variable given its key
+		r'''
+		Replace the values of a field, as ``Dataset[key] = value``.
 
 		Args:
-			key (str) : key of the field
-			value (np.ndarray) : value to be set the key
+			key (str): Name of the field.
+			value (np.ndarray): New values.
 		'''
 		self._fieldict[key]['value'] = value
 
 	# Functions
 	def rename(self,new,old):
-<<<<<<< HEAD
-		'''
-		Rename a variable inside a field.
-
-		Args:
-			new (str) : new key of the field.
-			old (str) : old key of the field.
-
-		Returns:
-			Dataset: self.
-=======
 		r'''
 		Rename a field.
 
@@ -141,22 +113,11 @@ class Dataset(object):
 
 		Returns:
 			Dataset: The dataset itself.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		self.fields[new] = self.fields.pop(old)
 		return self
 
 	def delete(self,varname):
-<<<<<<< HEAD
-		'''
-		Delete a variable inside a field.
-
-		Args:
-			varname (str) : key of the field to remove.
-
-		Returns:
-			(np.ndarray) : value of the removed variable.
-=======
 		r'''
 		Remove a field.
 
@@ -165,7 +126,6 @@ class Dataset(object):
 
 		Returns:
 			dict: The removed field, ``{'ndim': int, 'value': np.ndarray}``.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		return self.fields.pop(varname)
 
@@ -182,37 +142,16 @@ class Dataset(object):
 		return self._vardict[key]['value']
 
 	def set_variable(self,key,value):
-<<<<<<< HEAD
-		'''
-		Set the value of a variable given its key
-
-		Args:
-			key (str): name of the variable
-			value (np.ndarray) : value of the variable
-=======
 		r'''
 		Replace the values of a variable.
 
 		Args:
 			key (str): Name of the variable.
 			value (np.ndarray): New values.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		self._vardict[key]['value'] = value
 
 	def get_dim(self,var,idim):
-<<<<<<< HEAD
-		'''
-		Recover the value of a variable for a given dimension
-		Aborts if ``idim`` is invalid.
-
-		Args:
-			var (str) : name of the variable
-			idim (int) : requested dimension
-
-		Returns:
-			np.ndarray: requested dimension of the variable
-=======
 		r'''
 		One component of a field with several components.
 
@@ -222,23 +161,12 @@ class Dataset(object):
 
 		Returns:
 			np.ndarray: Rows of the component (npoints,...).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		ndim = self._fieldict[var]['ndim']
 		if idim >= ndim: raiseError(f'Requested dimension {idim} for {var} greater than its number of dimensions {ndim}!')
 		return  np.ascontiguousarray(self._fieldict[var]['value'][idim:ndim*len(self):ndim])
 
 	def info(self,var):
-<<<<<<< HEAD
-		'''
-		Returns the information for a certain variable
-
-		Args:
-			var (str) : name of the variable
-
-		Returns:
-			dict: contains point and ndim data.
-=======
 		r'''
 		Location and number of components of a field.
 
@@ -247,21 +175,10 @@ class Dataset(object):
 
 		Returns:
 			dict: ``'point'``, whether the data is on points, and ``'ndim'``, the number of components.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		return {'point':self._point,'ndim':self._fieldict[var]['ndim']}
 	
 	def to_gpu(self,fields=None):
-<<<<<<< HEAD
-		'''
-		Send field data to the GPU
-
-		Args:
-			fields (list[str], optional) : list with names of the variables
-
-		Returns:
-			Dataset : self
-=======
 		r'''
 		Move fields to the GPU.
 
@@ -270,7 +187,6 @@ class Dataset(object):
 
 		Returns:
 			Dataset: The dataset itself.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		fields = fields if not fields is None else self.fieldnames
 		for key in fields:
@@ -278,16 +194,6 @@ class Dataset(object):
 		return self
 
 	def to_cpu(self,fields=None):
-<<<<<<< HEAD
-		'''
-		Send field data to the CPU
-
-		Args:
-			fields (list[str], optional) : list with names of the variables
-
-		Returns:
-			Dataset : self
-=======
 		r'''
 		Move fields to the CPU.
 
@@ -296,7 +202,6 @@ class Dataset(object):
 
 		Returns:
 			Dataset: The dataset itself.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		fields = fields if not fields is None else self.fieldnames
 		for key in fields:
@@ -304,15 +209,6 @@ class Dataset(object):
 		return self
 
 	def add_field(self,varname,ndim,var):
-<<<<<<< HEAD
-		'''
-		Add a field to the dataset
-
-		Args:
-			varname (str): name of the field
-			ndim (int) : number of dimensions of the field
-			var (np.ndarray) : value of the field
-=======
 		r'''
 		Add a field, or replace one with the same name.
 
@@ -320,7 +216,6 @@ class Dataset(object):
 			varname (str): Name of the field.
 			ndim (int): Number of components per point, interleaved in the rows.
 			var (np.ndarray): Values (ndim*npoints,...).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		self._fieldict[varname] = {
 			'ndim'  : ndim,
@@ -328,15 +223,6 @@ class Dataset(object):
 		}
 
 	def add_variable(self,varname,idim,var):
-<<<<<<< HEAD
-		'''
-		Add a variable to the dataset
-
-		Args:
-			varname (str): name of the variable
-			ndim (int) : number of dimensions of the variable
-			var (np.ndarray) : value of the variable
-=======
 		r'''
 		Add a variable, or replace one with the same name.
 
@@ -344,7 +230,6 @@ class Dataset(object):
 			varname (str): Name of the variable.
 			idim (int): Axis of the fields, after the points, that the variable spans.
 			var (np.ndarray): Values of the variable.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		self._vardict[varname] = {
 			'idim'  : idim,
@@ -390,27 +275,6 @@ class Dataset(object):
 		Returns:
 			np.ndarray: Copy of the selected columns.
 		'''
-<<<<<<< HEAD
-		Mask a field over a defined variable
-
-		Args:
-			key (str) : name of the variable
-			mask : mask to apply
-
-		Returns:	
-			np.ndarray : the masked array
-		'''
-		mask = mask if mask is not str else self.get_variable(mask)
-		return self[key][:,mask].copy()
-
-	def append_variable(self,varname,var,**fieldict):
-		'''
-		Appends new timesteps to the dataset
-
-		Args:
-			varname (str) : name of the variable
-			var (np.ndarray) : timesteps to append
-=======
 		mask = self.get_variable(mask) if isinstance(mask,str) else mask
 		return self[key][:,mask].copy()
 
@@ -425,7 +289,6 @@ class Dataset(object):
 			varname (str): Name of the variable.
 			var (np.ndarray): New values of the variable.
 			**fieldict: New slices of the fields, ``name=values``, with the shape of the field except along the axis of the variable.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		# Add to variable vector
 		self.vars[varname]['value'] = np.concatenate((self.vars[varname]['value'],var))
@@ -439,31 +302,8 @@ class Dataset(object):
 			self[v] = np.take(np.concatenate((self[v],fieldict[v]),axis=idim+1),idx,axis=idim+1)
 
 	def select_random_sensors(self, nsensors, bounds, VARLIST, seed=-1):
-<<<<<<< HEAD
-		'''
-		Generates a set of coordinates of ``nsensors`` random sensors inside the
-		region defined by ``bounds``.
-		Then for each sensor finds the nearest point from the dataset to get its
-		coordinates and dataset value.
-		It creates a new dataset containing all the sensor coordinates and
-		values.
-
-		Args:
-			nsensors (int) : number of sensors
-			bounds (np.ndarray) : bounds of the region
-			VARLIST (list[str]) : list of variables to extract as sensors
-			seed (int, optional) : seed the random engine. If negative (as
-				default) no seeding is performed
-
-		Returns:
-			Dataset : with the data of the selected variables at the random sensors
-		'''
-		# Fix seed if user requested
-		if seed > 0: np.random.seed(seed)
-=======
 		r'''
 		New dataset with the points closest to random sensors inside a box.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
 		Args:
 			nsensors (int): Number of sensors.
@@ -509,18 +349,6 @@ class Dataset(object):
 
 	@cr('Dataset.reshape')
 	def reshape(self,field,info):
-<<<<<<< HEAD
-		'''
-		Reshape a field for a single variable according to the info
-
-		Args:
-			field (np.ndarray) : field to reshape
-			info (dict) : contains ``'ndim'`` the number of dimensions of
-				``field``
-
-		Returns:
-			np.ndarray: The reshaped field array.
-=======
 		r'''
 		Reshape a field with several components to one row per point.
 
@@ -530,7 +358,6 @@ class Dataset(object):
 
 		Returns:
 			np.ndarray: Field as (npoints,ndim), or unchanged if it has one component.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		# Obtain number of points from the mesh
 		npoints = len(self)
@@ -539,17 +366,6 @@ class Dataset(object):
 
 	@cr('Dataset.X')
 	def X(self,*args,dtype=np.double):
-<<<<<<< HEAD
-		'''
-		Return the X matrix for the selected fields
-
-		Args:
-			*args : ``None`` or strings of the variables to extract. If ``None``
-				all the fields will be returned
-			dtype : underlying type of the returned matrix
-		Returns:
-			X (np.ndarray) : contains all requested fields
-=======
 		r'''
 		Snapshot matrix of some fields.
 
@@ -562,7 +378,6 @@ class Dataset(object):
 
 		Returns:
 			np.ndarray: Matrix (nfields*npoints,...), with nfields the total number of components and one axis per variable.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		# Select all variables if none is provided
 		fieldnames = self.fieldnames if len(args) == 0 else args
@@ -604,29 +419,12 @@ class Dataset(object):
 
 	@cr('Dataset.save')
 	def save(self,fname,**kwargs):
-<<<<<<< HEAD
-		'''
-		Store the field in various formats.
-
-		Args:
-			fname (str) : File name
-			**kwargs :
-				- 'mode' (str) : ``'w'`` for overwrite (default) and ``'a'`` for
-					append.
-				- 'mpio' (bool) : ``True`` (default) for parallel and ``False``
-					for serial.
-				- 'nopartition' (bool) : ``True`` to not store the partition table
-				  and ``False`` (default) to store it.
-				- The rest of arguments are forwarded to ``io.h5_save_dset`` or
-				  ``io.h5_append_dset``.
-=======
 		r'''
 		Save the dataset; the format comes from the extension (.pkl or .h5).
 
 		Args:
 			fname (str): Path of the file.
 			**kwargs: For h5 files: ``mode`` (``'w'``, or ``'a'`` when the file exists), ``mpio`` (parallel IO, default True), ``nopartition`` (save without repeated points, so any number of ranks can read the file, default False), ``append`` (add the variables and fields as a new part of the dataset, default False), ``resizable`` (with ``append=True``, keep the regular ``VARIABLES`` and ``FIELDS`` groups and grow their resizable datasets instead of writing a new numbered group, default False) and ``total_size`` (with ``resizable=True``, number of entries to reserve along the append dimension; only written entries are loaded and the datasets can still grow past it, default None).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		# Guess format from extension
 		fmt = os.path.splitext(fname)[1][1:] # skip the .
@@ -658,17 +456,6 @@ class Dataset(object):
 	@classmethod
 	@cr('Dataset.load')
 	def load(cls,fname,**kwargs):
-<<<<<<< HEAD
-		'''
-		Load a field from various formats.
-
-		Args:
-			fname (str) : File name
-			**kwargs :
-				- 'mpio' (bool) : ``True`` (default) for parallel and ``False``
-					for serial.
-				- The rest of arguments are forwarded to ``io.h5_load_dset``.
-=======
 		r'''
 		Load a dataset; the format comes from the extension (.pkl or .h5).
 
@@ -678,7 +465,6 @@ class Dataset(object):
 
 		Returns:
 			Dataset: The loaded dataset.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		# Guess format from extension
 		fmt = os.path.splitext(fname)[1][1:] # skip the .

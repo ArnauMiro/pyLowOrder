@@ -32,20 +32,6 @@ def svd_sign(U,VT):
 	Returns:
 		tuple[np.ndarray, np.ndarray]: U and VT with the convention applied.
 	'''
-<<<<<<< HEAD
-	Single value decomposition (SVD) using numpy or cupy.
-
-	Args:
-		A (np.ndarray or cp.ndarray) : Matrix of shape (m,n).
-
-	Returns:
-		[np.ndarray of cp.ndarray, np.ndarray of cp.ndarray, np.ndarray of cp.ndarray]:
-
-			-U(m,n)   are the POD modes.
-			-S(n)     are the singular values.
-			-V(n,n)   are the right singular vectors.
-
-=======
 	p   = cp if type(VT) is cp.ndarray else np
 	j   = p.argmax(p.abs(VT),axis=1)
 	ph  = VT[p.arange(VT.shape[0]),j]
@@ -65,7 +51,6 @@ def svd(A,do_copy=True):
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Left singular vectors U (M,K), singular values S (K,) and right singular vectors VT (K,N), with K = min(M,N).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	p = cp if type(A) is cp.ndarray else np
 	U, S, VT = p.linalg.svd(A,full_matrices=False)
@@ -82,22 +67,10 @@ def tsqr_svd(Ai):
 	(Algorithm 2 of Sayadi and Schmid, 2016).
 
 	Args:
-<<<<<<< HEAD
-		Ai (np.ndarray or cp.ndarray) : Data matrix of shape (m,n) dispersed on each processor.
-
-	Returns:
-		[np.ndarray of cp.ndarray, np.ndarray of cp.ndarray, np.ndarray of cp.ndarray]:
-
-			- Ui(m,n)  POD modes dispersed on each processor (must come preallocated).
-			- S(n)     singular values.
-			- VT(n,n)  right singular vectors (transposed).
-
-=======
 		Ai (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= N or Mi = 0 on every rank.
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the left singular vectors U (Mi,N), singular values S (N,) and right singular vectors VT (N,N), the last two the same on every rank.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	# QR factorization on A
 	Qi,R = tsqr(Ai)
@@ -112,33 +85,10 @@ def tsqr_svd(Ai):
 
 @cr('math.randomized_svd')
 def randomized_svd(Ai, r, q, seed=-1):
-<<<<<<< HEAD
-	'''
-	Randomized SVD.
-
-	Args:
-		Ai (np.ndarray or cp.ndarray) : Data matrix of shape (m,n) dispersed on each processor.
-		r (int) : Target number of modes.
-		q (int) : Number of power iterations.
-		seed (int, optional) : Seed of the random engine.
-			Use a negative value (as default) to avoid seeding.
-
-	Returns:
-		[np.ndarray of cp.ndarray, np.ndarray of cp.ndarray, np.ndarray of cp.ndarray]:
-
-			- Ui(m,n)  POD modes dispersed on each processor (must come preallocated).
-			- S(n)     singular values.
-			- VT(n,n)  right singular vectors (transposed).
-
-	'''
-	seed = int(time.time()) if seed < 0 else seed
-	np.random.seed(seed=seed)
-=======
 	r'''
 	Parallel randomized singular value decomposition.
 
 	A randomized QR factorization A ~ Q B is followed by the SVD of B.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
 	Args:
 		Ai (np.ndarray): Local rows of matrix A (Mi,N), with Mi >= r or Mi = 0 on every rank.
@@ -156,4 +106,3 @@ def randomized_svd(Ai, r, q, seed=-1):
 	Ui = matmul(Qi, Ur)
 
 	return Ui, S, V
-

@@ -432,14 +432,8 @@ def matmulp(real_full[:,::1] A, real_full[:,::1] B):
 	r'''
 	Matrix product C = A B of two matrices distributed over the MPI ranks.
 
-<<<<<<< HEAD
-	.. warning::
-
-        A and B are distributed along the processors and C is the same for all of them
-=======
 	Each rank holds some columns of A and the matching rows of B; the partial
 	products are summed over the ranks, so every rank gets the whole C.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
 	Args:
 		A (np.ndarray): Local columns of matrix A (M,Q).
@@ -750,15 +744,8 @@ def eigen(real[:,::1] A):
 	conjugate pair of eigenvalues stay conjugate.
 
 	.. warning::
-<<<<<<< HEAD
-
-        GPU implementation of this algoritm is still slow and
-        thus will be executed purely on CPU level until
-        cupy implements linalg.eig
-=======
 		The computation always runs on the CPU, also for GPU arrays, until cupy
 		implements linalg.eig.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
 	Args:
 		A (np.ndarray): Matrix A (M,M).
@@ -1396,16 +1383,7 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zflip(np.complex128_t[:,::1] A):
 @cython.cdivision(True)    # turn off zero division check
 def flip(real_full[:,::1] A):
 	r'''
-<<<<<<< HEAD
-	Returns the pointwise conjugate of A
-
-	.. warning::
-
-        This function is not implemented in the
-        compiled layer and will raise an error if used
-=======
 	Reverse the order of the entries of an array along every axis.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
 	Args:
 		A (np.ndarray): Matrix A (M,N).
@@ -1413,9 +1391,6 @@ def flip(real_full[:,::1] A):
 	Returns:
 		np.ndarray: Flipped A (M,N).
 	'''
-<<<<<<< HEAD
-	raiseError('Function not implemented in Cython!')
-=======
 	if real_full is np.complex128_t:
 		return _zflip(A)
 	elif real_full is np.complex64_t:
@@ -1566,4 +1541,3 @@ def abs(fullM v):
 		return _dabs(a.reshape(-1)).reshape(a.shape)
 	else:
 		return _sabs(a.reshape(-1)).reshape(a.shape)
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35

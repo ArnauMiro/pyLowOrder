@@ -8,14 +8,9 @@ import os
 import re
 from aerosandbox import XFoil as XFoilAero
 
+# this class is an adatpation of aerosandbox.XFoil to make it work 
+# the installation of xfoil tested is https://github.com/RobotLocomotion/xfoil/
 class XFoil(XFoilAero):
-<<<<<<< HEAD
-    '''
-    This class is an adatpation of aerosandbox.XFoil to make it work.
-    The installation of xfoil tested is
-    https://github.com/RobotLocomotion/xfoil/
-    '''
-=======
     r"""
     Adaptation of ``aerosandbox.XFoil`` that works with the XFoil installation from https://github.com/RobotLocomotion/xfoil/.
 
@@ -25,15 +20,7 @@ class XFoil(XFoilAero):
         *args: Passed to ``aerosandbox.XFoil``.
         **kwargs: Passed to ``aerosandbox.XFoil``.
     """
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
     def __init__(self, *args, **kwargs):
-        '''
-        Constructor. Forwards all arguments to its super class.
-
-        Args:
-            *args.
-            **kargs.
-        '''
 
         super().__init__(*args, **kwargs)
 
@@ -45,14 +32,8 @@ class XFoil(XFoilAero):
         """
         Returns a list of XFoil keystrokes that are common to all XFoil runs.
 
-        Args:
-            airfloi_filename (str).
-            output_filename (str).
-
         Returns:
-            list[str]:
-                Each element is a single XFoil keystroke
-                    to be followed by <enter>.
+            A list of strings, each of which is a single XFoil keystroke to be followed by <enter>.
         """
         run_file_contents = []
 
@@ -146,18 +127,11 @@ class XFoil(XFoilAero):
         """
         Private function to run XFoil.
 
-        Args:
-            run_command (list): A string with any XFoil keystroke inputs that
-                you'd like. By default, you start off within the OPER
-                menu. All of the inputs indicated in the constructor have been
-                set already, but you can override them here (for this run only)
-                if you want.
-            read_bl_data_from (str). Default is ``None``
+        Args: run_command: A string with any XFoil keystroke inputs that you'd like. By default, you start off within the OPER
+        menu. All of the inputs indicated in the constructor have been set already, but you can override them here (for
+        this run only) if you want.
 
-        Returns:
-            dict:
-                A dictionary containing all converged solutions obtained with
-                    your inputs.
+        Returns: A dictionary containing all converged solutions obtained with your inputs.
 
         """
         # Set up a temporary directory
@@ -350,38 +324,6 @@ class XFoil(XFoilAero):
         alpha: Union[float, np.ndarray],
         start_at: Union[float, None] = 0,
     ) -> Dict[str, np.ndarray]:
-<<<<<<< HEAD
-        """
-        Execute XFoil at a given angle of attack, or at a sequence of angles of
-        attack.
-
-        Args:
-            alpha(Union[float, np.ndarray]): The angle of attack [degrees].  Can
-                be either a float or an iterable of floats, such as an array.
-
-            start_at (Union[float, None]): Chooses whether to split a large
-                sweep into two runs that diverge away from some central value,
-                to improve convergence. As an example, if you wanted to sweep
-                from alpha=-20 to alpha=20, you might want to instead do two
-                sweeps and stitch them together: 0 to 20, and 0 to -20.
-                `start_at` can be either:
-
-                    * None, in which case the alpha inputs are run as a single
-                        sequence in the order given.
-
-                    * A float that corresponds to an angle of attack
-                        (in degrees), in which case the alpha inputs are
-                        split into two sequences that diverge from the
-                        `start_at` value. Successful runs are then sorted by
-                        `alpha` before returning.
-
-        Returns:
-            dict:
-                A dictionary with the XFoil results. Dictionary values are
-                    arrays; they may not be the same shape as your input array
-                    if some points did not converge.
-
-=======
         r"""
         Execute XFoil at a given angle of attack, or at a sequence of angles of attack.
 
@@ -397,7 +339,6 @@ class XFoil(XFoilAero):
         Returns:
             Dict[str, np.ndarray]: The XFoil results. Dictionary values are arrays; they may not be the same shape as
             your input array if some points did not converge.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
         """
         alphas = np.reshape(np.array(alpha), -1)
         alphas = np.sort(alphas)

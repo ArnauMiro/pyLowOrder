@@ -16,20 +16,6 @@ from ..utils     import cr_nvtx as cr, mpi_reduce
 
 def compute_truncation_residual(S, r):
 	r'''
-<<<<<<< HEAD
-	Compute the truncation residual.
-
-	Args:
-		S (np.ndarray) : Vector.
-		r (float) : Precision. Must satisfy ``r < 1`` where:
-	
-			- ``r > 0``: target residual.
-			- ``r < 0``: fraction of cumulative energy to retain.
-	
-	Returns:
-		int:
-			Index of truncation.
-=======
 	Number of modes to keep for a target residual or energy fraction.
 
 	Args:
@@ -38,7 +24,6 @@ def compute_truncation_residual(S, r):
 
 	Returns:
 		int: Number of modes to keep.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	N = 0
 	if r > 0:
@@ -59,22 +44,6 @@ def compute_truncation_residual(S, r):
 
 @cr('math.local_energy')
 def local_energy(original, rec):
-<<<<<<< HEAD
-	'''
-	Compute reconstruction energy considering that the data is only in one processor and there's no data sharing between cores. Energy defined as as in :
-	Eivazi, H., Le Clainche, S., Hoyas, S., & Vinuesa, R. (2022). 
-	Towards extraction of orthogonal and parsimonious non-linear modes from turbulent flows. 
-	Expert Systems with Applications, 202, 117038.
-	https://doi.org/10.1016
-
-	Args:
-		original (np.ndarray or cp.ndarray).
-		rec (np.ndarray or cp.ndarray).
-
-	Returns:
-		float:
-			Reconstruction energy.
-=======
 	r'''
 	Fraction of the energy captured by a reconstruction, on local data only.
 
@@ -92,7 +61,6 @@ def local_energy(original, rec):
 
 	Returns:
 		float: Energy fraction E.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	p = cp if type(original) is cp.ndarray else np
 	# Compute local sums
@@ -104,22 +72,6 @@ def local_energy(original, rec):
 
 @cr('math.energy')
 def energy(original, rec):
-<<<<<<< HEAD
-	'''
-	Compute reconstruction energy as in:
-	Eivazi, H., Le Clainche, S., Hoyas, S., & Vinuesa, R. (2022). 
-	Towards extraction of orthogonal and parsimonious non-linear modes from turbulent flows. 
-	Expert Systems with Applications, 202, 117038.
-	https://doi.org/10.1016
-
-	Args:
-		original (np.ndarray or cp.ndarray).
-		rec (np.ndarray or cp.ndarray).
-
-	Returns:
-		float:
-			Reconstruction energy.
-=======
 	r'''
 	Fraction of the energy captured by a reconstruction, over all the ranks.
 
@@ -137,7 +89,6 @@ def energy(original, rec):
 
 	Returns:
 		float: Energy fraction E.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	p = cp if type(original) is cp.ndarray else np
 	# Compute local sums
@@ -149,8 +100,4 @@ def energy(original, rec):
 	global_den = mpi_reduce(local_den,op='sum',all=True)
 
 	# Compute Ek (this will be identical on all ranks)
-<<<<<<< HEAD
-	return 1 - global_num / global_den
-=======
 	return float(1 - global_num / global_den) # python float, as the compiled build
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35

@@ -16,11 +16,7 @@ from ..utils     import cr_nvtx as cr, mpi_reduce
 @cr('math.RMSE')
 def RMSE(A:np.ndarray,B:np.ndarray,relative:bool=True) -> float:
 	r'''
-<<<<<<< HEAD
-	Compute the root mean square error between A and B.
-=======
 	Root mean square error between two arrays distributed over the MPI ranks.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
 	Args:
 		A (np.ndarray): Local part of the reference array.
@@ -40,11 +36,7 @@ def RMSE(A:np.ndarray,B:np.ndarray,relative:bool=True) -> float:
 @cr('math.MAE')
 def MAE(A:np.ndarray,B:np.ndarray) -> float:
 	r'''
-<<<<<<< HEAD
-	Compute mean absolute error between A and B.
-=======
 	Mean absolute error between two arrays distributed over the MPI ranks.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
 	Args:
 		A (np.ndarray): Local part of the reference array.
@@ -63,11 +55,7 @@ def MAE(A:np.ndarray,B:np.ndarray) -> float:
 @cr('math.r2')
 def r2(A:np.ndarray,B:np.ndarray) -> float:
 	r'''
-<<<<<<< HEAD
-	Compute r2 score between A and B.
-=======
 	Coefficient of determination between two arrays distributed over the MPI ranks.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 
 	Args:
 		A (np.ndarray): Local part of the reference array.
@@ -106,4 +94,3 @@ def MRE_array(A:np.ndarray, B:np.ndarray, axis:int=1) -> np.ndarray:
 	deng = p.sum(B*B,axis=axis)
 	# Compute Mean Relative Error (this will be identical on all ranks)
 	return numg/deng
-

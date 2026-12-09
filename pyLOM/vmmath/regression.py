@@ -17,19 +17,6 @@ from ..utils     import cr_nvtx as cr
 # This equation could be moved to the vmath module
 @cr('math.least_squares')
 def least_squares(A,b):
-<<<<<<< HEAD
-	'''
-	Least squares regression.
-
-
-	Args:
-		A (np.ndarray or cp.ndarray) : Matrix of shape (m,n).
-		b (np.ndarray or cp.ndarray) : Vector of shape(m,).
-
-	Returns:
-		np.ndarray or cp.ndarray:
-			``(A^T * A)^-1 * A^T * b``
-=======
 	r'''
 	Least squares solution of A x = b from the normal equations.
 
@@ -41,7 +28,6 @@ def least_squares(A,b):
 
 	Returns:
 		np.ndarray: Solution x (N,).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	A_t = transpose(A)
 	normal_matrix = matmul(A_t, A)
@@ -51,19 +37,6 @@ def least_squares(A,b):
 	
 @cr('math.ridge_regresion')
 def ridge_regresion(A,b,lam):
-<<<<<<< HEAD
-	'''
-	Ridge regression.
-
-	Args:
-		A (np.ndarray or cp.ndarray) : Matrix of shape (m,n).
-		b (np.ndarray or cp.ndarray) : Vector of shape(m,).
-		lam (float) : Regularization parameter.
-
-	Returns:
-		np.ndarray or cp.ndarray:
-			``(A^T * A + lam * I)^-1 * A^T * b``
-=======
 	r'''
 	Ridge regression: least squares with a Tikhonov penalty.
 
@@ -77,11 +50,9 @@ def ridge_regresion(A,b,lam):
 
 	Returns:
 		np.ndarray: Solution x (N,).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	p = cp if type(A) is cp.ndarray else np
 	I = p.sqrt(lam)*p.eye(A.shape[1])
 	augmented_A = p.vstack([A, I])
 	augmented_b = p.hstack([b,p.zeros((I.shape[0],))])
 	return least_squares(augmented_A,augmented_b)
-

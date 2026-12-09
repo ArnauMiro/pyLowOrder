@@ -292,16 +292,11 @@ class SolverFactory:
         Create a wing solver.
 
         Args:
-<<<<<<< HEAD
-            solver_name (str).
-            contiions (WingOperatingConditions, optional) : Default is ``None``.
-=======
             solver_name (str): Name of the solver, ``"avl"`` or ``"aerosandbox"``.
             conditions (WingOperatingConditions, optional): Operating conditions, the defaults of WingOperatingConditions if ``None`` (default: ``None``).
 
         Returns:
             object: The wing solver.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
         """
         if conditions is None:
             conditions = WingOperatingConditions()
