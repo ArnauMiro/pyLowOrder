@@ -23,23 +23,6 @@ FMT_QR_FILE = 'QR_%s-%i.h5' # Live QR factorization
 ## Live QR
 @cr('LAMINE.qr')
 def QR(vardict:dict, nmodes:int, ptable:PartitionTable, iiload:int, iisave:int, restart:bool=False, basedir:str='.'):
-<<<<<<< HEAD
-	r"""
-	Function to compute the randomized QR factorization on data which is being generated runtime.
-	Once the of each variable is computed, it is saved in a .h5 file. Only 2 .h5 files are written,
-	`*-1.h5` and `*-2.h5`, as they get overwritten every odd or even QR computation, respectively.
-	The saved QR results can be used to compute POD or GAVI.
-	
-	Args:
-		vardict (dict): dictionary containing all the variables to decompose. It has the following structure: {'varname1':valuesvar1, 'varname2':valuesvar2}
-		nmodes (int): how many modes should be recovered by the QR factorization
-		ptable (PartitionTable): partition in which the data has to be saved (should be the one from the original dataset)
-		iiload (int): previous QR iteration to load
-		iisave (int): which QR iteration we compute now
-		restart (bool, optional): if we need to load previous QR data. Might be false on the first iteration of the code but then will always be True (default is ``False``)
-		basedir (str, optional): directory where the QR results are saved and loaded from (default: ``'.'``)
-	
-=======
 	r'''
 	Streaming randomized QR factorization of data generated at run time.
 
@@ -61,7 +44,6 @@ def QR(vardict:dict, nmodes:int, ptable:PartitionTable, iiload:int, iisave:int, 
 		restart (bool, optional): Load the previous factorization on the first call (default: ``False``).
 		basedir (str, optional): Directory of the files (default: ``'.'``).
 
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	Returns:
 		tuple[int, int]: Files to load and to save in the next call.
 	'''
@@ -102,18 +84,9 @@ def QR2POD(varname:str, ptable:PartitionTable, iiload:int, basedir:str='.'):
 		basedir (str, optional): Directory of the files (default: ``'.'``).
 
 	Returns:
-<<<<<<< HEAD
-		[np.ndarray, np.ndarray, np.ndarray]: left singular vectors, singular values and right singular vectors
-	"""
-	Q, B   = h5_load_QR(FMT_QR_FILE % (basedir,varname,iiload), ['Q','B'], ptable=ptable)
-	Ur,S,V = svd(B)
-	U      = matmul(Q,Ur)
-	del U, S, V
-=======
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the spatial modes U (Mi,K), singular values S (K,) and temporal coefficients VT (K,N).
 	'''
 	Q, B   = h5_load_QR(os.path.join(basedir,FMT_QR_FILE % (varname,iiload)), ['Q','B'], ptable=ptable)
 	Ur,S,V = svd(B)
 	U      = matmul(Q,Ur)
 	return U, S, V
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35

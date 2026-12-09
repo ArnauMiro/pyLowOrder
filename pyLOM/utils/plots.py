@@ -42,44 +42,16 @@ def close_plots():
 	plt.close()
 
 def style_plots(styleDict=DEFAULTSTYLE):
-<<<<<<< HEAD
-	'''
-	Define a common plot style in the scripts.
-
-	Args:
-		styleDict (dict) : Dictionary with the styles.
-=======
 	r'''
 	Set a common matplotlib style.
 
 	Args:
 		styleDict (dict, optional): Groups of rc parameters, ``{'group': {'parameter': value}}`` (default: ``DEFAULTSTYLE``).
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	for key in styleDict.keys():
 		matplotlib.rc(key,**styleDict[key])
 
 def plotFieldStruct2D(ax,nx,ny,ndim,xyz,field,dim,cmap,clear=False):
-<<<<<<< HEAD
-	'''
-	Plot a 2D point or cell centered field on an structured mesh.
-
-	Args:
-		ax (matplotlib.axes.Axes) : Matplotlib axes where to plot.
-		nx (int) : Number of points to plot in the x direction.
-		ny (int) : Number of points to plot in the y direction.
-		ndim (int) : Number of dimensions of the ``field``.
-		xyz (np.ndarray) : Points array.
-		field (np.ndarray) : Field array.
-		dim (int) : Dimension of ``field`` to print.
-		cmap : Colormap to use in the plot.
-		clear (bool, optional) : If ``true``, ``ax`` is cleared before plotting.
-			The default is ``False``.
-
-	Returns:
-		plt.axes:
-			The contourf plot object.
-=======
 	r'''
 	Filled contours of a field on a 2D structured mesh.
 
@@ -96,7 +68,6 @@ def plotFieldStruct2D(ax,nx,ny,ndim,xyz,field,dim,cmap,clear=False):
 
 	Returns:
 		matplotlib.contour.QuadContourSet: The contours.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	# Clear the axis if needed
 	if clear: ax.clear()
@@ -114,21 +85,6 @@ def plotFieldStruct2D(ax,nx,ny,ndim,xyz,field,dim,cmap,clear=False):
 	return ax.contourf(X,Y,Zp,cmap=cmap)
 
 def plotResidual(S,fig=None,ax=None):
-<<<<<<< HEAD
-	'''
-	Given the S matrix as a vector, plot the accumulated residual.
-
-	Args:
-		S : The vector of residuals.
-		fig (optional) : Matplotlib figure to plot the residuals. If None (as
-			default) a new one is created.
-		ax (optional) : Matplotlib axes to plot the residuals. If None (as
-			default) a new one is created.
-
-	Return:
-		[plt.figures, plt.axes]:
-			Figure and axes whith the plots.
-=======
 	r'''
 	Plot the residual of the truncation against the number of modes kept.
 
@@ -139,7 +95,6 @@ def plotResidual(S,fig=None,ax=None):
 
 	Returns:
 		tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]: Figure and axes of the plot.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	S = gpu_to_cpu(S)
 	# Build figure and axes
@@ -160,18 +115,6 @@ def plotResidual(S,fig=None,ax=None):
 	return fig, ax
 
 def plotModalErrorBars(error:np.ndarray):
-<<<<<<< HEAD
-	'''
-	Do a barplot of a 1D array of errors, where each element is the error
-	associated in the prediction of a mode.
-
-	Args:
-		error (np.ndarray) : Error array.
-
-	Return:
-		[plt.figures, plt.axes]:
-			Figure and axes whith the plots.
-=======
 	r'''
 	Bar plot of the error of each mode.
 
@@ -180,7 +123,6 @@ def plotModalErrorBars(error:np.ndarray):
 
 	Returns:
 		tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]: Figure and axes of the plot.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	indices = np.arange(len(error))+1
 	cmap    = plt.cm.jet
@@ -196,19 +138,6 @@ def plotModalErrorBars(error:np.ndarray):
 	return fig, ax
 
 def plotTimeSeries(time:np.ndarray, truth:np.ndarray, pred:np.ndarray, std:np.ndarray = None):
-<<<<<<< HEAD
-	'''
-	Function to plot the comparison between the truth and predicted N temporal series.
-
-	Args:
-		time (np.ndarray) : Time array.
-		truth (np.ndarray) : Truth values.
-		pred (np.ndarray) : Prediction values.
-		std (np.ndarray, optional) : Standard deviation values.
-
-	Return:
-		Figure and axes whith the plots.
-=======
 	r'''
 	Compare predicted and true time series, with a 95% band when the standard deviation is given.
 
@@ -220,7 +149,6 @@ def plotTimeSeries(time:np.ndarray, truth:np.ndarray, pred:np.ndarray, std:np.nd
 
 	Returns:
 		tuple[matplotlib.figure.Figure, np.ndarray]: Figure and its N axes.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	'''
 	N, nt = truth.shape
 	std   = std if std is not None else np.zeros((N,nt))
@@ -244,14 +172,14 @@ try:
 	import pyvista as pv
 
 	def _cells_and_offsets(conec):
-		'''
-		Build the offsets and cells array to create an UnstructuredGrid.
+		r'''
+		Build the cells and offsets arrays of a pyVista UnstructuredGrid.
 
 		Args:
-			conec : Mesh connectivity.
+			conec (np.ndarray): Connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
 
 		Returns:
-			Cells and offset arrays.
+			tuple[np.ndarray, np.ndarray]: Cells, the number of nodes of each cell followed by its nodes, without the padding, and offsets (ncells+1,), the cumulative number of nodes.
 		'''
 		# Compute points per cell
 		ppcell = np.sum(conec >= 0,axis=1)
@@ -267,22 +195,6 @@ try:
 
 	@cr('plots.pyvista_snap')
 	def plotSnapshot(mesh,dset,vars=[],idim=0,instant=0,**kwargs):
-<<<<<<< HEAD
-		'''
-		Plot using pyVista.
-
-		Args:
-			mesh (pyLOM.Mesh) : Mesh.
-			dset (pyLOM.Dataset) : Dataset.
-			vars (list, optional) : List of strings containing the fields to
-				plot.
-			idim (optional) : Dimension to plot.
-			instant (optional) : Instant to plot.
-			**kwargs : Arguments forwarded to ``ugrid.plot``.
-
-		Returns:
-			The plot object.
-=======
 		r'''
 		Plot fields of one instant on the mesh with pyvista; only warns if pyvista is not available.
 
@@ -296,7 +208,6 @@ try:
 
 		Returns:
 			object: The output of pyvista's plot.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		# First create the unstructured grid
 		cells, offsets = _cells_and_offsets(mesh.connectivity)
@@ -315,26 +226,6 @@ try:
 
 	@cr('plots.pyvista_layout')
 	def plotLayout(mesh,dset,nrows,ncols,imode,vars=[],cmap='jet',title='',off_screen=False,**kwargs):
-<<<<<<< HEAD
-		'''
-		Plot using pyVista.
-
-		Args:
-			mesh (pyLOM.Mesh) : Mesh.
-			dset (pyLOM.Dataset) : Dataset.
-			nrows (int) : Number of rows of windows to plot.
-			ncols (int) : Number of columns of windows to plot.
-			impode (int) : Component of the field to plot.
-			vars (list, optional) : List of strings containing the fields to
-				plot.
-			cmap (optional) : Colormap.
-			title (str, optional) : Plot title.
-			off_screen (bool, optional) : Renders off screen when ``True``.
-			**kwargs : Arguments forwarded to ``plotter.plot``.
-
-		Returns:
-			The plot object.
-=======
 		r'''
 		Plot one component of several fields in a grid of pyvista subplots; only warns if pyvista is not available.
 
@@ -352,7 +243,6 @@ try:
 
 		Returns:
 			object: The output of pyvista's show.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		# First create the unstructured grid
 		cells, offsets = _cells_and_offsets(mesh.connectivity)
@@ -382,22 +272,6 @@ try:
 
 except:
 	def plotSnapshot(mesh,dset,vars=[],idim=0,instant=0,**kwargs):
-<<<<<<< HEAD
-		'''
-		Plot using pyVista.
-
-		Args:
-			mesh (pyLOM.Mesh) : Mesh.
-			dset (pyLOM.Dataset) : Dataset.
-			vars (list, optional) : List of strings containing the fields to
-				plot.
-			idim (optional) : Dimension to plot.
-			instant (optional) : Instant to plot.
-			**kwargs : Arguments forwarded to ``ugrid.plot``.
-
-		Returns:
-			The plot object.
-=======
 		r'''
 		Plot fields of one instant on the mesh with pyvista; only warns if pyvista is not available.
 
@@ -411,31 +285,10 @@ except:
 
 		Returns:
 			object: The output of pyvista's plot.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		raiseWarning('Import - Problems loading pyVista!',False)
 
 	def plotLayout(mesh,dset,nrows,ncols,imode,vars=[],cmap='jet',title='',off_screen=False,**kwargs):
-<<<<<<< HEAD
-		'''
-		Plot using pyVista.
-
-		Args:
-			mesh (pyLOM.Mesh) : Mesh.
-			dset (pyLOM.Dataset) : Dataset.
-			nrows (int) : Number of rows of windows to plot.
-			ncols (int) : Number of columns of windows to plot.
-			impode (int) : Component of the field to plot.
-			vars (list, optional) : List of strings containing the fields to
-				plot.
-			cmap (optional) : Colormap.
-			title (str, optional) : Plot title.
-			off_screen (bool, optional) : Renders off screen when ``True``.
-			**kwargs : Arguments forwarded to ``plotter.plot``.
-
-		Returns:
-			The plot object.
-=======
 		r'''
 		Plot one component of several fields in a grid of pyvista subplots; only warns if pyvista is not available.
 
@@ -453,7 +306,5 @@ except:
 
 		Returns:
 			object: The output of pyvista's show.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 		'''
 		raiseWarning('Import - Problems loading pyVista!',False)
-

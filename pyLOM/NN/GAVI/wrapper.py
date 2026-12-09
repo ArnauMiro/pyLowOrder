@@ -86,13 +86,7 @@ def QR(X:np.ndarray,k:int,q:int=1,osampl:int=10,seed:int=-1):
 		seed (int, optional): Seed of the random sketch, -1 for a random seed and 0 or above for a fixed one (default: ``-1``). A fixed seed gives the same factorization on every run of the same build, but the Python and the compiled builds draw different random matrices, so their Q and B differ.
 
 	Returns:
-<<<<<<< HEAD
-		[np.ndarray, np.ndarray]:
-			Q and B matrices with k modes each
-	
-=======
 		tuple[np.ndarray, np.ndarray]: The Q and B matrices with k modes each.
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
 	"""
 	r   = k+osampl if k+osampl < X.shape[1] else X.shape[1]
 	Xm  = temporal_mean(X)
@@ -299,10 +293,6 @@ def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,
 	encoder    = Encoder1D(nlayers, latent_dim, nmod, input_chan, conv_chan, kernel, padding, activation, hid_dim, batch_norm=False)
 	decoder    = Decoder1D(nlayers, latent_dim, nmod, input_chan, conv_chan, kernel, padding, activation, hid_dim, batch_norm=False)
 	vae        = VariationalAutoencoder(latent_dim, (nmod,), input_chan, encoder, decoder)
-<<<<<<< HEAD
-	vae.fit(data, eval_dataset=data, betasch=betaLinearScheduler(0,2.5e-2,500,1000), batch_size=64, epochs=nepochs, lr=5e-4, BASEDIR='./', pin_memory=False)
-	return vae
-=======
 	vae.gavi_config = dict(
 		latent_dim = latent_dim,
 		nmod       = nmod,
@@ -428,4 +418,3 @@ def load_vae_R(latent_dim:int,*,nlayers:int=None,conv_chan:int=None,hid_dim:int=
 	vae.eval()
 	vae.gavi_config = {**cfg, **arch}
 	return vae
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35

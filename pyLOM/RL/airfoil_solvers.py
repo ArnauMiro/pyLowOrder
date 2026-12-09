@@ -12,14 +12,8 @@ from pyLOM.utils import raiseWarning, pprint
 class BaseSolver(ABC):
     """
     Base class for all solvers. It defines the interface for the solvers.
-
-    Attributes:
-        NON_CONVERGED_REWARD (int).
     """
     def __init__(self):
-        '''
-        Constructor.
-        '''
         self.NON_CONVERGED_REWARD = NON_CONVERGED_REWARD
 
     @abstractmethod
@@ -28,12 +22,8 @@ class BaseSolver(ABC):
         Compute the reward for the given shape.
 
         Args:
-<<<<<<< HEAD
-            shape (asb.Airfoil): Shape to compute the reward for.
-=======
             shape (object): Shape to compute the reward for.
 
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
         Returns:
             float: Reward for the shape.
         """
@@ -66,19 +56,6 @@ class XFoilSolver(BaseSolver):
         self.xfoil_params = xfoil_params
 
     def __call__(self, airfoil: asb.Airfoil):
-<<<<<<< HEAD
-        '''
-        Given an airfoil computes its lift to drag ratio.
-
-        Args:
-            airfoil (asb.Airfoil).
-
-        Returns:
-            float:
-                Lift to drag ratio or NON_CONVERGED_REWARD if the solver does
-                not converge.
-        '''
-=======
         r"""
         Compute the reward for an airfoil: the lift-to-drag ratio given by XFoil, or ``NON_CONVERGED_REWARD`` if XFoil fails or the airfoil self-intersects (when checked).
 
@@ -88,7 +65,6 @@ class XFoilSolver(BaseSolver):
         Returns:
             float: Reward for the airfoil.
         """
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
         if self.check_selfintersection and self._check_if_self_intersecting(airfoil):
             pprint(0, "Airfoil self-intersecting")
             return self.NON_CONVERGED_REWARD
@@ -118,13 +94,6 @@ class XFoilSolver(BaseSolver):
             return self.NON_CONVERGED_REWARD
     
     def _check_if_self_intersecting(self, airfoil, threshold=0.0005):
-        '''
-        Checks if an airfoil presents self intersection.
-        
-        Args:
-            airfoil (asb.Airfoil).
-            threshold (float, optional): Default is 5e-4.
-        '''
         coordinates_thickness = airfoil.local_thickness()
         # remove leading and trailing zeros from leading edge and trailing edge if they are present
         if coordinates_thickness[0] == 0:
@@ -151,18 +120,6 @@ class NeuralFoilSolver(BaseSolver):
         self.model_size = model_size
 
     def __call__(self, airfoil: asb.Airfoil):
-<<<<<<< HEAD
-        '''
-        Given an airfoil computes its lift to drag ratio.
-
-        Args:
-            airfoil (asb.Airfoil).
-
-        Returns:
-            float:
-                Lift to drag ratio.
-        '''
-=======
         r"""
         Compute the reward for an airfoil: the lift-to-drag ratio given by NeuralFoil, multiplied by its analysis confidence.
 
@@ -172,7 +129,6 @@ class NeuralFoilSolver(BaseSolver):
         Returns:
             float: Reward for the airfoil.
         """
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
         params = dict(
             airfoil=airfoil,
             alpha=self.alpha,
@@ -195,19 +151,6 @@ class DummySolver(BaseSolver):
         super().__init__()
 
     def __call__(self, shape):
-<<<<<<< HEAD
-        '''
-        Returns 0
-
-        Args:
-            airfoil (asb.Airfoil).
-
-        Returns:
-            int:
-                Returns 0.
-        '''
-        return 0
-=======
         r"""
         Return a constant reward.
 
@@ -218,4 +161,3 @@ class DummySolver(BaseSolver):
             int: 0.
         """
         return 0
->>>>>>> a367b3267a99dcae5d9d8f42dac866d30ec66c35
