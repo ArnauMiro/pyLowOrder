@@ -122,7 +122,7 @@ class RBFELM(nn.Module):
 
             - ``"fixed"``: All centers share the same gamma value specified by the ``gamma`` parameter.
             - ``"local"``: Each center has its own gamma value estimated from the local spacing of centers.  The ``gamma_k`` and ``gamma_alpha`` parameters control the estimation.
-        gamma_k (int, optional): Number of nearest neighbours used to estimate local spacing for the ``"local"`` gamma mode (default: ``10``).
+        gamma_k (int, optional): Number of nearest neighbors used to estimate local spacing for the ``"local"`` gamma mode (default: ``10``).
         gamma_alpha (float, optional): Scaling factor for local gamma estimation (default: ``1.0``).  Values < 1 produce narrower kernels; > 1 produce wider kernels.
         device (torch.device, optional): Computation device (default: ``DEVICE``, CUDA if available).
         seed (int, optional): Seed for reproducible center sampling (default: ``None``).
@@ -292,11 +292,11 @@ class RBFELM(nn.Module):
     ) -> torch.Tensor:
         """
         Estimate a per-center gamma value based on the local spacing between centers.
-        For each center, the mean distance to its ``k`` nearest neighbours is used as a local length scale ``sigma``.
+        For each center, the mean distance to its ``k`` nearest neighbors is used as a local length scale ``sigma``.
 
         Args:
             centers (torch.Tensor): RBF centers, shape ``(L, D)``.
-            k (int, optional): Number of nearest neighbours used to estimate local spacing (default: ``10``).
+            k (int, optional): Number of nearest neighbors used to estimate local spacing (default: ``10``).
             alpha (float, optional): Scaling factor for the bandwidth (default: ``1.0``). Values < 1 produce narrower kernels; > 1 produce wider kernels.
 
         Returns:
@@ -790,7 +790,7 @@ class MultiRBFELM:
         center_sampling (str, optional): Center-sampling strategy passed to each :class:`RBFELM` (default: ``"random"``).
         gamma_mode (str, optional): Gamma estimation mode (default: ``"local"``).
         gamma (float, optional): Width of the Gaussian kernel for the ``"fixed"`` gamma mode (default: ``1.0``).
-        gamma_k (int, optional): Neighbours used for local gamma estimation (default: ``30``).
+        gamma_k (int, optional): Neighbors used for local gamma estimation (default: ``30``).
         gamma_alpha (float, optional): Bandwidth scaling factor (default: ``1.0``).
         blend_eps (float, optional): Small constant added to squared distances when computing blending weights to avoid division by zero (default: ``1e-12``).
         kmeans_batch_size (int, optional): ``batch_size`` for :class:`~sklearn.cluster.MiniBatchKMeans` (default: ``100_000``).
@@ -920,7 +920,7 @@ class MultiRBFELM:
         # Primary cluster per point (nearest centroid)
         train_primary = dist_sq.argmin(axis=1)                          # (N_train,)
 
-        # Active clusters per point (primary + overlap neighbours)
+        # Active clusters per point (primary + overlap neighbors)
         primary_dist_sq = dist_sq.min(axis=1, keepdims=True)            # (N_train, 1)
         threshold_sq = (overlap_factor ** 2) * primary_dist_sq          # (N_train, 1)
         active_mask = dist_sq <= threshold_sq                           # (N_train, K)
@@ -986,7 +986,7 @@ class MultiRBFELM:
         **kwargs,
     ) -> None:
         r"""
-        Cluster the training set and fit one :class:`RBFELM` per cluster, including overlap points from neighbouring clusters.
+        Cluster the training set and fit one :class:`RBFELM` per cluster, including overlap points from neighboring clusters.
 
         Args:
             train_dataset (Dataset): Training :class:`pyLOM.NN.Dataset`.
@@ -1117,7 +1117,7 @@ class MultiRBFELM:
         targets_out  = np.empty((N, output_size), dtype=np.float64)
         out_dtype    = weighted_sum.dtype # replaced by the cluster models' precision below
 
-        # Group points by their active-cluster sets to minimise repeated model calls
+        # Group points by their active-cluster sets to minimize repeated model calls
         cluster_to_points: List[List[int]] = [[] for _ in range(self.n_clusters)]
         for n, active_i in enumerate(active):
             for i in active_i:

@@ -129,13 +129,13 @@ def edge_to_cells(conec:np.ndarray) -> dict:
 @cr('math.cell_adjacency')
 def cell_adjacency(edge_dict) -> dict:
 	r'''
-	Map each cell to its neighbours, the cells that share an edge with it.
+	Map each cell to its neighbors, the cells that share an edge with it.
 
 	Args:
 		edge_dict (dict): Edges to cells, as returned by edge_to_cells.
 
 	Returns:
-		dict: Cell index to the set of neighbouring cells.
+		dict: Cell index to the set of neighboring cells.
 	'''
 	cell_adjacency = defaultdict(set)
 
@@ -154,7 +154,7 @@ def fix_normals_coherence(normals, edge_dict, adjacency, num_cells) -> np.ndarra
 	r'''
 	Make the normals of a surface mesh point to the same side.
 
-	Starting from a border cell, a breadth first search inverts every neighbour
+	Starting from a border cell, a breadth first search inverts every neighbor
 	whose normal points against the current cell. Then, if the average normal of
 	the border cells points against the average normal of the other cells, all
 	the normals are inverted.
@@ -162,7 +162,7 @@ def fix_normals_coherence(normals, edge_dict, adjacency, num_cells) -> np.ndarra
 	Args:
 		normals (np.ndarray): Cell normals (ncells,ndim); changed in place.
 		edge_dict (dict): Edges to cells, as returned by edge_to_cells.
-		adjacency (dict): Cells to neighbours, as returned by cell_adjacency.
+		adjacency (dict): Cells to neighbors, as returned by cell_adjacency.
 		num_cells (int): Number of cells.
 
 	Returns:
