@@ -459,9 +459,8 @@ class KAN(nn.Module):
         Save the model to a checkpoint file.
 
         Args:
-            path (str): Path to save the model. It can be either a path to a directory or a file name.
-            If it is a directory, the model will be saved with a filename that includes the number of epochs trained.
-            save_only_model (bool, optional): Whether to only save the model, or also the optimizer and scheduler. Note that when this is true, you won't be able to resume training from checkpoint.(default: ``False``).
+            path (str): Path to save the model. It can be either a path to a directory or a file name. If it is a directory, the model is saved as ``<model_name>.pth`` in it.
+            save_only_model (bool, optional): Whether to only save the model, or also the optimizer and scheduler. When ``True``, training cannot be resumed from the checkpoint (default: ``False``).
         """
         checkpoint = self._define_checkpoint()
 
@@ -672,7 +671,7 @@ class KAN(nn.Module):
 
 class KAN_SIN(KAN):
     """
-    KAN model with a sine layer at the beginning. This model adds a sin layer at the beggining of a KAN model.
+    KAN model with a sine layer at the beginning. This model adds a sine layer at the beginning of a KAN model.
     
     Args:
         nneuron_sin (int): The number of neurons in the sine layer.
