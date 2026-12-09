@@ -460,17 +460,17 @@ class KAN(nn.Module):
 
         Args:
             path (str): Path to save the model. It can be either a path to a directory or a file name. If it is a directory, the model is saved as ``<model_name>.pth`` in it.
-            save_only_model (bool, optional): Whether to only save the model, or also the optimizer and scheduler. When ``True``, training cannot be resumed from the checkpoint (default: ``False``).
+            save_only_model (bool, optional): Whether to only save the model, or also the optimizer and scheduler once the model has been fitted. When ``True``, training cannot be resumed from the checkpoint (default: ``False``).
         """
         checkpoint = self._define_checkpoint()
 
-        if not save_only_model:
+        # The optimizer and scheduler only exist once fit has run
+        if not save_only_model and hasattr(self, "optimizer"):
             checkpoint["optimizer"] = self.optimizer.state_dict()
             checkpoint["scheduler"] = self.scheduler.state_dict() if self.scheduler is not None else None
 
         if os.path.isdir(path):
-            filename = f"{self._model_name}.pth"
-            path = path + filename
+            path = os.path.join(path, f"{self._model_name}.pth")
 
         torch.save(checkpoint, path)
 
@@ -490,12 +490,10 @@ class KAN(nn.Module):
         pprint(0, "Loading model...")
         checkpoint = torch.load(path, map_location=device, weights_only=False)
         raiseWarning("The model has been loaded with weights_only set to False. According with torch documentation, this is not recommended if you do not trust the source of your saved model, as it could lead to arbitrary code execution.")
-        state_dict = checkpoint['state_dict']
-        optimizer_state = checkpoint.get('optimizer', None)
-        scheduler_state = checkpoint.get('scheduler', None)
-        del checkpoint['state_dict']
-        del checkpoint['optimizer']
-        del checkpoint['scheduler']
+        # The optimizer and scheduler are missing when saved with save_only_model or before fit
+        state_dict      = checkpoint.pop('state_dict')
+        optimizer_state = checkpoint.pop('optimizer', None)
+        scheduler_state = checkpoint.pop('scheduler', None)
         model = cls(device=device, **checkpoint)
 
         if optimizer_state is not None:
