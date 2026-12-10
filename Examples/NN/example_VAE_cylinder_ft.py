@@ -49,8 +49,8 @@ u_x  = d['VELOX']
 u_m  = pyLOM.math.temporal_mean(u_x)
 u_xm = pyLOM.math.subtract_mean(u_x, u_m)
 time = d.get_variable('time')
-td   = pyLOM.NN.Dataset((u_xm,), (n0h, n0w))
-td.crop(nh, nw)
+td   = pyLOM.NN.Dataset((u_xm,), (n0h, n0w), squeeze_last_dim=False)
+td.crop(nh, nw, squeeze_last_dim=False)
 
 
 ## Set and train the variational autoencoder
@@ -78,7 +78,7 @@ pipeline.run()
 
 ## Reconstruct dataset and compute accuracy
 rec = model.reconstruct(td)
-rd  = pyLOM.NN.Dataset((rec,), (nh, nw))
+rd  = pyLOM.NN.Dataset((rec,), (nh, nw), squeeze_last_dim=False)
 rd.pad(n0h, n0w)
 td.pad(n0h, n0w)
 d.add_field('urec',1,rd[:,0,:,:].numpy().reshape((len(time),n0w*n0h)).T)
@@ -87,11 +87,11 @@ pyLOM.io.pv_writer(m,d,'reco',basedir=RESUDIR,instants=np.arange(time.shape[0],d
 
 
 ## Fine tuning
-RESUDIR_FT = f"{RESUDIR}/ft_vae_beta_{beta}_{lat_dim}"
+RESUDIR_FT = os.path.join(RESUDIR, f"ft_vae_beta_{beta}_{lat_dim}")
 pyLOM.NN.create_results_folder(RESUDIR_FT)
 
-td_ft   = pyLOM.NN.Dataset((u_xm,), (n0h, n0w))
-td_ft.crop(nh, nw)
+td_ft   = pyLOM.NN.Dataset((u_xm,), (n0h, n0w), squeeze_last_dim=False)
+td_ft.crop(nh, nw, squeeze_last_dim=False)
 z = model.latent_space(td_ft).cpu().numpy()
 z_noisy = z + 10*np.random.rand(z.shape[0], z.shape[1])
 td_rs = np.reshape(td_ft, (td_ft.shape[0]*td_ft.shape[1], td_ft.shape[2]*td_ft.shape[3]))
@@ -105,7 +105,7 @@ dataloader_params = {
 
 model.fine_tune(train_dataset=dataset_train, eval_dataset=dataset_train, epochs=50, shape_=td_ft.shape, BASEDIR=RESUDIR_FT, **dataloader_params)
 rec_ft = model.reconstruct(td_ft)
-rd_ft  = pyLOM.NN.Dataset((rec_ft,), (nh, nw))
+rd_ft  = pyLOM.NN.Dataset((rec_ft,), (nh, nw), squeeze_last_dim=False)
 rd_ft.pad(n0h, n0w)
 td_ft.pad(n0h, n0w)
 d.add_field('urec_ft',1,rd_ft[:,0,:,:].numpy().reshape((len(time),n0w*n0h)).T)

@@ -13,6 +13,8 @@ import pyLOM, pyLOM.NN
 DATAFILE  = sys.argv[1]
 VARIABLES = eval(sys.argv[2])
 OUTDIR    = sys.argv[3]
+SEED      = 42
+pyLOM.NN.set_seed(SEED) # deterministic training, so the testsuite can check the outputs
 
 
 ## Set device
@@ -22,7 +24,6 @@ device = pyLOM.NN.select_device('cpu')
 ## Data loading
 d = pyLOM.Dataset.load(DATAFILE)
 y = d.X(*VARIABLES)
-print(d)
 
 
 ## Load pyLOM dataset and set up results output
@@ -48,7 +49,7 @@ td_train, td_test = dataset.get_splits([0.8, 0.2])
 
 ## Generate model
 training_params = {
-    "epochs": 50,
+    "epochs": 5, # short training: the testsuite checks that it runs and is deterministic, not its accuracy
     "lr": 0.00015,
     "lr_gamma": 0.98,
     "lr_scheduler_step": 15,
@@ -79,7 +80,7 @@ training_logs = pipeline.run()
 
 ## check saving and loading the model
 pipeline.model.save(os.path.join(RESUDIR,"model.pth"))
-model = pyLOM.NN.MLP.load(RESUDIR + "/model.pth")
+model = pyLOM.NN.MLP.load(os.path.join(RESUDIR, "model.pth"))
 preds = model.predict(td_test, batch_size=250)
 
 scaled_preds = output_scaler.inverse_transform([preds])[0]
@@ -88,8 +89,8 @@ scaled_y     = output_scaler.inverse_transform([td_test[:][1].numpy()])[0]
 
 ## Testsuite output
 pyLOM.pprint(0,'TSUITE y            =',y.min(),y.max(),y.mean())
-#pyLOM.pprint(0,'TSUITE scaled_y     =',scaled_y.min(),scaled_y.max(),scaled_y.mean())
-#pyLOM.pprint(0,'TSUITE scaled_preds =',scaled_preds.min(),scaled_preds.max(),scaled_preds.mean())
+pyLOM.pprint(0,'TSUITE scaled_y     =',scaled_y.min(),scaled_y.max(),scaled_y.mean())
+pyLOM.pprint(0,'TSUITE scaled_preds =',scaled_preds.min(),scaled_preds.max(),scaled_preds.mean())
 
 pyLOM.cr_info()
 pyLOM.pprint(0,'End of output')
