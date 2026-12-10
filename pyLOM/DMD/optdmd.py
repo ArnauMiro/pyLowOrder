@@ -583,7 +583,7 @@ def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=True,proj=Tru
 		varpro (dict, optional): Options of the variable projection, as in runOpt (default: ``None``).
 
 	Returns:
-		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, dict]: Mean eigenvalues muReal (K,) and muImag (K,), local rows of the mean modes Phi (M,K), mean amplitudes bJov (K,), and a dict with the statistics: ``alpha`` (mean continuous time eigenvalues, (K,)), ``alpha_std`` (standard deviation of the complex eigenvalues, as PyDMD), ``alphaReal_std`` and ``alphaImag_std`` (standard deviations of their real and imaginary parts), ``b_std`` (K,), ``Phi_std`` (local rows, (M,K)), ``dt``, ``ntrials``, ``nconverged`` (kept trials that reached the tolerance) and ``seed``.
+		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, dict]: Mean eigenvalues muReal (K,) and muImag (K,), local rows of the mean modes Phi (M,K), mean amplitudes bJov (K,), and a dict with the statistics: ``alpha`` (mean continuous time eigenvalues, (K,)), ``alpha_std`` (standard deviation of the complex eigenvalues, as PyDMD), ``alphaReal_std`` and ``alphaImag_std`` (standard deviations of their real and imaginary parts), ``b_std`` (K,), ``Phi_std`` (local rows, (M,K)), ``alpha_trials`` and ``b_trials`` (continuous time eigenvalues and amplitudes of every kept trial, (ntrials,K), in the order of the modes, for histograms and confidence regions), ``dt``, ``ntrials``, ``nconverged`` (kept trials that reached the tolerance) and ``seed``.
 	'''
 	caller = 'DMD.runBOP'
 	cons = _check_constraints(eig_constraints,real_eig_limit,caller)
@@ -622,6 +622,7 @@ def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=True,proj=Tru
 			# Second moments of the modes: outer products in the projected space, squares in the full one
 			w_sum2 = np.zeros((nr,K,K),dtype=np.complex128) if proj else np.zeros((K,nr))
 			nkept, nconv, nfail, warned, sort = 0, 0, 0, False, eig_sort
+			e_trials, b_trials = [], []
 		# Trial k draws its snapshots with its own generator, seeded with (seed,k), and the
 		# ranks share the trials cyclically. The kept trials are the first ntrials in the
 		# order of k, so the result does not depend on the number of ranks. Without
@@ -646,6 +647,7 @@ def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=True,proj=Tru
 						e_sum2 += np.abs(e_i)**2; eR_sum2 += e_i.real**2; eI_sum2 += e_i.imag**2; b_sum2 += b_i**2
 						if proj: w_sum2 += np.einsum('kj,lj->jkl',w_i,w_i.conj())
 						else:    w_sum2 += np.abs(w_i)**2
+						e_trials.append(e_i); b_trials.append(b_i)
 						nkept += 1
 						nconv += int(conv_i)
 						nfail  = 0
@@ -670,9 +672,10 @@ def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=True,proj=Tru
 			b_std  = np.sqrt(np.abs(b_sum2/ntrials - b_mu**2))
 			w_m2   = w_sum2/ntrials
 			idx = _order_index(e_mu,b_mu)
-			res = (e_mu[idx], w_mu[:,idx], b_mu[idx], e_std[idx], eR_std[idx], eI_std[idx], b_std[idx], w_m2[idx] if proj else w_m2[:,idx], nconv)
+			res = (e_mu[idx], w_mu[:,idx], b_mu[idx], e_std[idx], eR_std[idx], eI_std[idx], b_std[idx], w_m2[idx] if proj else w_m2[:,idx], nconv,
+				   np.array(e_trials)[:,idx], np.array(b_trials)[:,idx])
 		if MPI_SIZE > 1: res = mpi_bcast(res)
-		alpha, w, b, e_std, eR_std, eI_std, b_std, w_m2, nconv = res
+		alpha, w, b, e_std, eR_std, eI_std, b_std, w_m2, nconv, e_trials, b_trials = res
 
 	muReal, muImag, Phi, bJov = _outputs(alpha,w,b,dt,U,X)
 	# Standard deviation of the modes on the local rows: E|U w|^2 - |U E w|^2
@@ -687,7 +690,7 @@ def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=True,proj=Tru
 			m2, mu2 = w_m2, np.abs(w)**2
 		Phi_std = p.asarray(np.sqrt(np.abs(m2 - mu2)).astype(rdt))
 	stats = dict(alpha=alpha,alpha_std=e_std,alphaReal_std=eR_std,alphaImag_std=eI_std,b_std=b_std,Phi_std=Phi_std,
-				 dt=float(dt),ntrials=int(ntrials),nconverged=int(nconv),seed=int(seed))
+				 alpha_trials=e_trials,b_trials=b_trials,dt=float(dt),ntrials=int(ntrials),nconverged=int(nconv),seed=int(seed))
 	return muReal, muImag, Phi, bJov, stats
 
 @cr('DMD.forecastBOP')

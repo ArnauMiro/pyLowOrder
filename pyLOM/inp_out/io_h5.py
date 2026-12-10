@@ -1594,8 +1594,12 @@ def h5_load_POD(fname,vars,nmod,ptable=None):
 	return varList
 
 
+# Statistics of DMD.runBOP: arrays repeated across the ranks and scalar attributes
+BOP_SERIAL = ('alpha','alpha_std','alphaReal_std','alphaImag_std','b_std','alpha_trials','b_trials')
+BOP_ATTRS  = ('dt','ntrials','nconverged','seed')
+
 @cr('h5IO.save_DMD')
-def h5_save_DMD(fname,muReal,muImag,Phi,bJov,ptable,nvars=1,pointData=True,mode='w'):
+def h5_save_DMD(fname,muReal,muImag,Phi,bJov,ptable,nvars=1,pointData=True,mode='w',stats=None):
 	r'''
 	Save DMD results to an HDF5 file.
 
@@ -1609,6 +1613,7 @@ def h5_save_DMD(fname,muReal,muImag,Phi,bJov,ptable,nvars=1,pointData=True,mode=
 		nvars (int, optional): Number of variables stacked in the data (default: ``1``).
 		pointData (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
 		mode (str, optional): Mode to open the file, ``'w'`` to overwrite it or ``'a'`` to add to it; in append mode the version and partition table are not written again (default: ``'w'``).
+		stats (dict, optional): Statistics of DMD.runBOP, stored in the group DMD/BOP (default: ``None``).
 	'''
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,mode)
 	# Store attributes and partition table
@@ -1616,7 +1621,7 @@ def h5_save_DMD(fname,muReal,muImag,Phi,bJov,ptable,nvars=1,pointData=True,mode=
 		file.attrs['Version'] = PYLOM_H5_VERSION
 		# Store partition table
 		h5_save_partition(file,ptable)
-	# Now create a POD group
+	# Now create a DMD group
 	group = file.create_group('DMD')
 	# Create the datasets for U, S and V
 	group.create_dataset('pointData',(1,),dtype='u1',data=pointData)
@@ -1634,6 +1639,17 @@ def h5_save_DMD(fname,muReal,muImag,Phi,bJov,ptable,nvars=1,pointData=True,mode=
 	# Store U in parallel
 	istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars,points=pointData)
 	dsPhi[istart:iend,:] = Phi
+	# Statistics of BOP-DMD: the arrays repeated across the ranks are written by one rank,
+	# the standard deviation of the modes in parallel like Phi
+	if stats is not None:
+		bop    = group.create_group('BOP')
+		serial = {k:np.asarray(stats[k]) for k in BOP_SERIAL}
+		dsets  = {k:bop.create_dataset(k,v.shape,dtype=v.dtype) for k,v in serial.items()}
+		dsStd  = bop.create_dataset('Phi_std',Phisz,dtype=stats['Phi_std'].dtype)
+		for k in BOP_ATTRS: bop.attrs[k] = stats[k]
+		if is_rank_or_serial(0):
+			for k,v in serial.items(): dsets[k][...] = v
+		dsStd[istart:iend,:] = stats['Phi_std']
 	file.close()
 
 @cr('h5IO.load_DMD')
@@ -1643,12 +1659,12 @@ def h5_load_DMD(fname,vars,nmod,ptable=None):
 
 	Args:
 		fname (str): Path of the file.
-		vars (list): Arrays to load, any of ``'Phi'``, ``'mu'`` (real and imaginary parts) and ``'bJov'``.
+		vars (list): Arrays to load, any of ``'Phi'``, ``'mu'`` (real and imaginary parts), ``'bJov'`` and ``'stats'`` (the statistics of DMD.runBOP, as a dict).
 		nmod (int): Number of modes to load; -1 loads them all.
-		ptable (PartitionTable, optional): Partition table to read the distributed array with; the one in the file when None (default: ``None``).
+		ptable (PartitionTable, optional): Partition table to read the distributed arrays with; the one in the file when None (default: ``None``).
 
 	Returns:
-		list: The requested arrays, in the order Phi, muReal, muImag, bJov.
+		list: The requested arrays, in the order Phi, muReal, muImag, bJov, stats.
 	'''
 	file = h5py.File(fname,'r',driver='mpio',comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(fname,'r')
 	# Check the file version
@@ -1670,6 +1686,18 @@ def h5_load_DMD(fname,vars,nmod,ptable=None):
 		varList.append(mu[:,0].copy()) # Real
 		varList.append(mu[:,1].copy()) # Imag
 	if 'bJov' in vars: varList.append( file['DMD']['bJov'][:] if nmod < 0 else file['DMD']['bJov'][:nmod] )
+	if 'stats' in vars:
+		if 'BOP' not in file['DMD']: raiseError('File <%s> has no BOP-DMD statistics; save them with stats=...'%fname)
+		bop = file['DMD']['BOP']
+		if ptable is None: ptable = h5_load_partition(file)
+		nvars = int(file['DMD']['n_variables'][0])
+		point = bool(file['DMD']['pointData'][0])
+		istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars,points=point)
+		mod   = slice(None) if nmod < 0 else slice(0,nmod)
+		stats = {k:(bop[k][:,mod] if bop[k].ndim == 2 else bop[k][mod]) for k in BOP_SERIAL}
+		stats['Phi_std'] = bop['Phi_std'][istart:iend,mod]
+		for k in BOP_ATTRS: stats[k] = bop.attrs[k].item()
+		varList.append(stats)
 	# Return
 	file.close()
 	return varList

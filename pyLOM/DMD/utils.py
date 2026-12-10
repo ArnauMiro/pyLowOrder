@@ -47,7 +47,7 @@ def extract_modes(Phi,ivar,npoints,real=True,modes=[],reshape=True):
 
 
 @cr('DMD.save',color='blue')
-def save(fname,muReal,muImag,Phi,bJov,ptable,nvars=1,pointData=True,mode='w'):
+def save(fname,muReal,muImag,Phi,bJov,ptable,nvars=1,pointData=True,mode='w',stats=None):
 	r'''
 	Save DMD results to an HDF5 file, in serial or in parallel.
 
@@ -61,8 +61,10 @@ def save(fname,muReal,muImag,Phi,bJov,ptable,nvars=1,pointData=True,mode='w'):
 		nvars (int, optional): Number of variables stacked in the data (default: ``1``).
 		pointData (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
 		mode (str, optional): Mode to open the file, ``'w'`` to overwrite it or ``'a'`` to add to it; in append mode the partition table is not saved again (default: ``'w'``).
+		stats (dict, optional): Statistics returned by runBOP, so that forecastBOP can run from the file (default: ``None``).
 	'''
-	io.h5_save_DMD(fname,gpu_to_cpu(muReal),gpu_to_cpu(muImag),gpu_to_cpu(Phi),gpu_to_cpu(bJov),ptable,nvars=nvars,pointData=pointData,mode=mode)
+	if stats is not None: stats = dict(stats,Phi_std=gpu_to_cpu(stats['Phi_std']))
+	io.h5_save_DMD(fname,gpu_to_cpu(muReal),gpu_to_cpu(muImag),gpu_to_cpu(Phi),gpu_to_cpu(bJov),ptable,nvars=nvars,pointData=pointData,mode=mode,stats=stats)
 
 
 @cr('DMD.load',color='blue')
@@ -72,12 +74,12 @@ def load(fname,vars=['Phi','mu','bJov','delta','omega'],nmod=-1,ptable=None):
 
 	Args:
 		fname (str): Path of the .h5 file.
-		vars (list, optional): Variables to load: ``'Phi'`` modes, ``'mu'`` eigenvalues (returned as real and imaginary parts) and ``'bJov'`` amplitudes; other names are ignored (default: ``['Phi','mu','bJov','delta','omega']``).
+		vars (list, optional): Variables to load: ``'Phi'`` modes, ``'mu'`` eigenvalues (returned as real and imaginary parts), ``'bJov'`` amplitudes and ``'stats'`` the statistics of runBOP, as a dict; other names are ignored (default: ``['Phi','mu','bJov','delta','omega']``).
 		nmod (int, optional): Number of modes to load; -1 loads them all (default: ``-1``).
 		ptable (PartitionTable, optional): Partition table to read the modes with; the one in the file when None (default: ``None``).
 
 	Returns:
-		list: The requested arrays: Phi, then muReal and muImag, then bJov.
+		list: The requested arrays: Phi, then muReal and muImag, then bJov, then stats.
 	'''
 	return io.h5_load_DMD(fname,vars,nmod,ptable)
 

@@ -568,6 +568,73 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"DMD_opt_uneven1": {
+		"name"   : "optDMD synthetic waves (uneven times, mean removed, parallel)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"waves","kind":"opt","uneven":true,"remove_mean":true,"r":5},
+		"nprocs" : 2,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_opt_stable": {
+		"name"   : "optDMD synthetic growing wave (conjugate pairs, stable)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"waves","kind":"opt","grow":true,"eig_constraints":["conjugate_pairs","stable"]},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_opt_limited": {
+		"name"   : "optDMD synthetic waves (limited real parts)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"waves","kind":"opt","eig_constraints":["limited"],"real_eig_limit":0.1},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_bop_bad1": {
+		"name"   : "BOP-DMD synthetic waves (remove bad bags, 3 ranks)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"waves","kind":"bop","remove_bad_bags":true,"tol":0.00282868},
+		"nprocs" : 3,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_bop_pydmd1": {
+		"name"   : "BOP-DMD synthetic waves (uneven times, PyDMD draw, parallel)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"waves","kind":"bop","draw":"pydmd","uneven":true},
+		"nprocs" : 2,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_bop_float": {
+		"name"   : "BOP-DMD synthetic waves float32",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"waves","kind":"bop","dtype":"float32"},
+		"nprocs" : 1,
+		"reltol" : 5e-2,
+		"reset"  : false,
+		"active" : true
+	},
 	"DMD_Cylinder_float": {
 		"name"   : "DMD Cylinder 2D float32",
 		"module" : "DMD",
