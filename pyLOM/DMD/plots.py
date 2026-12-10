@@ -23,7 +23,7 @@ def plotMode(Phi, omega, mesh, dset, ivar, pointData=True, modes=np.array([1],np
 		Phi (np.ndarray): Modes (nvars*npoints,K).
 		omega (np.ndarray): Angular frequency of the modes (K,), used in the title as St = abs(omega)/(2 pi).
 		mesh (Mesh): Mesh of the data.
-		dset (Dataset): Dataset of the case; two temporary fields are added and removed.
+		dset (pyLOM.Dataset): Dataset of the case; two temporary fields are added and removed.
 		ivar (int): Position of the variable among the stacked ones, from 1.
 		pointData (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
 		modes (np.ndarray, optional): Modes to plot, from 1 (default: ``[1]``).
