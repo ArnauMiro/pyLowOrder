@@ -4,9 +4,8 @@
 # Run the GAVI R branch on the cylinder dataset: randomized QR, a short fit of the
 # R variational autoencoder, its postprocess and a save/load round trip.
 #
-# The randomized QR draws a random basis, and the random generator differs between
-# the Python and the compiled builds, so only basis independent quantities of the
-# QR are checked. The autoencoder is trained on the R factor of the deterministic
+# The randomized QR draws a random basis, so only basis independent quantities of
+# the QR are checked. The autoencoder is trained on the R factor of the deterministic
 # QR (positive diagonal) of the same data, which is the same in both builds.
 #
 # Last revision: 25/11/2026
