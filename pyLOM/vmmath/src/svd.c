@@ -447,14 +447,13 @@ int ztsqr_svd(dcomplex_t *Ui, double *S, dcomplex_t *VT, dcomplex_t *Ai, const i
 	return info;
 }
 
-int srandomized_svd(float *Ui, float *S, float *VT, float *Ai, const int m, const int n, const int r, const int q, float *omega) {
+int srandomized_svd(float *Ui, float *S, float *VT, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
 	/*
 		Randomized single value decomposition (SVD) with oversampling and power iterations with the algorithm from 
 		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016). 
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 
 		Ai(m,n)  data matrix dispersed on each processor.
-		omega(n,r) random matrix of the sketch (the same on every processor).
 		Ui(m,n)  POD modes dispersed on each processor (must come preallocated).
 		S(n)     singular values.
 		VT(n,n)  right singular vectors (transposed).
@@ -464,7 +463,7 @@ int srandomized_svd(float *Ui, float *S, float *VT, float *Ai, const int m, cons
 	Qi = (float*)malloc(m*r*sizeof(float));
 	B  = (float*)malloc(r*n*sizeof(float));
 	// Algorithm 1 parallel randomized QR decomposition
-	info = srandomized_qr(Qi,B,Ai,m,n,r,q,omega);
+	info = srandomized_qr(Qi,B,Ai,m,n,r,q,seed);
 	if (!(info==0)) {free(Qi); free(B); return info;}
 	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
 	// At this point we have B and Qi scattered on the processors
@@ -479,14 +478,13 @@ int srandomized_svd(float *Ui, float *S, float *VT, float *Ai, const int m, cons
 	return info;
 }
 
-int drandomized_svd(double *Ui, double *S, double *VT, double *Ai, const int m, const int n, const int r, const int q, double *omega) {
+int drandomized_svd(double *Ui, double *S, double *VT, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
 	/*
 		Randomized single value decomposition (SVD) with oversampling and power iterations with the algorithm from 
 		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016). 
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 
 		Ai(m,n)  data matrix dispersed on each processor
-		omega(n,r) random matrix of the sketch (the same on every processor).
 		Ui(m,n)  POD modes dispersed on each processor (must come preallocated).
 		S(n)     singular values.
 		VT(n,n)  right singular vectors (transposed).
@@ -496,7 +494,7 @@ int drandomized_svd(double *Ui, double *S, double *VT, double *Ai, const int m, 
 	Qi = (double*)malloc(m*r*sizeof(double));
 	B  = (double*)malloc(r*n*sizeof(double));
 	// Algorithm 1 parallel randomized QR decomposition
-	info = drandomized_qr(Qi,B,Ai,m,n,r,q,omega);
+	info = drandomized_qr(Qi,B,Ai,m,n,r,q,seed);
 	if (!(info==0)) {free(Qi); free(B); return info;}
 	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
 	// At this point we have B and Qi scattered on the processors
