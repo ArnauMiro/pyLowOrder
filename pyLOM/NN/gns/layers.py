@@ -14,9 +14,9 @@ class GNSMLP(nn.Module):
         input_size (int): Input size.
         output_size (int): Output size.
         hidden_size (int): Number of units in each hidden layer.
-        num_hidden_layers (int): Number of hidden layers.
-        drop_p (float): Dropout probability.
-        activation (nn.Module): Activation function.
+        num_hidden_layers (int, optional): Number of hidden layers (default: ``1``).
+        drop_p (float, optional): Dropout probability (default: ``0.5``).
+        activation (nn.Module, optional): Activation function (default: ``ELU()``).
     """
     def __init__(self, input_size, output_size, hidden_size, num_hidden_layers=1, drop_p=0.5, activation=ELU()):
         super().__init__()
@@ -32,7 +32,15 @@ class GNSMLP(nn.Module):
 
     @cr('GNSMLP.forward')
     def forward(self, x: Tensor) -> Tensor:
-        """Apply hidden layers with activation/dropout and return last linear output."""
+        r"""
+        Apply the hidden layers with activation and dropout and return the output of the last linear layer.
+
+        Args:
+            x (torch.Tensor): Input features.
+
+        Returns:
+            torch.Tensor: Output features.
+        """
         for layer in self.layers[:-1]:
             x = self.activation(layer(x))
             x = self.dropout(x)
@@ -48,10 +56,10 @@ class MessagePassingLayer(MessagePassing):
         in_channels (int): Input feature size for messages.
         out_channels (int): Output feature size after message passing.
         hidden_size (int): Hidden size for internal MLPs.
-        message_hidden_layers (int): Number of hidden layers in the message MLP.
-        update_hidden_layers (int): Number of hidden layers in the update MLP.
-        activation (nn.Module): Activation function (e.g., nn.ELU()).
-        drop_p (float): Dropout probability.
+        message_hidden_layers (int, optional): Number of hidden layers in the message MLP (default: ``1``).
+        update_hidden_layers (int, optional): Number of hidden layers in the update MLP (default: ``1``).
+        activation (nn.Module, optional): Activation function (e.g., nn.ELU()) (default: ``ELU()``).
+        drop_p (float, optional): Dropout probability (default: ``0.0``).
     """
     def __init__(
         self,
@@ -84,15 +92,44 @@ class MessagePassingLayer(MessagePassing):
 
     @cr('MessagePassingLayer.forward')
     def forward(self, x: Tensor, edge_index: Tensor, edge_attr: Tensor) -> Tensor:
-        """Propagate messages and return updated node embeddings."""
+        r"""
+        Propagate messages and return updated node embeddings.
+
+        Args:
+            x (torch.Tensor): Node features.
+            edge_index (torch.Tensor): Edge connectivity in COO format [2, num_edges].
+            edge_attr (torch.Tensor): Edge features.
+
+        Returns:
+            torch.Tensor: Updated node embeddings.
+        """
         return self.propagate(edge_index=edge_index, x=x, edge_attr=edge_attr)
 
     @cr('MessagePassingLayer.message')
     def message(self, x_i: Tensor, x_j: Tensor, edge_attr: Tensor) -> Tensor:
-        """Build edge message from source/target node features and edge attributes."""
+        r"""
+        Build the edge message from the target and source node features and the edge attributes.
+
+        Args:
+            x_i (torch.Tensor): Features of the target nodes.
+            x_j (torch.Tensor): Features of the source nodes.
+            edge_attr (torch.Tensor): Edge features.
+
+        Returns:
+            torch.Tensor: Edge messages.
+        """
         return self.phi(torch.cat([x_i, x_j, edge_attr], dim=1))
 
     @cr('MessagePassingLayer.update')
     def update(self, aggr_out: Tensor, x: Tensor) -> Tensor:
-        """Combine previous node state and aggregated messages into next node state."""
+        r"""
+        Combine the previous node state and the aggregated messages into the next node state.
+
+        Args:
+            aggr_out (torch.Tensor): Aggregated messages.
+            x (torch.Tensor): Previous node features.
+
+        Returns:
+            torch.Tensor: Next node features.
+        """
         return self.gamma(torch.cat([x, aggr_out], dim=1))

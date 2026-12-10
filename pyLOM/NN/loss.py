@@ -20,6 +20,16 @@ class BaseLossFunction(torch.nn.Module, ABC):
 
     @abstractmethod
     def forward(self, model, batch):
+        r"""
+        Compute the loss of the model on a batch.
+
+        Args:
+            model (torch.nn.Module): Model to evaluate.
+            batch (dict): Batch with the keys ``"x"`` and ``"y"`` (and the neighbors, for the losses that use them).
+
+        Returns:
+            torch.Tensor: The loss value.
+        """
         pass
 
 class TorchLossAdapter(BaseLossFunction):
@@ -27,13 +37,23 @@ class TorchLossAdapter(BaseLossFunction):
     Adapter to wrap standard PyTorch loss functions into the BaseLossFunction interface.
     
     Args:
-        torch_loss: An instance of a PyTorch loss function (e.g., torch.nn.MSELoss()).
+        torch_loss (torch.nn.Module): An instance of a PyTorch loss function (e.g., ``torch.nn.MSELoss()``).
     """
     def __init__(self, torch_loss):
         super().__init__()
         self.torch_loss = torch_loss
 
     def forward(self, model, batch):
+        r"""
+        Compute the wrapped PyTorch loss of the model on a batch.
+
+        Args:
+            model (torch.nn.Module): Model to evaluate.
+            batch (dict): Batch with the keys ``"x"`` and ``"y"``.
+
+        Returns:
+            torch.Tensor: The loss value.
+        """
         x, y = batch["x"], batch["y"]
         pred = model(x)
         return self.torch_loss(pred, y)
@@ -45,12 +65,12 @@ class GradientWeightedMSE(BaseLossFunction):
     This gives more importance to points where the model output changes rapidly with respect to the input, which can help in learning sharper features in the data.
     
     Args:
-        alpha: Weighting factor for the gradient term. Higher values give more importance to the gradient weighting (default: ``1.0``).
-        geom_dim: Number of geometric input dimensions to consider for the gradient (e.g., 3 for 3D spatial coordinates; default: ``3``).
-        eps: Small constant to prevent division by zero when normalizing the gradient magnitude (default: ``1e-8``).
-        max_weight: Upper bound for the normalized gradient weight. The weight is normalized by its batch mean, so a handful of points whose gradient is much larger than the rest of the batch (shocks, for instance) can reach a weight of order the batch size and dominate the update. ``None`` (default) leaves it unbounded.
-        per_output: If ``False`` (default), a single shared gradient weight is computed per point by differentiating the sum of all outputs. If ``True``, an independent gradient weight is computed for each output variable separately.
-        detach_weight: If ``True``, the weight is a constant of each point for the backward pass (it is detached, with no double backward): the model is trained to reduce the weighted error only. If ``False`` (default), the weight is also differentiated (double backward), so the training also changes the gradient of the predictions with respect to the inputs, which reduces the weight where the error is large.
+        alpha (float, optional): Weighting factor for the gradient term. Higher values give more importance to the gradient weighting (default: ``1.0``).
+        geom_dim (int, optional): Number of geometric input dimensions to consider for the gradient, e.g., 3 for 3D spatial coordinates (default: ``3``).
+        eps (float, optional): Small constant to prevent division by zero when normalizing the gradient magnitude (default: ``1e-8``).
+        max_weight (float, optional): Upper bound for the normalized gradient weight. The weight is normalized by its batch mean, so a handful of points whose gradient is much larger than the rest of the batch (shocks, for instance) can reach a weight of order the batch size and dominate the update. ``None`` leaves it unbounded (default: ``None``).
+        per_output (bool, optional): If ``False``, a single shared gradient weight is computed per point by differentiating the sum of all outputs. If ``True``, an independent gradient weight is computed for each output variable separately (default: ``False``).
+        detach_weight (bool, optional): If ``True``, the weight is a constant of each point for the backward pass (it is detached, with no double backward): the model is trained to reduce the weighted error only. If ``False``, the weight is also differentiated (double backward), so the training also changes the gradient of the predictions with respect to the inputs, which reduces the weight where the error is large (default: ``False``).
     """
     def __init__(
         self,
@@ -128,6 +148,16 @@ class GradientWeightedMSE(BaseLossFunction):
         batch
     ) -> torch.Tensor:
         
+        r"""
+        Compute the gradient weighted MSE of the model on a batch.
+
+        Args:
+            model (torch.nn.Module): Model to evaluate.
+            batch (dict): Batch with the keys ``"x"`` and ``"y"``.
+
+        Returns:
+            torch.Tensor: The loss value.
+        """
         x, y = batch["x"], batch["y"]
 
         # Predict outputs with gradient tracking enabled
@@ -154,8 +184,8 @@ class NeighborDifferenceMSELoss(BaseLossFunction):
     This encourages the model to not only fit the target values at each point but also to match the differences between neighboring points, which can help in learning smoother and more physically consistent models.
 
     Args:
-        alpha: Weighting factor for the neighbor difference term. Higher values give more importance to matching the differences between neighbors (default: ``1.0``).
-        eps: Small constant to prevent division by zero when normalizing the neighbor differences (default: ``1e-8``).
+        alpha (float, optional): Weighting factor for the neighbor difference term. Higher values give more importance to matching the differences between neighbors (default: ``1.0``).
+        eps (float, optional): Small constant to prevent division by zero when normalizing the neighbor differences (default: ``1e-8``).
     """
     def __init__(
         self,
@@ -172,6 +202,16 @@ class NeighborDifferenceMSELoss(BaseLossFunction):
         batch
     ) -> torch.Tensor:
 
+        r"""
+        Compute the MSE with the neighbor difference term of the model on a batch.
+
+        Args:
+            model (torch.nn.Module): Model to evaluate.
+            batch (dict): Batch with the keys ``"x"``, ``"x_neighbors"``, ``"y"`` and ``"y_neighbors"``.
+
+        Returns:
+            torch.Tensor: The loss value.
+        """
         center_x, neighbor_x, center_y, neighbor_y = batch["x"], batch["x_neighbors"], batch["y"], batch["y_neighbors"]
         B, K, input_dim = neighbor_x.shape
 
@@ -203,12 +243,12 @@ class HybridGradientNeighborMSELoss(BaseLossFunction):
     This encourages the model to fit the target values at each point while also considering the importance of gradients and the consistency of differences between neighboring points.
 
     Args:
-        alpha: Weighting factor for the gradient term (default: ``1.0``).
-        beta: Weighting factor for the neighbor difference term (default: ``1.0``).
-        geom_dim: Number of geometric input dimensions to consider for the gradient (e.g., 3 for 3D spatial coordinates; default: ``3``).
-        eps: Small constant to prevent division by zero when normalizing the neighbor differences (default: ``1e-8``).
-        max_weight: Upper bound for the normalized gradient weight (see ``GradientWeightedMSE``). ``None`` (default) leaves it unbounded.
-        detach_weight: Whether the gradient weight is detached (see ``GradientWeightedMSE``; default: ``False``).
+        alpha (float, optional): Weighting factor for the gradient term (default: ``1.0``).
+        beta (float, optional): Weighting factor for the neighbor difference term (default: ``1.0``).
+        geom_dim (int, optional): Number of geometric input dimensions to consider for the gradient, e.g., 3 for 3D spatial coordinates (default: ``3``).
+        eps (float, optional): Small constant to prevent division by zero when normalizing the neighbor differences (default: ``1e-8``).
+        max_weight (float, optional): Upper bound for the normalized gradient weight (see ``GradientWeightedMSE``). ``None`` leaves it unbounded (default: ``None``).
+        detach_weight (bool, optional): Whether the gradient weight is detached (see ``GradientWeightedMSE``) (default: ``False``).
     """
     def __init__(
         self,
@@ -233,6 +273,16 @@ class HybridGradientNeighborMSELoss(BaseLossFunction):
         batch
     ) -> torch.Tensor:
 
+        r"""
+        Compute the gradient weighted MSE with the neighbor difference term of the model on a batch.
+
+        Args:
+            model (torch.nn.Module): Model to evaluate.
+            batch (dict): Batch with the keys ``"x"``, ``"x_neighbors"``, ``"y"`` and ``"y_neighbors"``.
+
+        Returns:
+            torch.Tensor: The loss value.
+        """
         center_x, neighbor_x, center_y, neighbor_y = batch["x"], batch["x_neighbors"], batch["y"], batch["y_neighbors"]
         B, K, input_dim = neighbor_x.shape
 
@@ -280,12 +330,12 @@ class FocalMSELoss(BaseLossFunction):
     r"""
     Focal-style Mean Squared Error for regression.
 
-    Emphasizes harder examples by scaling the squared error with |error|^gamma.
+    Emphasizes harder examples by scaling the squared error with :math:`|e|^\gamma`, with :math:`e` the error.
 
     Args:
-        gamma (float): Focusing parameter (>=0). Common values: 1.0-2.0.
-        reduction (str): 'mean' (default) or 'sum'.
-        eps (float): Small epsilon to avoid zero weights.
+        gamma (float, optional): Focusing parameter (>=0). Common values: 1.0-2.0 (default: ``1.0``).
+        reduction (str, optional): ``'mean'`` or ``'sum'`` (default: ``'mean'``).
+        eps (float, optional): Small epsilon to avoid zero weights (default: ``1e-6``).
     """
 
     def __init__(self, gamma: float = 1.0, reduction: str = 'mean', eps: float = 1e-6) -> None:
@@ -295,7 +345,16 @@ class FocalMSELoss(BaseLossFunction):
         self.eps = float(eps)
 
     def forward(self, a, b) -> torch.Tensor:
-        """Support both legacy ``forward(model, batch)`` and tensor mode ``forward(output, target)``."""
+        r"""
+        Compute the loss. Supports both the legacy ``forward(model, batch)`` and the tensor mode ``forward(output, target)``.
+
+        Args:
+            a (torch.nn.Module or torch.Tensor): Model, or predicted output.
+            b (dict or torch.Tensor): Batch with the keys ``"x"`` and ``"y"``, or target.
+
+        Returns:
+            torch.Tensor: The loss value.
+        """
         if isinstance(b, dict):
             model, batch = a, b
             x, y = batch["x"], batch["y"]

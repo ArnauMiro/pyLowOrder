@@ -55,7 +55,7 @@ void stemporal_variance(float *out, float *X, float *Xmean, const int m, const i
 	int ii,jj;
 	float diff;
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(out,X) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj,diff) shared(out,X) firstprivate(m,n)
 	#endif
 	for(ii=0; ii<m; ++ii) {
 		out[ii] = 0.;
@@ -77,7 +77,7 @@ void dtemporal_variance(double *out, double *X, double *Xmean, const int m, cons
 	int ii,jj;
 	double diff;
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(out,X) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj,diff) shared(out,X) firstprivate(m,n)
 	#endif
 	for(ii=0; ii<m; ++ii) {
 		out[ii] = 0.;
@@ -132,7 +132,7 @@ void snorm_variance(float *out, float *Xnomean, float *X_var, const int m, const
 	*/
 	int ii, jj;
 	#ifdef USE_OMP
-	#pragma omp parallel for collapse(2) private(ii,jj) shared(out,X,X_mean) firstprivate(m,n)
+	#pragma omp parallel for collapse(2) private(ii,jj) shared(out,Xnomean,X_var) firstprivate(m,n)
 	#endif
 	for(ii=0; ii<m; ++ii) {
 		for(jj=0; jj<n; ++jj)
@@ -149,7 +149,7 @@ void dnorm_variance(double *out, double *Xnomean, double *X_var, const int m, co
 	*/
 	int ii, jj;
 	#ifdef USE_OMP
-	#pragma omp parallel for collapse(2) private(ii,jj) shared(out,X,X_mean) firstprivate(m,n)
+	#pragma omp parallel for collapse(2) private(ii,jj) shared(out,Xnomean,X_var) firstprivate(m,n)
 	#endif
 	for(ii=0; ii<m; ++ii) {
 		for(jj=0; jj<n; ++jj)

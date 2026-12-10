@@ -24,7 +24,7 @@ extensions = [
     'sphinx.ext.mathjax',
     'sphinx_design',
     'nbsphinx',
-    'myst-parser',
+    'myst_parser',
 ]
 
 source_suffix = {

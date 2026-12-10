@@ -18,10 +18,12 @@ class BaseSolver(ABC):
 
     @abstractmethod
     def __call__(self, shape):
-        """
+        r"""
         Compute the reward for the given shape.
+
         Args:
-            shape: Shape to compute the reward for.
+            shape (object): Shape to compute the reward for.
+
         Returns:
             float: Reward for the shape.
         """
@@ -31,15 +33,15 @@ class BaseSolver(ABC):
 class XFoilSolver(BaseSolver):
     """
     XFoil solver for airfoil analysis. It uses the XFoil library to compute the lift and drag coefficients. Under the hood, it uses the XFoil class from aerosandbox.
-    Requires XFoil to be on installed your machine; XFoil is available here: https://github.com/RobotLocomotion/xfoil/
+    Requires XFoil to be installed on your machine; XFoil is available here: https://github.com/RobotLocomotion/xfoil/
     And xfoil to be in your PATH. You can check this by running `which xfoil` in your terminal.
     
     Args:
         alpha (float): Angle of attack in degrees.
         mach (float): Mach number.
-        Reynolds (float, optional): Reynolds number. If not provided, inviscid mode is used. Default is ``None``.
-        check_selfintersection (bool, optional): If True, check for self-intersection of the airfoil when computing lift/drag. If the airfoil self-intersects, XFoil will return NON_CONVERGED_REWARD. Default is ``False``.
-        xfoil_params (dict, optional): Additional parameters that are passed to the XFoil class. For example, you can set `xfoil_params={"xfoil_repanel": True}` to repanel the airfoil. Default is ``{}``.
+        Reynolds (float, optional): Reynolds number. If not provided, inviscid mode is used (default: ``None``).
+        check_selfintersection (bool, optional): If True, check for self-intersection of the airfoil when computing lift/drag. If the airfoil self-intersects, XFoil will return NON_CONVERGED_REWARD (default: ``False``).
+        xfoil_params (dict, optional): Additional parameters that are passed to the XFoil class. For example, you can set `xfoil_params={"xfoil_repanel": True}` to repanel the airfoil (default: ``{}``).
     """
 
     def __init__(self, alpha: float, mach: float, Reynolds: float = None, check_selfintersection: bool = False, xfoil_params: dict = {}):
@@ -54,6 +56,15 @@ class XFoilSolver(BaseSolver):
         self.xfoil_params = xfoil_params
 
     def __call__(self, airfoil: asb.Airfoil):
+        r"""
+        Compute the reward for an airfoil: the lift-to-drag ratio given by XFoil, or ``NON_CONVERGED_REWARD`` if XFoil fails or the airfoil self-intersects (when checked).
+
+        Args:
+            airfoil (asb.Airfoil): Airfoil to evaluate.
+
+        Returns:
+            float: Reward for the airfoil.
+        """
         if self.check_selfintersection and self._check_if_self_intersecting(airfoil):
             pprint(0, "Airfoil self-intersecting")
             return self.NON_CONVERGED_REWARD
@@ -100,7 +111,7 @@ class NeuralFoilSolver(BaseSolver):
     Args:
         alpha (float): Angle of attack in degrees.
         Reynolds (float): Reynolds number.
-        model_size (str, optional): Size of the model. Default is "xxxlarge". Other options are "xxsmall", "xsmall", "small", "medium", "large", "xlarge", "xxlarge", "xxxlarge".
+        model_size (str, optional): Size of the model, one of "xxsmall", "xsmall", "small", "medium", "large", "xlarge", "xxlarge", "xxxlarge" (default: ``"xxxlarge"``).
     """
     def __init__(self, alpha: float, Reynolds: float, model_size: str = "xxxlarge"):
         super().__init__()
@@ -109,6 +120,15 @@ class NeuralFoilSolver(BaseSolver):
         self.model_size = model_size
 
     def __call__(self, airfoil: asb.Airfoil):
+        r"""
+        Compute the reward for an airfoil: the lift-to-drag ratio given by NeuralFoil, multiplied by its analysis confidence.
+
+        Args:
+            airfoil (asb.Airfoil): Airfoil to evaluate.
+
+        Returns:
+            float: Reward for the airfoil.
+        """
         params = dict(
             airfoil=airfoil,
             alpha=self.alpha,
@@ -131,4 +151,13 @@ class DummySolver(BaseSolver):
         super().__init__()
 
     def __call__(self, shape):
+        r"""
+        Return a constant reward.
+
+        Args:
+            shape (object): Shape, not used.
+
+        Returns:
+            int: 0.
+        """
         return 0

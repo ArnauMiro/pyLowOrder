@@ -17,12 +17,12 @@ DATAFILE  = sys.argv[1]
 VARIABLES = eval(sys.argv[2])
 OUTDIR    = sys.argv[3]
 PARAMS    = json.loads(str(sys.argv[4]).replace("'",'"').lower())
+DTYPE     = np.dtype(PARAMS.get('dtype','float64')) # precision of the data and of every input
 
 ## Data loading
 m = pyLOM.Mesh.load(DATAFILE)
 d = pyLOM.Dataset.load(DATAFILE, ptable=m.partition_table)
-X = d.X(*VARIABLES)
-t = d.get_variable('time')
+X = d.X(*VARIABLES,dtype=DTYPE)
 
 
 ##########################################
@@ -50,6 +50,7 @@ pyLOM.pprint(0,'TSUITE VELOX       =',velox_recons.min(),velox_recons.max(),velo
 pyLOM.pprint(0,'TSUITE MAE  VECTOR = %e'%mae_vector)
 pyLOM.pprint(0,'TSUITE RMSE VECTOR = %e'%rmse_vector)
 pyLOM.pprint(0,'TSUITE R2   VECTOR = %e'%r2_vector)
+pyLOM.pprint(0,'TSUITE bits               =',np.finfo(velox_recons.dtype).bits)
 
 
 ## Show and print timings

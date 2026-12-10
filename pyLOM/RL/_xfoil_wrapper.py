@@ -11,6 +11,15 @@ from aerosandbox import XFoil as XFoilAero
 # this class is an adatpation of aerosandbox.XFoil to make it work 
 # the installation of xfoil tested is https://github.com/RobotLocomotion/xfoil/
 class XFoil(XFoilAero):
+    r"""
+    Adaptation of ``aerosandbox.XFoil`` that works with the XFoil installation from https://github.com/RobotLocomotion/xfoil/.
+
+    The XFoil commands load the airfoil and panel it, and skip the hinge moment.
+
+    Args:
+        *args: Passed to ``aerosandbox.XFoil``.
+        **kwargs: Passed to ``aerosandbox.XFoil``.
+    """
     def __init__(self, *args, **kwargs):
 
         super().__init__(*args, **kwargs)
@@ -315,26 +324,21 @@ class XFoil(XFoilAero):
         alpha: Union[float, np.ndarray],
         start_at: Union[float, None] = 0,
     ) -> Dict[str, np.ndarray]:
-        """
+        r"""
         Execute XFoil at a given angle of attack, or at a sequence of angles of attack.
 
         Args:
+            alpha (float or np.ndarray): The angle of attack [degrees]. Can be either a float or an iterable of floats, such as an array.
+            start_at (float, optional): Chooses whether to split a large sweep into two runs that diverge away from some central value,
+                to improve convergence. As an example, if you wanted to sweep from alpha=-20 to alpha=20, you might want
+                to instead do two sweeps and stitch them together: 0 to 20, and 0 to -20. ``start_at`` can be either
+                ``None``, in which case the alpha inputs are run as a single sequence in the order given, or a float that
+                corresponds to an angle of attack (in degrees), in which case the alpha inputs are split into two sequences
+                that diverge from the ``start_at`` value. Successful runs are then sorted by ``alpha`` before returning (default: ``0``).
 
-            alpha: The angle of attack [degrees]. Can be either a float or an iterable of floats, such as an array.
-
-            start_at: Chooses whether to split a large sweep into two runs that diverge away from some central value,
-            to improve convergence. As an example, if you wanted to sweep from alpha=-20 to alpha=20, you might want
-            to instead do two sweeps and stitch them together: 0 to 20, and 0 to -20. `start_at` can be either:
-
-                * None, in which case the alpha inputs are run as a single sequence in the order given.
-
-                * A float that corresponds to an angle of attack (in degrees), in which case the alpha inputs are
-                split into two sequences that diverge from the `start_at` value. Successful runs are then sorted by
-                `alpha` before returning.
-
-        Returns: A dictionary with the XFoil results. Dictionary values are arrays; they may not be the same shape as
-        your input array if some points did not converge.
-
+        Returns:
+            Dict[str, np.ndarray]: The XFoil results. Dictionary values are arrays; they may not be the same shape as
+            your input array if some points did not converge.
         """
         alphas = np.reshape(np.array(alpha), -1)
         alphas = np.sort(alphas)
