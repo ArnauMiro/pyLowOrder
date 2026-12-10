@@ -251,8 +251,10 @@ def _slocal_randomized_qr(float[:,::1] A, int r, int q, int seed):
 	cdef int m = A.shape[0], n = A.shape[1]
 	cdef np.ndarray[np.float32_t,ndim=2] Q = np.zeros((m,r),dtype=np.float32)
 	cdef np.ndarray[np.float32_t,ndim=2] B = np.zeros((r,n),dtype=np.float32)
+	# Random matrix of the sketch, drawn as in the Python build so both builds give the same result
+	cdef np.ndarray[np.float32_t,ndim=2] omega = np.random.default_rng(seed).random((n,r)).astype(np.float32)
 	# Compute SVD using randomized algorithm
-	retval = c_slocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
+	retval = c_slocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,&omega[0,0])
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
 	return Q,B
 
@@ -271,8 +273,10 @@ def _dlocal_randomized_qr(double[:,::1] A, int r, int q, int seed):
 	cdef int m = A.shape[0], n = A.shape[1]
 	cdef np.ndarray[np.double_t,ndim=2] Q = np.zeros((m,r),dtype=np.double)
 	cdef np.ndarray[np.double_t,ndim=2] B = np.zeros((r,n),dtype=np.double)
+	# Random matrix of the sketch, drawn as in the Python build so both builds give the same result
+	cdef np.ndarray[np.double_t,ndim=2] omega = np.random.default_rng(seed).random((n,r))
 	# Compute SVD using randomized algorithm
-	retval = c_dlocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
+	retval = c_dlocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,&omega[0,0])
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
 	return Q,B
 
@@ -318,8 +322,10 @@ def _srandomized_qr(float[:,::1] A, int r, int q, int seed, bint local):
 	cdef int m = A.shape[0], n = A.shape[1]
 	cdef np.ndarray[np.float32_t,ndim=2] Q = np.zeros((m,r),dtype=np.float32)
 	cdef np.ndarray[np.float32_t,ndim=2] B = np.zeros((r,n),dtype=np.float32)
+	# Random matrix of the sketch, drawn as in the Python build so both builds give the same result
+	cdef np.ndarray[np.float32_t,ndim=2] omega = np.random.default_rng(seed).random((n,r)).astype(np.float32)
 	# Compute SVD using randomized algorithm
-	retval = c_slocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed) if local else c_srandomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
+	retval = c_slocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,&omega[0,0]) if local else c_srandomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,&omega[0,0])
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
 	return Q,B
 
@@ -338,8 +344,10 @@ def _drandomized_qr(double[:,::1] A, int r, int q, int seed, bint local):
 	cdef int m = A.shape[0], n = A.shape[1]
 	cdef np.ndarray[np.double_t,ndim=2] Q = np.zeros((m,r),dtype=np.double)
 	cdef np.ndarray[np.double_t,ndim=2] B = np.zeros((r,n),dtype=np.double)
+	# Random matrix of the sketch, drawn as in the Python build so both builds give the same result
+	cdef np.ndarray[np.double_t,ndim=2] omega = np.random.default_rng(seed).random((n,r))
 	# Compute SVD using randomized algorithm
-	retval = c_dlocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed) if local else c_drandomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
+	retval = c_dlocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,&omega[0,0]) if local else c_drandomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,&omega[0,0])
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
 	return Q,B
 
@@ -391,8 +399,10 @@ def _sinit_qr_streaming(float[:,::1] A, int r, int q, int seed, bint local):
 	cdef int m = A.shape[0], n = A.shape[1]
 	cdef np.ndarray[np.float32_t,ndim=2] Q = np.zeros((m,r),dtype=np.float32)
 	cdef np.ndarray[np.float32_t,ndim=2] B = np.zeros((r,n),dtype=np.float32)
+	# Random matrix of the sketch, drawn as in the Python build so both builds give the same result
+	cdef np.ndarray[np.float32_t,ndim=2] omega = np.random.default_rng(seed).random((n,r)).astype(np.float32)
 	# Compute SVD using randomized algorithm
-	retval = c_slocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed) if local else c_sinit_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
+	retval = c_slocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,&omega[0,0]) if local else c_sinit_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,&omega[0,0])
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
 	return Q,B
 
@@ -411,8 +421,10 @@ def _dinit_qr_streaming(double[:,::1] A, int r, int q, int seed, bint local):
 	cdef int m = A.shape[0], n = A.shape[1]
 	cdef np.ndarray[np.double_t,ndim=2] Q = np.zeros((m,r),dtype=np.double)
 	cdef np.ndarray[np.double_t,ndim=2] B = np.zeros((r,n),dtype=np.double)
+	# Random matrix of the sketch, drawn as in the Python build so both builds give the same result
+	cdef np.ndarray[np.double_t,ndim=2] omega = np.random.default_rng(seed).random((n,r))
 	# Compute SVD using randomized algorithm
-	retval = c_dlocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed) if local else c_dinit_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
+	retval = c_dlocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,&omega[0,0]) if local else c_dinit_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,&omega[0,0])
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
 	return Q,B
 
@@ -468,8 +480,10 @@ def _supdate_qr_streaming(float[:,::1] Q1, float[:,::1] B1, float[:,::1] A, int 
 	cdef int n2 = n1+n
 	cdef np.ndarray[np.float32_t,ndim=2] Q2 = np.zeros((m,r), dtype=np.float32)
 	cdef np.ndarray[np.float32_t,ndim=2] B2 = np.zeros((r,n2),dtype=np.float32)
+	# Random matrix of the sketch, drawn as in the Python build so both builds give the same result
+	cdef np.ndarray[np.float32_t,ndim=2] omega = np.random.default_rng(seed).random((n2,r)).astype(np.float32)
 	# Compute SVD using randomized algorithm
-	retval = c_supdate_randomized_qr(&Q2[0,0],&B2[0,0],&Q1[0,0],&B1[0,0],&A[0,0],m,n,n1,n2,r,q,seed)
+	retval = c_supdate_randomized_qr(&Q2[0,0],&B2[0,0],&Q1[0,0],&B1[0,0],&A[0,0],m,n,n1,n2,r,q,&omega[0,0])
 	if not retval == 0: raiseError('Problems updating randomized QR!')
 	return Q2,B2
 
@@ -489,8 +503,10 @@ def _dupdate_qr_streaming(double[:,::1] Q1, double[:,::1] B1, double[:,::1] A, i
 	cdef int n2 = n1+n
 	cdef np.ndarray[np.double_t,ndim=2] Q2 = np.zeros((m,r), dtype=np.double)
 	cdef np.ndarray[np.double_t,ndim=2] B2 = np.zeros((r,n2),dtype=np.double)
+	# Random matrix of the sketch, drawn as in the Python build so both builds give the same result
+	cdef np.ndarray[np.double_t,ndim=2] omega = np.random.default_rng(seed).random((n2,r))
 	# Compute SVD using randomized algorithm
-	retval = c_dupdate_randomized_qr(&Q2[0,0],&B2[0,0],&Q1[0,0],&B1[0,0],&A[0,0],m,n,n1,n2,r,q,seed)
+	retval = c_dupdate_randomized_qr(&Q2[0,0],&B2[0,0],&Q1[0,0],&B1[0,0],&A[0,0],m,n,n1,n2,r,q,&omega[0,0])
 	if not retval == 0: raiseError('Problems updating randomized QR!')
 	return Q2,B2
 

@@ -743,13 +743,14 @@ int ztsqr(dcomplex_t *Qi, dcomplex_t *R, dcomplex_t *Ai, const int m, const int 
 	return info;
 }
 
-int sqr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+int sqr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, const int n, const int r, const int q, float *omega) {
 	/*
 		Randomized QR factorization with oversampling and power iterations with the algorithm from 
 		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016). 
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 		
 		Ai(m,n)  data matrix dispersed on each processor.
+		omega(n,r) random matrix of the sketch (the same on every processor).
 		Qi(m,r)  
 		B (r,n)
 		
@@ -757,12 +758,8 @@ int sqr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, const i
 	*/
 	int info = 0;
 	int ii   = 0;
-	// Multiply per a random matrix
-	float *omega; 
-	omega = (float*)malloc(n*r*sizeof(float));
-	srandom_matrix(omega,n,r,seed);
+	// Multiply per the random matrix
 	smatmul(Y,Ai,omega,m,r,n);
-	free(omega); 
 
 	// Transpose A
 	float *At;
@@ -798,13 +795,14 @@ int sqr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, const i
 	return info;
 }
 
-int slocal_qr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+int slocal_qr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, const int n, const int r, const int q, float *omega) {
 	/*
 		Randomized QR factorization with oversampling and power iterations with the algorithm from 
 		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016). 
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 		
 		Ai(m,n)  data matrix dispersed on each processor.
+		omega(n,r) random matrix of the sketch (drawn by each processor).
 		Qi(m,r)  
 		B (r,n)
 		
@@ -812,12 +810,8 @@ int slocal_qr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, c
 	*/
 	int info = 0;
 	int ii   = 0;
-	// Multiply per a random matrix
-	float *omega; 
-	omega = (float*)malloc(n*r*sizeof(float));
-	srandom_matrix(omega,n,r,seed);
+	// Multiply per the random matrix
 	smatmul(Y,Ai,omega,m,r,n);
-	free(omega); 
 
 	// Transpose A
 	float *At;
@@ -853,13 +847,14 @@ int slocal_qr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, c
 	return info;
 }
 
-int srandomized_qr(float *Qi, float *B, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+int srandomized_qr(float *Qi, float *B, float *Ai, const int m, const int n, const int r, const int q, float *omega) {
 	/*
 		Randomized QR factorization with oversampling and power iterations with the algorithm from 
 		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016). 
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 		
 		Ai(m,n)  data matrix dispersed on each processor.
+		omega(n,r) random matrix of the sketch (the same on every processor).
 		Qi(m,r)  
 		B (r,n)  
 	*/
@@ -868,19 +863,20 @@ int srandomized_qr(float *Qi, float *B, float *Ai, const int m, const int n, con
 	Y = (float*)malloc(m*r*sizeof(float));
 	
 	// Call qr_streaming routine
-	info = sqr_streaming(Qi,B,Y,Ai,m,n,r,q,seed);
+	info = sqr_streaming(Qi,B,Y,Ai,m,n,r,q,omega);
 	free(Y);
 
 	return info;
 }
 
-int slocal_randomized_qr(float *Qi, float *B, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+int slocal_randomized_qr(float *Qi, float *B, float *Ai, const int m, const int n, const int r, const int q, float *omega) {
 	/*
 		Randomized QR factorization with oversampling and power iterations with the algorithm from 
 		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016). 
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 		
 		Ai(m,n)  data matrix dispersed on each processor.
+		omega(n,r) random matrix of the sketch (drawn by each processor).
 		Qi(m,r)  
 		B (r,n)  
 	*/
@@ -889,26 +885,27 @@ int slocal_randomized_qr(float *Qi, float *B, float *Ai, const int m, const int 
 	Y = (float*)malloc(m*r*sizeof(float));
 	
 	// Call qr_streaming routine
-	info = slocal_qr_streaming(Qi,B,Y,Ai,m,n,r,q,seed);
+	info = slocal_qr_streaming(Qi,B,Y,Ai,m,n,r,q,omega);
 	free(Y);
 
 	return info;
 }
 
-int sinit_randomized_qr(float *Qi, float *B, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+int sinit_randomized_qr(float *Qi, float *B, float *Ai, const int m, const int n, const int r, const int q, float *omega) {
 	/*
 		First block of a streaming randomized QR factorization: a randomized QR of the block, from
 		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 
 		Ai(m,n)  data matrix dispersed on each processor.
+		omega(n,r) random matrix of the sketch (the same on every processor).
 		Qi(m,r)
 		B (r,n)
 	*/
-	return srandomized_qr(Qi,B,Ai,m,n,r,q,seed);
+	return srandomized_qr(Qi,B,Ai,m,n,r,q,omega);
 }
 
-int supdate_randomized_qr(float *Q2, float *B2, float *Q1, float *B1, float *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed) {
+int supdate_randomized_qr(float *Q2, float *B2, float *Q1, float *B1, float *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, float *omega) {
 	/*
 		Update a streaming randomized QR factorization with a new block of columns, based on
 		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
@@ -920,6 +917,7 @@ int supdate_randomized_qr(float *Q2, float *B2, float *Q1, float *B1, float *Ai,
 		Iterating with Ai alone would converge to the modes of the new block, not of all the data.
 
 		Ai(m,n)   new block of the data matrix dispersed on each processor.
+		omega(n2,r) random matrix of the sketch, rows split as for [Q1*B1 | Ai] (the same on every processor).
 		Q1(m,r)   current base dispersed on each processor.
 		B1(r,n1)  current projection of the old data (the same on every processor).
 		Q2(m,r)   new base.
@@ -928,17 +926,14 @@ int supdate_randomized_qr(float *Q2, float *B2, float *Q1, float *B1, float *Ai,
 	int info = 0;
 	int ii   = 0;
 	// Sketch Y = A*Omega = Q1*(B1*Omega_1) + Ai*Omega_2, with Omega(n2,r) split by rows
-	float *omega, *Br, *Y, *aux;
-	omega = (float*)malloc(n2*r*sizeof(float));
+	float *Br, *Y, *aux;
 	Br    = (float*)malloc(r*r*sizeof(float));
 	Y     = (float*)malloc(m*r*sizeof(float));
 	aux   = (float*)malloc(m*r*sizeof(float));
-	srandom_matrix(omega,n2,r,seed);
 	smatmul(Br,B1,omega,r,r,n1);
 	smatmul(Y,Q1,Br,m,r,r);
 	smatmul(aux,Ai,omega+n1*r,m,r,n);
 	for (ii = 0; ii < m*r; ++ii) Y[ii] += aux[ii];
-	free(omega);
 
 	// Power iterations on A*A^T
 	float *R;
@@ -1009,13 +1004,14 @@ int supdate_randomized_qr(float *Q2, float *B2, float *Q1, float *B1, float *Ai,
 	return info;
 }
 
-int dqr_streaming(double *Qi, double *B, double *Y, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+int dqr_streaming(double *Qi, double *B, double *Y, double *Ai, const int m, const int n, const int r, const int q, double *omega) {
 	/*
 		Randomized QR factorization with oversampling and power iterations with the algorithm from	
 		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016). 
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 
 		Ai(m,n)  data matrix dispersed on each processor.
+		omega(n,r) random matrix of the sketch (the same on every processor).
 		Qi(m,r)  
 		B (r,n)  
 
@@ -1023,12 +1019,8 @@ int dqr_streaming(double *Qi, double *B, double *Y, double *Ai, const int m, con
 	*/
 	int info = 0;
 	int ii   = 0;
-	// Multiply per a random matrix
-	double *omega;
-	omega = (double*)malloc(n*r*sizeof(double));
-	drandom_matrix(omega,n,r,seed);
+	// Multiply per the random matrix
 	dmatmul(Y,Ai,omega,m,r,n);
-	free(omega); 
 
 	// Transpose A
 	double *At;
@@ -1064,13 +1056,14 @@ int dqr_streaming(double *Qi, double *B, double *Y, double *Ai, const int m, con
 	return info;
 }
 
-int dlocal_qr_streaming(double *Qi, double *B, double *Y, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+int dlocal_qr_streaming(double *Qi, double *B, double *Y, double *Ai, const int m, const int n, const int r, const int q, double *omega) {
 	/*
 		Randomized QR factorization with oversampling and power iterations with the algorithm from	
 		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016). 
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 
 		Ai(m,n)  data matrix dispersed on each processor.
+		omega(n,r) random matrix of the sketch (drawn by each processor).
 		Qi(m,r)  
 		B (r,n)  
 
@@ -1078,12 +1071,8 @@ int dlocal_qr_streaming(double *Qi, double *B, double *Y, double *Ai, const int 
 	*/
 	int info = 0;
 	int ii   = 0;
-	// Multiply per a random matrix
-	double *omega;
-	omega = (double*)malloc(n*r*sizeof(double));
-	drandom_matrix(omega,n,r,seed);
+	// Multiply per the random matrix
 	dmatmul(Y,Ai,omega,m,r,n);
-	free(omega); 
 
 	// Transpose A
 	double *At;
@@ -1119,13 +1108,14 @@ int dlocal_qr_streaming(double *Qi, double *B, double *Y, double *Ai, const int 
 	return info;
 }
 
-int drandomized_qr(double *Qi, double *B, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+int drandomized_qr(double *Qi, double *B, double *Ai, const int m, const int n, const int r, const int q, double *omega) {
 	/*
 		Randomized QR factorization with oversampling and power iterations with the algorithm from	
 		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016). 
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 
 		Ai(m,n)  data matrix dispersed on each processor.
+		omega(n,r) random matrix of the sketch (the same on every processor).
 		Qi(m,r)  
 		B (r,n)  
 	*/
@@ -1134,19 +1124,20 @@ int drandomized_qr(double *Qi, double *B, double *Ai, const int m, const int n, 
 	Y = (double*)malloc(m*r*sizeof(double));
 	
 	// Call qr_streaming routine
-	info = dqr_streaming(Qi,B,Y,Ai,m,n,r,q,seed);
+	info = dqr_streaming(Qi,B,Y,Ai,m,n,r,q,omega);
 	free(Y);
 
 	return info;
 }
 
-int dlocal_randomized_qr(double *Qi, double *B, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+int dlocal_randomized_qr(double *Qi, double *B, double *Ai, const int m, const int n, const int r, const int q, double *omega) {
 	/*
 		Randomized QR factorization with oversampling and power iterations with the algorithm from	
 		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016). 
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 
 		Ai(m,n)  data matrix dispersed on each processor.
+		omega(n,r) random matrix of the sketch (drawn by each processor).
 		Qi(m,r)  
 		B (r,n)  
 	*/
@@ -1155,26 +1146,27 @@ int dlocal_randomized_qr(double *Qi, double *B, double *Ai, const int m, const i
 	Y = (double*)malloc(m*r*sizeof(double));
 	
 	// Call qr_streaming routine
-	info = dlocal_qr_streaming(Qi,B,Y,Ai,m,n,r,q,seed);
+	info = dlocal_qr_streaming(Qi,B,Y,Ai,m,n,r,q,omega);
 	free(Y);
 
 	return info;
 }
 
-int dinit_randomized_qr(double *Qi, double *B, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+int dinit_randomized_qr(double *Qi, double *B, double *Ai, const int m, const int n, const int r, const int q, double *omega) {
 	/*
 		First block of a streaming randomized QR factorization: a randomized QR of the block, from
 		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
 		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
 
 		Ai(m,n)  data matrix dispersed on each processor.
+		omega(n,r) random matrix of the sketch (the same on every processor).
 		Qi(m,r)
 		B (r,n)
 	*/
-	return drandomized_qr(Qi,B,Ai,m,n,r,q,seed);
+	return drandomized_qr(Qi,B,Ai,m,n,r,q,omega);
 }
 
-int dupdate_randomized_qr(double *Q2, double *B2, double *Q1, double *B1, double *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed) {
+int dupdate_randomized_qr(double *Q2, double *B2, double *Q1, double *B1, double *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, double *omega) {
 	/*
 		Update a streaming randomized QR factorization with a new block of columns, based on
 		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
@@ -1186,6 +1178,7 @@ int dupdate_randomized_qr(double *Q2, double *B2, double *Q1, double *B1, double
 		Iterating with Ai alone would converge to the modes of the new block, not of all the data.
 
 		Ai(m,n)   new block of the data matrix dispersed on each processor.
+		omega(n2,r) random matrix of the sketch, rows split as for [Q1*B1 | Ai] (the same on every processor).
 		Q1(m,r)   current base dispersed on each processor.
 		B1(r,n1)  current projection of the old data (the same on every processor).
 		Q2(m,r)   new base.
@@ -1194,17 +1187,14 @@ int dupdate_randomized_qr(double *Q2, double *B2, double *Q1, double *B1, double
 	int info = 0;
 	int ii   = 0;
 	// Sketch Y = A*Omega = Q1*(B1*Omega_1) + Ai*Omega_2, with Omega(n2,r) split by rows
-	double *omega, *Br, *Y, *aux;
-	omega = (double*)malloc(n2*r*sizeof(double));
+	double *Br, *Y, *aux;
 	Br    = (double*)malloc(r*r*sizeof(double));
 	Y     = (double*)malloc(m*r*sizeof(double));
 	aux   = (double*)malloc(m*r*sizeof(double));
-	drandom_matrix(omega,n2,r,seed);
 	dmatmul(Br,B1,omega,r,r,n1);
 	dmatmul(Y,Q1,Br,m,r,r);
 	dmatmul(aux,Ai,omega+n1*r,m,r,n);
 	for (ii = 0; ii < m*r; ++ii) Y[ii] += aux[ii];
-	free(omega);
 
 	// Power iterations on A*A^T
 	double *R;
