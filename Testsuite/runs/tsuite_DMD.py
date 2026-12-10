@@ -6,7 +6,7 @@
 # Last revision: 27/01/2023
 from __future__ import print_function, division
 
-import sys, os, numpy as np
+import sys, os, json, numpy as np
 import pyLOM
 
 
@@ -14,26 +14,30 @@ import pyLOM
 DATAFILE  = sys.argv[1]
 VARIABLES = eval(sys.argv[2])
 OUTDIR    = sys.argv[3]
+PARAMS    = json.loads(str(sys.argv[4]).replace("'",'"').lower())
+DTYPE     = np.dtype(PARAMS.get('dtype','float64')) # precision of the data and of every input
+RTRUNC    = PARAMS.get('r_trunc',1e-6) # truncation of the DMD
 
 
 ## Data loading
 m  = pyLOM.Mesh.load(DATAFILE)
 d  = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table)
-X = d.X(*VARIABLES)
-t  = d.get_variable('time')
+X  = d.X(*VARIABLES,dtype=DTYPE)
+t  = d.get_variable('time').astype(DTYPE)
 dt = t[1] - t[0]
 
 
 ## Run DMD
 Y = X[:,:100].copy() # Grab the first 100 and run DMD
-muReal,muImag,Phi,bJov = pyLOM.DMD.run(Y,1e-6,remove_mean=False)
+muReal,muImag,Phi,bJov = pyLOM.DMD.run(Y,RTRUNC,remove_mean=False)
 # Compute frequency and damping ratio of the modes
 delta, omega = pyLOM.DMD.frequency_damping(muReal,muImag,dt)
 os.makedirs(OUTDIR,exist_ok=True)
 pyLOM.DMD.save(f'{OUTDIR}/results.h5',muReal,muImag,Phi,bJov,d.partition_table,nvars=len(VARIABLES),pointData=d.point)
 # Reconstruction according to Jovanovic 2014
 # Last 50 snapshots are predicted
-X_DMD = pyLOM.DMD.reconstruction_jovanovic(Phi,muReal,muImag,t,bJov)
+# The eigenvalues are raised to the power of the time, so the time goes in steps
+X_DMD = pyLOM.DMD.reconstruction_jovanovic(Phi,muReal,muImag,(t-t[0])/dt,bJov)
 rmse  = pyLOM.math.RMSE(X_DMD.copy(),X.copy())
 
 
@@ -43,14 +47,16 @@ M_imag = pyLOM.DMD.extract_modes(Phi,1,len(d),real=False,modes=[1,4,6,2,5,3])
 pyLOM.pprint(0,'TSUITE RMSE   = %e'%rmse)
 pyLOM.pprint(0,'TSUITE muReal =',muReal.min(),muReal.max(),muReal.mean())
 pyLOM.pprint(0,'TSUITE muImag =',muImag.min(),muImag.max(),muImag.mean())
-pyLOM.pprint(0,'TSUITE Phi    =',Phi.min(),Phi.max(),Phi.mean())
-pyLOM.pprint(0,'TSUITE bJov   =',bJov.min(),bJov.max(),bJov.mean())
+# Absolute values: min and max of a complex array may pick either member of a conjugate pair
+pyLOM.pprint(0,'TSUITE Phi    =',np.abs(Phi).min(),np.abs(Phi).max(),np.abs(Phi).mean())
+pyLOM.pprint(0,'TSUITE bJov   =',np.abs(bJov).min(),np.abs(bJov).max(),np.abs(bJov).mean())
 pyLOM.pprint(0,'TSUITE delta  =',delta.min(),delta.max(),delta.mean())
 pyLOM.pprint(0,'TSUITE omega  =',omega.min(),omega.max(),omega.mean())
 pyLOM.pprint(0,'TSUITE Y      =',Y.min(),Y.max(),Y.mean())
 pyLOM.pprint(0,'TSUITE X_DMD  =',X_DMD.min(),X_DMD.max(),X_DMD.mean())
 pyLOM.pprint(0,'TSUITE M_real =',M_real.min(),M_real.max(),M_real.mean())
 pyLOM.pprint(0,'TSUITE M_imag =',M_imag.min(),M_imag.max(),M_imag.mean())
+pyLOM.pprint(0,'TSUITE bits   =',*[np.finfo(a.dtype).bits for a in (muReal,Phi,bJov,delta,X_DMD,M_real)])
 
 
 ## DMD plots

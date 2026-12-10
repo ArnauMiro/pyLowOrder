@@ -33,6 +33,62 @@ typedef double _Complex dcomplex_t;
 #define POW2(x)          ((x)*(x))
 
 
+/*
+	Sign convention of the SVD: the entry of largest magnitude of each row of VT is
+	made real and positive (a sign for real data, a phase for complex data), and the
+	matching column of U gets the inverse factor, so U S VT does not change.
+	Without it the signs depend on the LAPACK build, and VT is the same on every
+	processor, so all of them flip the same modes.
+	U(m,k), VT(k,n)
+*/
+static void ssvd_sign(float *U, float *VT, const int m, const int k, const int n) {
+	for (int i = 0; i < k; ++i) {
+		int jmax = 0;
+		for (int j = 1; j < n; ++j)
+			if (fabsf(AC_MAT(VT,n,i,j)) > fabsf(AC_MAT(VT,n,i,jmax))) jmax = j;
+		if (AC_MAT(VT,n,i,jmax) >= 0.) continue;
+		for (int j = 0; j < n; ++j)  AC_MAT(VT,n,i,j) = -AC_MAT(VT,n,i,j);
+		for (int ii = 0; ii < m; ++ii) AC_MAT(U,k,ii,i) = -AC_MAT(U,k,ii,i);
+	}
+}
+
+static void dsvd_sign(double *U, double *VT, const int m, const int k, const int n) {
+	for (int i = 0; i < k; ++i) {
+		int jmax = 0;
+		for (int j = 1; j < n; ++j)
+			if (fabs(AC_MAT(VT,n,i,j)) > fabs(AC_MAT(VT,n,i,jmax))) jmax = j;
+		if (AC_MAT(VT,n,i,jmax) >= 0.) continue;
+		for (int j = 0; j < n; ++j)  AC_MAT(VT,n,i,j) = -AC_MAT(VT,n,i,j);
+		for (int ii = 0; ii < m; ++ii) AC_MAT(U,k,ii,i) = -AC_MAT(U,k,ii,i);
+	}
+}
+
+static void csvd_sign(scomplex_t *U, scomplex_t *VT, const int m, const int k, const int n) {
+	for (int i = 0; i < k; ++i) {
+		int jmax = 0;
+		for (int j = 1; j < n; ++j)
+			if (cabsf(AC_MAT(VT,n,i,j)) > cabsf(AC_MAT(VT,n,i,jmax))) jmax = j;
+		float vabs = cabsf(AC_MAT(VT,n,i,jmax));
+		if (vabs == 0.) continue;
+		scomplex_t ph = AC_MAT(VT,n,i,jmax)/vabs;
+		for (int j = 0; j < n; ++j)  AC_MAT(VT,n,i,j) *= conjf(ph);
+		for (int ii = 0; ii < m; ++ii) AC_MAT(U,k,ii,i) *= ph;
+	}
+}
+
+static void zsvd_sign(dcomplex_t *U, dcomplex_t *VT, const int m, const int k, const int n) {
+	for (int i = 0; i < k; ++i) {
+		int jmax = 0;
+		for (int j = 1; j < n; ++j)
+			if (cabs(AC_MAT(VT,n,i,j)) > cabs(AC_MAT(VT,n,i,jmax))) jmax = j;
+		double vabs = cabs(AC_MAT(VT,n,i,jmax));
+		if (vabs == 0.) continue;
+		dcomplex_t ph = AC_MAT(VT,n,i,jmax)/vabs;
+		for (int j = 0; j < n; ++j)  AC_MAT(VT,n,i,j) *= conj(ph);
+		for (int ii = 0; ii < m; ++ii) AC_MAT(U,k,ii,i) *= ph;
+	}
+}
+
 int ssvd(float *U, float *S, float *VT, float *Y, const int m, const int n) {
 	/*
 		Single value decomposition (SVD) using Lapack.
@@ -78,6 +134,8 @@ int ssvd(float *U, float *S, float *VT, float *Y, const int m, const int n) {
 					   n  // int  		ldvt
 	);
 	#endif
+	// Sign convention (see ssvd_sign)
+	if (retval == 0) ssvd_sign(U,VT,m,mn,n);
 	return retval;
 }
 
@@ -136,6 +194,8 @@ int dsvd(double *U, double *S, double *VT, double *Y, const int m, const int n) 
 					   n  // int  		ldvt
 	);
 	#endif
+	// Sign convention (see dsvd_sign)
+	if (retval == 0) dsvd_sign(U,VT,m,mn,n);
 	return retval;
 }
 
@@ -184,6 +244,8 @@ int csvd(scomplex_t *U, float *S, scomplex_t *VT, scomplex_t *Y, const int m, co
 					   n  // int  		  ldvt
 	);
 	#endif
+	// Sign convention (see csvd_sign)
+	if (retval == 0) csvd_sign(U,VT,m,mn,n);
 	return retval;
 }
 
@@ -232,6 +294,8 @@ int zsvd(dcomplex_t *U, double *S, dcomplex_t *VT, dcomplex_t *Y, const int m, c
 					   n  // int  	      ldvt
 	);
 	#endif
+	// Sign convention (see zsvd_sign)
+	if (retval == 0) zsvd_sign(U,VT,m,mn,n);
 	return retval;
 }
 
@@ -257,12 +321,13 @@ int stsqr_svd(float *Ui, float *S, float *VT, float *Ai, const int m, const int 
 	Qi   = (float*)malloc(m*n*sizeof(float));
 	// Call TSQR routine
 	info = stsqr(Qi,R,Ai,m,n);
+	if (!(info==0)) {free(R); free(Qi); return info;}
 	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
 	// At this point we have R and Qi scattered on the processors
 	float *Ur;
 	Ur = (float*)malloc(n*n*sizeof(float));
 	// Call SVD routine
-	info = ssvd(Ur,S,VT,R,n,n); if (!(info==0)) return info;
+	info = ssvd(Ur,S,VT,R,n,n); if (!(info==0)) {free(R); free(Ur); free(Qi); return info;}
 	free(R);
 	// Compute Ui = Qi x Ur
 	smatmul(Ui,Qi,Ur,m,n,n);
@@ -293,12 +358,13 @@ int dtsqr_svd(double *Ui, double *S, double *VT, double *Ai, const int m, const 
 	Qi   = (double*)malloc(m*n*sizeof(double));
 	// Call TSQR routine
 	info = dtsqr(Qi,R,Ai,m,n);
+	if (!(info==0)) {free(R); free(Qi); return info;}
 	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
 	// At this point we have R and Qi scattered on the processors
 	double *Ur;
 	Ur = (double*)malloc(n*n*sizeof(double));
 	// Call SVD routine
-	info = dsvd(Ur,S,VT,R,n,n); if (!(info==0)) return info;
+	info = dsvd(Ur,S,VT,R,n,n); if (!(info==0)) {free(R); free(Ur); free(Qi); return info;}
 	free(R);
 	// Compute Ui = Qi x Ur
 	dmatmul(Ui,Qi,Ur,m,n,n);
@@ -329,12 +395,13 @@ int ctsqr_svd(scomplex_t *Ui, float *S, scomplex_t *VT, scomplex_t *Ai, const in
 	Qi   = (scomplex_t*)malloc(m*n*sizeof(scomplex_t));
 	// Call TSQR routine
 	info = ctsqr(Qi,R,Ai,m,n);
+	if (!(info==0)) {free(R); free(Qi); return info;}
 	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
 	// At this point we have R and Qi scattered on the processors
 	scomplex_t *Ur;
 	Ur = (scomplex_t*)malloc(n*n*sizeof(scomplex_t));
 	// Call SVD routine
-	info = csvd(Ur,S,VT,R,n,n); if (!(info==0)) return info;
+	info = csvd(Ur,S,VT,R,n,n); if (!(info==0)) {free(R); free(Ur); free(Qi); return info;}
 	free(R);
 	// Compute Ui = Qi x Ur
 	cmatmul(Ui,Qi,Ur,m,n,n);
@@ -365,12 +432,13 @@ int ztsqr_svd(dcomplex_t *Ui, double *S, dcomplex_t *VT, dcomplex_t *Ai, const i
 	Qi   = (dcomplex_t*)malloc(m*n*sizeof(dcomplex_t));
 	// Call TSQR routine
 	info = ztsqr(Qi,R,Ai,m,n);
+	if (!(info==0)) {free(R); free(Qi); return info;}
 	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
 	// At this point we have R and Qi scattered on the processors
 	dcomplex_t *Ur;
 	Ur = (dcomplex_t*)malloc(n*n*sizeof(dcomplex_t));
 	// Call SVD routine
-	info = zsvd(Ur,S,VT,R,n,n); if (!(info==0)) return info;
+	info = zsvd(Ur,S,VT,R,n,n); if (!(info==0)) {free(R); free(Ur); free(Qi); return info;}
 	free(R);
 	// Compute Ui = Qi x Ur
 	zmatmul(Ui,Qi,Ur,m,n,n);
@@ -396,11 +464,12 @@ int srandomized_svd(float *Ui, float *S, float *VT, float *Ai, const int m, cons
 	B  = (float*)malloc(r*n*sizeof(float));
 	// Algorithm 1 parallel randomized QR decomposition
 	info = srandomized_qr(Qi,B,Ai,m,n,r,q,seed);
+	if (!(info==0)) {free(Qi); free(B); return info;}
 	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
 	// At this point we have B and Qi scattered on the processors
 	float *Ur;
 	Ur   = (float*)malloc(r*r*sizeof(float));
-	info = ssvd(Ur,S,VT,B,r,n); if (!(info==0)) return info;
+	info = ssvd(Ur,S,VT,B,r,n); if (!(info==0)) {free(B); free(Ur); free(Qi); return info;}
 	free(B);
 	// Compute Ui = Qi x Ur
 	smatmul(Ui,Qi,Ur,m,r,r);
@@ -426,11 +495,12 @@ int drandomized_svd(double *Ui, double *S, double *VT, double *Ai, const int m, 
 	B  = (double*)malloc(r*n*sizeof(double));
 	// Algorithm 1 parallel randomized QR decomposition
 	info = drandomized_qr(Qi,B,Ai,m,n,r,q,seed);
+	if (!(info==0)) {free(Qi); free(B); return info;}
 	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
 	// At this point we have B and Qi scattered on the processors
 	double *Ur;
 	Ur   = (double*)malloc(r*r*sizeof(double));
-	info = dsvd(Ur,S,VT,B,r,n); if (!(info==0)) return info;
+	info = dsvd(Ur,S,VT,B,r,n); if (!(info==0)) {free(B); free(Ur); free(Qi); return info;}
 	free(B);
 	// Compute Ui = Qi x Ur
 	dmatmul(Ui,Qi,Ur,m,r,r);
