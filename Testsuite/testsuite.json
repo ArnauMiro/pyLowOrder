@@ -479,6 +479,95 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"DMD_opt": {
+		"name"   : "optDMD synthetic waves",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"waves","kind":"opt"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_opt1": {
+		"name"   : "optDMD synthetic waves (parallel)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"waves","kind":"opt"},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_opt_cons": {
+		"name"   : "optDMD synthetic waves (conjugate pairs, imaginary)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"waves","kind":"opt","eig_constraints":["conjugate_pairs","imag"]},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_opt_float": {
+		"name"   : "optDMD synthetic waves float32",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"waves","kind":"opt","dtype":"float32"},
+		"nprocs" : 1,
+		"reltol" : 5e-2,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_opt_latent": {
+		"name"   : "optDMD wide latent space (delays, full fit)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"latent","kind":"opt"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_bop": {
+		"name"   : "BOP-DMD synthetic waves",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"waves","kind":"bop"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_bop1": {
+		"name"   : "BOP-DMD synthetic waves (parallel)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"waves","kind":"bop"},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_bop_latent": {
+		"name"   : "BOP-DMD wide latent space (delays, full fit)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"latent","kind":"bop"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
 	"DMD_Cylinder_float": {
 		"name"   : "DMD Cylinder 2D float32",
 		"module" : "DMD",
