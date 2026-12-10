@@ -56,7 +56,7 @@
     <link rel="prev" title="pyLOM" href="pyLOM.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -155,6 +155,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -267,6 +274,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -315,9 +329,13 @@
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">pyLOM.DMD</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.GPOD.html">pyLOM.GPOD</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.GPR.html">pyLOM.GPR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="pyLOM.LAMINE.html">pyLOM.LAMINE</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.MANIFOLD.html">pyLOM.MANIFOLD</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="pyLOM.NN.html">pyLOM.NN</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.GAVI.html">pyLOM.NN.GAVI</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.architectures.html">pyLOM.NN.architectures</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.gns.html">pyLOM.NN.gns</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.utils.html">pyLOM.NN.utils</a></li>
 </ul>
 </details></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.PCA.html">pyLOM.PCA</a></li>
@@ -398,99 +416,394 @@
 <span id="module-contents"></span><h2>Module contents<a class="headerlink" href="#module-pyLOM.DMD" title="Link to this heading">#</a></h2>
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.DMD.run">
-<span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remove_mean</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/wrapper.html#run"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.run" title="Link to this definition">#</a></dt>
-<dd><p>DMD analysis of snapshot matrix X
-Inputs:</p>
-<blockquote>
-<div><ul class="simple">
-<li><p>X[ndims*nmesh,n_temp_snapshots]: data matrix</p></li>
-<li><p>remove_mean:                     whether or not to remove the mean flow</p></li>
-</ul>
-</div></blockquote>
+<span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remove_mean</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'tsqr_svd'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">q</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">-1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/wrapper.html#run"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.run" title="Link to this definition">#</a></dt>
+<dd><p>Dynamic mode decomposition of a snapshot matrix.</p>
+<p>The rows of X (points times components) are distributed over the MPI ranks;
+the snapshots are the columns, equispaced in time. The amplitudes follow
+Jovanovic, M. R., Schmid, P. J. and Nichols, J. W. (2014), Sparsity-promoting
+dynamic mode decomposition, Phys. Fluids, 26, 024103, doi: 10.1063/1.4863670.
+The modes are sorted by decreasing amplitude, with the positive frequency of
+each conjugate pair first.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>DMD Modes
-- muReal:   Real part of the eigenvalues
-- muImag:   Imaginary part of the eigenvalues
-- b:        Amplitude of the DMD modes
-- X_DMD:    Reconstructed flow</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><ul class="simple">
-<li><p>Phi</p></li>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>X</strong> (<em>np.ndarray</em>) – Local rows of the snapshot matrix (M,N).</p></li>
+<li><p><strong>r</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Truncation of the POD basis: the number of modes if r &gt;= 1, the target residual if 0 &lt; r &lt; 1, and the energy fraction abs(r) if r &lt; 0. With method=’randomized’ it is the number of modes.</p></li>
+<li><p><strong>remove_mean</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Subtract the temporal mean before the decomposition (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>method</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – SVD algorithm of the POD basis of the first N-1 snapshots, as in POD.run: <code class="docutils literal notranslate"><span class="pre">'tsqr_svd'</span></code> (at least N-1 rows on each rank with rows), <code class="docutils literal notranslate"><span class="pre">'svd'</span></code> (serial only, any shape, e.g. a wide latent space) or <code class="docutils literal notranslate"><span class="pre">'randomized'</span></code> (at least r rows on each rank with rows). Not the same option as the method of runMulti (default: <code class="docutils literal notranslate"><span class="pre">'tsqr_svd'</span></code>).</p></li>
+<li><p><strong>q</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of power iterations of the randomized SVD (default: <code class="docutils literal notranslate"><span class="pre">3</span></code>).</p></li>
+<li><p><strong>seed</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Seed of the random sketch; -1 picks a random seed. Only used with method=’randomized’ (default: <code class="docutils literal notranslate"><span class="pre">-1</span></code>).</p></li>
 </ul>
-</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Real part of the eigenvalues muReal (K,), imaginary part muImag (K,), local rows of the modes Phi (M,K) and amplitudes bJov (K,).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a>[np.ndarray, np.ndarray, np.ndarray, np.ndarray]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.DMD.frequency_damping">
-<span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">frequency_damping</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">real</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">imag</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dt</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/wrapper.html#frequency_damping"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.frequency_damping" title="Link to this definition">#</a></dt>
-<dd><p>Computation of the damping ratio and the frequency of each mode</p>
+<span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">frequency_damping</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">muReal</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">muImag</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dt</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/wrapper.html#frequency_damping"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.frequency_damping" title="Link to this definition">#</a></dt>
+<dd><p>Growth rate and angular frequency of the DMD modes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>muReal</strong> (<em>np.ndarray</em>) – Real part of the eigenvalues (K,).</p></li>
+<li><p><strong>muImag</strong> (<em>np.ndarray</em>) – Imaginary part of the eigenvalues (K,).</p></li>
+<li><p><strong>dt</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Time step between snapshots.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Growth rate delta = log(abs(mu))/dt and angular frequency omega = arg(mu)/dt.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a>[np.ndarray, np.ndarray]</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.DMD.reconstruction_jovanovic">
-<span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">reconstruction_jovanovic</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">Phi</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">real</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">imag</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bJov</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/wrapper.html#reconstruction_jovanovic"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.reconstruction_jovanovic" title="Link to this definition">#</a></dt>
-<dd><p>Reconstruction of the DMD modes according to the Jovanovic method</p>
+<span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">reconstruction_jovanovic</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">Phi</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">muReal</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">muImag</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bJov</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/wrapper.html#reconstruction_jovanovic"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.reconstruction_jovanovic" title="Link to this definition">#</a></dt>
+<dd><p>Reconstruct the snapshots from the DMD modes, eigenvalues and amplitudes.</p>
+<p>The eigenvalues are raised to the power t, so t counts time steps from the
+first snapshot passed to run: t = (time - time[0])/dt, not the physical time.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>Phi</strong> (<em>np.ndarray</em>) – Local rows of the modes (M,K).</p></li>
+<li><p><strong>muReal</strong> (<em>np.ndarray</em>) – Real part of the eigenvalues (K,).</p></li>
+<li><p><strong>muImag</strong> (<em>np.ndarray</em>) – Imaginary part of the eigenvalues (K,).</p></li>
+<li><p><strong>t</strong> (<em>np.ndarray</em>) – Instants to reconstruct, in time steps (Nt,).</p></li>
+<li><p><strong>bJov</strong> (<em>np.ndarray</em>) – Amplitudes (K,).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Real part of the reconstructed snapshots (M,Nt).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pyLOM.DMD.runMulti">
+<span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">runMulti</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">r</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">remove_mean</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mean</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'dataset'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'randomized'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">-1</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/multi.html#runMulti"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.runMulti" title="Link to this definition">#</a></dt>
+<dd><p>DMD analysis of several datasets together. Every dataset is a time series of its own: the
+snapshot pairs are taken inside each dataset, never across two of them, and all the datasets
+share one linear operator, so one set of eigenvalues and modes. Each dataset gets its own
+amplitudes. The datasets share the mesh (same rows) and the dtype.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>X</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a>) – data matrices of size [ndims*nmesh,n_i], one per dataset, with the same time step.</p></li>
+<li><p><strong>r</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – as in run: with the exact methods (‘padding’, ‘gram’ and ‘common’ with qr=’exact’), truncation of the POD basis: number of modes if r &gt;= 1, target residual if 0 &lt; r &lt; 1, energy fraction if r &lt; 0. With the randomized methods (‘common’ with qr=’randomized’, ‘randomized’ and ‘streaming’), the number of modes, as in POD.</p></li>
+<li><p><strong>remove_mean</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – whether or not to remove the mean flow (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>mean</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – <code class="docutils literal notranslate"><span class="pre">'dataset'</span></code> (each dataset removes its own mean) or <code class="docutils literal notranslate"><span class="pre">'global'</span></code> (one mean over all the snapshots). No effect when remove_mean=False (default: <code class="docutils literal notranslate"><span class="pre">'dataset'</span></code>).</p></li>
+<li><p><strong>method</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – how to compute the SVD of the joined snapshots, as in POD.runMulti: <code class="docutils literal notranslate"><span class="pre">'padding'</span></code>, <code class="docutils literal notranslate"><span class="pre">'gram'</span></code>, <code class="docutils literal notranslate"><span class="pre">'common'</span></code>, <code class="docutils literal notranslate"><span class="pre">'randomized'</span></code> or <code class="docutils literal notranslate"><span class="pre">'streaming'</span></code> (default: <code class="docutils literal notranslate"><span class="pre">'randomized'</span></code>).</p></li>
+<li><p><strong>seed</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – seed for reproducibility of randomized operations; -1 picks a random one (default: <code class="docutils literal notranslate"><span class="pre">-1</span></code>).</p></li>
+<li><p><strong>**kwargs</strong> – method specific options, as in POD.runMulti: q (int) power iterations and osampl (int) oversampling (default: <code class="docutils literal notranslate"><span class="pre">3</span></code> and <code class="docutils literal notranslate"><span class="pre">10</span></code>); qr (str) QR of each dataset in ‘common’, <code class="docutils literal notranslate"><span class="pre">'exact'</span></code> or <code class="docutils literal notranslate"><span class="pre">'randomized'</span></code> (default: <code class="docutils literal notranslate"><span class="pre">'exact'</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Real part of the eigenvalues, imaginary part of the eigenvalues, DMD modes, and a list with the amplitude of the DMD modes in each dataset.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a>[np.ndarray, np.ndarray, np.ndarray, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>]</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.DMD.extract_modes">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">extract_modes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">Phi</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ivar</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">npoints</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">real</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">modes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">[]</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reshape</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/utils.html#extract_modes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.extract_modes" title="Link to this definition">#</a></dt>
-<dd><p>Extract modes for a certain variables</p>
+<dd><p>Real or imaginary part of the DMD modes of one variable from a decomposition of several stacked variables.</p>
+<p>The variables are interleaved point by point: the rows of point p are
+nvars*p, …, nvars*p + nvars - 1.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>Phi</strong> (<em>np.ndarray</em>) – Modes (nvars*npoints,K).</p></li>
+<li><p><strong>ivar</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Position of the variable among the stacked ones, from 1.</p></li>
+<li><p><strong>npoints</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of points of each variable.</p></li>
+<li><p><strong>real</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Extract the real part; the imaginary part when False (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>modes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>, </em><em>optional</em>) – Modes to extract, from 1; all of them when empty (default: <code class="docutils literal notranslate"><span class="pre">[]</span></code>).</p></li>
+<li><p><strong>reshape</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Return the modes interleaved in one vector (len(modes)*npoints,) instead of a matrix (npoints,len(modes)) (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Real or imaginary part of the modes of the variable.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.DMD.save">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">save</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">muReal</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">muImag</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">Phi</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bJov</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nvars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pointData</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'w'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/utils.html#save"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.save" title="Link to this definition">#</a></dt>
-<dd><p>Store DMD variables in serial or parallel
-according to the partition used to compute the DMD.</p>
+<dd><p>Save DMD results to an HDF5 file, in serial or in parallel.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the .h5 file.</p></li>
+<li><p><strong>muReal</strong> (<em>np.ndarray</em>) – Real part of the eigenvalues (K,).</p></li>
+<li><p><strong>muImag</strong> (<em>np.ndarray</em>) – Imaginary part of the eigenvalues (K,).</p></li>
+<li><p><strong>Phi</strong> (<em>np.ndarray</em>) – Local rows of the modes (M,K).</p></li>
+<li><p><strong>bJov</strong> (<em>np.ndarray</em>) – Amplitudes (K,).</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a>) – Partition table used to compute the decomposition.</p></li>
+<li><p><strong>nvars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of variables stacked in the data (default: <code class="docutils literal notranslate"><span class="pre">1</span></code>).</p></li>
+<li><p><strong>pointData</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Whether the data is on points (True) or cells (False) (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Mode to open the file, <code class="docutils literal notranslate"><span class="pre">'w'</span></code> to overwrite it or <code class="docutils literal notranslate"><span class="pre">'a'</span></code> to add to it; in append mode the partition table is not saved again (default: <code class="docutils literal notranslate"><span class="pre">'w'</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.DMD.load">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">vars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">['Phi',</span> <span class="pre">'mu',</span> <span class="pre">'bJov',</span> <span class="pre">'delta',</span> <span class="pre">'omega']</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nmod</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/utils.html#load"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.load" title="Link to this definition">#</a></dt>
-<dd><p>Load DMD variables in serial or parallel
-according to the partition used to compute the DMD.</p>
+<dd><p>Load DMD results from an HDF5 file, in serial or in parallel.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the .h5 file.</p></li>
+<li><p><strong>vars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>, </em><em>optional</em>) – Variables to load: <code class="docutils literal notranslate"><span class="pre">'Phi'</span></code> modes, <code class="docutils literal notranslate"><span class="pre">'mu'</span></code> eigenvalues (returned as real and imaginary parts) and <code class="docutils literal notranslate"><span class="pre">'bJov'</span></code> amplitudes; other names are ignored (default: <code class="docutils literal notranslate"><span class="pre">['Phi','mu','bJov','delta','omega']</span></code>).</p></li>
+<li><p><strong>nmod</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of modes to load; -1 loads them all (default: <code class="docutils literal notranslate"><span class="pre">-1</span></code>).</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a><em>, </em><em>optional</em>) – Partition table to read the modes with; the one in the file when None (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The requested arrays: Phi, then muReal and muImag, then bJov.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pyLOM.DMD.hankel">
+<span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">hankel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">d</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/utils.html#hankel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.hankel" title="Link to this definition">#</a></dt>
+<dd><p>Time delay (Hankel) embedding of a snapshot matrix.</p>
+<p>Block j of the result holds the snapshots shifted by j steps, so column k is
+[x_k; x_{k+1}; …; x_{k+d-1}]. In parallel each rank stacks its own rows,
+so the row order differs from a global stacking; the singular values, the
+right singular vectors and the DMD eigenvalues do not depend on it. For
+several datasets, embed each one on its own before DMD.runMulti, so the
+delays never cross two datasets.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>X</strong> (<em>np.ndarray</em>) – Local rows of the snapshot matrix (M,N).</p></li>
+<li><p><strong>d</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of delays, 1 &lt;= d &lt;= N; d = 1 returns X (default: <code class="docutils literal notranslate"><span class="pre">1</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Embedded matrix (M*d,N-d+1).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pyLOM.DMD.unhankel">
+<span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">unhankel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">H</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">d</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">full</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/utils.html#unhankel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.unhankel" title="Link to this definition">#</a></dt>
+<dd><p>Undo the time delay embedding of hankel.</p>
+<p>Returns the first block of H, whose column k is x_k. The blocks are not
+averaged: block j is shifted j steps in time, so an average would mix
+different instants.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>H</strong> (<em>np.ndarray</em>) – Local rows of the embedded matrix (M*d,K).</p></li>
+<li><p><strong>d</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of delays used in hankel (default: <code class="docutils literal notranslate"><span class="pre">1</span></code>).</p></li>
+<li><p><strong>full</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Also append the last d-1 snapshots, taken from blocks 1 to d-1 of the last column, so the result of hankel gives back all its N snapshots (default: <code class="docutils literal notranslate"><span class="pre">False</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Snapshots (M,K), or (M,K+d-1) when full is True.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pyLOM.DMD.forecast">
+<span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">forecast</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">Phi</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">muReal</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">muImag</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bJov</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">t</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">X_mean</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">d</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/utils.html#forecast"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.forecast" title="Link to this definition">#</a></dt>
+<dd><p>Reconstruct or forecast the snapshots from the DMD modes.</p>
+<p>Computes reconstruction_jovanovic at the instants t, adds the mean and
+undoes the time delay embedding. The time counts steps from the first
+snapshot passed to run: the training covers t = 0, …, N-1 and a forecast
+of Nf steps uses t = N, …, N+Nf-1. With delays, t still indexes the
+original snapshots, since the first block of column k is x_k. For
+runMulti, use the amplitudes of the dataset and its mean (or the global
+mean with mean=’global’).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>Phi</strong> (<em>np.ndarray</em>) – Local rows of the modes (M*d,K).</p></li>
+<li><p><strong>muReal</strong> (<em>np.ndarray</em>) – Real part of the eigenvalues (K,).</p></li>
+<li><p><strong>muImag</strong> (<em>np.ndarray</em>) – Imaginary part of the eigenvalues (K,).</p></li>
+<li><p><strong>bJov</strong> (<em>np.ndarray</em>) – Amplitudes (K,).</p></li>
+<li><p><strong>t</strong> (<em>np.ndarray</em>) – Instants to reconstruct, in time steps (Nt,).</p></li>
+<li><p><strong>X_mean</strong> (<em>np.ndarray</em><em>, </em><em>optional</em>) – Temporal mean of the matrix passed to run (the embedded one when d &gt; 1), when run removed it; nothing is added when None (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+<li><p><strong>d</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of delays used in hankel (default: <code class="docutils literal notranslate"><span class="pre">1</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Local rows of the snapshots (M,Nt).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.DMD.plotMode">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">plotMode</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">Phi</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">omega</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dset</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ivar</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pointData</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">modes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">np.array([1],</span> <span class="pre">np.int32)</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/plots.html#plotMode"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.plotMode" title="Link to this definition">#</a></dt>
-<dd><p>Plot the real and imaginary parts of a mode</p>
+<dd><p>Plot the real and imaginary parts of some DMD modes on the mesh with pyvista.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>Phi</strong> (<em>np.ndarray</em>) – Modes (nvars*npoints,K).</p></li>
+<li><p><strong>omega</strong> (<em>np.ndarray</em>) – Angular frequency of the modes (K,), used in the title as St = abs(omega)/(2 pi).</p></li>
+<li><p><strong>mesh</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.Mesh" title="pyLOM.Mesh"><em>Mesh</em></a>) – Mesh of the data.</p></li>
+<li><p><strong>dset</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.Dataset" title="pyLOM.Dataset"><em>pyLOM.Dataset</em></a>) – Dataset of the case; two temporary fields are added and removed.</p></li>
+<li><p><strong>ivar</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Position of the variable among the stacked ones, from 1.</p></li>
+<li><p><strong>pointData</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Whether the data is on points (True) or cells (False) (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>modes</strong> (<em>np.ndarray</em><em>, </em><em>optional</em>) – Modes to plot, from 1 (default: <code class="docutils literal notranslate"><span class="pre">[1]</span></code>).</p></li>
+<li><p><strong>**kwargs</strong> – Passed to the pyvista plotter; <code class="docutils literal notranslate"><span class="pre">screenshot</span></code> may contain a %d for the mode, <code class="docutils literal notranslate"><span class="pre">off_screen</span></code> renders without a window.</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.DMD.ritzSpectrum">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">ritzSpectrum</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">real</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">imag</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fig</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ax</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cmap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/plots.html#ritzSpectrum"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.ritzSpectrum" title="Link to this definition">#</a></dt>
-<dd><p>Given the real and imaginary part of the eigenvalues, plot the Ritz Spectrum together with the unit circle</p>
+<dd><p>Plot the eigenvalues (Ritz spectrum) with the unit circle.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>real</strong> (<em>np.ndarray</em>) – Real part of the eigenvalues (K,).</p></li>
+<li><p><strong>imag</strong> (<em>np.ndarray</em>) – Imaginary part of the eigenvalues (K,).</p></li>
+<li><p><strong>fig</strong> (<em>matplotlib.figure.Figure</em><em>, </em><em>optional</em>) – Figure to draw in; a new one is created when None (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+<li><p><strong>ax</strong> (<em>matplotlib.axes.Axes</em><em>, </em><em>optional</em>) – Axes to draw in; new ones are created when None (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+<li><p><strong>cmap</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Color of the markers (default: <code class="docutils literal notranslate"><span class="pre">'r'</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Figure and axes of the plot.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a>[matplotlib.figure.Figure, matplotlib.axes.Axes]</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.DMD.amplitudeFrequency">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">amplitudeFrequency</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">omega</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">amplitude</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fig</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ax</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cmap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mark</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">norm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/plots.html#amplitudeFrequency"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.amplitudeFrequency" title="Link to this definition">#</a></dt>
-<dd><p>Given the frequency and the amplitude of the DMD modes, plot the amplitude against the Strouhal number</p>
+<dd><p>Plot the amplitude of the modes against their frequency, St = omega/(2 pi).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>omega</strong> (<em>np.ndarray</em>) – Angular frequency of the modes (K,).</p></li>
+<li><p><strong>amplitude</strong> (<em>np.ndarray</em>) – Amplitudes of the modes (K,).</p></li>
+<li><p><strong>fig</strong> (<em>matplotlib.figure.Figure</em><em>, </em><em>optional</em>) – Figure to draw in; a new one is created when None (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+<li><p><strong>ax</strong> (<em>matplotlib.axes.Axes</em><em>, </em><em>optional</em>) – Axes to draw in; new ones are created when None (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+<li><p><strong>cmap</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Color of the markers (default: <code class="docutils literal notranslate"><span class="pre">'r'</span></code>).</p></li>
+<li><p><strong>mark</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Marker style (default: <code class="docutils literal notranslate"><span class="pre">'X'</span></code>).</p></li>
+<li><p><strong>norm</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Divide the amplitudes by the largest one (default: <code class="docutils literal notranslate"><span class="pre">False</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Figure and axes of the plot.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a>[matplotlib.figure.Figure, matplotlib.axes.Axes]</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.DMD.dampingFrequency">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">dampingFrequency</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">omega</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">delta</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fig</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ax</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cmap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mark</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/DMD/plots.html#dampingFrequency"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.dampingFrequency" title="Link to this definition">#</a></dt>
-<dd><p>Given the frequency and the damping ratio of the DMD modes, plot the amplitude against the Strouhal number</p>
+<dd><p>Plot the absolute growth rate of the modes against their frequency, St = omega/(2 pi).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>omega</strong> (<em>np.ndarray</em>) – Angular frequency of the modes (K,).</p></li>
+<li><p><strong>delta</strong> (<em>np.ndarray</em>) – Growth rate of the modes (K,).</p></li>
+<li><p><strong>fig</strong> (<em>matplotlib.figure.Figure</em><em>, </em><em>optional</em>) – Figure to draw in; a new one is created when None (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+<li><p><strong>ax</strong> (<em>matplotlib.axes.Axes</em><em>, </em><em>optional</em>) – Axes to draw in; new ones are created when None (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+<li><p><strong>cmap</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Color of the markers (default: <code class="docutils literal notranslate"><span class="pre">'r'</span></code>).</p></li>
+<li><p><strong>mark</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Marker style (default: <code class="docutils literal notranslate"><span class="pre">'X'</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Figure and axes of the plot.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a>[matplotlib.figure.Figure, matplotlib.axes.Axes]</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.DMD.plotResidual">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">plotResidual</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">S</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fig</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ax</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/plots.html#plotResidual"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.plotResidual" title="Link to this definition">#</a></dt>
-<dd><p>Given the S matrix as a vector, plot
-the accumulated residual.</p>
+<dd><p>Plot the residual of the truncation against the number of modes kept.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>S</strong> (<em>np.ndarray</em>) – Singular values (K,).</p></li>
+<li><p><strong>fig</strong> (<em>matplotlib.figure.Figure</em><em>, </em><em>optional</em>) – Figure to draw in; a new one is created when None (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+<li><p><strong>ax</strong> (<em>matplotlib.axes.Axes</em><em>, </em><em>optional</em>) – Axes to draw in; new ones are created when None (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Figure and axes of the plot.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a>[matplotlib.figure.Figure, matplotlib.axes.Axes]</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.DMD.plotSnapshot">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.DMD.</span></span><span class="sig-name descname"><span class="pre">plotSnapshot</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dset</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">vars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">[]</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idim</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instant</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/plots.html#plotSnapshot"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.DMD.plotSnapshot" title="Link to this definition">#</a></dt>
-<dd><p>Plot using pyVista</p>
+<dd><p>Plot fields of one instant on the mesh with pyvista; only warns if pyvista is not available.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>mesh</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.Mesh" title="pyLOM.Mesh"><em>Mesh</em></a>) – Mesh of the data.</p></li>
+<li><p><strong>dset</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.Dataset" title="pyLOM.Dataset"><em>pyLOM.Dataset</em></a>) – Dataset with the fields.</p></li>
+<li><p><strong>vars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>, </em><em>optional</em>) – Names of the fields to plot (default: <code class="docutils literal notranslate"><span class="pre">[]</span></code>).</p></li>
+<li><p><strong>idim</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Axis of the fields, after the points, that the instants index (default: <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p></li>
+<li><p><strong>instant</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Instant to plot (default: <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p></li>
+<li><p><strong>**kwargs</strong> – Passed to pyvista’s plot.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The output of pyvista’s plot.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)">object</a></p>
+</dd>
+</dl>
 </dd></dl>
 
 </section>
@@ -547,9 +860,13 @@ the accumulated residual.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.DMD.run"><code class="docutils literal notranslate"><span class="pre">run()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.DMD.frequency_damping"><code class="docutils literal notranslate"><span class="pre">frequency_damping()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.DMD.reconstruction_jovanovic"><code class="docutils literal notranslate"><span class="pre">reconstruction_jovanovic()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.DMD.runMulti"><code class="docutils literal notranslate"><span class="pre">runMulti()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.DMD.extract_modes"><code class="docutils literal notranslate"><span class="pre">extract_modes()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.DMD.save"><code class="docutils literal notranslate"><span class="pre">save()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.DMD.load"><code class="docutils literal notranslate"><span class="pre">load()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.DMD.hankel"><code class="docutils literal notranslate"><span class="pre">hankel()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.DMD.unhankel"><code class="docutils literal notranslate"><span class="pre">unhankel()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.DMD.forecast"><code class="docutils literal notranslate"><span class="pre">forecast()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.DMD.plotMode"><code class="docutils literal notranslate"><span class="pre">plotMode()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.DMD.ritzSpectrum"><code class="docutils literal notranslate"><span class="pre">ritzSpectrum()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.DMD.amplitudeFrequency"><code class="docutils literal notranslate"><span class="pre">amplitudeFrequency()</span></code></a></li>
@@ -611,7 +928,7 @@ the accumulated residual.</p>
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

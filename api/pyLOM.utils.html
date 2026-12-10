@@ -56,7 +56,7 @@
     <link rel="prev" title="pyLOM.io" href="pyLOM.io.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -155,6 +155,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -267,6 +274,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -315,9 +329,13 @@
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.DMD.html">pyLOM.DMD</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.GPOD.html">pyLOM.GPOD</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.GPR.html">pyLOM.GPR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="pyLOM.LAMINE.html">pyLOM.LAMINE</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.MANIFOLD.html">pyLOM.MANIFOLD</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="pyLOM.NN.html">pyLOM.NN</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.GAVI.html">pyLOM.NN.GAVI</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.architectures.html">pyLOM.NN.architectures</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.gns.html">pyLOM.NN.gns</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.utils.html">pyLOM.NN.utils</a></li>
 </ul>
 </details></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.PCA.html">pyLOM.PCA</a></li>
@@ -399,188 +417,638 @@
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.raiseError">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">raiseError</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">errmsg</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/errors.html#raiseError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.raiseError" title="Link to this definition">#</a></dt>
-<dd><p>Raise a controlled error and abort execution on
-all processes.</p>
+<dd><p>Print an error with the rank and abort every MPI process.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>errmsg</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Error message.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.raiseWarning">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">raiseWarning</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">warnmsg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">allranks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/errors.html#raiseWarning"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.raiseWarning" title="Link to this definition">#</a></dt>
-<dd><p>Raise a controlled warning but don’t abort execution on
-all processes.</p>
+<dd><p>Print a warning to the standard error without stopping the run.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>warnmsg</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Warning message.</p></li>
+<li><p><strong>allranks</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Print from every rank, with its number; otherwise only rank 0 prints (default: <code class="docutils literal notranslate"><span class="pre">False</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.round">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">round</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">precision</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/errors.html#round"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.round" title="Link to this definition">#</a></dt>
-<dd><p>Truncate array by a certain precision</p>
+<dd><p>Round to a number of decimal places.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>value</strong> (<em>np.ndarray</em><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Values to round.</p></li>
+<li><p><strong>precision</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of decimal places.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Rounded values.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray or <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pyLOM.utils.check_svd_method">
+<span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">check_svd_method</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">m</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">n</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">r</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caller</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'SVD'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/checks.html#check_svd_method"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.check_svd_method" title="Link to this definition">#</a></dt>
+<dd><p>Check the SVD method of a run and the shape of the local block.</p>
+<p>The methods are <code class="docutils literal notranslate"><span class="pre">'tsqr_svd'</span></code> (parallel TSQR, needs at least as many rows
+as columns on each rank), <code class="docutils literal notranslate"><span class="pre">'svd'</span></code> (LAPACK SVD, serial only, any shape)
+and <code class="docutils literal notranslate"><span class="pre">'randomized'</span></code> (parallel randomized SVD, needs at least r rows on
+each rank). A rank with no rows (an empty partition) is accepted by both
+parallel methods.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>method</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – SVD method, one of <code class="docutils literal notranslate"><span class="pre">'tsqr_svd'</span></code>, <code class="docutils literal notranslate"><span class="pre">'svd'</span></code> or <code class="docutils literal notranslate"><span class="pre">'randomized'</span></code>.</p></li>
+<li><p><strong>m</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of rows on this rank.</p></li>
+<li><p><strong>n</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of columns.</p></li>
+<li><p><strong>r</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of modes of the randomized SVD (default: <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p></li>
+<li><p><strong>caller</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Name shown in the error message (default: <code class="docutils literal notranslate"><span class="pre">'SVD'</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Calls raiseError if the method is unknown, if <code class="docutils literal notranslate"><span class="pre">'svd'</span></code> runs on more than one rank, or if the local block is too small for <code class="docutils literal notranslate"><span class="pre">'tsqr_svd'</span></code> or <code class="docutils literal notranslate"><span class="pre">'randomized'</span></code>.</p>
+</div>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.cr">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">cr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ch_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suff</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/cr.html#cr"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.cr" title="Link to this definition">#</a></dt>
-<dd><p>CR decorator</p>
+<dd><p>Decorator that times every call of a function in a channel.</p>
+<p>The channel is stopped even if the function raises.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ch_name</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Name of the channel.</p></li>
+<li><p><strong>suff</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Suffix added to the name as two digits when positive (default: <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The decorator.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>callable</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.cr_nvtx">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">cr_nvtx</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ch_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suff</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">color</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'green'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/cr.html#cr_nvtx"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.cr_nvtx" title="Link to this definition">#</a></dt>
-<dd><p>CR NVTX decorator</p>
+<dd><p>Decorator that times every call of a function in a channel and marks it as an NVTX range.</p>
+<p>Without the nvtx package it only times the calls. The channel is stopped
+even if the function raises.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ch_name</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Name of the channel and of the NVTX range.</p></li>
+<li><p><strong>suff</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Suffix added to the name as two digits when positive (default: <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p></li>
+<li><p><strong>color</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Color of the NVTX range (default: <code class="docutils literal notranslate"><span class="pre">'green'</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The decorator.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>callable</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="pyLOM.utils.cr_block">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">cr_block</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ch_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suff</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/cr.html#cr_block"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.cr_block" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>Context manager that times the code inside a with block in a channel.</p>
+<p>Use it instead of a cr_start and cr_stop pair: the channel is stopped even if
+the block raises. For example:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">with</span> <span class="n">cr_block</span><span class="p">(</span><span class="s1">&#39;POD.SVD&#39;</span><span class="p">):</span>
+        <span class="n">U</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">V</span> <span class="o">=</span> <span class="n">svd</span><span class="p">(</span><span class="n">A</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="py method">
+<dt class="sig sig-object py" id="pyLOM.utils.cr_block.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ch_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suff</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/cr.html#cr_block.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.cr_block.__init__" title="Link to this definition">#</a></dt>
+<dd><p>Build the context manager.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ch_name</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Name of the channel.</p></li>
+<li><p><strong>suff</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Suffix added to the name as two digits when positive (default: <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="pyLOM.utils.cr_nvtx_block">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">cr_nvtx_block</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ch_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suff</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">color</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'green'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/cr.html#cr_nvtx_block"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.cr_nvtx_block" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#pyLOM.utils.cr_block" title="pyLOM.utils.cr.cr_block"><code class="xref py py-class docutils literal notranslate"><span class="pre">cr_block</span></code></a></p>
+<p>Context manager that times a with block in a channel and marks it as an NVTX range.</p>
+<p>Without the nvtx package it is the same as cr_block. The channel is stopped
+even if the block raises.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="pyLOM.utils.cr_nvtx_block.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ch_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suff</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">color</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'green'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/cr.html#cr_nvtx_block.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.cr_nvtx_block.__init__" title="Link to this definition">#</a></dt>
+<dd><p>Build the context manager.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ch_name</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Name of the channel and of the NVTX range.</p></li>
+<li><p><strong>suff</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Suffix added to the name as two digits when positive (default: <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p></li>
+<li><p><strong>color</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Color of the NVTX range; ignored without nvtx (default: <code class="docutils literal notranslate"><span class="pre">'green'</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.cr_start">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">cr_start</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ch_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suff</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/cr.html#cr_start"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.cr_start" title="Link to this definition">#</a></dt>
-<dd><p>Start the chrono of a channel</p>
+<dd><p>Start the timer of a channel, creating it if needed.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ch_name</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Name of the channel.</p></li>
+<li><p><strong>suff</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Suffix added to the name as two digits when positive; 0 for none.</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.cr_stop">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">cr_stop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ch_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suff</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/cr.html#cr_stop"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.cr_stop" title="Link to this definition">#</a></dt>
-<dd><p>Stop the chrono of a channel</p>
+<dd><p>Stop the timer of a channel and add the elapsed time to it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ch_name</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Name of the channel.</p></li>
+<li><p><strong>suff</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Suffix added to the name as two digits when positive; 0 for none.</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.cr_info">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">cr_info</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rank</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">-1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/cr.html#cr_info"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.cr_info" title="Link to this definition">#</a></dt>
-<dd><p>Print information - order by major sum</p>
+<dd><p>Print the timing channels, sorted by total time.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>rank</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Rank that prints only its own channels; with a negative value the channels of all the ranks are combined and printed on rank 0 (default: <code class="docutils literal notranslate"><span class="pre">-1</span></code>).</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.nvtxp">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">nvtxp</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ch_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">color</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'blue'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/nvtxp.html#nvtxp"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.nvtxp" title="Link to this definition">#</a></dt>
-<dd><p>CR NVTX decorator</p>
+<dd><p>Decorator that marks every call of a function as an NVTX range; does nothing without nvtx.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ch_name</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Name of the NVTX range.</p></li>
+<li><p><strong>color</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Color of the range (default: <code class="docutils literal notranslate"><span class="pre">'blue'</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The decorator.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>callable</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.mem">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">mem</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ch_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suff</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/mem.html#mem"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.mem" title="Link to this definition">#</a></dt>
-<dd></dd></dl>
+<dd><p>Decorator that measures the change of free memory of every call of a function in a channel.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ch_name</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Name of the channel.</p></li>
+<li><p><strong>suff</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Suffix added to the name as two digits when positive (default: <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The decorator.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>callable</p>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.mem_start">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">mem_start</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ch_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suff</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/mem.html#mem_start"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.mem_start" title="Link to this definition">#</a></dt>
-<dd><p>Start the chrono of a channel</p>
+<dd><p>Start measuring a channel, creating it if needed; reads the free memory of the system (Linux only).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ch_name</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Name of the channel.</p></li>
+<li><p><strong>suff</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Suffix added to the name as two digits when positive; 0 for none.</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.mem_stop">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">mem_stop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ch_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suff</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/mem.html#mem_stop"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.mem_stop" title="Link to this definition">#</a></dt>
-<dd><p>Stop the chrono of a channel</p>
+<dd><p>Stop measuring a channel and add the change of free memory to it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ch_name</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Name of the channel.</p></li>
+<li><p><strong>suff</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Suffix added to the name as two digits when positive; 0 for none.</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.mem_info">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">mem_info</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rank</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">units</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'kB'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/mem.html#mem_info"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.mem_info" title="Link to this definition">#</a></dt>
-<dd><p>Print information - order by major sum</p>
+<dd><p>Print the memory channels, sorted by total change.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>rank</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Rank that prints only its own channels; with a negative value the channels of all the ranks are combined and printed on rank 0 (default: <code class="docutils literal notranslate"><span class="pre">-1</span></code>).</p></li>
+<li><p><strong>units</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Units of the output, a key of CONVERSION (default: <code class="docutils literal notranslate"><span class="pre">'kB'</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.worksplit">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">worksplit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">istart</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">iend</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">whoAmI</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nWorkers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">MPI_SIZE</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/parall.html#worksplit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.worksplit" title="Link to this definition">#</a></dt>
-<dd><p>Divide the work between the processors</p>
+<dd><p>Range of items of one worker when the items istart to iend-1 are split evenly.</p>
+<p>The first workers get one more item when the split is not exact; when there
+are more workers than items, each gets one item and the rest none.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>istart</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – First item.</p></li>
+<li><p><strong>iend</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Last item (excluded).</p></li>
+<li><p><strong>whoAmI</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Worker.</p></li>
+<li><p><strong>nWorkers</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of workers (default: the number of MPI ranks).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>First and last (excluded) item of the worker.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a>]</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.writesplit">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">writesplit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">npoints</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">write_master</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/parall.html#writesplit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.writesplit" title="Link to this definition">#</a></dt>
-<dd><p>Divide the write array between the processors</p>
+<dd><p>Range of rows of this rank in a file written rank after rank.</p>
+<p>Each rank receives the end of the previous one and passes its own end to the
+next one.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>npoints</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of rows of this rank.</p></li>
+<li><p><strong>write_master</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Rank 0 also writes; otherwise the chain starts at rank 1.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>First and last (excluded) row of this rank.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a>]</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.is_rank_or_serial">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">is_rank_or_serial</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/parall.html#is_rank_or_serial"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.is_rank_or_serial" title="Link to this definition">#</a></dt>
-<dd><p>Return whether the rank is active or True
-in case of a serial run</p>
+<dd><p>Whether this rank is the given one, or the run is serial.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>root</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Rank to check (default: <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True on that rank or in a serial run.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.pprint">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">pprint</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rank</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/parall.html#pprint"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.pprint" title="Link to this definition">#</a></dt>
-<dd><p>Print alternative for parallel codes. It works as
-python’s print with the rank variable, which can
-be negative for everyone to print or equal to the
-rank that should print.</p>
+<dd><p>Print from one rank, or from every rank with a negative rank.</p>
+<p>In parallel the output starts with the rank. Works as print otherwise.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>rank</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Rank that prints; negative for every rank.</p></li>
+<li><p><strong>*args</strong> – Passed to print.</p></li>
+<li><p><strong>**kwargs</strong> – Passed to print.</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.mpi_barrier">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">mpi_barrier</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/mpi.html#mpi_barrier"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.mpi_barrier" title="Link to this definition">#</a></dt>
-<dd><p>Implements the barrier</p>
+<dd><p>Wait until every rank reaches this point.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.mpi_send">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">mpi_send</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">f</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dest</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tag</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/mpi.html#mpi_send"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.mpi_send" title="Link to this definition">#</a></dt>
-<dd><p>Implements the send operation</p>
+<dd><p>Send a Python object to another rank.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>f</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><em>object</em></a>) – Object to send.</p></li>
+<li><p><strong>dest</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Destination rank.</p></li>
+<li><p><strong>tag</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Message tag (default: <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.mpi_recv">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">mpi_recv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/mpi.html#mpi_recv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.mpi_recv" title="Link to this definition">#</a></dt>
-<dd><p>Implements the recieve operation</p>
+<dd><p>Receive a Python object from another rank.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>**kwargs</strong> – Passed to mpi4py’s recv, for example <code class="docutils literal notranslate"><span class="pre">source</span></code> and <code class="docutils literal notranslate"><span class="pre">tag</span></code>.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The received object.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)">object</a></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.mpi_sendrecv">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">mpi_sendrecv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">buff</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/mpi.html#mpi_sendrecv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.mpi_sendrecv" title="Link to this definition">#</a></dt>
-<dd><p>Implements the sendrecv operation</p>
+<dd><p>Send a Python object and receive another one in a single call.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>buff</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><em>object</em></a>) – Object to send.</p></li>
+<li><p><strong>**kwargs</strong> – Passed to mpi4py’s sendrecv, for example <code class="docutils literal notranslate"><span class="pre">dest</span></code> and <code class="docutils literal notranslate"><span class="pre">source</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The received object.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)">object</a></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.mpi_scatter">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">mpi_scatter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sendbuff</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">do_split</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/mpi.html#mpi_scatter"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.mpi_scatter" title="Link to this definition">#</a></dt>
-<dd><p>Send an array among the processors and split
-if necessary.</p>
+<dd><p>Scatter a list of objects (one per rank) from a root rank.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sendbuff</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><em>object</em></a>) – List with one object per rank, or an array to split by rows when do_split is True; only read on root.</p></li>
+<li><p><strong>root</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Rank that sends (default: <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p></li>
+<li><p><strong>do_split</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Split an array by rows with worksplit before scattering it (default: <code class="docutils literal notranslate"><span class="pre">False</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The object of this rank; sendbuff itself in serial.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)">object</a></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.mpi_gather">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">mpi_gather</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sendbuff</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">all</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/mpi.html#mpi_gather"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.mpi_gather" title="Link to this definition">#</a></dt>
-<dd><p>Gather an array from all the processors.</p>
+<dd><p>Gather arrays or values of all the ranks, joined along the first axis.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sendbuff</strong> (<em>np.ndarray</em><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><em>object</em></a>) – Local array, list or value.</p></li>
+<li><p><strong>root</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Rank that receives (default: <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p></li>
+<li><p><strong>all</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Give the result to every rank (default: <code class="docutils literal notranslate"><span class="pre">False</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The joined arrays on root (or on every rank when all is True), None on the other ranks; sendbuff itself in serial.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pyLOM.utils.mpi_alltoallv">
+<span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">mpi_alltoallv</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sendbuff</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sendcounts</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/mpi.html#mpi_alltoallv"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.mpi_alltoallv" title="Link to this definition">#</a></dt>
+<dd><p>Send a different number of rows of an array to every rank and receive the rows sent to this rank.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sendbuff</strong> (<em>np.ndarray</em>) – Rows to send, grouped by destination rank in rank order (nrows,…).</p></li>
+<li><p><strong>sendcounts</strong> (<em>np.ndarray</em>) – Number of rows sent to each rank (MPI_SIZE,).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Received rows, grouped by source rank in rank order; sendbuff itself in serial.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.mpi_reduce">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">mpi_reduce</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sendbuff</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">op</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sum'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">all</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/mpi.html#mpi_reduce"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.mpi_reduce" title="Link to this definition">#</a></dt>
-<dd><p>Reduce an array from all the processors.</p>
+<dd><p>Reduce a value or array over all the ranks.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sendbuff</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><em>object</em></a>) – Local value or array.</p></li>
+<li><p><strong>root</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Rank that receives (default: <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p></li>
+<li><p><strong>op</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><em>MPI.Op</em><em>, </em><em>optional</em>) – Operation: <code class="docutils literal notranslate"><span class="pre">'sum'</span></code>, <code class="docutils literal notranslate"><span class="pre">'max'</span></code>, <code class="docutils literal notranslate"><span class="pre">'min'</span></code>, <code class="docutils literal notranslate"><span class="pre">'nansum'</span></code>, <code class="docutils literal notranslate"><span class="pre">'nanmax'</span></code>, <code class="docutils literal notranslate"><span class="pre">'nanmin'</span></code>, <code class="docutils literal notranslate"><span class="pre">'argmax'</span></code>, <code class="docutils literal notranslate"><span class="pre">'argmin'</span></code> (on (value, rank) pairs) or an MPI operation (default: <code class="docutils literal notranslate"><span class="pre">'sum'</span></code>).</p></li>
+<li><p><strong>all</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Give the result to every rank (default: <code class="docutils literal notranslate"><span class="pre">False</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The reduced value on root (or on every rank when all is True); the local value on the other ranks and in serial.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)">object</a></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.mpi_bcast">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">mpi_bcast</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sendbuff</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/mpi.html#mpi_bcast"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.mpi_bcast" title="Link to this definition">#</a></dt>
-<dd><p>Implements the broadcast operation</p>
+<dd><p>Broadcast a Python object from a root rank.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sendbuff</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><em>object</em></a>) – Object to broadcast; only read on root.</p></li>
+<li><p><strong>root</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Rank that sends (default: <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The broadcast object.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)">object</a></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.gpu_device">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">gpu_device</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">MPI_RANK</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gpu_per_node</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">4</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/gpu.html#gpu_device"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.gpu_device" title="Link to this definition">#</a></dt>
-<dd><p>Setup the GPU to be used</p>
+<dd><p>Select the GPU of this rank; without cupy it only warns.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Rank, used to pick the GPU id % gpu_per_node (default: the MPI rank).</p></li>
+<li><p><strong>gpu_per_node</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of GPUs per node (default: <code class="docutils literal notranslate"><span class="pre">4</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.gpu_warmup">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">gpu_warmup</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/gpu.html#gpu_warmup"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.gpu_warmup" title="Link to this definition">#</a></dt>
-<dd><p>Two small activations of the matmul and QR
-algorithms allowing to setup the CUDA context</p>
+<dd><p>Run small products, QR and SVD on the GPU to set up the CUDA context; does nothing without cupy.</p>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.gpu_to_cpu">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">gpu_to_cpu</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/gpu.html#gpu_to_cpu"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.gpu_to_cpu" title="Link to this definition">#</a></dt>
-<dd><p>Move an array from GPU to CPU</p>
+<dd><p>Move an array to the CPU.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>X</strong> (<em>np.ndarray</em><em> or </em><em>cupy.ndarray</em>) – Array.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>X on the CPU; X itself if it already was there.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.cpu_to_gpu">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">cpu_to_gpu</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/gpu.html#cpu_to_gpu"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.cpu_to_gpu" title="Link to this definition">#</a></dt>
-<dd><p>Move an array from GPU to CPU</p>
+<dd><p>Move an array to the GPU; without cupy it returns the array unchanged.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>X</strong> (<em>np.ndarray</em>) – Array.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>X on the GPU; X itself if it already was there or cupy is not available.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>cupy.ndarray</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.utils.ascontiguousarray">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">ascontiguousarray</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/utils/gpu.html#ascontiguousarray"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.ascontiguousarray" title="Link to this definition">#</a></dt>
-<dd></dd></dl>
+<dd><p>Contiguous copy of an array on its own device, if it is not contiguous already.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>X</strong> (<em>np.ndarray</em><em> or </em><em>cupy.ndarray</em>) – Array.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>C contiguous array.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray or cupy.ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pyLOM.utils.get_git_commit">
+<span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">get_git_commit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo_hint</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">obj</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></span><a class="reference internal" href="../_modules/pyLOM/utils/system_info.html#get_git_commit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.get_git_commit" title="Link to this definition">#</a></dt>
+<dd><p>Git commit hash of the repository that contains a path or an object.</p>
+<p>Without repo_hint or obj, the repository of this file is used. For
+example, <code class="docutils literal notranslate"><span class="pre">get_git_commit(repo_hint=Path(__file__).parent)</span></code> or
+<code class="docutils literal notranslate"><span class="pre">get_git_commit(obj=GNS)</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>repo_hint</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><em>Path</em><em>, </em><em>optional</em>) – Path inside the repository (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+<li><p><strong>obj</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><em>object</em></a><em>, </em><em>optional</em>) – Module, class or function defined in a file inside the repository (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Commit hash, or <code class="docutils literal notranslate"><span class="pre">'unknown'</span></code> if git is not available or the path is not in a repository.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pyLOM.utils.is_git_dirty">
+<span class="sig-prename descclassname"><span class="pre">pyLOM.utils.</span></span><span class="sig-name descname"><span class="pre">is_git_dirty</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="reference internal" href="../_modules/pyLOM/utils/system_info.html#is_git_dirty"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.utils.is_git_dirty" title="Link to this definition">#</a></dt>
+<dd><p>Whether the git repository of the current directory has uncommitted changes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>True if git status lists changes; False otherwise or if git fails.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a></p>
+</dd>
+</dl>
+</dd></dl>
 
 </section>
 </section>
@@ -636,8 +1104,17 @@ algorithms allowing to setup the CUDA context</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.raiseError"><code class="docutils literal notranslate"><span class="pre">raiseError()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.raiseWarning"><code class="docutils literal notranslate"><span class="pre">raiseWarning()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.round"><code class="docutils literal notranslate"><span class="pre">round()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.check_svd_method"><code class="docutils literal notranslate"><span class="pre">check_svd_method()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.cr"><code class="docutils literal notranslate"><span class="pre">cr()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.cr_nvtx"><code class="docutils literal notranslate"><span class="pre">cr_nvtx()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.cr_block"><code class="docutils literal notranslate"><span class="pre">cr_block</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.cr_block.__init__"><code class="docutils literal notranslate"><span class="pre">cr_block.__init__()</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.cr_nvtx_block"><code class="docutils literal notranslate"><span class="pre">cr_nvtx_block</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.cr_nvtx_block.__init__"><code class="docutils literal notranslate"><span class="pre">cr_nvtx_block.__init__()</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.cr_start"><code class="docutils literal notranslate"><span class="pre">cr_start()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.cr_stop"><code class="docutils literal notranslate"><span class="pre">cr_stop()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.cr_info"><code class="docutils literal notranslate"><span class="pre">cr_info()</span></code></a></li>
@@ -656,6 +1133,7 @@ algorithms allowing to setup the CUDA context</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.mpi_sendrecv"><code class="docutils literal notranslate"><span class="pre">mpi_sendrecv()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.mpi_scatter"><code class="docutils literal notranslate"><span class="pre">mpi_scatter()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.mpi_gather"><code class="docutils literal notranslate"><span class="pre">mpi_gather()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.mpi_alltoallv"><code class="docutils literal notranslate"><span class="pre">mpi_alltoallv()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.mpi_reduce"><code class="docutils literal notranslate"><span class="pre">mpi_reduce()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.mpi_bcast"><code class="docutils literal notranslate"><span class="pre">mpi_bcast()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.gpu_device"><code class="docutils literal notranslate"><span class="pre">gpu_device()</span></code></a></li>
@@ -663,6 +1141,8 @@ algorithms allowing to setup the CUDA context</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.gpu_to_cpu"><code class="docutils literal notranslate"><span class="pre">gpu_to_cpu()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.cpu_to_gpu"><code class="docutils literal notranslate"><span class="pre">cpu_to_gpu()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.ascontiguousarray"><code class="docutils literal notranslate"><span class="pre">ascontiguousarray()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.get_git_commit"><code class="docutils literal notranslate"><span class="pre">get_git_commit()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.utils.is_git_dirty"><code class="docutils literal notranslate"><span class="pre">is_git_dirty()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -718,7 +1198,7 @@ algorithms allowing to setup the CUDA context</p>
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

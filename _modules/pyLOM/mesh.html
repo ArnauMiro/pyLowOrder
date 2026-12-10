@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -262,6 +269,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -369,7 +383,7 @@
 <span class="kn">from</span> <span class="nn">collections</span> <span class="kn">import</span> <span class="n">defaultdict</span>
 
 <span class="kn">from</span> <span class="nn">.</span>       <span class="kn">import</span> <span class="n">inp_out</span> <span class="k">as</span> <span class="n">io</span>
-<span class="kn">from</span> <span class="nn">.vmmath</span> <span class="kn">import</span> <span class="n">cellCenters</span><span class="p">,</span> <span class="n">normals</span><span class="p">,</span> <span class="n">cell_adjacency</span><span class="p">,</span> <span class="n">edge_to_cells</span><span class="p">,</span> <span class="n">wall_normals</span>
+<span class="kn">from</span> <span class="nn">.vmmath</span> <span class="kn">import</span> <span class="n">cellCenters</span><span class="p">,</span> <span class="n">normals</span><span class="p">,</span> <span class="n">cell_adjacency</span><span class="p">,</span> <span class="n">edge_to_cells</span><span class="p">,</span> <span class="n">mesh_wall_normals</span>
 <span class="kn">from</span> <span class="nn">.utils</span>  <span class="kn">import</span> <span class="n">cr_nvtx</span> <span class="k">as</span> <span class="n">cr</span><span class="p">,</span> <span class="n">mem</span><span class="p">,</span> <span class="n">raiseError</span><span class="p">,</span> <span class="n">mpi_reduce</span>
 
 
@@ -425,13 +439,38 @@
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Mesh">[docs]</a>
 <span class="k">class</span> <span class="nc">Mesh</span><span class="p">(</span><span class="nb">object</span><span class="p">):</span>
 <span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	The Mesh class wraps the mesh details of the case.</span>
+<span class="sd">	Mesh of the case, split over the MPI ranks: points, cells and their global order.</span>
+
+<span class="sd">	The cell centers, normals, wall normals and cell connectivity are computed</span>
+<span class="sd">	the first time they are requested.</span>
+
+<span class="sd">	Attributes:</span>
+<span class="sd">		_type (str): Mesh type, ``&#39;STRUCT2D&#39;``, ``&#39;STRUCT3D&#39;`` or ``&#39;UNSTRUCT&#39;``.</span>
+<span class="sd">		_xyz (np.ndarray): Local point coordinates (npoints,ndim).</span>
+<span class="sd">		_xyzc (np.ndarray): Cell centers (ncells,ndim); None until requested.</span>
+<span class="sd">		_normal (np.ndarray): Cell normals; None until requested.</span>
+<span class="sd">		_wall_normal (np.ndarray): Wall normals of the cells; None until requested.</span>
+<span class="sd">		_conec (np.ndarray): Local connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.</span>
+<span class="sd">		_cell_conec (np.ndarray): Neighbors of each cell; None until requested.</span>
+<span class="sd">		_eltype (np.ndarray): Element type of each cell (ncells,).</span>
+<span class="sd">		_cellO (np.ndarray): Global index of each local cell (ncells,).</span>
+<span class="sd">		_pointO (np.ndarray): Global index of each local point (npoints,).</span>
+<span class="sd">		_ptable (PartitionTable): Partition table of the mesh.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 <div class="viewcode-block" id="Mesh.__init__">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Mesh.__init__">[docs]</a>
 	<span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">mtype</span><span class="p">,</span><span class="n">xyz</span><span class="p">,</span><span class="n">connectivity</span><span class="p">,</span><span class="n">eltype</span><span class="p">,</span><span class="n">cellOrder</span><span class="p">,</span><span class="n">pointOrder</span><span class="p">,</span><span class="n">ptable</span><span class="p">):</span>
 <span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Class constructor</span>
+<span class="sd">		Build a mesh from its points and cells.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			mtype (str): Mesh type, ``&#39;STRUCT2D&#39;``, ``&#39;STRUCT3D&#39;`` or ``&#39;UNSTRUCT&#39;``.</span>
+<span class="sd">			xyz (np.ndarray): Local point coordinates (npoints,ndim).</span>
+<span class="sd">			connectivity (np.ndarray): Local connectivity (ncells,nnodcell), with local point indices; -1 pads cells with fewer nodes.</span>
+<span class="sd">			eltype (np.ndarray): Element type of each cell (ncells,): 2 triangle, 3 quadrangle, 4 tetrahedron, 5 hexahedron, 6 prism, 7 pyramid.</span>
+<span class="sd">			cellOrder (np.ndarray): Global index of each local cell (ncells,).</span>
+<span class="sd">			pointOrder (np.ndarray): Global index of each local point (npoints,).</span>
+<span class="sd">			ptable (PartitionTable): Partition table of the mesh.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_type</span>   <span class="o">=</span> <span class="n">mtype</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span>    <span class="o">=</span> <span class="n">xyz</span>
@@ -450,10 +489,12 @@
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Mesh.__str__">[docs]</a>
 	<span class="k">def</span> <span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		String representation</span>
+<span class="sd">		Returns:</span>
+<span class="sd">			str: Summary of the mesh: type, number of points and cells and coordinate bounds.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">s</span>   <span class="o">=</span> <span class="s1">&#39;Mesh (</span><span class="si">%s</span><span class="s1">) of </span><span class="si">%d</span><span class="s1"> nodes and </span><span class="si">%d</span><span class="s1"> elements:</span><span class="se">\n</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">type</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">npoints</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">ncells</span><span class="p">)</span>
-		<span class="n">s</span>  <span class="o">+=</span> <span class="s1">&#39;  &gt; xyz  - max = &#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanmax</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="p">,</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span> <span class="o">+</span> <span class="s1">&#39;, min = &#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanmin</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="p">,</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span> <span class="o">+</span> <span class="s1">&#39;</span><span class="se">\n</span><span class="s1">&#39;</span>
+		<span class="n">s</span>  <span class="o">+=</span> <span class="s1">&#39;  &gt; xyz  - max = &#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanmax</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="p">,</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span> <span class="o">+</span> <span class="s1">&#39;, min = &#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanmin</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="p">,</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">))</span> <span class="o">+</span> <span class="s1">&#39;</span><span class="se">\n</span><span class="s1">&#39;</span> \
+				<span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">npoints</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="s1">&#39;  &gt; xyz  - empty!</span><span class="se">\n</span><span class="s1">&#39;</span>
 		<span class="k">return</span> <span class="n">s</span></div>
 
 
@@ -461,7 +502,13 @@
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Mesh.find_point">[docs]</a>
 	<span class="k">def</span> <span class="nf">find_point</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">xyz</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">):</span>
 <span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Return all the points where self._xyz == xyz</span>
+<span class="sd">		Local indices of the points with given coordinates.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			xyz (np.ndarray): Coordinates to look for (ndim,).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: Indices of the points with exactly these coordinates.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span> <span class="o">==</span> <span class="n">xyz</span><span class="p">,</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))[</span><span class="mi">0</span><span class="p">]</span></div>
 
@@ -470,16 +517,28 @@
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Mesh.find_cell">[docs]</a>
 	<span class="k">def</span> <span class="nf">find_cell</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">eltype</span><span class="p">:</span><span class="nb">int</span><span class="p">):</span>
 <span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Return all the elements where self._elemList == elem</span>
+<span class="sd">		Local indices of the cells of a given element type.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			eltype (int): Element type.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: Indices of the cells of that type.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
-		<span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_eltype</span> <span class="o">==</span> <span class="n">eltype</span><span class="p">))[</span><span class="mi">0</span><span class="p">]</span></div>
+		<span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_eltype</span> <span class="o">==</span> <span class="n">eltype</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span></div>
 
 
 <div class="viewcode-block" id="Mesh.find_point_in_cell">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Mesh.find_point_in_cell">[docs]</a>
 	<span class="k">def</span> <span class="nf">find_point_in_cell</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">inode</span><span class="p">:</span><span class="nb">int</span><span class="p">):</span>
 <span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Return all the elements where the node is</span>
+<span class="sd">		Local indices of the cells that contain a point.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			inode (int): Local index of the point.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: Indices of the cells that contain it.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_conec</span><span class="p">,</span><span class="n">inode</span><span class="p">),</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))[</span><span class="mi">0</span><span class="p">]</span></div>
 
@@ -488,7 +547,13 @@
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Mesh.size">[docs]</a>
 	<span class="k">def</span> <span class="nf">size</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">pointData</span><span class="p">:</span><span class="nb">bool</span><span class="p">):</span>
 <span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Return the size accoding to the type of data</span>
+<span class="sd">		Number of local points or cells.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			pointData (bool): Return the number of points (True) or cells (False).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			int: Number of local points or cells.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">npoints</span> <span class="k">if</span> <span class="n">pointData</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">ncells</span></div>
 
@@ -498,55 +563,33 @@
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;Mesh.cellcenters&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">cellcenters</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Computes and returns the cell centers</span>
+<span class="sd">		Compute the cell centers.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: Cell centers (ncells,ndim); (ncells,2) for a 2D structured mesh.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
-		<span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s1">&#39;STRUCT2D&#39;</span><span class="p">:</span>
-			<span class="c1"># Recover unique X, Y coordinates</span>
-			<span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">x</span><span class="p">)</span>
-			<span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">y</span><span class="p">)</span>
-			<span class="c1"># Compute cell centers</span>
-			<span class="n">xc</span> <span class="o">=</span> <span class="n">x</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">/</span><span class="mf">2.</span>
-			<span class="n">yc</span> <span class="o">=</span> <span class="n">y</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">y</span><span class="p">)</span><span class="o">/</span><span class="mf">2.</span>
-			<span class="c1"># Build xyzc</span>
-			<span class="n">xx</span><span class="p">,</span> <span class="n">yy</span>    <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">meshgrid</span><span class="p">(</span><span class="n">xc</span><span class="p">,</span><span class="n">yc</span><span class="p">,</span><span class="n">indexing</span><span class="o">=</span><span class="s1">&#39;ij&#39;</span><span class="p">)</span>
-			<span class="n">xyzc</span>      <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">ncells</span><span class="p">,</span><span class="mi">2</span><span class="p">),</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">double</span><span class="p">)</span>
-			<span class="n">xyzc</span><span class="p">[:,</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">xx</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">ncells</span><span class="p">,),</span><span class="n">order</span><span class="o">=</span><span class="s1">&#39;C&#39;</span><span class="p">)</span>
-			<span class="n">xyzc</span><span class="p">[:,</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">yy</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">ncells</span><span class="p">,),</span><span class="n">order</span><span class="o">=</span><span class="s1">&#39;C&#39;</span><span class="p">)</span>
-		<span class="c1"># Connectivity for a 3D mesh</span>
-		<span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s1">&#39;STRUCT3D&#39;</span><span class="p">:</span>
-			<span class="c1"># Recover unique X, Y, Z coordinates</span>
-			<span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">x</span><span class="p">)</span>
-			<span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">y</span><span class="p">)</span>
-			<span class="n">z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">z</span><span class="p">)</span>
-			<span class="c1"># Compute cell centers</span>
-			<span class="n">xc</span> <span class="o">=</span> <span class="n">x</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">/</span><span class="mf">2.</span>
-			<span class="n">yc</span> <span class="o">=</span> <span class="n">y</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">y</span><span class="p">)</span><span class="o">/</span><span class="mf">2.</span>
-			<span class="n">zc</span> <span class="o">=</span> <span class="n">z</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">z</span><span class="p">)</span><span class="o">/</span><span class="mf">2.</span>
-			<span class="c1"># Build xyzc</span>
-			<span class="n">xx</span><span class="p">,</span> <span class="n">yy</span><span class="p">,</span> <span class="n">zz</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">meshgrid</span><span class="p">(</span><span class="n">xc</span><span class="p">,</span><span class="n">yc</span><span class="p">,</span><span class="n">zc</span><span class="p">,</span><span class="n">indexing</span><span class="o">=</span><span class="s1">&#39;ij&#39;</span><span class="p">)</span>
-			<span class="n">xyzc</span>       <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">ncells</span><span class="p">,</span><span class="mi">3</span><span class="p">),</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">double</span><span class="p">)</span>
-			<span class="n">xyzc</span><span class="p">[:,</span><span class="mi">0</span><span class="p">]</span>  <span class="o">=</span> <span class="n">xx</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">ncells</span><span class="p">,),</span><span class="n">order</span><span class="o">=</span><span class="s1">&#39;C&#39;</span><span class="p">)</span>
-			<span class="n">xyzc</span><span class="p">[:,</span><span class="mi">1</span><span class="p">]</span>  <span class="o">=</span> <span class="n">yy</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">ncells</span><span class="p">,),</span><span class="n">order</span><span class="o">=</span><span class="s1">&#39;C&#39;</span><span class="p">)</span>		
-			<span class="n">xyzc</span><span class="p">[:,</span><span class="mi">2</span><span class="p">]</span>  <span class="o">=</span> <span class="n">zz</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">ncells</span><span class="p">,),</span><span class="n">order</span><span class="o">=</span><span class="s1">&#39;C&#39;</span><span class="p">)</span>		
-		<span class="c1"># Connectivity for a unstructured mesh</span>
-		<span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s1">&#39;UNSTRUCT&#39;</span><span class="p">:</span>
-			<span class="n">xyzc</span> <span class="o">=</span> <span class="n">cellCenters</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">_conec</span><span class="p">)</span>
+		<span class="c1"># Average of the nodes of each cell, from the local connectivity. This</span>
+		<span class="c1"># works on any partition; rebuilding a structured grid from the unique</span>
+		<span class="c1"># coordinates (as done before) only works when a rank holds the whole</span>
+		<span class="c1"># grid, so it failed in parallel. Same result as the grid on a full mesh</span>
+		<span class="n">xyzc</span> <span class="o">=</span> <span class="n">cellCenters</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">_conec</span><span class="p">)</span>
+		<span class="c1"># A 2D structured mesh keeps (ncells,2)</span>
+		<span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s1">&#39;STRUCT2D&#39;</span><span class="p">:</span> <span class="n">xyzc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">xyzc</span><span class="p">[:,:</span><span class="mi">2</span><span class="p">])</span>
 		<span class="k">return</span> <span class="n">xyzc</span></div>
 
 	
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;Mesh._compute_cell_connectivity&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">_compute_cell_connectivity</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;Computes the connectivity between cells that share an edge.</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Neighbors of each cell, the cells that share an edge with it.</span>
 
-<span class="sd">		Returns</span>
-<span class="sd">		-------</span>
-<span class="sd">		padded_neighbors : list</span>
-<span class="sd">			Connectivity array of neighbors for each cell. Each list is padded with -1s to have a fixed length.</span>
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: Neighbors of each cell (ncells,nmax), padded with -1 to the largest number of neighbors.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="c1"># Step 1: Create a dictionary to store the edges and their corresponding cells</span>
 		<span class="n">edge_dict</span> <span class="o">=</span> <span class="n">edge_to_cells</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">connectivity</span><span class="p">)</span>  <span class="c1"># Dictionary mapping edges to cells</span>
 
-		<span class="c1"># Neighbors dictionary asigning the neighbors to each cell</span>
+		<span class="c1"># Neighbors dictionary assigning the neighbors to each cell</span>
 		<span class="n">adjacency_dict</span> <span class="o">=</span> <span class="n">cell_adjacency</span><span class="p">(</span><span class="n">edge_dict</span><span class="p">)</span>
 
 		<span class="c1"># Step 3: Pad the neighbors list with -1s</span>
@@ -560,29 +603,16 @@
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;Mesh.wall_normals&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">wall_normals</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Computes the normalized wall normals of the cells in the mesh.</span>
-<span class="sd">		Wall normals are the vectors normal to the edges and tangent to the cell.</span>
-<span class="sd">			</span>
-<span class="sd">		Returns</span>
-<span class="sd">		-------</span>
-<span class="sd">		wall_normals : np.ndarray</span>
-<span class="sd">			Array with the edge normals of each cell concatenated along axis 1.</span>
+<span class="sd">		Compute the unit wall normals of every cell, tangent to the cell and normal to its walls.</span>
+
+<span class="sd">		Every cell must have the same number of nodes.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: Wall normals (ncells,3*nnodcell), in the dtype of xyz; wall i joins nodes i and i+1 and its normal is in columns 3*i to 3*i+2.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 
-		<span class="c1"># Array to store the edge normals of each cell. Assumes every cell has the same number of edges.</span>
-		<span class="n">wall_normals_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">ncells</span><span class="p">,</span> <span class="mi">3</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">nnodcell</span><span class="p">))</span>
-
-		<span class="c1"># Iterate over each cell</span>
-		<span class="k">for</span> <span class="n">cell_id</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ncells</span><span class="p">):</span>
-			<span class="n">cell_normal</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">normal</span><span class="p">[</span><span class="n">cell_id</span><span class="p">]</span>
-			<span class="n">cell_nodes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">connectivity</span><span class="p">[</span><span class="n">cell_id</span><span class="p">]</span>
-			<span class="n">nodes_xyz</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">xyz</span><span class="p">[</span><span class="n">cell_nodes</span><span class="p">]</span>  <span class="c1"># Get the nodes of the cell</span>
-
-			<span class="n">_</span><span class="p">,</span> <span class="n">cell_normals_list</span> <span class="o">=</span> <span class="n">wall_normals</span><span class="p">(</span><span class="n">cell_nodes</span><span class="p">,</span> <span class="n">nodes_xyz</span><span class="p">,</span> <span class="n">cell_normal</span><span class="p">)</span>  <span class="c1"># Compute the edge normals of the cell</span>
-
-			<span class="n">wall_normals_arr</span><span class="p">[</span><span class="n">cell_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">cell_normals_list</span><span class="p">)</span>  <span class="c1"># Store the edge normals of the cell</span>
-
-		<span class="k">return</span> <span class="n">wall_normals_arr</span></div>
+		<span class="c1"># All the cells at once. Assumes every cell has the same number of edges.</span>
+		<span class="k">return</span> <span class="n">mesh_wall_normals</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">_conec</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">normal</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Mesh.reshape_var">
@@ -590,7 +620,17 @@
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;Mesh.reshape&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">reshape_var</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">var</span><span class="p">:</span><span class="nb">str</span><span class="p">,</span><span class="n">info</span><span class="p">:</span><span class="nb">dict</span><span class="p">):</span>
 <span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Reshape a variable according to the mesh</span>
+<span class="sd">		Reshape a field with several components to one row per point or cell.</span>
+
+<span class="sd">		A 2D structured mesh gets a zero third component for vectors with two</span>
+<span class="sd">		components.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			var (np.ndarray): Field values (ndim*n,).</span>
+<span class="sd">			info (dict): Field information: ``&#39;point&#39;`` and ``&#39;ndim&#39;``, as returned by Dataset.info.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: Field as (n,ndim), or unchanged if it has one component.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="c1"># Obtain number of points from the mesh</span>
 		<span class="n">npoints</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">(</span><span class="n">info</span><span class="p">[</span><span class="s1">&#39;point&#39;</span><span class="p">])</span>
@@ -607,7 +647,11 @@
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;Mesh.save&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">save</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">fname</span><span class="p">:</span><span class="nb">str</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 <span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Store the mesh in various formats.</span>
+<span class="sd">		Save the mesh; the format comes from the extension (.pkl or .h5).</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			fname (str): Path of the file.</span>
+<span class="sd">			**kwargs: For h5 files: ``mode`` (``&#39;w&#39;``, or ``&#39;a&#39;`` when the file exists), ``mpio`` (parallel IO, default True) and ``nopartition`` (save without repeated points, so any number of ranks can read the file, default False).</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="c1"># Guess format from extension</span>
 		<span class="n">fmt</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">splitext</span><span class="p">(</span><span class="n">fname</span><span class="p">)[</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">:]</span> <span class="c1"># skip the .</span>
@@ -630,7 +674,17 @@
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;Mesh.load&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">load</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span><span class="n">fname</span><span class="p">:</span><span class="nb">str</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 <span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Load a mesh from various formats</span>
+<span class="sd">		Load a mesh; the format comes from the extension (.pkl or .h5).</span>
+
+<span class="sd">		An h5 file saved in serial, or in parallel with nopartition=True, can be</span>
+<span class="sd">		read on any number of ranks.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			fname (str): Path of the file.</span>
+<span class="sd">			**kwargs: For h5 files: ``mpio`` (parallel IO, default True).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			Mesh: The loaded mesh.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="c1"># Guess format from extension</span>
 		<span class="n">fmt</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">splitext</span><span class="p">(</span><span class="n">fname</span><span class="p">)[</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">:]</span> <span class="c1"># skip the .</span>
@@ -649,7 +703,24 @@
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Mesh.new_struct2D">[docs]</a>
 	<span class="nd">@classmethod</span>
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;Mesh.new_struct2D&#39;</span><span class="p">)</span>
-	<span class="k">def</span> <span class="nf">new_struct2D</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span><span class="n">nx</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">ny</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">x</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">y</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">dimsx</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">dimsy</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">ptable</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+	<span class="k">def</span> <span class="nf">new_struct2D</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span><span class="n">nx</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">ny</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">x</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">y</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">dimsx</span><span class="p">:</span><span class="nb">list</span><span class="p">,</span><span class="n">dimsy</span><span class="p">:</span><span class="nb">list</span><span class="p">,</span><span class="n">ptable</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		New 2D structured mesh of quadrangles.</span>
+
+<span class="sd">		The coordinates are given either explicitly or as equispaced points between two bounds.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			nx (int): Number of points in x.</span>
+<span class="sd">			ny (int): Number of points in y.</span>
+<span class="sd">			x (np.ndarray): Coordinates in x (nx,), or None to use dimsx.</span>
+<span class="sd">			y (np.ndarray): Coordinates in y (ny,), or None to use dimsy.</span>
+<span class="sd">			dimsx (list): Bounds [xmin, xmax], used when x is None.</span>
+<span class="sd">			dimsy (list): Bounds [ymin, ymax], used when y is None.</span>
+<span class="sd">			ptable (PartitionTable, optional): Partition table of the mesh (default: ``None``).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			Mesh: Mesh of nx*ny points (with z = 0) and (nx-1)*(ny-1) cells.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">xyz</span>    <span class="o">=</span> <span class="n">_struct2d_compute_xyz</span><span class="p">(</span><span class="n">nx</span><span class="p">,</span><span class="n">ny</span><span class="p">,</span><span class="n">x</span><span class="p">,</span><span class="n">y</span><span class="p">,</span><span class="n">dimsx</span><span class="p">,</span><span class="n">dimsy</span><span class="p">)</span>
 		<span class="n">conec</span>  <span class="o">=</span> <span class="n">_struct2d_compute_conec</span><span class="p">(</span><span class="n">nx</span><span class="p">,</span><span class="n">ny</span><span class="p">,</span><span class="n">xyz</span><span class="p">)</span>
 		<span class="n">eltype</span> <span class="o">=</span> <span class="mi">3</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(((</span><span class="n">nx</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">*</span><span class="p">(</span><span class="n">ny</span><span class="o">-</span><span class="mi">1</span><span class="p">),),</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span>
@@ -662,7 +733,27 @@
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Mesh.new_struct3D">[docs]</a>
 	<span class="nd">@classmethod</span>
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;Mesh.new_struct3D&#39;</span><span class="p">)</span>
-	<span class="k">def</span> <span class="nf">new_struct3D</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span><span class="n">nx</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">ny</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">nz</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">x</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">y</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">z</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">dimsx</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">dimsy</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">dimsz</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">ptable</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+	<span class="k">def</span> <span class="nf">new_struct3D</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span><span class="n">nx</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">ny</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">nz</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">x</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">y</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">z</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">dimsx</span><span class="p">:</span><span class="nb">list</span><span class="p">,</span><span class="n">dimsy</span><span class="p">:</span><span class="nb">list</span><span class="p">,</span><span class="n">dimsz</span><span class="p">:</span><span class="nb">list</span><span class="p">,</span><span class="n">ptable</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		New 3D structured mesh of hexahedra.</span>
+
+<span class="sd">		The coordinates are given either explicitly or as equispaced points between two bounds.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			nx (int): Number of points in x.</span>
+<span class="sd">			ny (int): Number of points in y.</span>
+<span class="sd">			nz (int): Number of points in z.</span>
+<span class="sd">			x (np.ndarray): Coordinates in x (nx,), or None to use dimsx.</span>
+<span class="sd">			y (np.ndarray): Coordinates in y (ny,), or None to use dimsy.</span>
+<span class="sd">			z (np.ndarray): Coordinates in z (nz,), or None to use dimsz.</span>
+<span class="sd">			dimsx (list): Bounds [xmin, xmax], used when x is None.</span>
+<span class="sd">			dimsy (list): Bounds [ymin, ymax], used when y is None.</span>
+<span class="sd">			dimsz (list): Bounds [zmin, zmax], used when z is None.</span>
+<span class="sd">			ptable (PartitionTable, optional): Partition table of the mesh (default: ``None``).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			Mesh: Mesh of nx*ny*nz points and (nx-1)*(ny-1)*(nz-1) cells.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">xyz</span>    <span class="o">=</span> <span class="n">_struct3d_compute_xyz</span><span class="p">(</span><span class="n">nx</span><span class="p">,</span><span class="n">ny</span><span class="p">,</span><span class="n">nz</span><span class="p">,</span><span class="n">x</span><span class="p">,</span><span class="n">y</span><span class="p">,</span><span class="n">z</span><span class="p">,</span><span class="n">dimsx</span><span class="p">,</span><span class="n">dimsy</span><span class="p">,</span><span class="n">dimsz</span><span class="p">)</span>
 		<span class="n">conec</span>  <span class="o">=</span> <span class="n">_struct3d_compute_conec</span><span class="p">(</span><span class="n">nx</span><span class="p">,</span><span class="n">ny</span><span class="p">,</span><span class="n">nz</span><span class="p">,</span><span class="n">xyz</span><span class="p">)</span>
 		<span class="n">eltype</span> <span class="o">=</span> <span class="mi">5</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(((</span><span class="n">nx</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">*</span><span class="p">(</span><span class="n">ny</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">*</span><span class="p">(</span><span class="n">nz</span><span class="o">-</span><span class="mi">1</span><span class="p">),),</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span>
@@ -676,8 +767,16 @@
 	<span class="nd">@classmethod</span>
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;Mesh.from_pyQvarsi&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">from_pyQvarsi</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span><span class="n">mesh</span><span class="p">,</span><span class="n">ptable</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span><span class="n">sod</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Create the mesh structure from a pyQvarsi mesh structure</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Build an unstructured mesh from a pyQvarsi mesh.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			mesh (pyQvarsi.Mesh): Mesh to convert.</span>
+<span class="sd">			ptable (PartitionTable, optional): Partition table of the mesh (default: ``None``).</span>
+<span class="sd">			sod (bool, optional): Use the VTK connectivity of a spectral element mesh (default: ``False``).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			Mesh: The converted mesh.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">eltype</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">ALYA2ELTYP</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">mesh</span><span class="o">.</span><span class="n">eltype_linear</span><span class="p">],</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span>
 		<span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="s1">&#39;UNSTRUCT&#39;</span><span class="p">,</span><span class="n">mesh</span><span class="o">.</span><span class="n">xyz</span><span class="p">,</span><span class="n">mesh</span><span class="o">.</span><span class="n">connectivity_vtk</span> <span class="k">if</span> <span class="n">sod</span> <span class="k">else</span> <span class="n">mesh</span><span class="o">.</span><span class="n">connectivity</span><span class="p">,</span><span class="n">eltype</span><span class="p">,</span><span class="n">mesh</span><span class="o">.</span><span class="n">leinv_linear</span><span class="p">,</span><span class="n">mesh</span><span class="o">.</span><span class="n">lninv</span><span class="p">,</span><span class="n">ptable</span><span class="p">)</span></div>
@@ -685,15 +784,19 @@
 
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">type</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;str: Mesh type, ``&#39;STRUCT2D&#39;``, ``&#39;STRUCT3D&#39;`` or ``&#39;UNSTRUCT&#39;``.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_type</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">npoints</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;int: Number of local points.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">npointsG</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;int: Sum of the local points over the ranks (shared points counted once per rank).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="n">mpi_reduce</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">npoints</span><span class="p">,</span><span class="n">op</span><span class="o">=</span><span class="s1">&#39;sum&#39;</span><span class="p">,</span><span class="nb">all</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">npointsG2</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;int: Number of global points, from the largest global point index.&#39;&#39;&#39;</span>
 		<span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">pointOrder</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
 			<span class="n">npoints</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pointOrder</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
 		<span class="k">else</span><span class="p">:</span>
@@ -701,62 +804,81 @@
 		<span class="k">return</span> <span class="n">mpi_reduce</span><span class="p">(</span><span class="n">npoints</span><span class="p">,</span><span class="n">op</span><span class="o">=</span><span class="s1">&#39;max&#39;</span><span class="p">,</span><span class="nb">all</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">ndim</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;int: Number of coordinates of the points.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">ncells</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;int: Number of local cells.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eltype</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">ncellsG</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;int: Number of global cells, summed over the ranks.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="n">mpi_reduce</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ncells</span><span class="p">,</span><span class="n">op</span><span class="o">=</span><span class="s1">&#39;sum&#39;</span><span class="p">,</span><span class="nb">all</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">ncellsG2</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;int: Number of global cells, from the largest global cell index.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="n">mpi_reduce</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cellOrder</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cellOrder</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span><span class="n">op</span><span class="o">=</span><span class="s1">&#39;max&#39;</span><span class="p">,</span><span class="nb">all</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">nnodcell</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;int: Number of nodes per cell (columns of the connectivity).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_conec</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
 
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">xyz</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Local point coordinates (npoints,ndim).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">x</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Local x coordinates (npoints,).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="p">[:,</span><span class="mi">0</span><span class="p">]</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">y</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Local y coordinates (npoints,).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="p">[:,</span><span class="mi">1</span><span class="p">]</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">z</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Local z coordinates (npoints,).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="p">[:,</span><span class="mi">2</span><span class="p">]</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">xyzc</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Cell centers (ncells,ndim), computed on first use.&#39;&#39;&#39;</span>
 		<span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyzc</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyzc</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cellcenters</span><span class="p">()</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyzc</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">normal</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Cell normals (ncells,3), with the area of the cell as length, computed on first use.&#39;&#39;&#39;</span>
 		<span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_normal</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_normal</span> <span class="o">=</span> <span class="n">normals</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">_conec</span><span class="p">)</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_normal</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">wall_normal</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Unit wall normals (ncells,3*nnodcell), computed on first use; see wall_normals.&#39;&#39;&#39;</span>
 		<span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wall_normal</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wall_normal</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">wall_normals</span><span class="p">()</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wall_normal</span>
 
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">connectivity</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Local connectivity (ncells,nnodcell).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_conec</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">cell_connectivity</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		np.ndarray: Neighbors of each cell through its edges (ncells,maxneighbors), padded with -1, computed on first use.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cell_conec</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
 			<span class="bp">self</span><span class="o">.</span><span class="n">_cell_conec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_compute_cell_connectivity</span><span class="p">()</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cell_conec</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">cellOrder</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Global index of each local cell (ncells,).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cellO</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">pointOrder</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Global index of each local point (npoints,).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pointO</span>
 
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">partition_table</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;PartitionTable: Partition table of the mesh.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ptable</span>
 	<span class="nd">@partition_table</span><span class="o">.</span><span class="n">setter</span>
 	<span class="k">def</span> <span class="nf">partition_table</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">value</span><span class="p">):</span>
@@ -764,19 +886,33 @@
 
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">eltype</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Element type of each cell (ncells,).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eltype</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">eltype2VTK</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: VTK cell type of each cell (ncells,).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">ELTYPE2VTK</span><span class="p">[</span><span class="n">t</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eltype</span><span class="p">],</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">eltype2ENSI</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;str: EnSight element type of the first cell.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="n">ELTYPE2ENSI</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_eltype</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span></div>
 
 
 
-<span class="k">def</span> <span class="nf">_struct2d_compute_xyz</span><span class="p">(</span><span class="n">nx</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">ny</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">x</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">y</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">dimsx</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">dimsy</span><span class="p">:</span><span class="nb">float</span><span class="p">):</span>
+<span class="k">def</span> <span class="nf">_struct2d_compute_xyz</span><span class="p">(</span><span class="n">nx</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">ny</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">x</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">y</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">dimsx</span><span class="p">:</span><span class="nb">list</span><span class="p">,</span><span class="n">dimsy</span><span class="p">:</span><span class="nb">list</span><span class="p">):</span>
 <span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Compute points for a 2D structured mesh</span>
+<span class="sd">	Points of a 2D structured mesh.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		nx (int): Number of points in x.</span>
+<span class="sd">		ny (int): Number of points in y.</span>
+<span class="sd">		x (np.ndarray): Coordinates in x (nx,), or None for nx equispaced points in dimsx.</span>
+<span class="sd">		y (np.ndarray): Coordinates in y (ny,), or None for ny equispaced points in dimsy.</span>
+<span class="sd">		dimsx (list): Bounds [xmin, xmax], used when x is None.</span>
+<span class="sd">		dimsy (list): Bounds [ymin, ymax], used when y is None.</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		np.ndarray: Point coordinates (nx*ny,3), with z = 0 and x the slowest index.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">if</span> <span class="n">x</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
 		<span class="n">dx</span> <span class="o">=</span> <span class="p">(</span><span class="n">dimsx</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">dimsx</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">/</span><span class="p">(</span><span class="n">nx</span> <span class="o">-</span> <span class="mf">1.</span><span class="p">)</span>
@@ -790,9 +926,17 @@
 	<span class="n">xy</span><span class="p">[:,</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">yy</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">nx</span><span class="o">*</span><span class="n">ny</span><span class="p">,),</span><span class="n">order</span><span class="o">=</span><span class="s1">&#39;C&#39;</span><span class="p">)</span>
 	<span class="k">return</span> <span class="n">xy</span>
 
-<span class="k">def</span> <span class="nf">_struct2d_compute_conec</span><span class="p">(</span><span class="n">nx</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">ny</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">xyz</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">):</span>
+<span class="k">def</span> <span class="nf">_struct2d_compute_conec</span><span class="p">(</span><span class="n">nx</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">ny</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">xyz</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
 <span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Compute connectivity for a 2D structured mesh</span>
+<span class="sd">	Connectivity of a 2D structured mesh of quadrangles.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		nx (int): Number of points in x.</span>
+<span class="sd">		ny (int): Number of points in y.</span>
+<span class="sd">		xyz (np.ndarray): Point coordinates (nx*ny,3).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		np.ndarray: Connectivity ((nx-1)*(ny-1),4).</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="c1"># Obtain the ids</span>
 	<span class="n">idx</span>  <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">lexsort</span><span class="p">((</span><span class="n">xyz</span><span class="p">[:,</span><span class="mi">1</span><span class="p">],</span><span class="n">xyz</span><span class="p">[:,</span><span class="mi">0</span><span class="p">]))</span>
@@ -806,9 +950,23 @@
 	<span class="k">return</span> <span class="n">conec</span>
 
 
-<span class="k">def</span> <span class="nf">_struct3d_compute_xyz</span><span class="p">(</span><span class="n">nx</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">ny</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">nz</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">x</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">y</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">z</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">dimsx</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">dimsy</span><span class="p">:</span><span class="nb">float</span><span class="p">,</span><span class="n">dimsz</span><span class="p">:</span><span class="nb">float</span><span class="p">):</span>
+<span class="k">def</span> <span class="nf">_struct3d_compute_xyz</span><span class="p">(</span><span class="n">nx</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">ny</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">nz</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">x</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">y</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">z</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">dimsx</span><span class="p">:</span><span class="nb">list</span><span class="p">,</span><span class="n">dimsy</span><span class="p">:</span><span class="nb">list</span><span class="p">,</span><span class="n">dimsz</span><span class="p">:</span><span class="nb">list</span><span class="p">):</span>
 <span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Compute points for a 2D structured mesh</span>
+<span class="sd">	Points of a 3D structured mesh.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		nx (int): Number of points in x.</span>
+<span class="sd">		ny (int): Number of points in y.</span>
+<span class="sd">		nz (int): Number of points in z.</span>
+<span class="sd">		x (np.ndarray): Coordinates in x (nx,), or None for nx equispaced points in dimsx.</span>
+<span class="sd">		y (np.ndarray): Coordinates in y (ny,), or None for ny equispaced points in dimsy.</span>
+<span class="sd">		z (np.ndarray): Coordinates in z (nz,), or None for nz equispaced points in dimsz.</span>
+<span class="sd">		dimsx (list): Bounds [xmin, xmax], used when x is None.</span>
+<span class="sd">		dimsy (list): Bounds [ymin, ymax], used when y is None.</span>
+<span class="sd">		dimsz (list): Bounds [zmin, zmax], used when z is None.</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		np.ndarray: Point coordinates (nx*ny*nz,3), with x the slowest index.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">if</span> <span class="n">x</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
 		<span class="n">dx</span> <span class="o">=</span> <span class="p">(</span><span class="n">dimsx</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">dimsx</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">/</span><span class="p">(</span><span class="n">nx</span> <span class="o">-</span> <span class="mf">1.</span><span class="p">)</span>
@@ -826,9 +984,18 @@
 	<span class="n">xyz</span><span class="p">[:,</span><span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="n">zz</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">nx</span><span class="o">*</span><span class="n">ny</span><span class="o">*</span><span class="n">nz</span><span class="p">,),</span><span class="n">order</span><span class="o">=</span><span class="s1">&#39;C&#39;</span><span class="p">)</span>
 	<span class="k">return</span> <span class="n">xyz</span>
 
-<span class="k">def</span> <span class="nf">_struct3d_compute_conec</span><span class="p">(</span><span class="n">nx</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">ny</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">nz</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">xyz</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">):</span>
+<span class="k">def</span> <span class="nf">_struct3d_compute_conec</span><span class="p">(</span><span class="n">nx</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">ny</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">nz</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">xyz</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
 <span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Compute connectivity for a 2D structured mesh</span>
+<span class="sd">	Connectivity of a 3D structured mesh of hexahedra.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		nx (int): Number of points in x.</span>
+<span class="sd">		ny (int): Number of points in y.</span>
+<span class="sd">		nz (int): Number of points in z.</span>
+<span class="sd">		xyz (np.ndarray): Point coordinates (nx*ny*nz,3).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		np.ndarray: Connectivity ((nx-1)*(ny-1)*(nz-1),8).</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="c1"># Obtain the ids</span>
 	<span class="n">idx</span>  <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">lexsort</span><span class="p">((</span><span class="n">xyz</span><span class="p">[:,</span><span class="mi">2</span><span class="p">],</span><span class="n">xyz</span><span class="p">[:,</span><span class="mi">1</span><span class="p">],</span><span class="n">xyz</span><span class="p">[:,</span><span class="mi">0</span><span class="p">]))</span>
@@ -885,7 +1052,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

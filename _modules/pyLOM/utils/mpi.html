@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -259,6 +266,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -397,9 +411,7 @@
 <div class="viewcode-block" id="mpi_barrier">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.utils.mpi_barrier">[docs]</a>
 <span class="k">def</span> <span class="nf">mpi_barrier</span><span class="p">():</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Implements the barrier</span>
-<span class="sd">	&#39;&#39;&#39;</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;Wait until every rank reaches this point.&#39;&#39;&#39;</span>
 	<span class="n">MPI_COMM</span><span class="o">.</span><span class="n">Barrier</span><span class="p">()</span></div>
 
 
@@ -408,8 +420,13 @@
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.utils.mpi_send">[docs]</a>
 <span class="nd">@nvtxp</span><span class="p">(</span><span class="s1">&#39;mpi_send&#39;</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">mpi_send</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="n">dest</span><span class="p">,</span><span class="n">tag</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Implements the send operation</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Send a Python object to another rank.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		f (object): Object to send.</span>
+<span class="sd">		dest (int): Destination rank.</span>
+<span class="sd">		tag (int, optional): Message tag (default: ``0``).</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">MPI_COMM</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">f</span><span class="p">,</span><span class="n">dest</span><span class="p">,</span><span class="n">tag</span><span class="o">=</span><span class="n">tag</span><span class="p">)</span></div>
 
@@ -419,8 +436,14 @@
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.utils.mpi_recv">[docs]</a>
 <span class="nd">@nvtxp</span><span class="p">(</span><span class="s1">&#39;mpi_recv&#39;</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">mpi_recv</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Implements the recieve operation</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Receive a Python object from another rank.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		**kwargs: Passed to mpi4py&#39;s recv, for example ``source`` and ``tag``.</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		object: The received object.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">return</span> <span class="n">MPI_COMM</span><span class="o">.</span><span class="n">recv</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
@@ -430,8 +453,15 @@
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.utils.mpi_sendrecv">[docs]</a>
 <span class="nd">@nvtxp</span><span class="p">(</span><span class="s1">&#39;mpi_sendrecv&#39;</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">mpi_sendrecv</span><span class="p">(</span><span class="n">buff</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Implements the sendrecv operation</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Send a Python object and receive another one in a single call.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		buff (object): Object to send.</span>
+<span class="sd">		**kwargs: Passed to mpi4py&#39;s sendrecv, for example ``dest`` and ``source``.</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		object: The received object.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">return</span> <span class="n">MPI_COMM</span><span class="o">.</span><span class="n">sendrecv</span><span class="p">(</span><span class="n">buff</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
@@ -441,9 +471,16 @@
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.utils.mpi_scatter">[docs]</a>
 <span class="nd">@nvtxp</span><span class="p">(</span><span class="s1">&#39;mpi_scatter&#39;</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">mpi_scatter</span><span class="p">(</span><span class="n">sendbuff</span><span class="p">,</span><span class="n">root</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span><span class="n">do_split</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Send an array among the processors and split</span>
-<span class="sd">	if necessary.</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Scatter a list of objects (one per rank) from a root rank.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		sendbuff (object): List with one object per rank, or an array to split by rows when do_split is True; only read on root.</span>
+<span class="sd">		root (int, optional): Rank that sends (default: ``0``).</span>
+<span class="sd">		do_split (bool, optional): Split an array by rows with worksplit before scattering it (default: ``False``).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		object: The object of this rank; sendbuff itself in serial.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">if</span> <span class="n">MPI_SIZE</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
 		<span class="k">return</span> <span class="n">MPI_COMM</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="n">split</span><span class="p">(</span><span class="n">sendbuff</span><span class="p">,</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">),</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span> <span class="k">if</span> <span class="n">do_split</span> <span class="k">else</span> <span class="n">MPI_COMM</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="n">sendbuff</span><span class="p">,</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
@@ -455,8 +492,16 @@
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.utils.mpi_gather">[docs]</a>
 <span class="nd">@nvtxp</span><span class="p">(</span><span class="s1">&#39;mpi_gather&#39;</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">mpi_gather</span><span class="p">(</span><span class="n">sendbuff</span><span class="p">,</span><span class="n">root</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span><span class="nb">all</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Gather an array from all the processors.</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Gather arrays or values of all the ranks, joined along the first axis.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		sendbuff (np.ndarray or object): Local array, list or value.</span>
+<span class="sd">		root (int, optional): Rank that receives (default: ``0``).</span>
+<span class="sd">		all (bool, optional): Give the result to every rank (default: ``False``).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		np.ndarray: The joined arrays on root (or on every rank when all is True), None on the other ranks; sendbuff itself in serial.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">if</span> <span class="n">MPI_SIZE</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
 		<span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sendbuff</span><span class="p">,</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sendbuff</span><span class="p">,</span><span class="nb">list</span><span class="p">):</span> <span class="n">sendbuff</span> <span class="o">=</span> <span class="p">[</span><span class="n">sendbuff</span><span class="p">]</span>
@@ -470,12 +515,48 @@
 
 
 
+<div class="viewcode-block" id="mpi_alltoallv">
+<a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.utils.mpi_alltoallv">[docs]</a>
+<span class="nd">@nvtxp</span><span class="p">(</span><span class="s1">&#39;mpi_alltoallv&#39;</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">mpi_alltoallv</span><span class="p">(</span><span class="n">sendbuff</span><span class="p">,</span><span class="n">sendcounts</span><span class="p">):</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Send a different number of rows of an array to every rank and receive the rows sent to this rank.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		sendbuff (np.ndarray): Rows to send, grouped by destination rank in rank order (nrows,...).</span>
+<span class="sd">		sendcounts (np.ndarray): Number of rows sent to each rank (MPI_SIZE,).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		np.ndarray: Received rows, grouped by source rank in rank order; sendbuff itself in serial.</span>
+<span class="sd">	&#39;&#39;&#39;</span>
+	<span class="k">if</span> <span class="n">MPI_SIZE</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+		<span class="n">sendbuff</span>   <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">sendbuff</span><span class="p">)</span>
+		<span class="n">rowsize</span>    <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">sendbuff</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">))</span>
+		<span class="n">sendcounts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">sendcounts</span><span class="p">,</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+		<span class="n">recvcounts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty_like</span><span class="p">(</span><span class="n">sendcounts</span><span class="p">)</span>
+		<span class="n">MPI_COMM</span><span class="o">.</span><span class="n">Alltoall</span><span class="p">(</span><span class="n">sendcounts</span><span class="p">,</span><span class="n">recvcounts</span><span class="p">)</span>
+		<span class="n">recvbuff</span>   <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">int</span><span class="p">(</span><span class="n">recvcounts</span><span class="o">.</span><span class="n">sum</span><span class="p">()),)</span><span class="o">+</span><span class="n">sendbuff</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span><span class="n">dtype</span><span class="o">=</span><span class="n">sendbuff</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+		<span class="n">MPI_COMM</span><span class="o">.</span><span class="n">Alltoallv</span><span class="p">([</span><span class="n">sendbuff</span><span class="p">,</span><span class="n">sendcounts</span><span class="o">*</span><span class="n">rowsize</span><span class="p">],[</span><span class="n">recvbuff</span><span class="p">,</span><span class="n">recvcounts</span><span class="o">*</span><span class="n">rowsize</span><span class="p">])</span>
+		<span class="k">return</span> <span class="n">recvbuff</span>
+	<span class="k">return</span> <span class="n">sendbuff</span></div>
+
+
+
 <div class="viewcode-block" id="mpi_reduce">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.utils.mpi_reduce">[docs]</a>
 <span class="nd">@nvtxp</span><span class="p">(</span><span class="s1">&#39;mpi_reduce&#39;</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">mpi_reduce</span><span class="p">(</span><span class="n">sendbuff</span><span class="p">,</span><span class="n">root</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span><span class="n">op</span><span class="o">=</span><span class="s1">&#39;sum&#39;</span><span class="p">,</span><span class="nb">all</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Reduce an array from all the processors.</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Reduce a value or array over all the ranks.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		sendbuff (object): Local value or array.</span>
+<span class="sd">		root (int, optional): Rank that receives (default: ``0``).</span>
+<span class="sd">		op (str or MPI.Op, optional): Operation: ``&#39;sum&#39;``, ``&#39;max&#39;``, ``&#39;min&#39;``, ``&#39;nansum&#39;``, ``&#39;nanmax&#39;``, ``&#39;nanmin&#39;``, ``&#39;argmax&#39;``, ``&#39;argmin&#39;`` (on (value, rank) pairs) or an MPI operation (default: ``&#39;sum&#39;``).</span>
+<span class="sd">		all (bool, optional): Give the result to every rank (default: ``False``).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		object: The reduced value on root (or on every rank when all is True); the local value on the other ranks and in serial.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">if</span> <span class="n">MPI_SIZE</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
 		<span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">op</span><span class="p">,</span><span class="nb">str</span><span class="p">):</span>
@@ -503,8 +584,15 @@
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.utils.mpi_bcast">[docs]</a>
 <span class="nd">@nvtxp</span><span class="p">(</span><span class="s1">&#39;mpi_bcast&#39;</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="s1">&#39;red&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">mpi_bcast</span><span class="p">(</span><span class="n">sendbuff</span><span class="p">,</span><span class="n">root</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Implements the broadcast operation</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Broadcast a Python object from a root rank.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		sendbuff (object): Object to broadcast; only read on root.</span>
+<span class="sd">		root (int, optional): Rank that sends (default: ``0``).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		object: The broadcast object.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">return</span> <span class="n">MPI_COMM</span><span class="o">.</span><span class="n">bcast</span><span class="p">(</span><span class="n">sendbuff</span><span class="p">,</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span></div>
 
@@ -549,7 +637,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -262,6 +269,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -362,7 +376,7 @@
 <span class="c1">#</span>
 <span class="c1"># GPU setup routines</span>
 <span class="c1">#</span>
-<span class="c1"># Last rev: 14/02/2025</span>
+<span class="c1"># Last rev: 26/11/2026</span>
 <span class="kn">from</span> <span class="nn">__future__</span> <span class="kn">import</span> <span class="n">print_function</span><span class="p">,</span> <span class="n">division</span>
 
 <span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
@@ -370,21 +384,29 @@
 <span class="kn">from</span> <span class="nn">.mpi</span>    <span class="kn">import</span> <span class="n">MPI_RANK</span>
 <span class="kn">from</span> <span class="nn">.errors</span> <span class="kn">import</span> <span class="n">raiseWarning</span>
 
+<span class="c1"># cupy can be installed on a machine without a usable GPU (e.g., a CPU runner).</span>
+<span class="c1"># getDeviceCount raises when there is no driver; with no driver or no device</span>
+<span class="c1"># pyLOM runs on the CPU, as if cupy was not installed.</span>
 <span class="k">try</span><span class="p">:</span>
 	<span class="kn">import</span> <span class="nn">cupy</span> <span class="k">as</span> <span class="nn">cp</span>
+	<span class="n">GPU_AVAILABLE</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">runtime</span><span class="o">.</span><span class="n">getDeviceCount</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mi">0</span>
+<span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+	<span class="n">GPU_AVAILABLE</span> <span class="o">=</span> <span class="kc">False</span>
 
+<span class="k">if</span> <span class="n">GPU_AVAILABLE</span><span class="p">:</span>
 	<span class="k">def</span> <span class="nf">gpu_device</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="n">MPI_RANK</span><span class="p">,</span><span class="n">gpu_per_node</span><span class="o">=</span><span class="mi">4</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Setup the GPU to be used</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Select the GPU of this rank; without cupy it only warns.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			id (int, optional): Rank, used to pick the GPU id % gpu_per_node (default: the MPI rank).</span>
+<span class="sd">			gpu_per_node (int, optional): Number of GPUs per node (default: ``4``).</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">local_id</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">id</span><span class="o">%</span><span class="n">gpu_per_node</span><span class="p">)</span>
 		<span class="n">cp</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">Device</span><span class="p">(</span><span class="n">local_id</span><span class="p">)</span><span class="o">.</span><span class="n">use</span><span class="p">()</span>
 
 	<span class="k">def</span> <span class="nf">gpu_warmup</span><span class="p">():</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Two small activations of the matmul and QR</span>
-<span class="sd">		algorithms allowing to setup the CUDA context</span>
-<span class="sd">		&#39;&#39;&#39;</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;Run small products, QR and SVD on the GPU to set up the CUDA context; does nothing without cupy.&#39;&#39;&#39;</span>
 		<span class="c1"># matmul</span>
 		<span class="n">A</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span>
 			<span class="p">[</span><span class="mi">1</span> <span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span>
@@ -399,35 +421,81 @@
 			<span class="p">[</span><span class="mi">1</span> <span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">]],</span> 
 		<span class="n">cp</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span> <span class="n">order</span> <span class="o">=</span> <span class="s1">&#39;C&#39;</span><span class="p">)</span>
 		<span class="n">C</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">matmul</span><span class="p">(</span><span class="n">A</span><span class="p">,</span><span class="n">B</span><span class="p">)</span>
-		<span class="c1"># SVD and QR</span>
+		<span class="c1"># QR and SVD</span>
 		<span class="n">A</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mi">1</span><span class="p">,</span><span class="mi">2</span><span class="p">],[</span><span class="mi">3</span><span class="p">,</span><span class="mi">4</span><span class="p">],[</span><span class="mi">5</span><span class="p">,</span><span class="mi">6</span><span class="p">],[</span><span class="mi">7</span><span class="p">,</span><span class="mi">8</span><span class="p">]],</span><span class="n">dtype</span><span class="o">=</span><span class="n">cp</span><span class="o">.</span><span class="n">float32</span><span class="p">,</span><span class="n">order</span><span class="o">=</span><span class="s1">&#39;C&#39;</span><span class="p">)</span>
+		<span class="n">Q</span><span class="p">,</span><span class="n">R</span>   <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">qr</span><span class="p">(</span><span class="n">A</span><span class="p">)</span>
+		<span class="n">U</span><span class="p">,</span><span class="n">S</span><span class="p">,</span><span class="n">V</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">svd</span><span class="p">(</span><span class="n">A</span><span class="p">)</span>
+		<span class="c1"># matmul, QR and SVD - bigger size</span>
+		<span class="n">A</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">1000</span><span class="p">,</span><span class="mi">100</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+		<span class="n">B</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">rand</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span><span class="mi">1000</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+		<span class="n">C</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">matmul</span><span class="p">(</span><span class="n">A</span><span class="p">,</span><span class="n">B</span><span class="p">)</span>
 		<span class="n">Q</span><span class="p">,</span><span class="n">R</span>   <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">qr</span><span class="p">(</span><span class="n">A</span><span class="p">)</span>
 		<span class="n">U</span><span class="p">,</span><span class="n">S</span><span class="p">,</span><span class="n">V</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">svd</span><span class="p">(</span><span class="n">A</span><span class="p">)</span>
 
 	<span class="k">def</span> <span class="nf">gpu_to_cpu</span><span class="p">(</span><span class="n">X</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Move an array from GPU to CPU</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Move an array to the CPU.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			X (np.ndarray or cupy.ndarray): Array.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: X on the CPU; X itself if it already was there.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="n">cp</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">(</span><span class="n">X</span><span class="p">)</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">X</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">X</span>
 
 	<span class="k">def</span> <span class="nf">cpu_to_gpu</span><span class="p">(</span><span class="n">X</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Move an array from GPU to CPU</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Move an array to the GPU; without cupy it returns the array unchanged.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			X (np.ndarray): Array.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			cupy.ndarray: X on the GPU; X itself if it already was there or cupy is not available.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="n">cp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">X</span><span class="p">)</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">X</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">X</span>
 	
 	<span class="k">def</span> <span class="nf">ascontiguousarray</span><span class="p">(</span><span class="n">X</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Contiguous copy of an array on its own device, if it is not contiguous already.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			X (np.ndarray or cupy.ndarray): Array.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray or cupy.ndarray: C contiguous array.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">p</span> <span class="o">=</span> <span class="n">cp</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">X</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">np</span>
 		<span class="k">return</span> <span class="n">p</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+	
+	<span class="k">def</span> <span class="nf">from_dlpack</span><span class="p">(</span><span class="n">X</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Array from an object that supports DLPack, such as a torch tensor.</span>
 
-<span class="k">except</span><span class="p">:</span>
+<span class="sd">		With cupy the array stays on the GPU; without it a numpy array is returned,</span>
+<span class="sd">		copied to the CPU first if needed.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			X (object): Object with __dlpack__ and __dlpack_device__.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray or cupy.ndarray: The array.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
+		<span class="k">return</span> <span class="n">cp</span><span class="o">.</span><span class="n">from_dlpack</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+
+<span class="k">else</span><span class="p">:</span>
 	<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">cp</span>
 
 <div class="viewcode-block" id="gpu_device">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.gpu_device">[docs]</a>
 	<span class="k">def</span> <span class="nf">gpu_device</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="n">MPI_RANK</span><span class="p">,</span><span class="n">gpu_per_node</span><span class="o">=</span><span class="mi">4</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Setup the GPU to be used</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Select the GPU of this rank; without cupy it only warns.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			id (int, optional): Rank, used to pick the GPU id % gpu_per_node (default: the MPI rank).</span>
+<span class="sd">			gpu_per_node (int, optional): Number of GPUs per node (default: ``4``).</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">raiseWarning</span><span class="p">(</span><span class="s1">&#39;cupy not available! GPU version deactivated!&#39;</span><span class="p">)</span></div>
 
@@ -435,18 +503,21 @@
 <div class="viewcode-block" id="gpu_warmup">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.gpu_warmup">[docs]</a>
 	<span class="k">def</span> <span class="nf">gpu_warmup</span><span class="p">():</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Two small activations of the matmul and QR</span>
-<span class="sd">		algorithms allowing to setup the CUDA context</span>
-<span class="sd">		&#39;&#39;&#39;</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;Run small products, QR and SVD on the GPU to set up the CUDA context; does nothing without cupy.&#39;&#39;&#39;</span>
 		<span class="k">pass</span></div>
 
 
 <div class="viewcode-block" id="gpu_to_cpu">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.gpu_to_cpu">[docs]</a>
 	<span class="k">def</span> <span class="nf">gpu_to_cpu</span><span class="p">(</span><span class="n">X</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Move an array from GPU to CPU</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Move an array to the CPU.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			X (np.ndarray or cupy.ndarray): Array.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: X on the CPU; X itself if it already was there.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="n">X</span></div>
 
@@ -454,8 +525,14 @@
 <div class="viewcode-block" id="cpu_to_gpu">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.cpu_to_gpu">[docs]</a>
 	<span class="k">def</span> <span class="nf">cpu_to_gpu</span><span class="p">(</span><span class="n">X</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Move an array from GPU to CPU</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Move an array to the GPU; without cupy it returns the array unchanged.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			X (np.ndarray): Array.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			cupy.ndarray: X on the GPU; X itself if it already was there or cupy is not available.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="n">X</span></div>
 
@@ -463,8 +540,35 @@
 <div class="viewcode-block" id="ascontiguousarray">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.ascontiguousarray">[docs]</a>
 	<span class="k">def</span> <span class="nf">ascontiguousarray</span><span class="p">(</span><span class="n">X</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Contiguous copy of an array on its own device, if it is not contiguous already.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			X (np.ndarray or cupy.ndarray): Array.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray or cupy.ndarray: C contiguous array.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">X</span><span class="p">)</span></div>
 
+
+	<span class="k">def</span> <span class="nf">from_dlpack</span><span class="p">(</span><span class="n">X</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Array from an object that supports DLPack, such as a torch tensor.</span>
+
+<span class="sd">		With cupy the array stays on the GPU; without it a numpy array is returned,</span>
+<span class="sd">		copied to the CPU first if needed.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			X (object): Object with __dlpack__ and __dlpack_device__.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray or cupy.ndarray: The array.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
+		<span class="c1"># Device type 1 is the CPU in DLPack, a CUDA tensor has to be copied to the CPU before numpy can read it</span>
+		<span class="k">if</span> <span class="n">X</span><span class="o">.</span><span class="n">__dlpack_device__</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+			<span class="n">X</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span>
+		<span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">from_dlpack</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
 </pre></div>
 
                 </article>
@@ -506,7 +610,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

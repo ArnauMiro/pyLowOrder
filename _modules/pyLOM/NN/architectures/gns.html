@@ -1,0 +1,1357 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>pyLOM.NN.architectures.gns &#8212; pyLOM  documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../../../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+<link href="../../../../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=a746c00c" />
+    <link rel="stylesheet" type="text/css" href="../../../../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../../../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../../../_static/custom.css?v=de90da8b" />
+  
+  <!-- So that users can add custom icons -->
+  <script src="../../../../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
+<link rel="preload" as="script" href="../../../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+
+    <script src="../../../../_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="../../../../_static/doctools.js?v=9a2dae69"></script>
+    <script src="../../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../../../../_static/copybutton.js?v=f281be69"></script>
+    <script src="../../../../_static/design-tabs.js?v=f930bc37"></script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/pyLOM/NN/architectures/gns';</script>
+    <link rel="icon" href="../../../../_static/favicon_tmp.ico"/>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="3.3.0" />
+  </head>
+  
+  
+  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../../../_static/logo_tmp.webp" class="logo__image only-light" alt="pyLOM"/>
+    <img src="../../../../_static/logo_tmp.webp" class="logo__image only-dark pst-js-only" alt="pyLOM"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../../api/modules.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../../examples.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../../install.html">
+    Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/ArnauMiro/pyLowOrder" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../../api/modules.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../../examples.html">
+    Examples
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../../install.html">
+    Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/ArnauMiro/pyLowOrder" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../../../index.html" class="nav-link">Module code</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">pyLOM.NN.architectures.gns</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for pyLOM.NN.architectures.gns</h1><div class="highlight"><pre>
+<span></span><span class="ch">#!/usr/bin/env python</span>
+<span class="c1">#</span>
+<span class="c1"># pyLOM - Python Low Order Modeling.</span>
+<span class="c1">#</span>
+<span class="c1"># Message passing graph neural network architecture for NN Module</span>
+<span class="c1">#</span>
+<span class="c1"># Last rev: 25/11/2026</span>
+<span class="c1">#</span>
+<span class="c1"># Precision: the Graph keeps the precision of its mesh and is converted to the model&#39;s own</span>
+<span class="c1"># dtype when it is set; input and target batches are converted when they enter the model</span>
+<span class="c1"># (see gns/trainer.py). The model&#39;s dtype is the dtype of its weights: float32 by default,</span>
+<span class="c1"># float64 if the model is built after torch.set_default_dtype(torch.float64).</span>
+
+<span class="kn">import</span> <span class="nn">json</span>
+<span class="kn">import</span> <span class="nn">getpass</span>
+<span class="kn">import</span> <span class="nn">datetime</span>
+<span class="kn">from</span> <span class="nn">pathlib</span> <span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span> <span class="nn">typing</span> <span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Union</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Callable</span>
+<span class="kn">from</span> <span class="nn">dataclasses</span> <span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">replace</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+
+<span class="kn">import</span> <span class="nn">torch</span>
+<span class="kn">from</span> <span class="nn">torch</span> <span class="kn">import</span> <span class="n">Tensor</span>
+<span class="kn">from</span> <span class="nn">torch.utils.data</span> <span class="kn">import</span> <span class="n">Dataset</span> <span class="k">as</span> <span class="n">TorchDataset</span>
+<span class="kn">from</span> <span class="nn">torch_geometric.data</span> <span class="kn">import</span> <span class="n">Data</span>
+
+
+<span class="kn">from</span> <span class="nn">..</span> <span class="kn">import</span> <span class="n">set_seed</span>
+<span class="kn">from</span> <span class="nn">...</span> <span class="kn">import</span> <span class="n">pprint</span><span class="p">,</span> <span class="n">cr</span>
+<span class="kn">from</span> <span class="nn">...utils</span> <span class="kn">import</span> <span class="p">(</span>
+    <span class="n">raiseError</span><span class="p">,</span>
+    <span class="n">raiseWarning</span><span class="p">,</span>
+    <span class="n">get_git_commit</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span> <span class="nn">..utils</span> <span class="kn">import</span> <span class="p">(</span>
+    <span class="n">count_trainable_params</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="kn">from</span> <span class="nn">..utils.optuna_utils</span> <span class="kn">import</span> <span class="p">(</span>
+    <span class="n">sample_params</span><span class="p">,</span>
+    <span class="n">_materialize_space</span>
+<span class="p">)</span>
+
+<span class="kn">from</span> <span class="nn">..gns</span> <span class="kn">import</span> <span class="p">(</span>
+    <span class="n">GNSMLP</span><span class="p">,</span>
+    <span class="n">MessagePassingLayer</span><span class="p">,</span>
+    <span class="n">Graph</span><span class="p">,</span>
+    <span class="n">InputsInjector</span><span class="p">,</span>
+    <span class="n">_ShapeValidator</span><span class="p">,</span>
+    <span class="n">_GNSHelpers</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span> <span class="nn">..gns.trainer</span> <span class="kn">import</span> <span class="n">_GNSTrainingLoop</span>
+<span class="kn">from</span> <span class="nn">..utils.config_schema</span> <span class="kn">import</span> <span class="p">(</span>
+    <span class="n">GraphSpec</span><span class="p">,</span>
+    <span class="n">GNSModelConfig</span><span class="p">,</span>
+    <span class="n">GNSTrainingConfig</span><span class="p">,</span>
+    <span class="n">TorchDataloaderConfig</span><span class="p">,</span>
+    <span class="n">SubgraphDataloaderConfig</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span> <span class="nn">..utils.config_resolvers</span> <span class="kn">import</span> <span class="p">(</span>
+    <span class="n">resolve_device</span><span class="p">,</span>
+    <span class="n">resolve_activation</span><span class="p">,</span>
+    <span class="n">resolve_loss</span><span class="p">,</span>
+    <span class="n">resolve_optimizer</span><span class="p">,</span>
+    <span class="n">resolve_scheduler</span><span class="p">,</span>
+    <span class="n">dataclass_from_dict</span>
+<span class="p">)</span>
+<span class="kn">from</span> <span class="nn">..optimizer</span> <span class="kn">import</span> <span class="n">OptunaOptimizer</span><span class="p">,</span> <span class="n">TrialPruned</span>
+
+
+
+
+<div class="viewcode-block" id="GNS">
+<a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.GNS">[docs]</a>
+<span class="k">class</span> <span class="nc">GNS</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Graph Neural Solver class for predicting aerodynamic variables on RANS meshes.</span>
+
+<span class="sd">    This model uses a message-passing GNN architecture with MLPs for the message and update functions.</span>
+<span class="sd">    It supports subgraph batching and is optimized for training on large RANS meshes.</span>
+
+<span class="sd">    Note:</span>
+<span class="sd">        This constructor assumes a fully loaded `Graph` object and a validated `GNSModelConfig` config.</span>
+<span class="sd">        For standard usage, prefer using `GNS.from_graph(...)` or `GNS.from_graph_path(...)`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+<div class="viewcode-block" id="GNS.__init__">
+<a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.GNS.__init__">[docs]</a>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">GNSModelConfig</span><span class="p">,</span> <span class="n">graph</span><span class="p">:</span> <span class="n">Graph</span><span class="p">,</span> <span class="n">graph_spec</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">GraphSpec</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Internal constructor for GNS. Do not use directly unless you know exactly what you&#39;re doing.</span>
+
+<span class="sd">        This method resolves the pure DTO configuration into runtime PyTorch objects</span>
+<span class="sd">        (device, activation function, RNG generators, etc.) and initializes all core</span>
+<span class="sd">        model components.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            config (GNSModelConfig): Pure DTO with model hyperparameters.</span>
+<span class="sd">            graph (Graph): Fully loaded in-memory Graph object. It is moved to the model&#39;s device and</span>
+<span class="sd">                converted to the model&#39;s dtype in place, so the object passed in changes too</span>
+<span class="sd">                (a warning is raised when its dtype changes). Later calls to ``.to()``,</span>
+<span class="sd">                ``.double()`` or ``.float()`` on the model convert the graph in the same way.</span>
+<span class="sd">                Converting back does not restore lost precision: a float64 graph used by a</span>
+<span class="sd">                float32 model is cut to float32. For a float64 model, call</span>
+<span class="sd">                ``torch.set_default_dtype(torch.float64)`` before building it, or load the</span>
+<span class="sd">                graph again.</span>
+<span class="sd">            graph_spec (GraphSpec, optional): Provenance info (e.g., path/id). Not a hyperparameter (default: ``None``).</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+
+        <span class="c1"># --- Basic validation ---</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">GNSModelConfig</span><span class="p">):</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Expected config to be a GNSModelConfig.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">Graph</span><span class="p">):</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Expected graph to be a Graph instance.&quot;</span><span class="p">)</span>
+
+        <span class="c1"># --- Resolve DTO config into runtime objects ---</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">model_config</span> <span class="o">=</span> <span class="n">config</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">device</span> <span class="o">=</span> <span class="n">resolve_device</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">seed</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">p_dropout</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">p_dropout</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">activation</span> <span class="o">=</span> <span class="n">resolve_activation</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">activation</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">debug</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">debug</span>
+
+        <span class="c1"># --- Graph &amp; provenance ---</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph_spec</span> <span class="o">=</span> <span class="n">graph_spec</span> <span class="ow">or</span> <span class="n">GraphSpec</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span> <span class="o">=</span> <span class="n">graph</span>  <span class="c1"># setter validates, moves to device, updates dims, and sets self.graph_fingerprint</span>
+
+        <span class="c1"># --- Inputs injector (strong dependency) ---</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">injector</span> <span class="o">=</span> <span class="n">InputsInjector</span><span class="p">(</span><span class="n">device</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+
+        <span class="c1"># --- Training state (used by fit) ---</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">last_training_config</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">optimizer</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">scheduler</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="c1"># --- Shape validator ---</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">validator</span> <span class="o">=</span> <span class="n">_ShapeValidator</span><span class="p">(</span>
+            <span class="n">input_dim</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">input_dim</span><span class="p">,</span>
+            <span class="n">output_dim</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">output_dim</span><span class="p">,</span>
+            <span class="n">num_nodes</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">num_nodes</span>
+        <span class="p">)</span>
+
+        <span class="c1"># --- Helpers and model components ---</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_helpers</span> <span class="o">=</span> <span class="n">_GNSHelpers</span><span class="p">(</span>
+            <span class="n">device</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">,</span>
+            <span class="n">graph</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="p">,</span>
+            <span class="n">num_msg_passing_layers</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">num_msg_passing_layers</span>
+        <span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_build_encoder</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_build_message_passing_layers</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_build_decoder</span><span class="p">()</span>
+
+        <span class="c1"># --- GroupNorm configuration ---</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">groupnorm_layers</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">ModuleList</span><span class="p">(</span>
+            <span class="p">[</span>
+                <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">GroupNorm</span><span class="p">(</span>
+                    <span class="n">num_groups</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">groupnorm_groups</span><span class="p">,</span>
+                    <span class="n">num_channels</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">latent_dim</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">num_msg_passing_layers</span><span class="p">)</span>
+            <span class="p">]</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+
+        <span class="c1"># --- Seed &amp; RNG generators ---</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">set_seed</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="p">)</span>  <span class="c1"># global determinism</span>
+
+            <span class="c1"># Runtime generators (CPU), decoupled streams</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_generator</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">(</span><span class="n">device</span><span class="o">=</span><span class="s2">&quot;cpu&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="p">)</span>         <span class="c1"># train inputs</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_val_generator</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">(</span><span class="n">device</span><span class="o">=</span><span class="s2">&quot;cpu&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="c1"># eval/predict inputs</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">_sg_generator_train</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">(</span><span class="n">device</span><span class="o">=</span><span class="s2">&quot;cpu&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span>  <span class="c1"># train subgraphs</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_sg_generator_eval</span>  <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">Generator</span><span class="p">(</span><span class="n">device</span><span class="o">=</span><span class="s2">&quot;cpu&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">manual_seed</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">+</span> <span class="mi">3</span><span class="p">)</span>  <span class="c1"># eval/predict subgraphs</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_generator</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_val_generator</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_sg_generator_train</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_sg_generator_eval</span> <span class="o">=</span> <span class="kc">None</span></div>
+
+
+
+    <span class="k">def</span> <span class="nf">_debug_print</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">rank</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Print only in debug mode.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            *args: Arguments passed to :func:`pprint`.</span>
+<span class="sd">            rank (int, optional): Rank that prints; -1 for all the ranks (default: ``-1``).</span>
+<span class="sd">            **kwargs: Keyword arguments passed to :func:`pprint`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">debug</span><span class="p">:</span>
+            <span class="n">pprint</span><span class="p">(</span><span class="n">rank</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<div class="viewcode-block" id="GNS.from_graph">
+<a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.GNS.from_graph">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span> <span class="nf">from_graph</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">GNSModelConfig</span><span class="p">,</span> <span class="n">graph</span><span class="p">:</span> <span class="n">Graph</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">&quot;GNS&quot;</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Construct a GNS model from a loaded Graph and a model config.</span>
+
+<span class="sd">        This constructor is intended for scenarios where the Graph object</span>
+<span class="sd">        is already loaded in memory. The config must not contain `graph_path`.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            config (GNSModelConfig): Fully resolved model configuration.</span>
+<span class="sd">            graph (Graph): In-memory Graph instance.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            GNS: Fully constructed model.</span>
+
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">graph</span><span class="o">=</span><span class="n">graph</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="GNS.from_graph_path">
+<a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.GNS.from_graph_path">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span> <span class="nf">from_graph_path</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">GNSModelConfig</span><span class="p">,</span> <span class="n">graph_path</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="s2">&quot;GNS&quot;</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Construct a GNS model by loading the Graph from disk.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            config (GNSModelConfig): Fully resolved model configuration.</span>
+<span class="sd">            graph_path (str or Path): Path to the graph file. Must be a valid Graph file.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            GNS: Fully constructed model with provenance info attached.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">graph_path</span><span class="p">)</span>
+        <span class="n">graph</span> <span class="o">=</span> <span class="n">Graph</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+        <span class="n">spec</span> <span class="o">=</span> <span class="n">GraphSpec</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="n">graph</span><span class="o">=</span><span class="n">graph</span><span class="p">,</span> <span class="n">graph_spec</span><span class="o">=</span><span class="n">spec</span><span class="p">)</span></div>
+
+
+
+    <span class="k">def</span> <span class="nf">_build_encoder</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Build the MLP that encodes the node features into the latent space.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">encoder</span> <span class="o">=</span> <span class="n">GNSMLP</span><span class="p">(</span>
+            <span class="n">input_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_encoder_input_dim</span><span class="p">,</span>
+            <span class="n">output_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">latent_dim</span><span class="p">,</span>
+            <span class="n">hidden_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">,</span>
+            <span class="n">num_hidden_layers</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">encoder_hidden_layers</span><span class="p">,</span>
+            <span class="n">activation</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">activation</span><span class="p">,</span>
+            <span class="n">drop_p</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">p_dropout</span><span class="p">,</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_build_decoder</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Build the MLP that decodes the latent node features into the outputs.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">decoder</span> <span class="o">=</span> <span class="n">GNSMLP</span><span class="p">(</span>
+            <span class="n">input_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">latent_dim</span><span class="p">,</span>
+            <span class="n">output_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">output_dim</span><span class="p">,</span>
+            <span class="n">hidden_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">,</span>
+            <span class="n">num_hidden_layers</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">decoder_hidden_layers</span><span class="p">,</span>
+            <span class="n">activation</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">activation</span><span class="p">,</span>
+            <span class="n">drop_p</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">p_dropout</span><span class="p">,</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">_build_message_passing_layers</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Build the message passing layers.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">conv_layers_list</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">ModuleList</span><span class="p">([</span>
+            <span class="n">MessagePassingLayer</span><span class="p">(</span>
+                <span class="n">in_channels</span><span class="o">=</span><span class="mi">2</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">latent_dim</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_edge_dim</span><span class="p">,</span>
+                <span class="n">out_channels</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">latent_dim</span><span class="p">,</span>
+                <span class="n">hidden_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">,</span>
+                <span class="n">message_hidden_layers</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">message_hidden_layers</span><span class="p">,</span>
+                <span class="n">update_hidden_layers</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">update_hidden_layers</span><span class="p">,</span>
+                <span class="n">activation</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">activation</span><span class="p">,</span>
+                <span class="n">drop_p</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">p_dropout</span><span class="p">,</span>
+            <span class="p">)</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">num_msg_passing_layers</span><span class="p">)</span>
+        <span class="p">])</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">graph</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Graph</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Graph: Loaded RANS graph, already validated and moved to the model device.</span>
+
+<span class="sd">        It is read only after the first assignment. Reading it before it is set raises an error (should not happen in normal flow).</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Graph has not been set yet.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph</span>
+
+
+    <span class="nd">@graph</span><span class="o">.</span><span class="n">setter</span>
+    <span class="k">def</span> <span class="nf">graph</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">graph</span><span class="p">:</span> <span class="n">Graph</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Graph property to set the graph object.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_graph&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Graph has already been set and cannot be reassigned.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">Graph</span><span class="p">):</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Graph must be of type Graph.&quot;</span><span class="p">)</span>
+
+        <span class="c1"># Validate and move to device if needed</span>
+        <span class="n">graph</span><span class="o">.</span><span class="n">validate</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">graph</span><span class="o">.</span><span class="n">device</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">:</span>
+            <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Moving graph to device </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+            <span class="n">graph</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+
+        <span class="c1"># The graph keeps the mesh precision, convert its features to the model&#39;s dtype. The</span>
+        <span class="c1"># layers are built after the graph is set, with torch&#39;s default dtype. The conversion</span>
+        <span class="c1"># is in place (like the device move) so a graph can be shared between models.</span>
+        <span class="n">graph</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_to</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">get_default_dtype</span><span class="p">())</span>
+
+        <span class="c1"># Update dependent dims (model_config must be set before assigning graph)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_encoder_input_dim</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">input_dim</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_edge_dim</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">edge_attr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+        <span class="c1"># Assign and fingerprint</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph</span> <span class="o">=</span> <span class="n">graph</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph_fingerprint</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">fingerprint</span><span class="p">()</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_graph_to</span><span class="p">(</span><span class="n">graph</span><span class="p">:</span> <span class="n">Graph</span><span class="p">,</span> <span class="n">dtype</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Graph</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Convert the floating point tensors of the graph to ``dtype``, in place, with a warning.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">graph</span><span class="o">.</span><span class="n">x</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">dtype</span> <span class="ow">or</span> <span class="n">graph</span><span class="o">.</span><span class="n">edge_attr</span><span class="o">.</span><span class="n">dtype</span> <span class="o">!=</span> <span class="n">dtype</span><span class="p">:</span>
+            <span class="n">raiseWarning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;GNS: converting the graph in place from </span><span class="si">{</span><span class="n">graph</span><span class="o">.</span><span class="n">x</span><span class="o">.</span><span class="n">dtype</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">dtype</span><span class="si">}</span><span class="s2">; the Graph object passed in is changed too.&quot;</span><span class="p">)</span>
+            <span class="n">graph</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="n">t</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span> <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">is_floating_point</span><span class="p">()</span> <span class="k">else</span> <span class="n">t</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">graph</span>
+
+    <span class="k">def</span> <span class="nf">_apply</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fn</span><span class="p">,</span> <span class="n">recurse</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Keep the graph and the stored devices in step with the parameters after ``.to()``,</span>
+<span class="sd">        ``.double()``, ``.float()``, ``.cuda()`` or ``.cpu()``. The graph is not a parameter</span>
+<span class="sd">        or buffer, so torch alone would leave it behind.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_apply</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="n">recurse</span><span class="p">)</span>
+        <span class="n">p</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_graph&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">device</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">device</span>
+        <span class="k">for</span> <span class="n">helper</span> <span class="ow">in</span> <span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;injector&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;_helpers&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="n">helper</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span> <span class="n">helper</span><span class="o">.</span><span class="n">device</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">device</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph</span><span class="o">.</span><span class="n">x</span><span class="o">.</span><span class="n">device</span> <span class="o">!=</span> <span class="n">p</span><span class="o">.</span><span class="n">device</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_graph</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_graph</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph_to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_graph</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">p</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+<div class="viewcode-block" id="GNS.forward">
+<a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.GNS.forward">[docs]</a>
+    <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;GNS.forward&#39;</span><span class="p">)</span>
+    <span class="k">def</span> <span class="nf">forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">graph</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="n">Data</span><span class="p">,</span> <span class="n">Graph</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Tensor</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Perform a forward pass through the network.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            graph (Data or Graph): Prepared input graph with operational parameters embedded, useful for internal calls or external debugging.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Tensor: Predicted values for all nodes in the graph.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_debug_print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Initiating forward pass on device </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="si">}</span><span class="s2">...&quot;</span><span class="p">)</span>
+        <span class="n">x</span><span class="p">,</span> <span class="n">edge_index</span><span class="p">,</span> <span class="n">edge_attr</span> <span class="o">=</span> <span class="n">graph</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">graph</span><span class="o">.</span><span class="n">edge_index</span><span class="p">,</span> <span class="n">graph</span><span class="o">.</span><span class="n">edge_attr</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_debug_print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot; - x.shape: </span><span class="si">{</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, edge_index.shape: </span><span class="si">{</span><span class="n">edge_index</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, edge_attr.shape: </span><span class="si">{</span><span class="n">edge_attr</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">activation</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">encoder</span><span class="p">(</span><span class="n">x</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_debug_print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot; - Encoded node features h.shape: </span><span class="si">{</span><span class="n">h</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">conv</span><span class="p">,</span> <span class="n">norm</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">conv_layers_list</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">groupnorm_layers</span><span class="p">):</span>
+            <span class="n">h</span> <span class="o">=</span> <span class="n">conv</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">edge_index</span><span class="p">,</span> <span class="n">edge_attr</span><span class="p">)</span>
+            <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">activation</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+            <span class="n">h</span> <span class="o">=</span> <span class="n">norm</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_debug_print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot; - After message passing h.shape: </span><span class="si">{</span><span class="n">h</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">. Running decoder...&quot;</span><span class="p">)</span>
+        <span class="n">y_hat</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">decoder</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">y_hat</span></div>
+
+
+<div class="viewcode-block" id="GNS.predict">
+<a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.GNS.predict">[docs]</a>
+    <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;GNS.predict&#39;</span><span class="p">)</span>
+    <span class="k">def</span> <span class="nf">predict</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">X</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">TorchDataset</span><span class="p">],</span>
+        <span class="n">batch_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="n">node_batch_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">256</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Run inference on the model.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            X (torch.Tensor or torch.utils.data.Dataset): Operational inputs. If a Tensor, shape [B, D].</span>
+<span class="sd">            batch_size (int, optional): Used only if X is a Dataset (default: ``1``).</span>
+<span class="sd">            node_batch_size (int, optional): Number of seed nodes per subgraph batch (default: ``256``).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            np.ndarray: Predictions of shape [B, N, F].</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_debug_print</span><span class="p">(</span><span class="s2">&quot;Starting prediction...&quot;</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">validator</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Invalid dataset for </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_debug_print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Creating dataloaders (batch_size=</span><span class="si">{</span><span class="n">batch_size</span><span class="si">}</span><span class="s2">, node_batch_size=</span><span class="si">{</span><span class="n">node_batch_size</span><span class="si">}</span><span class="s2">)...&quot;</span><span class="p">)</span>
+        <span class="n">input_cfg</span> <span class="o">=</span> <span class="n">TorchDataloaderConfig</span><span class="p">(</span>
+            <span class="n">batch_size</span><span class="o">=</span><span class="n">batch_size</span><span class="p">,</span>
+            <span class="n">shuffle</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">subgraph_cfg</span> <span class="o">=</span> <span class="n">SubgraphDataloaderConfig</span><span class="p">(</span>
+            <span class="n">batch_size</span><span class="o">=</span><span class="n">node_batch_size</span><span class="p">,</span>
+            <span class="n">shuffle</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">input_nodes</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="n">input_dataloader</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_helpers</span><span class="o">.</span><span class="n">init_dataloader</span><span class="p">(</span>
+            <span class="n">X</span><span class="p">,</span> <span class="n">input_cfg</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="kc">None</span>
+        <span class="p">)</span>
+        <span class="n">subgraph_loader</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_helpers</span><span class="o">.</span><span class="n">init_subgraph_loader</span><span class="p">(</span>
+            <span class="n">subgraph_cfg</span><span class="p">,</span> <span class="n">generator</span><span class="o">=</span><span class="kc">None</span>
+        <span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_debug_print</span><span class="p">(</span><span class="s2">&quot;Running evaluation epoch...&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+        <span class="n">runner</span> <span class="o">=</span> <span class="n">_GNSTrainingLoop</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">runner</span><span class="o">.</span><span class="n">run_epoch</span><span class="p">(</span>
+                <span class="n">input_dataloader</span><span class="o">=</span><span class="n">input_dataloader</span><span class="p">,</span>
+                <span class="n">subgraph_loader</span><span class="o">=</span><span class="n">subgraph_loader</span><span class="p">,</span>
+                <span class="n">loss_fn</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+                <span class="n">return_loss</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                <span class="n">is_train</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="GNS.fit">
+<a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.GNS.fit">[docs]</a>
+    <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;GNS.fit&#39;</span><span class="p">)</span>
+    <span class="k">def</span> <span class="nf">fit</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">train_dataset</span><span class="p">:</span> <span class="n">TorchDataset</span><span class="p">,</span>
+        <span class="n">eval_dataset</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">TorchDataset</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">config</span><span class="p">:</span> <span class="n">GNSTrainingConfig</span><span class="p">,</span>
+        <span class="n">reset_state</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">on_epoch_end</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">]:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Train the model using subgraph batching over both the input parameter space and the node space.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            - Delegates the epoch loop to the internal runner ``_GNSTrainingLoop`` (separation of concerns).</span>
+<span class="sd">            - Keeps the external contract expected by ``Pipeline`` intact.</span>
+<span class="sd">            - Config DTOs are resolved to runtime objects here (loss, optimizer, scheduler).</span>
+<span class="sd">            - RNG generators are passed as runtime args to helpers; DTOs remain immutable.</span>
+<span class="sd">            - Tracks and restores the best validation checkpoint at the end of training.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            train_dataset (torch.utils.data.Dataset): Training dataset with the operational inputs and targets.</span>
+<span class="sd">            eval_dataset (torch.utils.data.Dataset, optional): Validation dataset (default: ``None``).</span>
+<span class="sd">            config (GNSTrainingConfig): Training configuration.</span>
+<span class="sd">            reset_state (bool, optional): Whether to build a new optimizer and scheduler, instead of continuing with the current ones (default: ``True``).</span>
+<span class="sd">            on_epoch_end (callable, optional): Function called at the end of each epoch as ``on_epoch_end(epoch, train_loss)`` (default: ``None``).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Dict[str, list]: Training history, with the keys ``&quot;train_loss&quot;``, ``&quot;test_loss&quot;``, ``&quot;best_val_loss&quot;`` and ``&quot;best_epoch&quot;``.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># --- Validate dataset shapes ---</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">validator</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">train_dataset</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">eval_dataset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">validator</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">eval_dataset</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Invalid dataset for </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_debug_print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Validated datasets. Train size: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">train_dataset</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span> <span class="o">+</span>
+                     <span class="p">(</span><span class="sa">f</span><span class="s2">&quot;, Eval size: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">eval_dataset</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">if</span> <span class="n">eval_dataset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span><span class="p">))</span>
+
+        <span class="c1"># --- Resolve runtime components from DTOs ---</span>
+        <span class="n">loss_fn</span> <span class="o">=</span> <span class="n">resolve_loss</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">loss_fn</span><span class="p">)</span>
+        <span class="n">optimizer_cls</span> <span class="o">=</span> <span class="n">resolve_optimizer</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">optimizer</span><span class="p">)</span>
+        <span class="n">scheduler_cls</span> <span class="o">=</span> <span class="n">resolve_scheduler</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">scheduler</span><span class="p">)</span>  <span class="c1"># may be None</span>
+
+        <span class="c1"># --- Train loaders ---</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_debug_print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Creating training dataloaders with parameters: </span><span class="si">{</span><span class="n">asdict</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">dataloader</span><span class="p">)</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">asdict</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">subgraph_loader</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="n">train_input_dl</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_helpers</span><span class="o">.</span><span class="n">init_dataloader</span><span class="p">(</span>
+            <span class="n">train_dataset</span><span class="p">,</span>
+            <span class="n">config</span><span class="o">.</span><span class="n">dataloader</span><span class="p">,</span>
+            <span class="n">generator</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_generator</span> <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">dataloader</span><span class="o">.</span><span class="n">shuffle</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">sg_generator</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sg_generator_train</span> <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">subgraph_loader</span><span class="o">.</span><span class="n">shuffle</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="c1"># Materialize effective seed nodes once (input_nodes or seed_selector-derived)</span>
+        <span class="c1"># so they are persisted in last_training_config and can be reproduced exactly.</span>
+        <span class="n">effective_input_nodes</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">subgraph_loader</span><span class="o">.</span><span class="n">input_nodes</span>
+        <span class="k">if</span> <span class="n">effective_input_nodes</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">effective_input_nodes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_helpers</span><span class="o">.</span><span class="n">_resolve_seed_selector</span><span class="p">(</span>
+                <span class="n">config</span><span class="o">.</span><span class="n">subgraph_loader</span><span class="p">,</span>
+                <span class="n">generator</span><span class="o">=</span><span class="n">sg_generator</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="n">effective_input_nodes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_helpers</span><span class="o">.</span><span class="n">_resolve_input_nodes</span><span class="p">(</span><span class="n">effective_input_nodes</span><span class="p">)</span>
+        <span class="n">train_sg_cfg</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">subgraph_loader</span><span class="p">,</span> <span class="n">input_nodes</span><span class="o">=</span><span class="n">effective_input_nodes</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
+        <span class="n">config</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">subgraph_loader</span><span class="o">=</span><span class="n">train_sg_cfg</span><span class="p">)</span>
+
+        <span class="n">train_sg_loader</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_helpers</span><span class="o">.</span><span class="n">init_subgraph_loader</span><span class="p">(</span>
+            <span class="n">train_sg_cfg</span><span class="p">,</span>
+            <span class="n">generator</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_sg_generator_train</span> <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">subgraph_loader</span><span class="o">.</span><span class="n">shuffle</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="c1"># --- Eval loaders (optional) ---</span>
+        <span class="n">eval_dataloader</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">eval_subgraph_loader</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">eval_dataset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">val_dl_cfg</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">dataloader</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="n">eval_dataloader</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_helpers</span><span class="o">.</span><span class="n">init_dataloader</span><span class="p">(</span>
+                <span class="n">eval_dataset</span><span class="p">,</span>
+                <span class="n">val_dl_cfg</span><span class="p">,</span>
+                <span class="n">generator</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">val_sg_cfg</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">subgraph_loader</span><span class="p">,</span> <span class="n">shuffle</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">input_nodes</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+            <span class="n">eval_subgraph_loader</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_helpers</span><span class="o">.</span><span class="n">init_subgraph_loader</span><span class="p">(</span>
+                <span class="n">val_sg_cfg</span><span class="p">,</span>
+                <span class="n">generator</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+            <span class="p">)</span>
+
+        <span class="c1"># --- Initialize optimizer and scheduler ---</span>
+        <span class="k">if</span> <span class="n">reset_state</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">optimizer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="c1"># Support weight decay (regularization) for small datasets</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">optimizer_cls</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">lr</span><span class="p">,</span> <span class="n">weight_decay</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="s1">&#39;weight_decay&#39;</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
+            <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
+                <span class="c1"># Fallback if optimizer does not accept weight_decay</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">optimizer_cls</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">lr</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">reset_state</span> <span class="ow">or</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">scheduler</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">scheduler_cls</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">):</span>
+            <span class="c1"># Default to StepLR-style kwargs; callers can change scheduler type via config.</span>
+            <span class="k">if</span> <span class="n">scheduler_cls</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">scheduler</span> <span class="o">=</span> <span class="n">scheduler_cls</span><span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">optimizer</span><span class="p">,</span>
+                    <span class="n">step_size</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">lr_scheduler_step</span><span class="p">,</span>
+                    <span class="n">gamma</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">lr_gamma</span>
+                <span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">scheduler</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="c1"># --- Load training history if available ---</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">state</span>
+        <span class="n">epoch_list</span>      <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;epoch_list&quot;</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">train_loss_list</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;train_loss_list&quot;</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">test_loss_list</span>  <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;test_loss_list&quot;</span><span class="p">,</span> <span class="p">[])</span>
+
+        <span class="c1"># --- Propagate config knobs consumed by the training loop via model attrs ---</span>
+        <span class="c1"># Keep this explicit to avoid silent fallback to runner defaults.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">best_metric</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">best_metric</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">best_metric_space</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">best_metric_space</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">loss_weight_alpha</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">weighted_loss_alpha</span>
+
+        <span class="c1"># Delegate epoch loop to the training runner (encapsulates train/val and best-checkpoint logic)</span>
+        <span class="n">runner</span> <span class="o">=</span> <span class="n">_GNSTrainingLoop</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">runner</span><span class="o">.</span><span class="n">train</span><span class="p">(</span>
+            <span class="n">train_input_dl</span><span class="o">=</span><span class="n">train_input_dl</span><span class="p">,</span>
+            <span class="n">train_subgraph_dl</span><span class="o">=</span><span class="n">train_sg_loader</span><span class="p">,</span>
+            <span class="n">eval_input_dl</span><span class="o">=</span><span class="n">eval_dataloader</span><span class="p">,</span>
+            <span class="n">eval_subgraph_dl</span><span class="o">=</span><span class="n">eval_subgraph_loader</span><span class="p">,</span>
+            <span class="n">loss_fn</span><span class="o">=</span><span class="n">loss_fn</span><span class="p">,</span>
+            <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+            <span class="n">on_epoch_end</span><span class="o">=</span><span class="n">on_epoch_end</span><span class="p">,</span>
+            <span class="n">epoch_list</span><span class="o">=</span><span class="n">epoch_list</span><span class="p">,</span>
+            <span class="n">train_loss_list</span><span class="o">=</span><span class="n">train_loss_list</span><span class="p">,</span>
+            <span class="n">test_loss_list</span><span class="o">=</span><span class="n">test_loss_list</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+<div class="viewcode-block" id="GNS.save">
+<a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.GNS.save">[docs]</a>
+    <span class="k">def</span> <span class="nf">save</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Save the current model to a checkpoint file.</span>
+
+<span class="sd">        Note:</span>
+<span class="sd">            - Stores pure DTOs for model/training configs.</span>
+<span class="sd">            - Stores graph provenance (GraphSpec) and graph fingerprint for mismatch detection.</span>
+<span class="sd">            - Stores training state (including optimizer/scheduler states if available).</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            path (str or Path): Path of the checkpoint file.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+
+        <span class="c1"># --- Minimal validation ---</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;graph_spec&quot;</span><span class="p">):</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;graph_spec is missing; cannot save provenance.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;graph_fingerprint&quot;</span><span class="p">):</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;graph_fingerprint is missing; cannot save provenance.&quot;</span><span class="p">)</span>
+
+        <span class="c1"># --- State: ensure model_state_dict is present ---</span>
+        <span class="n">state_to_save</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">state</span><span class="p">)</span> <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;state&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="s2">&quot;model_state_dict&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">state_to_save</span><span class="p">:</span>
+            <span class="n">state_to_save</span><span class="p">[</span><span class="s2">&quot;model_state_dict&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">state_dict</span><span class="p">()</span>
+
+        <span class="c1"># --- Build checkpoint (always) ---</span>
+        <span class="n">checkpoint</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">&quot;model_config&quot;</span><span class="p">:</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="p">),</span>
+            <span class="s2">&quot;state&quot;</span><span class="p">:</span> <span class="n">state_to_save</span><span class="p">,</span>
+            <span class="s2">&quot;provenance&quot;</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">&quot;graph_spec&quot;</span><span class="p">:</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">graph_spec</span><span class="p">),</span>
+                <span class="s2">&quot;graph_fingerprint&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">graph_fingerprint</span><span class="p">,</span>
+            <span class="p">},</span>
+            <span class="s2">&quot;metadata&quot;</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">&quot;saved_at&quot;</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+                <span class="s2">&quot;torch_version&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">__version__</span><span class="p">),</span>  <span class="c1"># normalize to str</span>
+                <span class="s2">&quot;user&quot;</span><span class="p">:</span> <span class="n">getpass</span><span class="o">.</span><span class="n">getuser</span><span class="p">(),</span>
+                <span class="s2">&quot;git_commit&quot;</span><span class="p">:</span> <span class="n">get_git_commit</span><span class="p">(</span><span class="n">obj</span><span class="o">=</span><span class="n">GNS</span><span class="p">)</span>
+            <span class="p">},</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;last_training_config&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">checkpoint</span><span class="p">[</span><span class="s2">&quot;last_training_config&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">last_training_config</span><span class="p">)</span>
+
+        <span class="c1"># --- Resolve final path ---</span>
+        <span class="n">timestamp</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">&quot;%Y%m</span><span class="si">%d</span><span class="s2">_%H%M%S&quot;</span><span class="p">)</span>
+        <span class="n">n_epochs</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">state_to_save</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;epoch_list&quot;</span><span class="p">,</span> <span class="p">[]))</span>
+        <span class="n">filename</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;trained_model_</span><span class="si">{</span><span class="n">timestamp</span><span class="si">}</span><span class="s2">_ep</span><span class="si">{</span><span class="n">n_epochs</span><span class="si">:</span><span class="s2">03d</span><span class="si">}</span><span class="s2">.pth&quot;</span>
+
+        <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+            <span class="n">path</span> <span class="o">=</span> <span class="n">path</span> <span class="o">/</span> <span class="n">filename</span>
+        <span class="k">elif</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span> <span class="o">!=</span> <span class="s2">&quot;.pth&quot;</span><span class="p">:</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Save path must end with &#39;.pth&#39; or be a directory.&quot;</span><span class="p">)</span>
+
+        <span class="n">torch</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">checkpoint</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="GNS.load">
+<a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.GNS.load">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span> <span class="nf">load</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span>
+        <span class="n">ckpt_path</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">],</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">device</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">graph</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Graph</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">graph_spec</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">GraphSpec</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">strict_fingerprint</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">&quot;GNS&quot;</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Load a GNS checkpoint and optionally validate graph fingerprint consistency.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            ckpt_path (str or Path): Path to the ``.pth`` checkpoint file.</span>
+<span class="sd">            device (str or torch.device, optional): Target device for the loaded model. If ``None``, uses the checkpoint config (default: ``None``).</span>
+<span class="sd">            graph (Graph, optional): Preloaded graph. If omitted, it is loaded from the checkpoint provenance (default: ``None``).</span>
+<span class="sd">            graph_spec (GraphSpec, optional): Provenance descriptor for an externally provided graph (default: ``None``).</span>
+<span class="sd">            strict_fingerprint (bool, optional): If ``True``, fail when the graph fingerprint differs from the checkpoint (default: ``True``).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            GNS: Loaded model in eval mode.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">ckpt</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">ckpt_path</span><span class="p">,</span> <span class="n">map_location</span><span class="o">=</span><span class="s2">&quot;cpu&quot;</span><span class="p">)</span>  <span class="c1"># map to CPU first; we will move later</span>
+
+        <span class="c1"># Rebuild pure DTOs from checkpoint</span>
+        <span class="n">saved_cfg</span> <span class="o">=</span> <span class="n">GNSModelConfig</span><span class="p">(</span><span class="o">**</span><span class="n">ckpt</span><span class="p">[</span><span class="s2">&quot;model_config&quot;</span><span class="p">])</span>
+        <span class="c1"># Resolve target device</span>
+        <span class="n">target_device</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="n">device</span><span class="p">)</span> <span class="k">if</span> <span class="n">device</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="n">saved_cfg</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+        <span class="c1"># Create a new config with the target device</span>
+        <span class="n">model_cfg</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">saved_cfg</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">target_device</span><span class="p">))</span>
+
+        <span class="c1"># Resolve graph and graph_spec</span>
+        <span class="n">prov</span> <span class="o">=</span> <span class="n">ckpt</span><span class="p">[</span><span class="s2">&quot;provenance&quot;</span><span class="p">]</span>
+        <span class="n">saved_spec_dict</span> <span class="o">=</span> <span class="n">prov</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;graph_spec&quot;</span><span class="p">,</span> <span class="p">{})</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">saved_fp</span> <span class="o">=</span> <span class="n">prov</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;graph_fingerprint&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">graph</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">graph_path</span> <span class="o">=</span> <span class="n">saved_spec_dict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;path&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">graph_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Checkpoint has no graph path and no `graph` was provided.&quot;</span><span class="p">)</span>
+            <span class="n">graph</span> <span class="o">=</span> <span class="n">Graph</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">graph_path</span><span class="p">)</span>
+            <span class="n">graph_spec</span> <span class="o">=</span> <span class="n">GraphSpec</span><span class="p">(</span><span class="o">**</span><span class="n">saved_spec_dict</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">graph_spec</span> <span class="o">=</span> <span class="n">graph_spec</span> <span class="ow">or</span> <span class="n">GraphSpec</span><span class="p">()</span>
+
+        <span class="c1"># Instantiate the model</span>
+        <span class="n">model</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">model_cfg</span><span class="p">,</span> <span class="n">graph</span><span class="o">=</span><span class="n">graph</span><span class="p">,</span> <span class="n">graph_spec</span><span class="o">=</span><span class="n">graph_spec</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">strict_fingerprint</span> <span class="ow">and</span> <span class="n">saved_fp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">model</span><span class="o">.</span><span class="n">graph_fingerprint</span> <span class="o">!=</span> <span class="n">saved_fp</span><span class="p">:</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Graph fingerprint mismatch between checkpoint and provided/loaded graph.&quot;</span><span class="p">)</span>
+
+        <span class="c1"># Load model state dict</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="n">ckpt</span><span class="p">[</span><span class="s2">&quot;state&quot;</span><span class="p">]</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span><span class="n">state</span><span class="p">[</span><span class="s2">&quot;model_state_dict&quot;</span><span class="p">])</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">state</span> <span class="o">=</span> <span class="n">state</span>
+
+        <span class="c1"># Rehydrate training state if available</span>
+        <span class="k">if</span> <span class="s2">&quot;last_training_config&quot;</span> <span class="ow">in</span> <span class="n">ckpt</span> <span class="ow">and</span> <span class="n">ckpt</span><span class="p">[</span><span class="s2">&quot;last_training_config&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">last_cfg</span> <span class="o">=</span> <span class="n">GNSTrainingConfig</span><span class="p">(</span><span class="o">**</span><span class="n">ckpt</span><span class="p">[</span><span class="s2">&quot;last_training_config&quot;</span><span class="p">])</span>
+            <span class="n">model</span><span class="o">.</span><span class="n">_rehydrate_training_state</span><span class="p">(</span><span class="n">last_cfg</span><span class="p">,</span> <span class="n">state</span><span class="p">)</span>
+
+        <span class="c1"># Move model to target device</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">target_device</span><span class="p">)</span>
+        <span class="n">model</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">model</span></div>
+
+
+    <span class="k">def</span> <span class="nf">_rehydrate_training_state</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">last_cfg</span><span class="p">:</span> <span class="n">GNSTrainingConfig</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Rebuild optimizer and scheduler from the saved training config and state dicts.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        last_cfg : GNSTrainingConfig</span>
+<span class="sd">            Training DTO saved in the checkpoint.</span>
+<span class="sd">        state : Dict[str, Any]</span>
+<span class="sd">            State dict blob from the checkpoint, expected keys:</span>
+
+<span class="sd">            - &#39;optimizer_state_dict&#39;</span>
+<span class="sd">            - &#39;scheduler_state_dict&#39;</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">optimizer_cls</span> <span class="o">=</span> <span class="n">resolve_optimizer</span><span class="p">(</span><span class="n">last_cfg</span><span class="o">.</span><span class="n">optimizer</span><span class="p">)</span>
+        <span class="n">scheduler_cls</span> <span class="o">=</span> <span class="n">resolve_scheduler</span><span class="p">(</span><span class="n">last_cfg</span><span class="o">.</span><span class="n">scheduler</span><span class="p">)</span>
+
+        <span class="c1"># Optimizer</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">optimizer</span> <span class="o">=</span> <span class="n">optimizer_cls</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="n">last_cfg</span><span class="o">.</span><span class="n">lr</span><span class="p">)</span>
+        <span class="n">opt_sd</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;optimizer_state_dict&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">opt_sd</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">optimizer</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span><span class="n">opt_sd</span><span class="p">)</span>
+
+        <span class="c1"># Scheduler (optional)</span>
+        <span class="k">if</span> <span class="n">scheduler_cls</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">scheduler</span> <span class="o">=</span> <span class="n">scheduler_cls</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">optimizer</span><span class="p">,</span>
+                <span class="n">step_size</span><span class="o">=</span><span class="n">last_cfg</span><span class="o">.</span><span class="n">lr_scheduler_step</span><span class="p">,</span>
+                <span class="n">gamma</span><span class="o">=</span><span class="n">last_cfg</span><span class="o">.</span><span class="n">lr_gamma</span>
+            <span class="p">)</span>
+            <span class="n">sch_sd</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;scheduler_state_dict&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">sch_sd</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">scheduler</span><span class="o">.</span><span class="n">load_state_dict</span><span class="p">(</span><span class="n">sch_sd</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">scheduler</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">last_training_config</span> <span class="o">=</span> <span class="n">last_cfg</span>
+
+
+
+<div class="viewcode-block" id="GNS.create_optimized_model">
+<a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.GNS.create_optimized_model">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span> <span class="nf">create_optimized_model</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span>
+        <span class="n">train_dataset</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Dataset</span><span class="p">,</span>
+        <span class="n">eval_dataset</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Dataset</span><span class="p">,</span>
+        <span class="n">optuna_optimizer</span><span class="p">:</span> <span class="s2">&quot;OptunaOptimizer&quot;</span><span class="p">,</span>  <span class="c1"># quoted to avoid circular import issues</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="s2">&quot;GNS&quot;</span><span class="p">,</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Create an optimized GNS model using Optuna hyperparameter search.</span>
+
+<span class="sd">        The graph path must be specified in ``optuna_optimizer.optimization_params[&#39;model&#39;][&#39;graph_path&#39;]``.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            train_dataset (torch.utils.data.Dataset): Training dataset.</span>
+<span class="sd">            eval_dataset (torch.utils.data.Dataset): Evaluation dataset, used to score the trials.</span>
+<span class="sd">            optuna_optimizer (OptunaOptimizer): Optimizer with the search space and the study settings.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            tuple[GNS, Dict]: The model instance built with the best parameters (not trained), and the keyword arguments for :meth:`fit`, e.g. ``{&quot;config&quot;: GNSTrainingConfig}``.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">eval_dataset</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Optuna optimization requires a validation dataset (eval_dataset).&quot;</span><span class="p">)</span>
+
+        <span class="c1"># ---- Extract search space and load shared graph once ----</span>
+        <span class="n">optimization_params</span> <span class="o">=</span> <span class="n">optuna_optimizer</span><span class="o">.</span><span class="n">optimization_params</span>
+        <span class="n">graph_path</span><span class="p">,</span> <span class="n">search_space</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_split_search_space</span><span class="p">(</span><span class="n">optimization_params</span><span class="p">)</span>
+        <span class="n">model_space</span> <span class="o">=</span> <span class="n">search_space</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">]</span>
+        <span class="n">training_space</span> <span class="o">=</span> <span class="n">search_space</span><span class="p">[</span><span class="s2">&quot;training&quot;</span><span class="p">]</span>
+
+        <span class="n">shared_graph</span> <span class="o">=</span> <span class="n">Graph</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">graph_path</span><span class="p">)</span>  <span class="c1"># one in-memory graph for all trials</span>
+
+        <span class="nd">@cr</span><span class="p">(</span><span class="s2">&quot;GNS.optimization_function&quot;</span><span class="p">)</span>
+        <span class="k">def</span> <span class="nf">objective</span><span class="p">(</span><span class="n">trial</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+            <span class="c1"># 1) Sample hyperparameters (plain dicts)</span>
+            <span class="n">model_dict</span> <span class="o">=</span> <span class="n">sample_params</span><span class="p">(</span><span class="n">model_space</span><span class="p">,</span> <span class="n">trial</span><span class="p">)</span>
+            <span class="n">training_dict</span> <span class="o">=</span> <span class="n">sample_params</span><span class="p">(</span><span class="n">training_space</span><span class="p">,</span> <span class="n">trial</span><span class="p">)</span>
+
+            <span class="c1"># 2) Build DTOs (pure dataclasses)</span>
+            <span class="n">model_cfg</span> <span class="o">=</span> <span class="n">dataclass_from_dict</span><span class="p">(</span><span class="n">GNSModelConfig</span><span class="p">,</span> <span class="n">model_dict</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">training_cfg</span> <span class="o">=</span> <span class="n">dataclass_from_dict</span><span class="p">(</span><span class="n">GNSTrainingConfig</span><span class="p">,</span> <span class="n">training_dict</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+            <span class="c1"># 3) Build model (no resolvers here; __init__ and fit handle them internally)</span>
+            <span class="n">model</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">model_cfg</span><span class="p">,</span> <span class="n">graph</span><span class="o">=</span><span class="n">shared_graph</span><span class="p">,</span> <span class="n">graph_spec</span><span class="o">=</span><span class="n">GraphSpec</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">graph_path</span><span class="p">)))</span>
+
+            <span class="c1"># 4) Logging (DTOs -&gt; dicts)</span>
+            <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Trial </span><span class="si">{</span><span class="n">trial</span><span class="o">.</span><span class="n">number</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">optuna_optimizer</span><span class="o">.</span><span class="n">num_trials</span><span class="si">}</span><span class="s2">:&quot;</span><span class="p">)</span>
+            <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;  Model params: &quot;</span> <span class="o">+</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">asdict</span><span class="p">(</span><span class="n">model_cfg</span><span class="p">),</span> <span class="n">indent</span><span class="o">=</span><span class="mi">4</span><span class="p">))</span>
+            <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;  Training params: &quot;</span> <span class="o">+</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">asdict</span><span class="p">(</span><span class="n">training_cfg</span><span class="p">),</span> <span class="n">indent</span><span class="o">=</span><span class="mi">4</span><span class="p">))</span>
+
+            <span class="c1"># 5) Optional pruning callback</span>
+            <span class="k">def</span> <span class="nf">on_epoch</span><span class="p">(</span><span class="n">epoch</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">val_loss</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">trial</span><span class="o">.</span><span class="n">report</span><span class="p">(</span><span class="n">val_loss</span><span class="p">,</span> <span class="n">step</span><span class="o">=</span><span class="n">epoch</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">trial</span><span class="o">.</span><span class="n">should_prune</span><span class="p">():</span>
+                    <span class="k">raise</span> <span class="n">TrialPruned</span><span class="p">()</span>
+
+            <span class="c1"># 6) Train (fit resolves the loss, optimizer and scheduler)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">optuna_optimizer</span><span class="o">.</span><span class="n">pruner</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">losses</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+                        <span class="n">train_dataset</span><span class="p">,</span>
+                        <span class="n">eval_dataset</span><span class="p">,</span>
+                        <span class="n">config</span><span class="o">=</span><span class="n">training_cfg</span><span class="p">,</span>
+                        <span class="n">on_epoch_end</span><span class="o">=</span><span class="n">on_epoch</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">losses</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+                        <span class="n">train_dataset</span><span class="p">,</span>
+                        <span class="n">eval_dataset</span><span class="p">,</span>
+                        <span class="n">config</span><span class="o">=</span><span class="n">training_cfg</span>
+                    <span class="p">)</span>
+                    <span class="c1"># report final metric explicitly for completeness</span>
+                    <span class="k">if</span> <span class="n">losses</span><span class="p">[</span><span class="s2">&quot;test_loss&quot;</span><span class="p">]:</span>
+                        <span class="n">trial</span><span class="o">.</span><span class="n">report</span><span class="p">(</span><span class="n">losses</span><span class="p">[</span><span class="s2">&quot;test_loss&quot;</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">step</span><span class="o">=</span><span class="mi">9999</span><span class="p">)</span>
+
+            <span class="k">except</span> <span class="n">TrialPruned</span><span class="p">:</span>
+                <span class="c1"># Explicit cleanup on pruning</span>
+                <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+                    <span class="k">del</span> <span class="n">model</span>
+                    <span class="k">if</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">():</span>
+                        <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">empty_cache</span><span class="p">()</span>
+                <span class="k">raise</span>
+            <span class="k">except</span> <span class="ne">RuntimeError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+                    <span class="k">del</span> <span class="n">model</span>
+                    <span class="k">if</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">():</span>
+                        <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">empty_cache</span><span class="p">()</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;RuntimeError during trial </span><span class="si">{</span><span class="n">trial</span><span class="o">.</span><span class="n">number</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="n">e</span>
+
+            <span class="c1"># 7) Select final validation loss</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">losses</span><span class="p">[</span><span class="s2">&quot;test_loss&quot;</span><span class="p">]:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Training returned no validation losses; cannot score the trial.&quot;</span><span class="p">)</span>
+            <span class="n">val_loss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">losses</span><span class="p">[</span><span class="s2">&quot;test_loss&quot;</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+
+            <span class="c1"># 8) Clean up memory</span>
+            <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+                <span class="k">del</span> <span class="n">model</span>
+                <span class="k">if</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">():</span>
+                    <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">empty_cache</span><span class="p">()</span>
+
+            <span class="k">return</span> <span class="n">val_loss</span>
+
+        <span class="c1"># ---- Run optimization ----</span>
+        <span class="n">best_params_flat</span> <span class="o">=</span> <span class="n">optuna_optimizer</span><span class="o">.</span><span class="n">optimize</span><span class="p">(</span><span class="n">objective_function</span><span class="o">=</span><span class="n">objective</span><span class="p">)</span>
+
+        <span class="c1"># ---- Reconstruct best dicts for model and training (only the searched keys) ----</span>
+        <span class="n">best_model_cfg_dict</span>    <span class="o">=</span> <span class="n">_materialize_space</span><span class="p">(</span><span class="n">model_space</span><span class="p">,</span>    <span class="n">best_params_flat</span><span class="p">)</span>
+        <span class="n">best_training_cfg_dict</span> <span class="o">=</span> <span class="n">_materialize_space</span><span class="p">(</span><span class="n">training_space</span><span class="p">,</span> <span class="n">best_params_flat</span><span class="p">)</span>
+
+        <span class="c1"># ---- Build final DTOs &amp; final model ----</span>
+        <span class="n">best_model_cfg</span> <span class="o">=</span> <span class="n">dataclass_from_dict</span><span class="p">(</span><span class="n">GNSModelConfig</span><span class="p">,</span> <span class="n">best_model_cfg_dict</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">best_training_cfg</span> <span class="o">=</span> <span class="n">dataclass_from_dict</span><span class="p">(</span><span class="n">GNSTrainingConfig</span><span class="p">,</span> <span class="n">best_training_cfg_dict</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+        <span class="n">final_model</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span>
+            <span class="n">config</span><span class="o">=</span><span class="n">best_model_cfg</span><span class="p">,</span>
+            <span class="n">graph</span><span class="o">=</span><span class="n">shared_graph</span><span class="p">,</span>  <span class="c1"># reuse the shared graph</span>
+            <span class="n">graph_spec</span><span class="o">=</span><span class="n">GraphSpec</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">graph_path</span><span class="p">)),</span>
+        <span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">final_model</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;config&quot;</span><span class="p">:</span> <span class="n">best_training_cfg</span><span class="p">}</span></div>
+
+
+
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">_split_search_space</span><span class="p">(</span><span class="n">optimization_params</span><span class="p">:</span> <span class="n">Dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Dict</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Splits the optimization_params dictionary into the shared graph_path</span>
+<span class="sd">        and the actual search space (model.params + training).</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            optimization_params (Dict): Full dictionary with &#39;model&#39; and &#39;training&#39; sections.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Tuple[str, Dict]: (graph_path, search_space)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="s2">&quot;model&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">optimization_params</span><span class="p">:</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Missing &#39;model&#39; section in optimization_params.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">&quot;training&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">optimization_params</span><span class="p">:</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Missing &#39;training&#39; section in optimization_params.&quot;</span><span class="p">)</span>
+
+        <span class="n">model_section</span> <span class="o">=</span> <span class="n">optimization_params</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;model&quot;</span><span class="p">)</span>
+        <span class="n">graph_path</span> <span class="o">=</span> <span class="n">model_section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;graph_path&quot;</span><span class="p">)</span>
+        <span class="n">model_cfg</span> <span class="o">=</span> <span class="n">model_section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;config&quot;</span><span class="p">)</span>
+        <span class="n">training_cfg</span> <span class="o">=</span> <span class="n">optimization_params</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;training&quot;</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">graph_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Missing required key &#39;graph_path&#39; in optimization_params[&#39;model&#39;].&quot;</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">graph_path</span><span class="p">,</span> <span class="p">{</span>
+            <span class="s2">&quot;model&quot;</span><span class="p">:</span> <span class="n">model_cfg</span><span class="p">,</span>
+            <span class="s2">&quot;training&quot;</span><span class="p">:</span> <span class="n">training_cfg</span>
+        <span class="p">}</span>
+
+    <span class="k">def</span> <span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;&lt;GNSModel: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">input_dim</span><span class="si">}</span><span class="s2"> → &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">latent_dim</span><span class="si">}</span><span class="s2"> → </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">output_dim</span><span class="si">}</span><span class="s2">&gt;</span><span class="se">\n</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">&quot; Layers: encoder(</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">encoder_hidden_layers</span><span class="si">}</span><span class="s2">), &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;message(</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">num_msg_passing_layers</span><span class="si">}</span><span class="s2">), &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;decoder(</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">decoder_hidden_layers</span><span class="si">}</span><span class="s2">)</span><span class="se">\n</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">&quot; MLPs: message(</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">message_hidden_layers</span><span class="si">}</span><span class="s2">), &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;update(</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">model_config</span><span class="o">.</span><span class="n">update_hidden_layers</span><span class="si">}</span><span class="s2">)</span><span class="se">\n</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">&quot; Activation: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">activation</span><span class="o">.</span><span class="vm">__class__</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">, &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;Dropout: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">p_dropout</span><span class="si">}</span><span class="s2">, Device: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="si">}</span><span class="se">\n</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">&quot; Graph: </span><span class="si">{</span><span class="nb">repr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="p">)</span><span class="si">}</span><span class="se">\n</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">&quot; Params: </span><span class="si">{</span><span class="n">count_trainable_params</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> trainable</span><span class="se">\n</span><span class="s2">&quot;</span>
+            <span class="s2">&quot;)&quot;</span>
+        <span class="p">)</span></div>
+
+
+
+<span class="c1"># ------------------------------------------------------------</span>
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
+<script defer src="../../../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2023-2026.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 7.4.7.
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.16.1.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

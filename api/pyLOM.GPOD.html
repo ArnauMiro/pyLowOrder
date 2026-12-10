@@ -56,7 +56,7 @@
     <link rel="prev" title="pyLOM.DMD" href="pyLOM.DMD.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -155,6 +155,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -267,6 +274,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -315,9 +329,13 @@
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.DMD.html">pyLOM.DMD</a></li>
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">pyLOM.GPOD</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.GPR.html">pyLOM.GPR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="pyLOM.LAMINE.html">pyLOM.LAMINE</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.MANIFOLD.html">pyLOM.MANIFOLD</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="pyLOM.NN.html">pyLOM.NN</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.GAVI.html">pyLOM.NN.GAVI</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.architectures.html">pyLOM.NN.architectures</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.gns.html">pyLOM.NN.gns</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.utils.html">pyLOM.NN.utils</a></li>
 </ul>
 </details></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.PCA.html">pyLOM.PCA</a></li>
@@ -399,21 +417,20 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="pyLOM.GPOD.GappyPOD">
 <em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">pyLOM.GPOD.</span></span><span class="sig-name descname"><span class="pre">GappyPOD</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">centered</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">apply_truncation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">truncation_param</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">-0.99</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reconstruction_method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'standard'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ridge_lambda</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.01</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/GPOD/wrapper.html#GappyPOD"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.GPOD.GappyPOD" title="Link to this definition">#</a></dt>
-<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.14)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
-<p>This class implements the Gappy POD algorithm. Gappy POD model for reconstructing
-incomplete data using POD basis modes.</p>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>Gappy POD model for reconstructing incomplete data using POD basis modes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Variables<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>centered</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.14)"><em>bool</em></a>) – If True, subtract the mean from inputs.</p></li>
-<li><p><strong>truncate</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.14)"><em>bool</em></a>) – If True, apply modal truncation based on a threshold.</p></li>
-<li><p><strong>truncation_param</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.14)"><em>float</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/library/functions.html#int" title="(in Python v3.14)"><em>int</em></a>) – Parameter controlling truncation.</p></li>
+<li><p><strong>centered</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – If True, subtract the mean from inputs.</p></li>
+<li><p><strong>truncate</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – If True, apply modal truncation based on a threshold.</p></li>
+<li><p><strong>truncation_param</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Parameter controlling truncation.</p></li>
 <li><p><strong>reconstruction_type</strong> (<em>callable</em>) – Function to compute POD coefficients.</p></li>
-<li><p><strong>ridge_lambda</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.14)"><em>float</em></a>) – Regularization weight for ridge reconstruction.</p></li>
+<li><p><strong>ridge_lambda</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Regularization weight for ridge reconstruction.</p></li>
 <li><p><strong>mean</strong> (<em>np.ndarray</em><em> or </em><em>cp.ndarray</em>) – Mean vector computed during fitting.</p></li>
 <li><p><strong>U_truncated</strong> (<em>np.ndarray</em><em> or </em><em>cp.ndarray</em>) – Truncated POD modes.</p></li>
 <li><p><strong>S_truncated</strong> (<em>np.ndarray</em><em> or </em><em>cp.ndarray</em>) – Corresponding singular values.</p></li>
-<li><p><strong>U_truncated_scaled</strong> (<em>np.ndarray</em><em> or </em><em>cp.ndarray</em><em> or </em><em>cp.ndarray</em>) – Modes scaled by singular values.</p></li>
+<li><p><strong>U_truncated_scaled</strong> (<em>np.ndarray</em><em> or </em><em>cp.ndarray</em>) – Modes scaled by singular values.</p></li>
 </ul>
 </dd>
 </dl>
@@ -424,27 +441,25 @@ incomplete data using POD basis modes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>centered</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.14)"><em>bool</em></a>) – Whether to subtract the mean from data.</p></li>
-<li><p><strong>apply_truncation</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.14)"><em>bool</em></a>) – Whether to truncate POD modes.</p></li>
-<li><p><strong>truncation_param</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.14)"><em>float</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/library/functions.html#int" title="(in Python v3.14)"><em>int</em></a>) – Parameter controlling truncation (r):
-If r &gt;= 1, it is treated as the number of modes.
-If r &lt; 1 and r &gt; 0 it is treated as the residual target.
-If r &lt; 1 and r &lt; 0 it is treated as the fraction of cumulative energy to retain.
-Note:  must be in (0,-1] and r = -1 is valid</p></li>
-<li><p><strong>reconstruction_method</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – “standard” for least squares.
-“ridge” for ridge regression.</p></li>
-<li><p><strong>ridge_lambda</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.14)"><em>float</em></a>) – Regularization parameter for ridge solver.</p></li>
+<li><p><strong>centered</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Whether to subtract the mean from data (default: <code class="docutils literal notranslate"><span class="pre">False</span></code>).</p></li>
+<li><p><strong>apply_truncation</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Whether to truncate POD modes (default: <code class="docutils literal notranslate"><span class="pre">False</span></code>).</p></li>
+<li><p><strong>truncation_param</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Truncation parameter r, as in <code class="docutils literal notranslate"><span class="pre">pyLOM.POD.truncate</span></code>: the number of modes if r &gt;= 1,
+the target residual if 0 &lt; r &lt; 1, and the fraction of the cumulative sum of the singular values to retain, abs(r),
+if -1 &lt;= r &lt; 0 (default: <code class="docutils literal notranslate"><span class="pre">-0.99</span></code>).</p></li>
+<li><p><strong>reconstruction_method</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – <code class="docutils literal notranslate"><span class="pre">&quot;standard&quot;</span></code> for least squares or <code class="docutils literal notranslate"><span class="pre">&quot;ridge&quot;</span></code> for ridge regression (default: <code class="docutils literal notranslate"><span class="pre">&quot;standard&quot;</span></code>).</p></li>
+<li><p><strong>ridge_lambda</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>, </em><em>optional</em>) – Regularization parameter for ridge solver (default: <code class="docutils literal notranslate"><span class="pre">0.01</span></code>).</p></li>
 </ul>
 </dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/exceptions.html#ValueError" title="(in Python v3.14)"><strong>ValueError</strong></a> – If <cite>reconstruction_method</cite> is not “standard” or “ridge”.</p>
-</dd>
 </dl>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The run is aborted with <code class="docutils literal notranslate"><span class="pre">raiseError</span></code> if <code class="docutils literal notranslate"><span class="pre">reconstruction_method</span></code> is not “standard” or “ridge”.</p>
+</div>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="pyLOM.GPOD.GappyPOD.fit">
-<span class="sig-name descname"><span class="pre">fit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">snapshot_matrix</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.4)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/constants.html#None" title="(in Python v3.14)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/pyLOM/GPOD/wrapper.html#GappyPOD.fit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.GPOD.GappyPOD.fit" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">fit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">snapshot_matrix</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/pyLOM/GPOD/wrapper.html#GappyPOD.fit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.GPOD.GappyPOD.fit" title="Link to this definition">#</a></dt>
 <dd><p>Fit the Gappy POD model using a complete snapshot matrix.</p>
 <p>Computes the POD basis (via SVD) of the input data, optionally centers
 the data and truncates modes.</p>
@@ -452,18 +467,15 @@ the data and truncates modes.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>snapshot_matrix</strong> (<em>np.ndarray</em><em> or </em><em>cp.ndarray</em>) – Array of shape (n_features, n_samples) containing training snapshots.</p></li>
-<li><p><strong>**kwargs</strong> – Additional keyword arguments forwarded to the POD <cite>run</cite> function.</p></li>
+<li><p><strong>**kwargs</strong> – Additional keyword arguments forwarded to the POD <code class="docutils literal notranslate"><span class="pre">run</span></code> function.</p></li>
 </ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="pyLOM.GPOD.GappyPOD.predict">
-<span class="sig-name descname"><span class="pre">predict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gappy_vector</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.4)"><span class="pre">ndarray</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.4)"><span class="pre">ndarray</span></a></span></span><a class="reference internal" href="../_modules/pyLOM/GPOD/wrapper.html#GappyPOD.predict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.GPOD.GappyPOD.predict" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">predict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gappy_vector</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></span><a class="reference internal" href="../_modules/pyLOM/GPOD/wrapper.html#GappyPOD.predict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.GPOD.GappyPOD.predict" title="Link to this definition">#</a></dt>
 <dd><p>Reconstruct a single vector with missing entries.</p>
 <p>Uses the fitted POD basis to estimate missing values in the input vector.</p>
 <dl class="field-list simple">
@@ -476,15 +488,16 @@ the data and truncates modes.</p>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>np.ndarray or cp.ndarray</p>
 </dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/exceptions.html#RuntimeError" title="(in Python v3.14)"><strong>RuntimeError</strong></a> – If the model has not been fitted prior to prediction.</p>
-</dd>
 </dl>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The run is aborted with <code class="docutils literal notranslate"><span class="pre">raiseError</span></code> if the model has not been fitted prior to prediction.</p>
+</div>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="pyLOM.GPOD.GappyPOD.reconstruct_full_set">
-<span class="sig-name descname"><span class="pre">reconstruct_full_set</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">incomplete_snapshot</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.4)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">iter_num</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/functions.html#int" title="(in Python v3.14)"><span class="pre">int</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#tuple" title="(in Python v3.14)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.4)"><span class="pre">ndarray</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.4)"><span class="pre">ndarray</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.4)"><span class="pre">ndarray</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/pyLOM/GPOD/wrapper.html#GappyPOD.reconstruct_full_set"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.GPOD.GappyPOD.reconstruct_full_set" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">reconstruct_full_set</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">incomplete_snapshot</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">iter_num</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/pyLOM/GPOD/wrapper.html#GappyPOD.reconstruct_full_set"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.GPOD.GappyPOD.reconstruct_full_set" title="Link to this definition">#</a></dt>
 <dd><p>Iteratively reconstruct an entire snapshot matrix with missing data.</p>
 <p>Applies the Gappy POD algorithm for a specified number of iterations,
 updating missing entries based on previous reconstructions.</p>
@@ -492,33 +505,17 @@ updating missing entries based on previous reconstructions.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>incomplete_snapshot</strong> (<em>np.ndarray</em><em> or </em><em>cp.ndarray</em>) – Array of shape (n_features, n_samples) with zeros indicating missing values.</p></li>
-<li><p><strong>iter_num</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#int" title="(in Python v3.14)"><em>int</em></a>) – Number of iterations to perform.</p></li>
+<li><p><strong>iter_num</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of iterations to perform.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><ul class="simple">
-<li><dl class="simple">
-<dt>reconstructed (np.ndarray or cp.ndarray):</dt><dd><p>Reconstructed snapshot matrix of same shape as input.</p>
-</dd>
-</dl>
-</li>
-<li><dl class="simple">
-<dt>eig_spec_iter (np.ndarray or cp.ndarray):</dt><dd><p>Eigenvalue spectrum (normalized squared singular values)
-at each iteration, shape (n_samples, iter_num).</p>
-</dd>
-</dl>
-</li>
-<li><dl class="simple">
-<dt>cumulative_energy (np.ndarray or cp.ndarray):</dt><dd><p>Cumulative energy content of modes per iteration,
-shape (n_modes, iter_num).</p>
-</dd>
-</dl>
-</li>
-</ul>
-</p>
+<dd class="field-even"><p>Reconstructed snapshot matrix of same shape as input,
+eigenvalue spectrum (normalized squared singular values) at each iteration, shape (n_samples, iter_num),
+and cumulative energy content of modes per iteration, shape (n_modes, iter_num).
+Arrays are cupy arrays for a cupy input.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#tuple" title="(in Python v3.14)">tuple</a></p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a>[np.ndarray, np.ndarray, np.ndarray]</p>
 </dd>
 </dl>
 </dd></dl>
@@ -533,7 +530,7 @@ shape (n_modes, iter_num).</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>vector</strong> (<em>np.ndarray</em><em> or </em><em>cp.ndarray</em>) – 1D input array whose elements will be modified.</p></li>
-<li><p><strong>percentage</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.14)"><em>float</em></a>) – Percentage (0 to 100) of elements to set to zero.</p></li>
+<li><p><strong>percentage</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Percentage (0 to 100) of elements to set to zero.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -553,8 +550,8 @@ shape (n_modes, iter_num).</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>X</strong> (<em>np.ndarray</em><em> or </em><em>cp.ndarray</em>) – Input snapshot matrix of shape (n_features, n_samples).</p></li>
-<li><p><strong>snap</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#int" title="(in Python v3.14)"><em>int</em></a><em> or </em><em>sequence</em><em> of </em><a class="reference external" href="https://docs.python.org/3/library/functions.html#int" title="(in Python v3.14)"><em>int</em></a>) – Index or indices of snapshot columns to remove.</p></li>
-<li><p><strong>axis</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#int" title="(in Python v3.14)"><em>int</em></a><em>, </em><em>optional</em>) – Axis along which to delete snapshots (default is 1).</p></li>
+<li><p><strong>snap</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em> or </em><em>sequence</em><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Index or indices of snapshot columns to remove.</p></li>
+<li><p><strong>axis</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Axis along which to delete snapshots (default: <code class="docutils literal notranslate"><span class="pre">1</span></code>).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -681,7 +678,7 @@ shape (n_modes, iter_num).</p>
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

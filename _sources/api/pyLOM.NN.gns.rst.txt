@@ -1,0 +1,10 @@
+pyLOM.NN.gns
+============
+
+Module contents
+---------------
+
+.. automodule:: pyLOM.NN.gns
+   :members:
+   :undoc-members:
+   :show-inheritance:

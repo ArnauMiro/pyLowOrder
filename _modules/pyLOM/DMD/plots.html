@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -259,6 +266,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -376,8 +390,18 @@
 <div class="viewcode-block" id="plotMode">
 <a class="viewcode-back" href="../../../api/pyLOM.DMD.html#pyLOM.DMD.plotMode">[docs]</a>
 <span class="k">def</span> <span class="nf">plotMode</span><span class="p">(</span><span class="n">Phi</span><span class="p">,</span> <span class="n">omega</span><span class="p">,</span> <span class="n">mesh</span><span class="p">,</span> <span class="n">dset</span><span class="p">,</span> <span class="n">ivar</span><span class="p">,</span> <span class="n">pointData</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">modes</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mi">1</span><span class="p">],</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">),</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Plot the real and imaginary parts of a mode</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Plot the real and imaginary parts of some DMD modes on the mesh with pyvista.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		Phi (np.ndarray): Modes (nvars*npoints,K).</span>
+<span class="sd">		omega (np.ndarray): Angular frequency of the modes (K,), used in the title as St = abs(omega)/(2 pi).</span>
+<span class="sd">		mesh (Mesh): Mesh of the data.</span>
+<span class="sd">		dset (pyLOM.Dataset): Dataset of the case; two temporary fields are added and removed.</span>
+<span class="sd">		ivar (int): Position of the variable among the stacked ones, from 1.</span>
+<span class="sd">		pointData (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).</span>
+<span class="sd">		modes (np.ndarray, optional): Modes to plot, from 1 (default: ``[1]``).</span>
+<span class="sd">		**kwargs: Passed to the pyvista plotter; ``screenshot`` may contain a %d for the mode, ``off_screen`` renders without a window.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">Phi</span><span class="p">,</span> <span class="n">omega</span> <span class="o">=</span> <span class="n">gpu_to_cpu</span><span class="p">(</span><span class="n">Phi</span><span class="p">),</span> <span class="n">gpu_to_cpu</span><span class="p">(</span><span class="n">omega</span><span class="p">)</span>
 	<span class="c1"># Extract the modes to be plotted</span>
@@ -392,7 +416,7 @@
 	<span class="n">off_screen</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;off_screen&#39;</span><span class="p">,</span><span class="kc">False</span><span class="p">)</span>
 	<span class="k">for</span> <span class="n">imode</span><span class="p">,</span> <span class="n">mode</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">modes</span><span class="p">):</span>
 		<span class="k">if</span> <span class="n">screenshot</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span> <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;screenshot&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">screenshot</span> <span class="o">%</span> <span class="n">imode</span>
-		<span class="n">plotLayout</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span><span class="n">dset</span><span class="p">,</span><span class="mi">2</span><span class="p">,</span><span class="mi">1</span><span class="p">,</span><span class="n">mode</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span><span class="nb">vars</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;PHI_REAL&#39;</span><span class="p">,</span><span class="s1">&#39;PHI_IMAG&#39;</span><span class="p">],</span><span class="n">title</span><span class="o">=</span><span class="s1">&#39;Mode </span><span class="si">%d</span><span class="s1"> St = </span><span class="si">%.3f</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="p">(</span><span class="n">mode</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">omega</span><span class="p">[</span><span class="n">mode</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span><span class="o">/</span><span class="p">(</span><span class="mi">2</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)),</span><span class="n">off_screen</span><span class="o">=</span><span class="n">off_screen</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+		<span class="n">plotLayout</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span><span class="n">dset</span><span class="p">,</span><span class="mi">2</span><span class="p">,</span><span class="mi">1</span><span class="p">,</span><span class="n">imode</span><span class="p">,</span><span class="nb">vars</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;PHI_REAL&#39;</span><span class="p">,</span><span class="s1">&#39;PHI_IMAG&#39;</span><span class="p">],</span><span class="n">title</span><span class="o">=</span><span class="s1">&#39;Mode </span><span class="si">%d</span><span class="s1"> St = </span><span class="si">%.3f</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="p">(</span><span class="n">mode</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">omega</span><span class="p">[</span><span class="n">mode</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span><span class="o">/</span><span class="p">(</span><span class="mi">2</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="p">)),</span><span class="n">off_screen</span><span class="o">=</span><span class="n">off_screen</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 	<span class="c1"># Remove from dataset</span>
 	<span class="n">dset</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="s1">&#39;PHI_REAL&#39;</span><span class="p">)</span>
 	<span class="n">dset</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="s1">&#39;PHI_IMAG&#39;</span><span class="p">)</span></div>
@@ -402,8 +426,18 @@
 <div class="viewcode-block" id="ritzSpectrum">
 <a class="viewcode-back" href="../../../api/pyLOM.DMD.html#pyLOM.DMD.ritzSpectrum">[docs]</a>
 <span class="k">def</span> <span class="nf">ritzSpectrum</span><span class="p">(</span><span class="n">real</span><span class="p">,</span> <span class="n">imag</span><span class="p">,</span> <span class="n">fig</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">cmap</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Given the real and imaginary part of the eigenvalues, plot the Ritz Spectrum together with the unit circle</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Plot the eigenvalues (Ritz spectrum) with the unit circle.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		real (np.ndarray): Real part of the eigenvalues (K,).</span>
+<span class="sd">		imag (np.ndarray): Imaginary part of the eigenvalues (K,).</span>
+<span class="sd">		fig (matplotlib.figure.Figure, optional): Figure to draw in; a new one is created when None (default: ``None``).</span>
+<span class="sd">		ax (matplotlib.axes.Axes, optional): Axes to draw in; new ones are created when None (default: ``None``).</span>
+<span class="sd">		cmap (str, optional): Color of the markers (default: ``&#39;r&#39;``).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]: Figure and axes of the plot.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">real</span><span class="p">,</span> <span class="n">imag</span> <span class="o">=</span> <span class="n">gpu_to_cpu</span><span class="p">(</span><span class="n">real</span><span class="p">),</span> <span class="n">gpu_to_cpu</span><span class="p">(</span><span class="n">imag</span><span class="p">)</span>
 	<span class="k">if</span> <span class="n">fig</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -423,8 +457,20 @@
 <div class="viewcode-block" id="amplitudeFrequency">
 <a class="viewcode-back" href="../../../api/pyLOM.DMD.html#pyLOM.DMD.amplitudeFrequency">[docs]</a>
 <span class="k">def</span> <span class="nf">amplitudeFrequency</span><span class="p">(</span><span class="n">omega</span><span class="p">,</span> <span class="n">amplitude</span><span class="p">,</span> <span class="n">fig</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">cmap</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">mark</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">norm</span> <span class="o">=</span> <span class="kc">False</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Given the frequency and the amplitude of the DMD modes, plot the amplitude against the Strouhal number</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Plot the amplitude of the modes against their frequency, St = omega/(2 pi).</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		omega (np.ndarray): Angular frequency of the modes (K,).</span>
+<span class="sd">		amplitude (np.ndarray): Amplitudes of the modes (K,).</span>
+<span class="sd">		fig (matplotlib.figure.Figure, optional): Figure to draw in; a new one is created when None (default: ``None``).</span>
+<span class="sd">		ax (matplotlib.axes.Axes, optional): Axes to draw in; new ones are created when None (default: ``None``).</span>
+<span class="sd">		cmap (str, optional): Color of the markers (default: ``&#39;r&#39;``).</span>
+<span class="sd">		mark (str, optional): Marker style (default: ``&#39;X&#39;``).</span>
+<span class="sd">		norm (bool, optional): Divide the amplitudes by the largest one (default: ``False``).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]: Figure and axes of the plot.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">omega</span><span class="p">,</span> <span class="n">amplitude</span> <span class="o">=</span> <span class="n">gpu_to_cpu</span><span class="p">(</span><span class="n">omega</span><span class="p">),</span> <span class="n">gpu_to_cpu</span><span class="p">(</span><span class="n">amplitude</span><span class="p">)</span>
 	<span class="k">if</span> <span class="n">fig</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -448,8 +494,19 @@
 <div class="viewcode-block" id="dampingFrequency">
 <a class="viewcode-back" href="../../../api/pyLOM.DMD.html#pyLOM.DMD.dampingFrequency">[docs]</a>
 <span class="k">def</span> <span class="nf">dampingFrequency</span><span class="p">(</span><span class="n">omega</span><span class="p">,</span> <span class="n">delta</span><span class="p">,</span> <span class="n">fig</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">cmap</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">mark</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Given the frequency and the damping ratio of the DMD modes, plot the amplitude against the Strouhal number</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Plot the absolute growth rate of the modes against their frequency, St = omega/(2 pi).</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		omega (np.ndarray): Angular frequency of the modes (K,).</span>
+<span class="sd">		delta (np.ndarray): Growth rate of the modes (K,).</span>
+<span class="sd">		fig (matplotlib.figure.Figure, optional): Figure to draw in; a new one is created when None (default: ``None``).</span>
+<span class="sd">		ax (matplotlib.axes.Axes, optional): Axes to draw in; new ones are created when None (default: ``None``).</span>
+<span class="sd">		cmap (str, optional): Color of the markers (default: ``&#39;r&#39;``).</span>
+<span class="sd">		mark (str, optional): Marker style (default: ``&#39;X&#39;``).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]: Figure and axes of the plot.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">omega</span><span class="p">,</span> <span class="n">delta</span> <span class="o">=</span> <span class="n">gpu_to_cpu</span><span class="p">(</span><span class="n">omega</span><span class="p">),</span> <span class="n">gpu_to_cpu</span><span class="p">(</span><span class="n">delta</span><span class="p">)</span>
 	<span class="k">if</span> <span class="n">fig</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -506,7 +563,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

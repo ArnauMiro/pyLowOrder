@@ -1,0 +1,10 @@
+pyLOM.LAMINE
+============
+
+Module contents
+---------------
+
+.. automodule:: pyLOM.LAMINE
+   :members:
+   :undoc-members:
+   :show-inheritance:

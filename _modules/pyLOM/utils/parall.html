@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -259,6 +266,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -382,8 +396,20 @@
 <div class="viewcode-block" id="worksplit">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.worksplit">[docs]</a>
 <span class="k">def</span> <span class="nf">worksplit</span><span class="p">(</span><span class="n">istart</span><span class="p">,</span><span class="n">iend</span><span class="p">,</span><span class="n">whoAmI</span><span class="p">,</span><span class="n">nWorkers</span><span class="o">=</span><span class="n">MPI_SIZE</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Divide the work between the processors</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Range of items of one worker when the items istart to iend-1 are split evenly.</span>
+
+<span class="sd">	The first workers get one more item when the split is not exact; when there</span>
+<span class="sd">	are more workers than items, each gets one item and the rest none.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		istart (int): First item.</span>
+<span class="sd">		iend (int): Last item (excluded).</span>
+<span class="sd">		whoAmI (int): Worker.</span>
+<span class="sd">		nWorkers (int, optional): Number of workers (default: the number of MPI ranks).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		tuple[int, int]: First and last (excluded) item of the worker.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">istart_l</span><span class="p">,</span> <span class="n">iend_l</span> <span class="o">=</span> <span class="n">istart</span><span class="p">,</span> <span class="n">iend</span>
 	<span class="n">irange</span> <span class="o">=</span> <span class="n">iend</span> <span class="o">-</span> <span class="n">istart</span>
@@ -402,8 +428,9 @@
 			<span class="n">iend_l</span>   <span class="o">+=</span> <span class="n">remainder</span>
 	<span class="k">else</span><span class="p">:</span>
 		<span class="c1"># Each process will forcefully conduct one instant.</span>
-		<span class="n">istart_l</span> <span class="o">=</span> <span class="n">whoAmI</span>   <span class="k">if</span> <span class="n">whoAmI</span> <span class="o">&lt;</span> <span class="n">iend</span> <span class="k">else</span> <span class="n">iend</span>
-		<span class="n">iend_l</span>   <span class="o">=</span> <span class="n">whoAmI</span><span class="o">+</span><span class="mi">1</span> <span class="k">if</span> <span class="n">whoAmI</span> <span class="o">&lt;</span> <span class="n">iend</span> <span class="k">else</span> <span class="n">iend</span>
+		<span class="c1"># One item per worker, counted from istart; the workers left over get none</span>
+		<span class="n">istart_l</span> <span class="o">=</span> <span class="n">istart</span> <span class="o">+</span> <span class="n">whoAmI</span>   <span class="k">if</span> <span class="n">istart</span> <span class="o">+</span> <span class="n">whoAmI</span> <span class="o">&lt;</span> <span class="n">iend</span> <span class="k">else</span> <span class="n">iend</span>
+		<span class="n">iend_l</span>   <span class="o">=</span> <span class="n">istart</span> <span class="o">+</span> <span class="n">whoAmI</span><span class="o">+</span><span class="mi">1</span> <span class="k">if</span> <span class="n">istart</span> <span class="o">+</span> <span class="n">whoAmI</span> <span class="o">&lt;</span> <span class="n">iend</span> <span class="k">else</span> <span class="n">iend</span>
 
 	<span class="k">return</span> <span class="n">istart_l</span><span class="p">,</span> <span class="n">iend_l</span></div>
 
@@ -412,8 +439,18 @@
 <div class="viewcode-block" id="writesplit">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.writesplit">[docs]</a>
 <span class="k">def</span> <span class="nf">writesplit</span><span class="p">(</span><span class="n">npoints</span><span class="p">,</span><span class="n">write_master</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Divide the write array between the processors</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Range of rows of this rank in a file written rank after rank.</span>
+
+<span class="sd">	Each rank receives the end of the previous one and passes its own end to the</span>
+<span class="sd">	next one.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		npoints (int): Number of rows of this rank.</span>
+<span class="sd">		write_master (bool): Rank 0 also writes; otherwise the chain starts at rank 1.</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		tuple[int, int]: First and last (excluded) row of this rank.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">rstart</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">write_master</span> <span class="k">else</span> <span class="mi">0</span>
 	<span class="n">istart</span><span class="p">,</span> <span class="n">iend</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span> 
@@ -423,11 +460,11 @@
 		<span class="n">istart</span><span class="p">,</span> <span class="n">iend</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">npoints</span>
 		<span class="n">mpi_send</span><span class="p">(</span><span class="n">iend</span><span class="p">,</span><span class="n">dest</span><span class="o">=</span><span class="n">MPI_RANK</span><span class="o">+</span><span class="mi">1</span><span class="p">)</span>
 	<span class="k">elif</span> <span class="n">MPI_RANK</span> <span class="o">==</span> <span class="n">MPI_SIZE</span><span class="o">-</span><span class="mi">1</span><span class="p">:</span>
-		<span class="c1"># recive from the previous where to start writing</span>
+		<span class="c1"># receive from the previous where to start writing</span>
 		<span class="n">istart</span> <span class="o">=</span> <span class="n">mpi_recv</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="n">MPI_RANK</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span> 
 		<span class="n">iend</span>   <span class="o">=</span> <span class="n">istart</span> <span class="o">+</span> <span class="n">npoints</span>
 	<span class="k">else</span><span class="p">:</span>
-		<span class="c1"># recive from the previous where to start writing</span>
+		<span class="c1"># receive from the previous where to start writing</span>
 		<span class="n">istart</span> <span class="o">=</span> <span class="n">mpi_recv</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="n">MPI_RANK</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span> 
 		<span class="n">iend</span>   <span class="o">=</span> <span class="n">istart</span> <span class="o">+</span> <span class="n">npoints</span>
 		<span class="c1"># send to next where to start writing</span>
@@ -436,17 +473,29 @@
 
 
 <span class="k">def</span> <span class="nf">split</span><span class="p">(</span><span class="n">array</span><span class="p">,</span><span class="n">root</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Split an array among the processors</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Split an array by rows, one block per rank, with worksplit.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		array (np.ndarray): Array to split; only read on root.</span>
+<span class="sd">		root (int, optional): Rank that splits (default: ``0``).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		list: Blocks of rows on root, None on the other ranks.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">vsplit</span><span class="p">(</span><span class="n">array</span><span class="p">,[</span><span class="n">worksplit</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="n">i</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">MPI_SIZE</span><span class="o">-</span><span class="mi">1</span><span class="p">)])</span> <span class="k">if</span> <span class="n">MPI_RANK</span><span class="o">==</span><span class="n">root</span> <span class="k">else</span> <span class="kc">None</span>
 
 <div class="viewcode-block" id="is_rank_or_serial">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.is_rank_or_serial">[docs]</a>
 <span class="k">def</span> <span class="nf">is_rank_or_serial</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Return whether the rank is active or True</span>
-<span class="sd">	in case of a serial run</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Whether this rank is the given one, or the run is serial.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		root (int, optional): Rank to check (default: ``0``).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		bool: True on that rank or in a serial run.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">return</span> <span class="n">MPI_RANK</span> <span class="o">==</span> <span class="n">root</span> <span class="ow">or</span> <span class="n">MPI_SIZE</span> <span class="o">==</span> <span class="mi">1</span></div>
 
@@ -454,11 +503,15 @@
 <div class="viewcode-block" id="pprint">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.pprint">[docs]</a>
 <span class="k">def</span> <span class="nf">pprint</span><span class="p">(</span><span class="n">rank</span><span class="p">,</span><span class="o">*</span><span class="n">args</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Print alternative for parallel codes. It works as</span>
-<span class="sd">	python&#39;s print with the rank variable, which can </span>
-<span class="sd">	be negative for everyone to print or equal to the</span>
-<span class="sd">	rank that should print.</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Print from one rank, or from every rank with a negative rank.</span>
+
+<span class="sd">	In parallel the output starts with the rank. Works as print otherwise.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		rank (int): Rank that prints; negative for every rank.</span>
+<span class="sd">		*args: Passed to print.</span>
+<span class="sd">		**kwargs: Passed to print.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">if</span> <span class="n">MPI_SIZE</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
 		<span class="nb">print</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
@@ -508,7 +561,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

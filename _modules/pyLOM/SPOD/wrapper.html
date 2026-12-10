@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -262,6 +269,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -369,11 +383,20 @@
 <span class="kn">import</span> <span class="nn">scipy</span>
 
 <span class="kn">from</span> <span class="nn">..utils.gpu</span> <span class="kn">import</span> <span class="n">cp</span><span class="p">,</span> <span class="n">gpu_to_cpu</span><span class="p">,</span> <span class="n">cpu_to_gpu</span>
-<span class="kn">from</span> <span class="nn">..vmmath</span>    <span class="kn">import</span> <span class="n">temporal_mean</span><span class="p">,</span> <span class="n">subtract_mean</span><span class="p">,</span> <span class="n">tsqr_svd</span><span class="p">,</span> <span class="n">hammwin</span>
-<span class="kn">from</span> <span class="nn">..utils</span>     <span class="kn">import</span> <span class="n">cr_nvtx</span> <span class="k">as</span> <span class="n">cr</span><span class="p">,</span> <span class="n">cr_start</span><span class="p">,</span> <span class="n">cr_stop</span>
+<span class="kn">from</span> <span class="nn">..vmmath</span>    <span class="kn">import</span> <span class="n">temporal_mean</span><span class="p">,</span> <span class="n">subtract_mean</span><span class="p">,</span> <span class="n">tsqr_svd</span><span class="p">,</span> <span class="n">hammwin</span><span class="p">,</span> <span class="n">vecmat</span>
+<span class="kn">from</span> <span class="nn">..utils</span>     <span class="kn">import</span> <span class="n">cr_nvtx</span> <span class="k">as</span> <span class="n">cr</span><span class="p">,</span> <span class="n">cr_nvtx_block</span><span class="p">,</span> <span class="n">raiseError</span>
 
 
 <span class="k">def</span> <span class="nf">_fft</span><span class="p">(</span><span class="n">Xf</span><span class="p">,</span> <span class="n">winWeight</span><span class="p">,</span> <span class="n">nDFT</span><span class="p">,</span> <span class="n">nf</span><span class="p">):</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	One sided FFT of the windowed snapshots of a block, along time, scaled by the window gain.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		Xf (np.ndarray): Windowed snapshots of the block (M,nDFT).</span>
+<span class="sd">		winWeight (float): Gain correction of the window.</span>
+<span class="sd">		nDFT (int): Number of snapshots of the block.</span>
+<span class="sd">		nf (int): Number of frequencies to keep.</span>
+<span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">fft</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">fft2</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">Xf</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">scipy</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">fft2</span>
 	<span class="k">return</span> <span class="p">(</span><span class="n">winWeight</span><span class="o">/</span><span class="n">nDFT</span><span class="p">)</span><span class="o">*</span><span class="n">fft</span><span class="p">(</span><span class="n">Xf</span><span class="p">,</span><span class="n">axes</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,))[:,:</span><span class="n">nf</span><span class="p">]</span>
 
@@ -382,24 +405,34 @@
 <div class="viewcode-block" id="run">
 <a class="viewcode-back" href="../../../api/pyLOM.SPOD.html#pyLOM.SPOD.run">[docs]</a>
 <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;SPOD.run&#39;</span><span class="p">)</span>
-<span class="k">def</span> <span class="nf">run</span><span class="p">(</span><span class="n">X</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">nDFT</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">nolap</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">remove_mean</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+<span class="k">def</span> <span class="nf">run</span><span class="p">(</span><span class="n">X</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">t</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">nDFT</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">nolap</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">remove_mean</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">W</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="nb">complex</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
 <span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Run SPOD analysis of a matrix X.</span>
+<span class="sd">	Spectral proper orthogonal decomposition (Welch method) of a snapshot matrix.</span>
+
+<span class="sd">	The rows of X (points times components) are distributed over the MPI ranks;</span>
+<span class="sd">	the snapshots are the columns, equispaced in time. The frequencies are sorted</span>
+<span class="sd">	by the energy of their first mode, from the largest.</span>
 
 <span class="sd">	Args:</span>
-<span class="sd">		X (np.ndarray): data matrix.</span>
-<span class="sd">		t (np.ndarray): times at which the snapshots of X were collected</span>
-<span class="sd">		nDFT (int, optional): number of points in each window (0 will set default value: ~10% nt)</span>
-<span class="sd">		nolap (int, optional): number of overlap points between windows (0 will set default value: 50% nwin)</span>
-<span class="sd">		remove_mean (bool, optional): whether or not to remove the mean flow (default, ``True``)</span>
+<span class="sd">		X (np.ndarray): Local rows of the snapshot matrix (M,N).</span>
+<span class="sd">		t (np.ndarray): Instants of the snapshots (N,).</span>
+<span class="sd">		nDFT (int, optional): Number of snapshots of each block; 0 takes the largest power of 2 not above N/10 (default: ``0``).</span>
+<span class="sd">		nolap (int, optional): Number of snapshots shared by consecutive blocks; 0 takes half of nDFT (default: ``0``).</span>
+<span class="sd">		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).</span>
+<span class="sd">		W (np.ndarray, optional): Local rows of the diagonal of the inner product weight matrix (M,); no weighting when None (default: ``None``).</span>
+<span class="sd">		complex (bool, optional): Return the complex modes instead of their real part (default: ``False``).</span>
 
 <span class="sd">	Returns:</span>
-<span class="sd">		[(np.ndarray), (np.ndarray), (np.ndarray)]: where the first array is L, the modal energy spectra, the second array is  P, SPOD modes, whose spatial dimensions are identical to those of X and finally f is the frequency vectors</span>
-<span class="sd">	&#39;&#39;&#39;</span> 
+<span class="sd">		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: Modal energy L (nf,nBlks), local rows of the modes P (M*nBlks,nf), complex if ``complex`` is True and their real part otherwise, with the M rows of block b in rows b*M to (b+1)*M - 1, frequencies f (nf,) and block expansion coefficients A (nBlks*nBlks,nf), complex, where row r*nBlks + b pairs mode r with block b. The columns of P, A and L are sorted as f. A is needed by :func:`reconstruct`.</span>
+<span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">cnp</span> <span class="o">=</span> <span class="n">cp</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">X</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">np</span>
 	<span class="n">M</span><span class="p">,</span><span class="n">N</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">shape</span>
 	<span class="n">dt</span>  <span class="o">=</span> <span class="n">t</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">t</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-	<span class="n">cdtype</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">complex128</span> <span class="k">if</span> <span class="n">X</span><span class="o">.</span><span class="n">dtype</span> <span class="ow">is</span> <span class="n">np</span><span class="o">.</span><span class="n">double</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">complex64</span>
+	<span class="n">cdtype</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">complex128</span> <span class="k">if</span> <span class="n">X</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">np</span><span class="o">.</span><span class="n">double</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">complex64</span>
+
+	<span class="c1"># Inner-product weight matrix W (given by its diagonal); it is the</span>
+	<span class="c1"># user&#39;s responsibility to provide a valid weight vector</span>
+	<span class="n">W_sqrt</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">W</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">cnp</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">W</span><span class="p">)</span>
 	
 	<span class="k">if</span> <span class="n">nDFT</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
 		<span class="n">nDFT</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">power</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="n">N</span><span class="o">/</span><span class="mi">10</span><span class="p">))))</span>
@@ -407,52 +440,178 @@
 	<span class="k">if</span> <span class="n">nolap</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
 		<span class="n">nolap</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">nDFT</span><span class="o">/</span><span class="mi">2</span><span class="p">))</span>
 	<span class="n">nBlks</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">((</span><span class="n">N</span><span class="o">-</span><span class="n">nolap</span><span class="p">)</span><span class="o">/</span><span class="p">(</span><span class="n">nDFT</span><span class="o">-</span><span class="n">nolap</span><span class="p">)))</span>
+	<span class="c1"># The SVD of each frequency uses TSQR on the (M,nBlks) block</span>
+	<span class="k">if</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">M</span> <span class="o">&lt;</span> <span class="n">nBlks</span><span class="p">:</span> <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;SPOD needs at least as many rows as blocks on each rank with rows, but this rank has </span><span class="si">{</span><span class="n">M</span><span class="si">}</span><span class="s1"> rows and </span><span class="si">{</span><span class="n">nBlks</span><span class="si">}</span><span class="s1"> blocks. Use fewer ranks, or a larger nDFT.&#39;</span><span class="p">)</span>
 	<span class="c1"># Correction for FFT window gain</span>
 	<span class="n">winWeight</span> <span class="o">=</span> <span class="mi">1</span><span class="o">/</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">window</span><span class="p">)</span>
 
 	<span class="c1"># Remove temporal mean</span>
 	<span class="k">if</span> <span class="n">remove_mean</span><span class="p">:</span>
-		<span class="n">cr_start</span><span class="p">(</span><span class="s1">&#39;SPOD.temporal_mean&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
-		<span class="n">X_mean</span> <span class="o">=</span> <span class="n">temporal_mean</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-		<span class="n">Y</span>      <span class="o">=</span> <span class="n">subtract_mean</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">X_mean</span><span class="p">)</span>
-		<span class="n">cr_stop</span><span class="p">(</span><span class="s1">&#39;SPOD.temporal_mean&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
+		<span class="k">with</span> <span class="n">cr_nvtx_block</span><span class="p">(</span><span class="s1">&#39;SPOD.temporal_mean&#39;</span><span class="p">):</span>
+			<span class="n">X_mean</span> <span class="o">=</span> <span class="n">temporal_mean</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+			<span class="n">Y</span>      <span class="o">=</span> <span class="n">subtract_mean</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">X_mean</span><span class="p">)</span>
 	<span class="k">else</span><span class="p">:</span>
 		<span class="n">Y</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
 
+	<span class="c1"># Energy norm: scale the data by the square root of the diagonal of W</span>
+	<span class="c1"># so that the plain SVD below yields the modal energies in the W inner product</span>
+	<span class="k">if</span> <span class="n">W_sqrt</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+		<span class="n">Y</span> <span class="o">=</span> <span class="n">Y</span><span class="o">*</span><span class="n">W_sqrt</span><span class="p">[:,</span><span class="kc">None</span><span class="p">]</span>
+
 	<span class="c1"># Set frequency axis</span>
-	<span class="n">f</span>  <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">nDFT</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">dt</span> <span class="o">/</span> <span class="n">nDFT</span>
-	<span class="n">nf</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+	<span class="c1"># One-sided spectrum: nDFT//2 + 1 frequencies, in the precision of the data</span>
+	<span class="n">nf</span> <span class="o">=</span> <span class="n">nDFT</span><span class="o">//</span><span class="mi">2</span> <span class="o">+</span> <span class="mi">1</span>
+	<span class="n">f</span>  <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">nf</span><span class="p">,</span><span class="n">dtype</span><span class="o">=</span><span class="n">X</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span> <span class="o">/</span> <span class="n">dt</span> <span class="o">/</span> <span class="n">nDFT</span>
+	<span class="c1"># Interior bins, doubled in the one-sided spectrum: all but f = 0 and,</span>
+	<span class="c1"># for an even nDFT, the Nyquist frequency</span>
+	<span class="n">iend</span> <span class="o">=</span> <span class="n">nf</span> <span class="k">if</span> <span class="n">nDFT</span> <span class="o">%</span> <span class="mi">2</span> <span class="k">else</span> <span class="n">nf</span><span class="o">-</span><span class="mi">1</span>
 	<span class="n">qk</span> <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">M</span><span class="p">,</span><span class="n">nf</span><span class="p">),</span><span class="n">cdtype</span><span class="p">)</span>
 	<span class="n">Q</span>  <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">M</span><span class="o">*</span><span class="n">nf</span><span class="p">,</span><span class="n">nBlks</span><span class="p">),</span><span class="n">cdtype</span><span class="p">)</span>
-	<span class="n">cr_start</span><span class="p">(</span><span class="s1">&#39;SPOD.fft&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
-	<span class="k">for</span> <span class="n">iblk</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nBlks</span><span class="p">):</span>
-		<span class="c1"># Get time index for present block</span>
-		<span class="n">i0</span> <span class="o">=</span> <span class="n">iblk</span><span class="o">*</span><span class="p">(</span><span class="n">nDFT</span> <span class="o">-</span> <span class="n">nolap</span><span class="p">)</span>
-		<span class="n">ix</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">nDFT</span><span class="p">)</span> <span class="o">+</span> <span class="n">i0</span>
-		<span class="n">Xf</span> <span class="o">=</span> <span class="n">Y</span><span class="p">[:,</span><span class="n">ix</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span><span class="o">*</span><span class="n">window</span>
-		<span class="n">qk</span><span class="p">[:,</span> <span class="p">:]</span>    <span class="o">=</span> <span class="n">_fft</span><span class="p">(</span><span class="n">Xf</span><span class="p">,</span> <span class="n">winWeight</span><span class="p">,</span> <span class="n">nDFT</span><span class="p">,</span> <span class="n">nf</span><span class="p">)</span>
-		<span class="n">qk</span><span class="p">[:,</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">*=</span> <span class="mi">2</span>
-		<span class="n">Q</span><span class="p">[:,</span> <span class="n">iblk</span><span class="p">]</span>  <span class="o">=</span> <span class="n">qk</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">M</span><span class="o">*</span><span class="n">nf</span><span class="p">),</span> <span class="n">order</span><span class="o">=</span><span class="s1">&#39;F&#39;</span><span class="p">)</span>
-	<span class="n">cr_stop</span><span class="p">(</span><span class="s1">&#39;SPOD.fft&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
+	<span class="k">with</span> <span class="n">cr_nvtx_block</span><span class="p">(</span><span class="s1">&#39;SPOD.fft&#39;</span><span class="p">):</span>
+		<span class="k">for</span> <span class="n">iblk</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nBlks</span><span class="p">):</span>
+			<span class="c1"># Get time index for present block</span>
+			<span class="n">i0</span> <span class="o">=</span> <span class="n">iblk</span><span class="o">*</span><span class="p">(</span><span class="n">nDFT</span> <span class="o">-</span> <span class="n">nolap</span><span class="p">)</span>
+			<span class="n">ix</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">nDFT</span><span class="p">)</span> <span class="o">+</span> <span class="n">i0</span>
+			<span class="n">Xf</span> <span class="o">=</span> <span class="n">Y</span><span class="p">[:,</span><span class="n">ix</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span><span class="o">*</span><span class="n">window</span>
+			<span class="n">qk</span><span class="p">[:,</span> <span class="p">:]</span>    <span class="o">=</span> <span class="n">_fft</span><span class="p">(</span><span class="n">Xf</span><span class="p">,</span> <span class="n">winWeight</span><span class="p">,</span> <span class="n">nDFT</span><span class="p">,</span> <span class="n">nf</span><span class="p">)</span>
+			<span class="n">qk</span><span class="p">[:,</span><span class="mi">1</span><span class="p">:</span><span class="n">iend</span><span class="p">]</span> <span class="o">*=</span> <span class="mi">2</span>
+			<span class="n">Q</span><span class="p">[:,</span> <span class="n">iblk</span><span class="p">]</span>  <span class="o">=</span> <span class="n">qk</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">M</span><span class="o">*</span><span class="n">nf</span><span class="p">),</span> <span class="n">order</span><span class="o">=</span><span class="s1">&#39;F&#39;</span><span class="p">)</span>
 
 	<span class="n">L</span>  <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">nf</span><span class="p">,</span><span class="n">nBlks</span><span class="p">),</span><span class="n">X</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
-	<span class="n">P</span>  <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">M</span><span class="o">*</span><span class="n">nBlks</span><span class="p">,</span><span class="n">nf</span><span class="p">),</span><span class="n">X</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
-	<span class="n">cr_start</span><span class="p">(</span><span class="s1">&#39;SPOD.SVD&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
-	<span class="k">for</span> <span class="n">ifreq</span><span class="p">,</span> <span class="n">freq</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
-		<span class="n">qf</span>         <span class="o">=</span> <span class="n">Q</span><span class="p">[</span><span class="n">ifreq</span><span class="o">*</span><span class="n">M</span><span class="p">:(</span><span class="n">ifreq</span><span class="o">+</span><span class="mi">1</span><span class="p">)</span><span class="o">*</span><span class="n">M</span><span class="p">,</span> <span class="p">:]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span><span class="o">/</span><span class="n">cnp</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">nBlks</span><span class="p">)</span>
-		<span class="n">U</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">V</span>    <span class="o">=</span> <span class="n">tsqr_svd</span><span class="p">(</span><span class="n">qf</span><span class="p">)</span>
-		<span class="n">P</span><span class="p">[:,</span><span class="n">ifreq</span><span class="p">]</span> <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">real</span><span class="p">(</span><span class="n">U</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">M</span><span class="o">*</span><span class="n">nBlks</span><span class="p">),</span> <span class="n">order</span><span class="o">=</span><span class="s1">&#39;F&#39;</span><span class="p">))</span>
-		<span class="n">L</span><span class="p">[</span><span class="n">ifreq</span><span class="p">,:]</span> <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">S</span><span class="o">*</span><span class="n">S</span><span class="p">)</span>
-	<span class="n">cr_stop</span><span class="p">(</span><span class="s1">&#39;SPOD.SVD&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
+	<span class="n">P</span>  <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">M</span><span class="o">*</span><span class="n">nBlks</span><span class="p">,</span><span class="n">nf</span><span class="p">),</span><span class="n">cdtype</span> <span class="k">if</span> <span class="nb">complex</span> <span class="k">else</span> <span class="n">X</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+	<span class="n">A</span>  <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">nBlks</span><span class="o">*</span><span class="n">nBlks</span><span class="p">,</span><span class="n">nf</span><span class="p">),</span><span class="n">cdtype</span><span class="p">)</span>
+	<span class="k">with</span> <span class="n">cr_nvtx_block</span><span class="p">(</span><span class="s1">&#39;SPOD.SVD&#39;</span><span class="p">):</span>
+		<span class="k">for</span> <span class="n">ifreq</span><span class="p">,</span> <span class="n">freq</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+			<span class="n">qf</span>         <span class="o">=</span> <span class="n">Q</span><span class="p">[</span><span class="n">ifreq</span><span class="o">*</span><span class="n">M</span><span class="p">:(</span><span class="n">ifreq</span><span class="o">+</span><span class="mi">1</span><span class="p">)</span><span class="o">*</span><span class="n">M</span><span class="p">,</span> <span class="p">:]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span><span class="o">/</span><span class="n">cnp</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">nBlks</span><span class="p">)</span>
+			<span class="n">U</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">V</span>    <span class="o">=</span> <span class="n">tsqr_svd</span><span class="p">(</span><span class="n">qf</span><span class="p">)</span>
+			<span class="n">Uf</span>         <span class="o">=</span> <span class="n">U</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">M</span><span class="o">*</span><span class="n">nBlks</span><span class="p">),</span> <span class="n">order</span><span class="o">=</span><span class="s1">&#39;F&#39;</span><span class="p">)</span>
+			<span class="n">P</span><span class="p">[:,</span><span class="n">ifreq</span><span class="p">]</span> <span class="o">=</span> <span class="n">Uf</span> <span class="k">if</span> <span class="nb">complex</span> <span class="k">else</span> <span class="n">cnp</span><span class="o">.</span><span class="n">real</span><span class="p">(</span><span class="n">Uf</span><span class="p">)</span>
+			<span class="n">L</span><span class="p">[</span><span class="n">ifreq</span><span class="p">,:]</span> <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">S</span><span class="o">*</span><span class="n">S</span><span class="p">)</span>
+			<span class="c1"># Store the block-wise expansion coefficients A = sqrt(nBlks)*diag(S)*VT,</span>
+			<span class="c1"># so that the Fourier realizations verify Q = P*A (per frequency).</span>
+			<span class="c1"># The rows of V are scaled by sqrt(nBlks)*S (vecmat); the scaling</span>
+			<span class="c1"># vector is cast to the dtype of V as vecmat requires matching dtypes</span>
+			<span class="n">Af</span>         <span class="o">=</span> <span class="n">vecmat</span><span class="p">((</span><span class="n">cnp</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">nBlks</span><span class="p">)</span><span class="o">*</span><span class="n">S</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">V</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> <span class="n">V</span><span class="p">)</span>
+			<span class="n">A</span><span class="p">[:,</span><span class="n">ifreq</span><span class="p">]</span> <span class="o">=</span> <span class="n">Af</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">nBlks</span><span class="o">*</span><span class="n">nBlks</span><span class="p">),</span> <span class="n">order</span><span class="o">=</span><span class="s1">&#39;C&#39;</span><span class="p">)</span>
 
-	<span class="n">cr_start</span><span class="p">(</span><span class="s1">&#39;SPOD.sort&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
-	<span class="n">order</span> <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">L</span><span class="p">[:,</span><span class="mi">0</span><span class="p">])[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-	<span class="n">P</span> <span class="o">=</span> <span class="n">P</span><span class="p">[:,</span> <span class="n">order</span><span class="p">]</span>
-	<span class="n">f</span> <span class="o">=</span> <span class="n">f</span><span class="p">[</span><span class="n">order</span><span class="p">]</span>
-	<span class="n">L</span> <span class="o">=</span> <span class="n">L</span><span class="p">[</span><span class="n">order</span><span class="p">,:]</span>
-	<span class="n">cr_stop</span><span class="p">(</span><span class="s1">&#39;SPOD.sort&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
+	<span class="c1"># Recover the physical, W-orthonormal modes from the transformed ones</span>
+	<span class="k">if</span> <span class="n">W_sqrt</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+		<span class="n">P</span> <span class="o">=</span> <span class="n">P</span><span class="o">/</span><span class="n">cnp</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">W_sqrt</span><span class="p">,</span><span class="n">nBlks</span><span class="p">)[:,</span><span class="kc">None</span><span class="p">]</span>
+
+	<span class="k">with</span> <span class="n">cr_nvtx_block</span><span class="p">(</span><span class="s1">&#39;SPOD.sort&#39;</span><span class="p">):</span>
+		<span class="n">order</span> <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">L</span><span class="p">[:,</span><span class="mi">0</span><span class="p">],</span><span class="n">kind</span><span class="o">=</span><span class="s1">&#39;stable&#39;</span><span class="p">)[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="c1"># stable, as the compiled version</span>
+		<span class="n">P</span> <span class="o">=</span> <span class="n">P</span><span class="p">[:,</span> <span class="n">order</span><span class="p">]</span>
+		<span class="n">f</span> <span class="o">=</span> <span class="n">f</span><span class="p">[</span><span class="n">order</span><span class="p">]</span>
+		<span class="n">L</span> <span class="o">=</span> <span class="n">L</span><span class="p">[</span><span class="n">order</span><span class="p">,:]</span>
+		<span class="n">A</span> <span class="o">=</span> <span class="n">A</span><span class="p">[:,</span> <span class="n">order</span><span class="p">]</span>
 	  
-	<span class="k">return</span> <span class="n">L</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">f</span></div>
+	<span class="k">return</span> <span class="n">L</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">A</span></div>
+
+
+
+<span class="c1">## SPOD reconstruct method</span>
+<div class="viewcode-block" id="reconstruct">
+<a class="viewcode-back" href="../../../api/pyLOM.SPOD.html#pyLOM.SPOD.reconstruct">[docs]</a>
+<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;SPOD.reconstruct&#39;</span><span class="p">)</span>
+<span class="k">def</span> <span class="nf">reconstruct</span><span class="p">(</span><span class="n">P</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">A</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">f</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">nDFT</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">nolap</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">nmod</span><span class="p">:</span><span class="nb">int</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">freqs</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">fmin</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">fmax</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Reconstruct the flow given the SPOD decomposition matrices P and A</span>
+<span class="sd">	returned by :func:`SPOD.run` with ``complex=True``. The reconstruction</span>
+<span class="sd">	inverts the windowed Fourier transform block by block, using the</span>
+<span class="sd">	window-weighted average of equation (A1) in Nekkanti &amp; Schmidt,</span>
+<span class="sd">	JFM 926, A26, 2021 in the overlapping regions.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		P (np.ndarray): of size (M*nBlks,nc), the complex SPOD modes; nc can be smaller than nf, e.g. when they were loaded with ``nmod``, and then they are the first nc columns.</span>
+<span class="sd">		A (np.ndarray): of size (nBlks*nBlks,nc), the block-wise SPOD expansion coefficients, with the same columns as P.</span>
+<span class="sd">		f (np.ndarray): of size (nf,), the full frequency vector returned by ``run``, whose first nc entries are the frequencies of the columns of P and A (energy-sorted); it is used to recover the natural frequency bin of each column.</span>
+<span class="sd">		nDFT (int, optional): number of points in each window (0 will infer it from the number of frequencies nf, assuming an even window size as used by ``run``).</span>
+<span class="sd">		nolap (int, optional): number of overlapping snapshots between windows (0 will set the default value of ``run``: 50% nDFT).</span>
+<span class="sd">		nmod (int, optional): number of modes (ranks) used in the reconstruction; by default all modes are used (default, ``-1``).</span>
+<span class="sd">		freqs (list, optional): 1-based positions of the frequencies to reconstruct, in the order of the frequency vector ``f`` (i. e. decreasing modal energy), as in :func:`SPOD.extract_modes`; a physical frequency f0 can be located with ``int(np.argmin(np.abs(f - f0))) + 1``. The band given by ``fmin``/``fmax`` and these positions are intersected (default ``None``, i. e. all frequencies).</span>
+<span class="sd">		fmin (float, optional): minimum frequency of the band to reconstruct, in the same units as ``f``; the bound is inclusive, with a tiny tolerance absorbing the roundoff of the frequency axis (default ``None``, i. e. no lower bound).</span>
+<span class="sd">		fmax (float, optional): maximum frequency of the band to reconstruct, in the same units as ``f``; the bound is inclusive, with a tiny tolerance absorbing the roundoff of the frequency axis (default ``None``, i. e. no upper bound).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		(np.ndarray): Reconstructed flow of size (M,nt), with nt = nDFT*nBlks-(nBlks-1)*nolap, with the temporal mean removed (as in ``run``).</span>
+
+<span class="sd">	Note:</span>
+<span class="sd">		Only the selected frequencies (columns of P and A) enter the reconstruction, which is equivalent to a band-pass filter of the reconstructed field.</span>
+<span class="sd">	&#39;&#39;&#39;</span>
+	<span class="n">cnp</span> <span class="o">=</span> <span class="n">cp</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">P</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">np</span>
+	<span class="c1"># Number of blocks, points and columns of P and A (frequencies)</span>
+	<span class="n">nBlks</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">A</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])))</span>
+	<span class="n">M</span>     <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">//</span><span class="n">nBlks</span>
+	<span class="n">nc</span>    <span class="o">=</span> <span class="n">P</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+	<span class="c1"># Natural frequency bin of each column of P and A: run sorts the</span>
+	<span class="c1"># frequencies by decreasing modal energy, and the smallest positive</span>
+	<span class="c1"># frequency is 1/(dt*nDFT), so the natural bin of a column is round(f/df)</span>
+	<span class="n">fa</span>  <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">gpu_to_cpu</span><span class="p">(</span><span class="n">f</span><span class="p">),</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+	<span class="n">idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">rint</span><span class="p">(</span><span class="n">fa</span><span class="o">/</span><span class="n">fa</span><span class="p">[</span><span class="n">fa</span><span class="o">&gt;</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">())</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+	<span class="c1"># Default parameters, as in run</span>
+	<span class="k">if</span> <span class="n">nDFT</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>  <span class="n">nDFT</span>  <span class="o">=</span> <span class="mi">2</span><span class="o">*</span><span class="p">(</span><span class="n">fa</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+	<span class="k">if</span> <span class="n">nolap</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span> <span class="n">nolap</span> <span class="o">=</span> <span class="n">nDFT</span><span class="o">//</span><span class="mi">2</span>
+	<span class="k">if</span> <span class="n">nmod</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>  <span class="n">nmod</span>  <span class="o">=</span> <span class="n">nBlks</span>
+	<span class="c1"># Size of the one-sided spectrum and its interior bins, doubled by run:</span>
+	<span class="c1"># all but f = 0 and, for an even nDFT, the Nyquist frequency</span>
+	<span class="n">nf</span>   <span class="o">=</span> <span class="n">nDFT</span><span class="o">//</span><span class="mi">2</span> <span class="o">+</span> <span class="mi">1</span>
+	<span class="n">iend</span> <span class="o">=</span> <span class="n">nf</span> <span class="k">if</span> <span class="n">nDFT</span> <span class="o">%</span> <span class="mi">2</span> <span class="k">else</span> <span class="n">nf</span><span class="o">-</span><span class="mi">1</span>
+	<span class="c1"># Frequency selection: positions are 1-based, as in extract_modes. Only</span>
+	<span class="c1"># the selected columns of P and A enter the reconstruction, which is</span>
+	<span class="c1"># equivalent to a band-pass filter of the reconstructed field; the full</span>
+	<span class="c1"># frequency axis f is still needed to recover the natural frequency bin</span>
+	<span class="c1"># of each column</span>
+	<span class="n">sel</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">nc</span><span class="p">,</span><span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+	<span class="k">if</span> <span class="n">freqs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+		<span class="n">fsel</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">nc</span><span class="p">,</span><span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+		<span class="n">fsel</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">freqs</span><span class="p">,</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+		<span class="n">sel</span> <span class="o">&amp;=</span> <span class="n">fsel</span>
+	<span class="c1"># Inclusive bounds with a tiny relative tolerance, a few roundoffs of the</span>
+	<span class="c1"># precision of f, absorbing the roundoff of the frequency axis</span>
+	<span class="c1"># (e.g. a stored 10.000000000000002)</span>
+	<span class="n">tol</span> <span class="o">=</span> <span class="mi">8</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span><span class="o">.</span><span class="n">eps</span>
+	<span class="k">if</span> <span class="n">fmin</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span> <span class="n">sel</span> <span class="o">&amp;=</span> <span class="n">fa</span><span class="p">[:</span><span class="n">nc</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">fmin</span> <span class="o">-</span> <span class="n">tol</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">fmin</span><span class="p">)</span>
+	<span class="k">if</span> <span class="n">fmax</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span> <span class="n">sel</span> <span class="o">&amp;=</span> <span class="n">fa</span><span class="p">[:</span><span class="n">nc</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">fmax</span> <span class="o">+</span> <span class="n">tol</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">fmax</span><span class="p">)</span>
+	<span class="n">cols</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nonzero</span><span class="p">(</span><span class="n">sel</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+	<span class="n">bins</span> <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">idx</span><span class="p">[</span><span class="n">cols</span><span class="p">])</span> <span class="c1"># natural bin of each selected column</span>
+	<span class="n">cols</span> <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">cols</span><span class="p">)</span>
+	<span class="n">nt</span> <span class="o">=</span> <span class="n">nDFT</span><span class="o">*</span><span class="n">nBlks</span> <span class="o">-</span> <span class="p">(</span><span class="n">nBlks</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">*</span><span class="n">nolap</span>
+
+	<span class="c1"># Hamming window and gain, as in run</span>
+	<span class="n">window</span>    <span class="o">=</span> <span class="n">cpu_to_gpu</span><span class="p">(</span><span class="n">hammwin</span><span class="p">(</span><span class="n">nDFT</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">P</span><span class="o">.</span><span class="n">real</span><span class="o">.</span><span class="n">dtype</span><span class="p">))</span>
+	<span class="n">winWeight</span> <span class="o">=</span> <span class="mi">1</span><span class="o">/</span><span class="n">cnp</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">window</span><span class="p">)</span>
+	<span class="n">fact</span>      <span class="o">=</span> <span class="n">winWeight</span><span class="o">/</span><span class="n">nDFT</span>
+
+	<span class="n">X</span>     <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">M</span><span class="p">,</span><span class="n">nt</span><span class="p">),</span><span class="n">P</span><span class="o">.</span><span class="n">real</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+	<span class="n">wGlob</span> <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">nt</span><span class="p">,),</span><span class="n">P</span><span class="o">.</span><span class="n">real</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+	<span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nBlks</span><span class="p">):</span>
+		<span class="c1"># Time index for present block</span>
+		<span class="n">i0</span> <span class="o">=</span> <span class="n">b</span><span class="o">*</span><span class="p">(</span><span class="n">nDFT</span> <span class="o">-</span> <span class="n">nolap</span><span class="p">)</span>
+		<span class="k">if</span> <span class="n">i0</span> <span class="o">+</span> <span class="n">nDFT</span> <span class="o">&gt;</span> <span class="n">nt</span><span class="p">:</span> <span class="n">i0</span> <span class="o">=</span> <span class="n">nt</span> <span class="o">-</span> <span class="n">nDFT</span>
+		<span class="c1"># Weight of the present block in the window-weighted average of the</span>
+		<span class="c1"># overlapping segments (eq. A1 in Nekkanti &amp; Schmidt, JFM 926, A26, 2021)</span>
+		<span class="n">wprev</span> <span class="o">=</span> <span class="n">wGlob</span><span class="p">[</span><span class="n">i0</span><span class="p">:</span><span class="n">i0</span><span class="o">+</span><span class="n">nDFT</span><span class="p">]</span>
+		<span class="n">alpha</span> <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">wprev</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">window</span><span class="o">/</span><span class="p">(</span><span class="n">wprev</span> <span class="o">+</span> <span class="n">window</span><span class="p">),</span> <span class="n">cnp</span><span class="o">.</span><span class="n">ones_like</span><span class="p">(</span><span class="n">window</span><span class="p">))</span>
+		<span class="c1"># Reconstruct the Fourier realization of the block: Q = P*A, where the</span>
+		<span class="c1"># mode rank r+1 occupies rows M*r...M*(r+1)-1 of P and row r*nBlks+b of A</span>
+		<span class="c1"># (same flat layout as the compiled kernel)</span>
+		<span class="n">Qb</span>  <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">M</span><span class="p">,</span><span class="n">cols</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span><span class="n">P</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+		<span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nmod</span><span class="p">):</span>
+			<span class="n">Qb</span> <span class="o">+=</span> <span class="n">P</span><span class="p">[</span><span class="n">M</span><span class="o">*</span><span class="n">r</span><span class="p">:</span><span class="n">M</span><span class="o">*</span><span class="p">(</span><span class="n">r</span><span class="o">+</span><span class="mi">1</span><span class="p">),</span><span class="n">cols</span><span class="p">]</span><span class="o">*</span><span class="n">A</span><span class="p">[</span><span class="n">r</span><span class="o">*</span><span class="n">nBlks</span><span class="o">+</span><span class="n">b</span><span class="p">,</span><span class="n">cols</span><span class="p">]</span>
+		<span class="c1"># Scatter the energy-sorted columns to their natural frequency bins</span>
+		<span class="n">Qbn</span> <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">M</span><span class="p">,</span><span class="n">nf</span><span class="p">),</span><span class="n">P</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+		<span class="n">Qbn</span><span class="p">[:,</span><span class="n">bins</span><span class="p">]</span> <span class="o">=</span> <span class="n">Qb</span>
+		<span class="c1"># Undo the doubling of the interior bins of the one-sided spectrum</span>
+		<span class="n">Qbn</span><span class="p">[:,</span><span class="mi">1</span><span class="p">:</span><span class="n">iend</span><span class="p">]</span> <span class="o">*=</span> <span class="mf">0.5</span>
+		<span class="c1"># Complete the spectrum by conjugate symmetry (real signal)</span>
+		<span class="n">Qf</span> <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="n">Qbn</span><span class="p">,</span><span class="n">cnp</span><span class="o">.</span><span class="n">conj</span><span class="p">(</span><span class="n">Qbn</span><span class="p">[:,</span><span class="n">nDFT</span><span class="o">-</span><span class="n">nf</span><span class="p">:</span><span class="mi">0</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">])),</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+		<span class="c1"># Inverse FFT and window division</span>
+		<span class="n">xblk</span> <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">real</span><span class="p">(</span><span class="n">cnp</span><span class="o">.</span><span class="n">fft</span><span class="o">.</span><span class="n">ifft</span><span class="p">(</span><span class="n">Qf</span><span class="o">/</span><span class="n">fact</span><span class="p">,</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span><span class="o">/</span><span class="n">window</span><span class="p">[</span><span class="kc">None</span><span class="p">,:]</span>
+		<span class="c1"># Weighted overlap-add</span>
+		<span class="n">X</span><span class="p">[:,</span><span class="n">i0</span><span class="p">:</span><span class="n">i0</span><span class="o">+</span><span class="n">nDFT</span><span class="p">]</span>   <span class="o">=</span> <span class="n">alpha</span><span class="p">[</span><span class="kc">None</span><span class="p">,:]</span><span class="o">*</span><span class="n">xblk</span> <span class="o">+</span> <span class="p">(</span><span class="mi">1</span><span class="o">-</span><span class="n">alpha</span><span class="p">[</span><span class="kc">None</span><span class="p">,:])</span><span class="o">*</span><span class="n">X</span><span class="p">[:,</span><span class="n">i0</span><span class="p">:</span><span class="n">i0</span><span class="o">+</span><span class="n">nDFT</span><span class="p">]</span>
+		<span class="n">wGlob</span><span class="p">[</span><span class="n">i0</span><span class="p">:</span><span class="n">i0</span><span class="o">+</span><span class="n">nDFT</span><span class="p">]</span> <span class="o">=</span> <span class="n">wprev</span> <span class="o">+</span> <span class="n">window</span>
+
+	<span class="k">return</span> <span class="n">X</span></div>
 
 </pre></div>
 
@@ -495,7 +654,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

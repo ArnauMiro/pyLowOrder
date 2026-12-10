@@ -56,7 +56,7 @@
     <link rel="prev" title="Installation" href="../install.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -155,6 +155,13 @@
 <li class="nav-item current active">
   <a class="nav-link nav-internal" href="../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -264,6 +271,13 @@
 <li class="nav-item current active">
   <a class="nav-link nav-internal" href="../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -414,6 +428,11 @@
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>requirements_cupy
 </pre></div>
 </div>
+<p>For the <strong>NN</strong> module with a full GPU pipeline, install instead:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>requirements_NN_cupy
+</pre></div>
+</div>
+<p>which installs PyTorch and CuPy with matching CUDA 13 versions (<code class="docutils literal notranslate"><span class="pre">torch&gt;=2.11</span></code> and <code class="docutils literal notranslate"><span class="pre">cupy-cuda13x</span></code>).</p>
 </section>
 <section id="prerequisites">
 <h2>Prerequisites<a class="headerlink" href="#prerequisites" title="Link to this heading">#</a></h2>
@@ -558,7 +577,7 @@ sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> <
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

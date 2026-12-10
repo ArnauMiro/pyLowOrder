@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -262,6 +269,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -369,50 +383,67 @@
 
 <span class="kn">from</span> <span class="nn">.partition_table</span> <span class="kn">import</span> <span class="n">PartitionTable</span>
 <span class="kn">from</span> <span class="nn">.</span>                <span class="kn">import</span> <span class="n">inp_out</span> <span class="k">as</span> <span class="n">io</span>
-<span class="kn">from</span> <span class="nn">.utils</span>           <span class="kn">import</span> <span class="n">cr_nvtx</span> <span class="k">as</span> <span class="n">cr</span><span class="p">,</span> <span class="n">raiseError</span><span class="p">,</span> <span class="n">gpu_to_cpu</span><span class="p">,</span> <span class="n">cpu_to_gpu</span><span class="p">,</span> <span class="n">pprint</span><span class="p">,</span> <span class="n">mpi_gather</span><span class="p">,</span> <span class="n">MPI_RANK</span><span class="p">,</span> <span class="n">MPI_SIZE</span>
+<span class="kn">from</span> <span class="nn">.utils.mpi</span>       <span class="kn">import</span> <span class="n">MPI_RANK</span><span class="p">,</span> <span class="n">MPI_SIZE</span><span class="p">,</span> <span class="n">mpi_gather</span>
+<span class="kn">from</span> <span class="nn">.utils</span>           <span class="kn">import</span> <span class="n">cr_nvtx</span> <span class="k">as</span> <span class="n">cr</span><span class="p">,</span> <span class="n">raiseError</span><span class="p">,</span> <span class="n">raiseWarning</span><span class="p">,</span> <span class="n">gpu_to_cpu</span><span class="p">,</span> <span class="n">cpu_to_gpu</span><span class="p">,</span> <span class="n">pprint</span>
 <span class="kn">from</span> <span class="nn">.vmmath</span>          <span class="kn">import</span> <span class="n">data_splitting</span><span class="p">,</span> <span class="n">find_random_sensors</span>
 
 
 <div class="viewcode-block" id="Dataset">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset">[docs]</a>
 <span class="k">class</span> <span class="nc">Dataset</span><span class="p">(</span><span class="nb">object</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	The Dataset class wraps the position of the nodes and the time instants</span>
-<span class="sd">	with the number of variables and relates them so that the operations </span>
-<span class="sd">	in parallel are easier.</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Data on the points (or cells) of a mesh, split over the MPI ranks.</span>
+
+<span class="sd">	A dataset holds the local coordinates, the fields, with one or more</span>
+<span class="sd">	components per point, and the variables that the fields depend on (for</span>
+<span class="sd">	example the time instants), so that the parallel operations are easier.</span>
+
+<span class="sd">	Attributes:</span>
+<span class="sd">		_xyz (np.ndarray): Local point (or cell center) coordinates (npoints,ndim).</span>
+<span class="sd">		_vardict (dict): Variables, ``{&#39;name&#39;: {&#39;idim&#39;: int, &#39;value&#39;: np.ndarray}}``.</span>
+<span class="sd">		_fieldict (dict): Fields, ``{&#39;name&#39;: {&#39;ndim&#39;: int, &#39;value&#39;: np.ndarray}}``.</span>
+<span class="sd">		_ptable (PartitionTable): Partition table of the data.</span>
+<span class="sd">		_order (np.ndarray): Global index of each local point (npoints,).</span>
+<span class="sd">		_point (bool): Whether the data is on points (True) or cells (False).</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 <div class="viewcode-block" id="Dataset.__init__">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.__init__">[docs]</a>
 	<span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">xyz</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ptable</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="nb">vars</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">point</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Class constructor</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Build a dataset from its points, variables and fields.</span>
 
-<span class="sd">		Inputs:</span>
-<span class="sd">			&gt; xyz:    coordinates of the points.</span>
-<span class="sd">			&gt; ptable: partition table used.</span>
-<span class="sd">			&gt; vars:   dictionary containing the variable name and values as</span>
-<span class="sd">					  as a python dictionary.</span>
-<span class="sd">			&gt; order:  ordering of the points (automatically created if none)</span>
-<span class="sd">			&gt; point:  True if point data, False if cell data.</span>
-<span class="sd">			&gt; kwags:  dictionary containing the field name and values as a</span>
-<span class="sd">					  python dictionary.</span>
+<span class="sd">		Args:</span>
+<span class="sd">			xyz (np.ndarray, optional): Local point (or cell center) coordinates (npoints,ndim) (default: ``None``).</span>
+<span class="sd">			ptable (PartitionTable, optional): Partition table of the data (default: ``None``).</span>
+<span class="sd">			vars (dict, optional): Variables, ``{&#39;name&#39;: {&#39;idim&#39;: int, &#39;value&#39;: np.ndarray}}``; idim is the axis of the fields, after the points, that the variable spans (default: ``None``, no variables).</span>
+<span class="sd">			order (np.ndarray, optional): Global index of each local point; 0 to npoints-1 when None (default: ``None``).</span>
+<span class="sd">			point (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).</span>
+<span class="sd">			**kwargs: Fields, ``name={&#39;ndim&#39;: int, &#39;value&#39;: np.ndarray}``, with ndim components per point interleaved in the rows: the rows of point p are ndim*p, ..., ndim*p + ndim - 1.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span>      <span class="o">=</span> <span class="n">xyz</span>
-		<span class="bp">self</span><span class="o">.</span><span class="n">_vardict</span>  <span class="o">=</span> <span class="nb">vars</span>
+		<span class="bp">self</span><span class="o">.</span><span class="n">_vardict</span>  <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="nb">vars</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">vars</span> <span class="c1"># a {} default would be shared by every Dataset</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_fieldict</span> <span class="o">=</span> <span class="n">kwargs</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_ptable</span>   <span class="o">=</span> <span class="n">ptable</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_order</span>    <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">xyz</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">order</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">order</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_point</span>    <span class="o">=</span> <span class="n">point</span></div>
 
 
+<div class="viewcode-block" id="Dataset.__len__">
+<a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.__len__">[docs]</a>
 	<span class="k">def</span> <span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Returns:</span>
+<span class="sd">			int: Number of local points.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
+		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span></div>
+
 
 <div class="viewcode-block" id="Dataset.__str__">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.__str__">[docs]</a>
 	<span class="k">def</span> <span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		String representation</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Returns:</span>
+<span class="sd">			str: Summary of the variables and fields, with their maximum, minimum and whether they have NaNs.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">s</span>  <span class="o">=</span> <span class="s1">&#39;Dataset of </span><span class="si">%d</span><span class="s1"> variables:</span><span class="se">\n</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">varnames</span><span class="p">)</span>
 		<span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">varnames</span><span class="p">:</span>
@@ -423,10 +454,11 @@
 		<span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">fieldnames</span><span class="p">:</span>
 			<span class="n">field</span>  <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="p">[</span><span class="n">key</span><span class="p">][</span><span class="s1">&#39;value&#39;</span><span class="p">]</span>
 			<span class="n">nanstr</span> <span class="o">=</span> <span class="s1">&#39; (has NaNs) &#39;</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">field</span><span class="p">))</span> <span class="k">else</span> <span class="s1">&#39; &#39;</span>
-			<span class="n">s</span>     <span class="o">+=</span> <span class="s1">&#39;  &gt; &#39;</span> <span class="o">+</span>  <span class="n">key</span> <span class="o">+</span> <span class="n">nanstr</span> <span class="o">+</span> <span class="s1">&#39;- max = &#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanmax</span><span class="p">(</span><span class="n">field</span><span class="p">))</span> \
-											<span class="o">+</span> <span class="s1">&#39;, min = &#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanmin</span><span class="p">(</span><span class="n">field</span><span class="p">))</span> \
-											<span class="o">+</span> <span class="s1">&#39;, avg = &#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanmean</span><span class="p">(</span><span class="n">field</span><span class="p">))</span> \
-											<span class="o">+</span> <span class="s1">&#39;</span><span class="se">\n</span><span class="s1">&#39;</span>
+			<span class="n">fstr</span>   <span class="o">=</span> <span class="n">nanstr</span> <span class="o">+</span> <span class="s1">&#39;- max = &#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanmax</span><span class="p">(</span><span class="n">field</span><span class="p">))</span> \
+										 <span class="o">+</span> <span class="s1">&#39;, min = &#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanmin</span><span class="p">(</span><span class="n">field</span><span class="p">))</span> \
+										 <span class="o">+</span> <span class="s1">&#39;, avg = &#39;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanmean</span><span class="p">(</span><span class="n">field</span><span class="p">))</span> \
+					<span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">field</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="s1">&#39;- empty!&#39;</span>
+			<span class="n">s</span>     <span class="o">+=</span> <span class="s1">&#39;  &gt; &#39;</span> <span class="o">+</span>  <span class="n">key</span> <span class="o">+</span> <span class="n">fstr</span> <span class="o">+</span> <span class="s1">&#39;</span><span class="se">\n</span><span class="s1">&#39;</span>
 		<span class="k">return</span> <span class="n">s</span></div>
 
 		
@@ -434,10 +466,14 @@
 <div class="viewcode-block" id="Dataset.__getitem__">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.__getitem__">[docs]</a>
 	<span class="k">def</span> <span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">key</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Dataset[key]</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Values of a field, as ``Dataset[key]``.</span>
 
-<span class="sd">		Recover the value of a field given its key</span>
+<span class="sd">		Args:</span>
+<span class="sd">			key (str): Name of the field.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: Values of the field.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fieldict</span><span class="p">[</span><span class="n">key</span><span class="p">][</span><span class="s1">&#39;value&#39;</span><span class="p">]</span></div>
 
@@ -445,10 +481,12 @@
 <div class="viewcode-block" id="Dataset.__setitem__">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.__setitem__">[docs]</a>
 	<span class="k">def</span> <span class="fm">__setitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">key</span><span class="p">,</span><span class="n">value</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Dataset[key] = value</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Replace the values of a field, as ``Dataset[key] = value``.</span>
 
-<span class="sd">		Set the field of a variable given its key</span>
+<span class="sd">		Args:</span>
+<span class="sd">			key (str): Name of the field.</span>
+<span class="sd">			value (np.ndarray): New values.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_fieldict</span><span class="p">[</span><span class="n">key</span><span class="p">][</span><span class="s1">&#39;value&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span></div>
 
@@ -457,8 +495,15 @@
 <div class="viewcode-block" id="Dataset.rename">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.rename">[docs]</a>
 	<span class="k">def</span> <span class="nf">rename</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">new</span><span class="p">,</span><span class="n">old</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Rename a variable inside a field.</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Rename a field.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			new (str): New name.</span>
+<span class="sd">			old (str): Current name.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			Dataset: The dataset itself.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="p">[</span><span class="n">new</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">old</span><span class="p">)</span>
 		<span class="k">return</span> <span class="bp">self</span></div>
@@ -467,8 +512,14 @@
 <div class="viewcode-block" id="Dataset.delete">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.delete">[docs]</a>
 	<span class="k">def</span> <span class="nf">delete</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">varname</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Delete a variable inside a field.</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Remove a field.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			varname (str): Name of the field.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			dict: The removed field, ``{&#39;ndim&#39;: int, &#39;value&#39;: np.ndarray}``.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">varname</span><span class="p">)</span></div>
 
@@ -477,13 +528,13 @@
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.get_variable">[docs]</a>
 	<span class="k">def</span> <span class="nf">get_variable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">key</span><span class="p">:</span><span class="nb">str</span><span class="p">):</span>
 <span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Recover the value of a variable given its key</span>
+<span class="sd">		Values of a variable.</span>
 
 <span class="sd">		Args:</span>
-<span class="sd">			key (str): name of the variable</span>
+<span class="sd">			key (str): Name of the variable.</span>
 
 <span class="sd">		Returns:</span>
-<span class="sd">			(np.ndarray): value of the variable</span>
+<span class="sd">			np.ndarray: Values of the variable.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_vardict</span><span class="p">[</span><span class="n">key</span><span class="p">][</span><span class="s1">&#39;value&#39;</span><span class="p">]</span></div>
 
@@ -491,8 +542,12 @@
 <div class="viewcode-block" id="Dataset.set_variable">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.set_variable">[docs]</a>
 	<span class="k">def</span> <span class="nf">set_variable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">key</span><span class="p">,</span><span class="n">value</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Recover the value of a variable given its key</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Replace the values of a variable.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			key (str): Name of the variable.</span>
+<span class="sd">			value (np.ndarray): New values.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_vardict</span><span class="p">[</span><span class="n">key</span><span class="p">][</span><span class="s1">&#39;value&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span></div>
 
@@ -500,20 +555,32 @@
 <div class="viewcode-block" id="Dataset.get_dim">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.get_dim">[docs]</a>
 	<span class="k">def</span> <span class="nf">get_dim</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">var</span><span class="p">,</span><span class="n">idim</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Recover the value of a variable for a given dimension</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		One component of a field with several components.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			var (str): Name of the field.</span>
+<span class="sd">			idim (int): Component, from 0 to ndim-1.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: Rows of the component (npoints,...).</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">ndim</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fieldict</span><span class="p">[</span><span class="n">var</span><span class="p">][</span><span class="s1">&#39;ndim&#39;</span><span class="p">]</span>
 		<span class="k">if</span> <span class="n">idim</span> <span class="o">&gt;=</span> <span class="n">ndim</span><span class="p">:</span> <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Requested dimension </span><span class="si">{</span><span class="n">idim</span><span class="si">}</span><span class="s1"> for </span><span class="si">{</span><span class="n">var</span><span class="si">}</span><span class="s1"> greater than its number of dimensions </span><span class="si">{</span><span class="n">ndim</span><span class="si">}</span><span class="s1">!&#39;</span><span class="p">)</span>
-		<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="p">))</span>
 		<span class="k">return</span>  <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_fieldict</span><span class="p">[</span><span class="n">var</span><span class="p">][</span><span class="s1">&#39;value&#39;</span><span class="p">][</span><span class="n">idim</span><span class="p">:</span><span class="n">ndim</span><span class="o">*</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span><span class="n">ndim</span><span class="p">])</span></div>
 
 
 <div class="viewcode-block" id="Dataset.info">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.info">[docs]</a>
 	<span class="k">def</span> <span class="nf">info</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">var</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Returns the information for a certain variable</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Location and number of components of a field.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			var (str): Name of the field.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			dict: ``&#39;point&#39;``, whether the data is on points, and ``&#39;ndim&#39;``, the number of components.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="p">{</span><span class="s1">&#39;point&#39;</span><span class="p">:</span><span class="bp">self</span><span class="o">.</span><span class="n">_point</span><span class="p">,</span><span class="s1">&#39;ndim&#39;</span><span class="p">:</span><span class="bp">self</span><span class="o">.</span><span class="n">_fieldict</span><span class="p">[</span><span class="n">var</span><span class="p">][</span><span class="s1">&#39;ndim&#39;</span><span class="p">]}</span></div>
 
@@ -521,8 +588,14 @@
 <div class="viewcode-block" id="Dataset.to_gpu">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.to_gpu">[docs]</a>
 	<span class="k">def</span> <span class="nf">to_gpu</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">fields</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Send field data to the GPU</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Move fields to the GPU.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			fields (list, optional): Names of the fields to move; all of them when None (default: ``None``).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			Dataset: The dataset itself.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">fields</span> <span class="o">=</span> <span class="n">fields</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">fields</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">fieldnames</span>
 		<span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">:</span>
@@ -533,8 +606,14 @@
 <div class="viewcode-block" id="Dataset.to_cpu">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.to_cpu">[docs]</a>
 	<span class="k">def</span> <span class="nf">to_cpu</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">fields</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Send field data to the CPU</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Move fields to the CPU.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			fields (list, optional): Names of the fields to move; all of them when None (default: ``None``).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			Dataset: The dataset itself.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">fields</span> <span class="o">=</span> <span class="n">fields</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">fields</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">fieldnames</span>
 		<span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">:</span>
@@ -545,8 +624,13 @@
 <div class="viewcode-block" id="Dataset.add_field">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.add_field">[docs]</a>
 	<span class="k">def</span> <span class="nf">add_field</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">varname</span><span class="p">,</span><span class="n">ndim</span><span class="p">,</span><span class="n">var</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Add a field to the dataset</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Add a field, or replace one with the same name.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			varname (str): Name of the field.</span>
+<span class="sd">			ndim (int): Number of components per point, interleaved in the rows.</span>
+<span class="sd">			var (np.ndarray): Values (ndim*npoints,...).</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_fieldict</span><span class="p">[</span><span class="n">varname</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
 			<span class="s1">&#39;ndim&#39;</span>  <span class="p">:</span> <span class="n">ndim</span><span class="p">,</span>
@@ -557,8 +641,13 @@
 <div class="viewcode-block" id="Dataset.add_variable">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.add_variable">[docs]</a>
 	<span class="k">def</span> <span class="nf">add_variable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">varname</span><span class="p">,</span><span class="n">idim</span><span class="p">,</span><span class="n">var</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Add a variable to the dataset</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Add a variable, or replace one with the same name.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			varname (str): Name of the variable.</span>
+<span class="sd">			idim (int): Axis of the fields, after the points, that the variable spans.</span>
+<span class="sd">			var (np.ndarray): Values of the variable.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_vardict</span><span class="p">[</span><span class="n">varname</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
 			<span class="s1">&#39;idim&#39;</span>  <span class="p">:</span> <span class="n">idim</span><span class="p">,</span>
@@ -568,21 +657,28 @@
 
 <div class="viewcode-block" id="Dataset.split_data">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.split_data">[docs]</a>
-	<span class="k">def</span> <span class="nf">split_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">var</span><span class="p">,</span><span class="n">mode</span><span class="o">=</span><span class="s1">&#39;reconstruct&#39;</span><span class="p">):</span>
+	<span class="k">def</span> <span class="nf">split_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">var</span><span class="p">,</span><span class="n">ptrain</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span><span class="n">mode</span><span class="o">=</span><span class="s1">&#39;reconstruct&#39;</span><span class="p">,</span><span class="n">seed</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
 <span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Generate random training, validation and test masks for a dataset of Nt samples.</span>
+<span class="sd">		Random training, validation and test indices of a variable, stored as new variables.</span>
+
+<span class="sd">		The indices are saved as the variables ``training_&lt;var&gt;``, ``validation_&lt;var&gt;``</span>
+<span class="sd">		and ``test_&lt;var&gt;``. See math.data_splitting for the modes: ``&#39;reconstruct&#39;``</span>
+<span class="sd">		samples the whole range in the three sets and ``&#39;latest&#39;`` keeps the last</span>
+<span class="sd">		samples for testing.</span>
 
 <span class="sd">		Args:</span>
-<span class="sd">			variable (str): variable which will be splitted in different samples</span>
-<span class="sd">			mode (str, optional): type of splitting to perform (default, ``&#39;reconstruct&#39;``). In reconstruct mode all three datasets have samples along all the data range.</span>
-<span class="sd">	</span>
+<span class="sd">			var (str): Name of the variable to split.</span>
+<span class="sd">			ptrain (float, optional): Fraction of samples used for training (default: ``0.7``).</span>
+<span class="sd">			mode (str, optional): Splitting mode, ``&#39;reconstruct&#39;`` or ``&#39;latest&#39;`` (default: ``&#39;reconstruct&#39;``).</span>
+<span class="sd">			seed (int, optional): Seed of the random generator; -1 picks a random seed (default: ``-1``).</span>
+
 <span class="sd">		Returns:</span>
-<span class="sd">			[(np.ndarray), (np.ndarray), (np.ndarray)]: List of arrays containing the identifiers of the training, validation and test samples.</span>
+<span class="sd">			tuple[np.ndarray, np.ndarray, np.ndarray]: Indices of the training, validation and test samples.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		
 		<span class="n">N</span>    <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">[</span><span class="n">var</span><span class="p">][</span><span class="s2">&quot;value&quot;</span><span class="p">])</span>
 		<span class="n">idim</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">[</span><span class="n">var</span><span class="p">][</span><span class="s2">&quot;idim&quot;</span><span class="p">]</span>
-		<span class="n">trid</span><span class="p">,</span> <span class="n">vaid</span><span class="p">,</span> <span class="n">teid</span> <span class="o">=</span> <span class="n">data_splitting</span><span class="p">(</span><span class="n">N</span><span class="p">,</span> <span class="n">mode</span><span class="p">)</span>
+		<span class="n">trid</span><span class="p">,</span> <span class="n">vaid</span><span class="p">,</span> <span class="n">teid</span> <span class="o">=</span> <span class="n">data_splitting</span><span class="p">(</span><span class="n">N</span><span class="p">,</span><span class="n">ptrain</span><span class="p">,</span><span class="n">mode</span><span class="p">,</span><span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">add_variable</span><span class="p">(</span><span class="s1">&#39;training_</span><span class="si">%s</span><span class="s1">&#39;</span><span class="o">%</span><span class="n">var</span><span class="p">,</span><span class="n">idim</span><span class="p">,</span><span class="n">trid</span><span class="p">)</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">add_variable</span><span class="p">(</span><span class="s1">&#39;validation_</span><span class="si">%s</span><span class="s1">&#39;</span><span class="o">%</span><span class="n">var</span><span class="p">,</span><span class="n">idim</span><span class="p">,</span><span class="n">vaid</span><span class="p">)</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">add_variable</span><span class="p">(</span><span class="s1">&#39;test_</span><span class="si">%s</span><span class="s1">&#39;</span><span class="o">%</span><span class="n">var</span><span class="p">,</span><span class="n">idim</span><span class="p">,</span><span class="n">teid</span><span class="p">)</span>
@@ -593,61 +689,92 @@
 <div class="viewcode-block" id="Dataset.mask_field">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.mask_field">[docs]</a>
 	<span class="k">def</span> <span class="nf">mask_field</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">mask</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Mask a field over a defined variable</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Columns of a field selected by a mask.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			key (str): Name of the field.</span>
+<span class="sd">			mask (np.ndarray or str): Indices or boolean mask of the columns, or the name of a variable that holds them.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: Copy of the selected columns.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
-		<span class="n">mask</span> <span class="o">=</span> <span class="n">mask</span> <span class="k">if</span> <span class="n">mask</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">str</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_variable</span><span class="p">(</span><span class="n">mask</span><span class="p">)</span>
-		<span class="k">return</span> <span class="bp">self</span><span class="p">[</span><span class="n">key</span><span class="p">][:,</span><span class="n">mask</span><span class="p">]</span></div>
+		<span class="n">mask</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_variable</span><span class="p">(</span><span class="n">mask</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span><span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">mask</span>
+		<span class="k">return</span> <span class="bp">self</span><span class="p">[</span><span class="n">key</span><span class="p">][:,</span><span class="n">mask</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span></div>
 
 
 <div class="viewcode-block" id="Dataset.append_variable">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.append_variable">[docs]</a>
 	<span class="k">def</span> <span class="nf">append_variable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">varname</span><span class="p">,</span><span class="n">var</span><span class="p">,</span><span class="o">**</span><span class="n">fieldict</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Appends new timesteps to the dataset</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Append new values to a variable and the matching slices to some fields.</span>
+
+<span class="sd">		The variable is sorted after appending, and the fields are reordered along</span>
+<span class="sd">		its axis with it.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			varname (str): Name of the variable.</span>
+<span class="sd">			var (np.ndarray): New values of the variable.</span>
+<span class="sd">			**fieldict: New slices of the fields, ``name=values``, with the shape of the field except along the axis of the variable.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="c1"># Add to variable vector</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">[</span><span class="n">varname</span><span class="p">][</span><span class="s1">&#39;value&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">[</span><span class="n">varname</span><span class="p">][</span><span class="s1">&#39;value&#39;</span><span class="p">],</span><span class="n">var</span><span class="p">))</span>
-		<span class="c1"># Sort ascendingly and retrieve sorting index</span>
-		<span class="n">idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">[</span><span class="n">varname</span><span class="p">][</span><span class="s1">&#39;value&#39;</span><span class="p">])</span>
+		<span class="c1"># Sort ascendingly and retrieve sorting index (equal values keep their order)</span>
+		<span class="n">idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">[</span><span class="n">varname</span><span class="p">][</span><span class="s1">&#39;value&#39;</span><span class="p">],</span><span class="n">kind</span><span class="o">=</span><span class="s1">&#39;stable&#39;</span><span class="p">)</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">[</span><span class="n">varname</span><span class="p">][</span><span class="s1">&#39;value&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">[</span><span class="n">varname</span><span class="p">][</span><span class="s1">&#39;value&#39;</span><span class="p">][</span><span class="n">idx</span><span class="p">]</span>
 		<span class="n">idim</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">[</span><span class="n">varname</span><span class="p">][</span><span class="s1">&#39;idim&#39;</span><span class="p">]</span>
-		<span class="c1"># Now concatenate and sort per variable</span>
+		<span class="c1"># Now concatenate and sort each field along the axis of the variable</span>
+		<span class="c1"># (axis 0 holds the points, so variable idim is axis idim+1)</span>
 		<span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">fieldict</span><span class="p">:</span>
-			<span class="n">aux</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="bp">self</span><span class="p">[</span><span class="n">v</span><span class="p">][:,:,</span><span class="n">idim</span><span class="p">],</span><span class="n">fieldict</span><span class="p">[</span><span class="n">v</span><span class="p">]),</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)[:,</span><span class="n">idx</span><span class="p">]</span>
-			<span class="bp">self</span><span class="p">[</span><span class="n">v</span><span class="p">][:,:,</span><span class="n">idim</span><span class="p">]</span> <span class="o">=</span> <span class="n">aux</span></div>
+			<span class="bp">self</span><span class="p">[</span><span class="n">v</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">take</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="bp">self</span><span class="p">[</span><span class="n">v</span><span class="p">],</span><span class="n">fieldict</span><span class="p">[</span><span class="n">v</span><span class="p">]),</span><span class="n">axis</span><span class="o">=</span><span class="n">idim</span><span class="o">+</span><span class="mi">1</span><span class="p">),</span><span class="n">idx</span><span class="p">,</span><span class="n">axis</span><span class="o">=</span><span class="n">idim</span><span class="o">+</span><span class="mi">1</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Dataset.select_random_sensors">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.select_random_sensors">[docs]</a>
 	<span class="k">def</span> <span class="nf">select_random_sensors</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nsensors</span><span class="p">,</span> <span class="n">bounds</span><span class="p">,</span> <span class="n">VARLIST</span><span class="p">,</span> <span class="n">seed</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Generates a set of coordinats of nsensors random sensors inside the region defined by bounds.</span>
-<span class="sd">		Then for each sensor finds the nearest point from the dataset to get its coordinates and dataset value.</span>
-<span class="sd">		It creates a new dataset containing all the sensor coordinates and values</span>
-<span class="sd">		&#39;&#39;&#39;</span>
-		<span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="n">seed</span> <span class="o">==</span> <span class="o">-</span><span class="mi">1</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		New dataset with the points closest to random sensors inside a box.</span>
 
-		<span class="n">mysensors</span> <span class="o">=</span> <span class="n">find_random_sensors</span><span class="p">(</span><span class="n">bounds</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">xyz</span><span class="p">,</span> <span class="n">nsensors</span><span class="p">)</span>
+<span class="sd">		Args:</span>
+<span class="sd">			nsensors (int): Number of sensors.</span>
+<span class="sd">			bounds (np.ndarray): Box as [xmin, xmax, ymin, ymax] or [xmin, xmax, ymin, ymax, zmin, zmax].</span>
+<span class="sd">			VARLIST (list): Names of the fields to copy to the new dataset.</span>
+<span class="sd">			seed (int, optional): Seed of the random generator; -1 picks a random seed (default: ``-1``).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			Dataset: Dataset of the sensors, with its own partition table.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
+		<span class="c1"># Obtain the indices of the sensors and to which rank</span>
+		<span class="c1"># this index has been found</span>
+		<span class="n">idxsensors</span><span class="p">,</span> <span class="n">ranksensors</span> <span class="o">=</span> <span class="n">find_random_sensors</span><span class="p">(</span><span class="n">bounds</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">xyz</span><span class="p">,</span><span class="n">nsensors</span><span class="p">,</span><span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span>
+
+		<span class="c1"># Create a new partition table</span>
+		<span class="n">nparts</span>   <span class="o">=</span> <span class="n">MPI_SIZE</span>
+		<span class="n">Nsensors</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">idxsensors</span><span class="p">)</span>
+		<span class="n">points</span>   <span class="o">=</span> <span class="n">mpi_gather</span><span class="p">(</span><span class="n">Nsensors</span><span class="p">,</span> <span class="nb">all</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">if</span> <span class="n">MPI_SIZE</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">Nsensors</span><span class="p">],</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+		<span class="n">ids</span>      <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="n">nparts</span><span class="o">+</span><span class="mi">1</span><span class="p">,</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+		<span class="n">elements</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">MPI_SIZE</span><span class="p">,),</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+		<span class="n">ptable</span>   <span class="o">=</span> <span class="n">PartitionTable</span><span class="p">(</span><span class="n">nparts</span><span class="p">,</span><span class="n">ids</span><span class="p">,</span><span class="n">elements</span><span class="p">,</span><span class="n">points</span><span class="p">,</span><span class="n">has_master</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+		<span class="c1"># Find which indices belong to the current rank</span>
+		<span class="n">myidx</span>    <span class="o">=</span> <span class="n">idxsensors</span><span class="p">[</span><span class="n">ranksensors</span> <span class="o">==</span> <span class="n">MPI_RANK</span><span class="p">]</span>
+		<span class="n">myxyz</span>    <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">xyz</span><span class="p">[</span><span class="n">myidx</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">myidx</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">xyz</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span><span class="bp">self</span><span class="o">.</span><span class="n">xyz</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
 
 		<span class="c1"># Initialize new dataset</span>
-		<span class="n">myNsensors</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">mysensors</span><span class="p">)</span>
-		<span class="n">time</span>       <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_variable</span><span class="p">(</span><span class="s1">&#39;time&#39;</span><span class="p">)</span>
-		<span class="n">nparts</span>     <span class="o">=</span> <span class="n">MPI_SIZE</span>
-		<span class="n">ids</span>        <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="n">nparts</span><span class="o">+</span><span class="mi">1</span><span class="p">,</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
-		<span class="n">points</span>     <span class="o">=</span> <span class="n">mpi_gather</span><span class="p">(</span><span class="n">myNsensors</span><span class="p">,</span> <span class="nb">all</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">if</span> <span class="n">MPI_SIZE</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">myNsensors</span><span class="p">])</span>
-		<span class="n">elements</span>   <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">MPI_SIZE</span><span class="p">,),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
-		<span class="n">ptable</span>     <span class="o">=</span> <span class="n">PartitionTable</span><span class="p">(</span><span class="n">nparts</span><span class="p">,</span> <span class="n">ids</span><span class="p">,</span> <span class="n">elements</span><span class="p">,</span> <span class="n">points</span><span class="p">,</span> <span class="n">has_master</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-		<span class="n">sp</span><span class="p">,</span> <span class="n">ep</span>     <span class="o">=</span> <span class="n">ptable</span><span class="o">.</span><span class="n">partition_bounds</span><span class="p">(</span><span class="n">MPI_RANK</span><span class="p">)</span>
-		<span class="n">order</span>      <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="n">start</span><span class="o">=</span><span class="n">sp</span><span class="p">,</span> <span class="n">stop</span><span class="o">=</span><span class="n">ep</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">num</span><span class="o">=</span><span class="n">ep</span><span class="o">-</span><span class="n">sp</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
-		<span class="n">sd</span>         <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="p">(</span><span class="n">xyz</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">xyz</span><span class="p">[</span><span class="n">mysensors</span><span class="p">],</span> <span class="n">ptable</span><span class="o">=</span><span class="n">ptable</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="n">order</span><span class="p">,</span> <span class="n">point</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="nb">vars</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_vardict</span><span class="p">)</span><span class="c1">#{&#39;time&#39;:{&#39;idim&#39;:0,&#39;value&#39;:time}})</span>
-		<span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">fieldnames</span><span class="p">:</span>
-			<span class="k">if</span> <span class="n">field</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">VARLIST</span><span class="p">:</span>
-				<span class="k">continue</span>
-			<span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="p">[</span><span class="n">field</span><span class="p">][</span><span class="s2">&quot;ndim&quot;</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-				<span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;WARNING!! Multidimensional variables are skipped as sensor datasets must be saved in nopartition mode. Separate each dimension of your variable&quot;</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-				<span class="k">continue</span>
-			<span class="n">sd</span><span class="o">.</span><span class="n">add_field</span><span class="p">(</span><span class="n">field</span><span class="p">,</span><span class="mi">1</span><span class="p">,</span><span class="bp">self</span><span class="p">[</span><span class="n">field</span><span class="p">][</span><span class="n">mysensors</span><span class="p">])</span>
+		<span class="n">sp</span><span class="p">,</span> <span class="n">ep</span>   <span class="o">=</span> <span class="n">ptable</span><span class="o">.</span><span class="n">partition_bounds</span><span class="p">(</span><span class="n">MPI_RANK</span><span class="p">)</span>
+		<span class="n">order</span>    <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="n">start</span><span class="o">=</span><span class="n">sp</span><span class="p">,</span><span class="n">stop</span><span class="o">=</span><span class="n">ep</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span><span class="n">num</span><span class="o">=</span><span class="n">ep</span><span class="o">-</span><span class="n">sp</span><span class="p">,</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+		<span class="n">sd</span>       <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="p">(</span><span class="n">xyz</span><span class="o">=</span><span class="n">myxyz</span><span class="p">,</span><span class="n">ptable</span><span class="o">=</span><span class="n">ptable</span><span class="p">,</span><span class="n">order</span><span class="o">=</span><span class="n">order</span><span class="p">,</span><span class="n">point</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span><span class="nb">vars</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_vardict</span><span class="p">)</span>
+	
+		<span class="c1"># Fill in the fields</span>
+		<span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">fieldnames</span><span class="p">:</span>
+			<span class="c1"># Skip field that is not in the list</span>
+			<span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">VARLIST</span><span class="p">:</span> <span class="k">continue</span>
+			<span class="c1"># Add field: a field with ndim components stores the rows of point p</span>
+			<span class="c1"># in ndim*p, ..., ndim*p + ndim-1</span>
+			<span class="n">ndim</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="p">[</span><span class="n">name</span><span class="p">][</span><span class="s1">&#39;ndim&#39;</span><span class="p">]</span>
+			<span class="n">rows</span> <span class="o">=</span> <span class="p">(</span><span class="n">ndim</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">myidx</span><span class="p">,</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)[:,</span><span class="kc">None</span><span class="p">]</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">ndim</span><span class="p">))</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+			<span class="n">f</span>    <span class="o">=</span> <span class="bp">self</span><span class="p">[</span><span class="n">name</span><span class="p">][</span><span class="n">rows</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">myidx</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span><span class="bp">self</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span><span class="bp">self</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+			<span class="n">sd</span><span class="o">.</span><span class="n">add_field</span><span class="p">(</span><span class="n">name</span><span class="p">,</span><span class="n">ndim</span><span class="p">,</span><span class="n">f</span><span class="p">)</span>
 		<span class="k">return</span> <span class="n">sd</span></div>
 
 
@@ -655,9 +782,15 @@
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.reshape">[docs]</a>
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;Dataset.reshape&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">reshape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">field</span><span class="p">,</span><span class="n">info</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Reshape a field for a single variable</span>
-<span class="sd">		according to the info</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Reshape a field with several components to one row per point.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			field (np.ndarray): Field values (ndim*npoints,).</span>
+<span class="sd">			info (dict): Field information, as returned by info.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: Field as (npoints,ndim), or unchanged if it has one component.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="c1"># Obtain number of points from the mesh</span>
 		<span class="n">npoints</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
@@ -668,9 +801,19 @@
 <div class="viewcode-block" id="Dataset.X">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.X">[docs]</a>
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;Dataset.X&#39;</span><span class="p">)</span>
-	<span class="k">def</span> <span class="nf">X</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="o">*</span><span class="n">args</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Return the X matrix for the selected fields</span>
+	<span class="k">def</span> <span class="nf">X</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="o">*</span><span class="n">args</span><span class="p">,</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">double</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Snapshot matrix of some fields.</span>
+
+<span class="sd">		The components of the fields are interleaved point by point, in the order of</span>
+<span class="sd">		the fields and their components.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			*args (str): Names of the fields; all of them when none is given.</span>
+<span class="sd">			dtype (np.dtype, optional): Data type of the matrix (default: ``np.double``).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: Matrix (nfields*npoints,...), with nfields the total number of components and one axis per variable.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="c1"># Select all variables if none is provided</span>
 		<span class="n">fieldnames</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fieldnames</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">args</span>
@@ -694,19 +837,19 @@
 		<span class="c1"># field</span>
 		<span class="n">varc</span> <span class="o">=</span> <span class="mi">0</span>
 		<span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">varls</span><span class="p">:</span>
-			<span class="n">ivar</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">[</span><span class="n">v</span><span class="p">][</span><span class="s1">&#39;idim&#39;</span><span class="p">]</span>
-			<span class="n">lvar</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">[</span><span class="n">v</span><span class="p">][</span><span class="s1">&#39;value&#39;</span><span class="p">])</span>
+			<span class="n">ivar</span>   <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">[</span><span class="n">v</span><span class="p">][</span><span class="s1">&#39;idim&#39;</span><span class="p">]</span>
+			<span class="n">lvar</span>   <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">[</span><span class="n">v</span><span class="p">][</span><span class="s1">&#39;value&#39;</span><span class="p">])</span>
 			<span class="k">if</span> <span class="n">ivar</span> <span class="o">==</span> <span class="n">varc</span><span class="p">:</span>
 				<span class="n">dims</span> <span class="o">+=</span> <span class="p">[</span><span class="n">lvar</span><span class="p">]</span>
 				<span class="n">varc</span> <span class="o">+=</span> <span class="mi">1</span>
 		<span class="c1"># Create output array</span>
-		<span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">dims</span><span class="p">,</span><span class="n">np</span><span class="o">.</span><span class="n">double</span><span class="p">)</span>
+		<span class="n">X</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">dims</span><span class="p">,</span><span class="n">dtype</span><span class="p">)</span>
 		<span class="c1"># Populate output matrix</span>
 		<span class="n">ifield</span> <span class="o">=</span> <span class="mi">0</span>
 		<span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">fieldnames</span><span class="p">:</span>
 			<span class="n">v</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="p">[</span><span class="n">field</span><span class="p">]</span>
 			<span class="k">for</span> <span class="n">idim</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">v</span><span class="p">[</span><span class="s1">&#39;ndim&#39;</span><span class="p">]):</span>
-				<span class="n">X</span><span class="p">[</span><span class="n">ifield</span><span class="p">:</span><span class="n">nfields</span><span class="o">*</span><span class="n">npoints</span><span class="p">:</span><span class="n">nfields</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span><span class="p">[</span><span class="s1">&#39;value&#39;</span><span class="p">][</span><span class="n">idim</span><span class="p">:</span><span class="n">v</span><span class="p">[</span><span class="s1">&#39;ndim&#39;</span><span class="p">]</span><span class="o">*</span><span class="n">npoints</span><span class="p">:</span><span class="n">v</span><span class="p">[</span><span class="s1">&#39;ndim&#39;</span><span class="p">]]</span>
+				<span class="n">X</span><span class="p">[</span><span class="n">ifield</span><span class="p">:</span><span class="n">nfields</span><span class="o">*</span><span class="n">npoints</span><span class="p">:</span><span class="n">nfields</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span><span class="p">[</span><span class="s1">&#39;value&#39;</span><span class="p">][</span><span class="n">idim</span><span class="p">:</span><span class="n">v</span><span class="p">[</span><span class="s1">&#39;ndim&#39;</span><span class="p">]</span><span class="o">*</span><span class="n">npoints</span><span class="p">:</span><span class="n">v</span><span class="p">[</span><span class="s1">&#39;ndim&#39;</span><span class="p">]]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
 				<span class="n">ifield</span> <span class="o">+=</span> <span class="mi">1</span>
 		<span class="k">return</span> <span class="n">X</span></div>
 
@@ -715,8 +858,12 @@
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.save">[docs]</a>
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;Dataset.save&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">save</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">fname</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Store the field in various formats.</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Save the dataset; the format comes from the extension (.pkl or .h5).</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			fname (str): Path of the file.</span>
+<span class="sd">			**kwargs: For h5 files: ``mode`` (``&#39;w&#39;``, or ``&#39;a&#39;`` when the file exists), ``mpio`` (parallel IO, default True), ``nopartition`` (save without repeated points, so any number of ranks can read the file, default False), ``append`` (add the variables and fields as a new part of the dataset, default False), ``resizable`` (with ``append=True``, keep the regular ``VARIABLES`` and ``FIELDS`` groups and grow their resizable datasets instead of writing a new numbered group, default False) and ``total_size`` (with ``resizable=True``, number of entries to reserve along the append dimension; only written entries are loaded and the datasets can still grow past it, default None).</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="c1"># Guess format from extension</span>
 		<span class="n">fmt</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">splitext</span><span class="p">(</span><span class="n">fname</span><span class="p">)[</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">:]</span> <span class="c1"># skip the .</span>
@@ -729,9 +876,19 @@
 			<span class="k">if</span> <span class="ow">not</span> <span class="s1">&#39;mode&#39;</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>        <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;mode&#39;</span><span class="p">]</span>        <span class="o">=</span> <span class="s1">&#39;w&#39;</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">fname</span><span class="p">)</span> <span class="k">else</span> <span class="s1">&#39;a&#39;</span>
 			<span class="k">if</span> <span class="ow">not</span> <span class="s1">&#39;mpio&#39;</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>        <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;mpio&#39;</span><span class="p">]</span>        <span class="o">=</span> <span class="kc">True</span>
 			<span class="k">if</span> <span class="ow">not</span> <span class="s1">&#39;nopartition&#39;</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span> <span class="n">kwargs</span><span class="p">[</span><span class="s1">&#39;nopartition&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+			<span class="c1"># Select the append layout</span>
+			<span class="n">append</span>     <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;append&#39;</span><span class="p">,</span><span class="kc">False</span><span class="p">)</span>
+			<span class="n">resizable</span>  <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;resizable&#39;</span><span class="p">,</span><span class="kc">False</span><span class="p">)</span>
+			<span class="n">total_size</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;total_size&#39;</span><span class="p">,</span><span class="kc">None</span><span class="p">)</span>
+			<span class="k">if</span> <span class="n">resizable</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">append</span><span class="p">:</span>
+				<span class="n">raiseError</span><span class="p">(</span><span class="s1">&#39;resizable requires append=True!&#39;</span><span class="p">)</span>
+			<span class="k">if</span> <span class="n">total_size</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">resizable</span><span class="p">:</span>
+				<span class="n">raiseError</span><span class="p">(</span><span class="s1">&#39;total_size requires resizable=True!&#39;</span><span class="p">)</span>
 			<span class="c1"># Append or save</span>
-			<span class="k">if</span> <span class="ow">not</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">&#39;append&#39;</span><span class="p">,</span><span class="kc">False</span><span class="p">):</span>
+			<span class="k">if</span> <span class="ow">not</span> <span class="n">append</span><span class="p">:</span>
 				<span class="n">io</span><span class="o">.</span><span class="n">h5_save_dset</span><span class="p">(</span><span class="n">fname</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">xyz</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">ordering</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">point</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">partition_table</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+			<span class="k">elif</span> <span class="n">resizable</span><span class="p">:</span>
+				<span class="n">io</span><span class="o">.</span><span class="n">h5_append_dset_resizable</span><span class="p">(</span><span class="n">fname</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">xyz</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">ordering</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">point</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">partition_table</span><span class="p">,</span><span class="n">append_total_size</span><span class="o">=</span><span class="n">total_size</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 			<span class="k">else</span><span class="p">:</span>
 				<span class="n">io</span><span class="o">.</span><span class="n">h5_append_dset</span><span class="p">(</span><span class="n">fname</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">xyz</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">vars</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">fields</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">ordering</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">point</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">partition_table</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
@@ -741,8 +898,15 @@
 	<span class="nd">@classmethod</span>
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;Dataset.load&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">load</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span><span class="n">fname</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Load a field from various formats</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Load a dataset; the format comes from the extension (.pkl or .h5).</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			fname (str): Path of the file.</span>
+<span class="sd">			**kwargs: For h5 files: ``ptable`` (partition table to read the data with) and ``mpio`` (parallel IO, default True).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			Dataset: The loaded dataset.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="c1"># Guess format from extension</span>
 		<span class="n">fmt</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">splitext</span><span class="p">(</span><span class="n">fname</span><span class="p">)[</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">:]</span> <span class="c1"># skip the .</span>
@@ -760,41 +924,50 @@
 	<span class="c1"># Properties</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">xyz</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Local point coordinates (npoints,ndim).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span>
-<div class="viewcode-block" id="Dataset.x">
-<a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.Dataset.x">[docs]</a>
+	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">x</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="p">[:,</span><span class="mi">0</span><span class="p">]</span></div>
-
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Local x coordinates (npoints,).&#39;&#39;&#39;</span>
+		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="p">[:,</span><span class="mi">0</span><span class="p">]</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">y</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Local y coordinates (npoints,).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="p">[:,</span><span class="mi">1</span><span class="p">]</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">z</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Local z coordinates (npoints,).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_xyz</span><span class="p">[:,</span><span class="mi">2</span><span class="p">]</span>
 
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">ordering</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Global index of each local point (npoints,).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_order</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">point</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;bool: Whether the data is on points (True) or cells (False).&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_point</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">partition_table</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;PartitionTable: Partition table of the data.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ptable</span>
 
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">vars</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;dict: Variables, ``{&#39;name&#39;: {&#39;idim&#39;: int, &#39;value&#39;: np.ndarray}}``.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_vardict</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">varnames</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;list: Names of the variables.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_vardict</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
 
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">fields</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;dict: Fields, ``{&#39;name&#39;: {&#39;ndim&#39;: int, &#39;value&#39;: np.ndarray}}``.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fieldict</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">fieldnames</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;list: Names of the fields.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_fieldict</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span></div>
 
 </pre></div>
@@ -838,7 +1011,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

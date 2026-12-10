@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -259,6 +266,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -409,7 +423,7 @@
 <div class="viewcode-block" id="BaseParameterizer.get_params_from_shape">
 <a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.BaseParameterizer.get_params_from_shape">[docs]</a>
     <span class="nd">@abstractmethod</span>
-    <span class="k">def</span> <span class="nf">get_params_from_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">shapea</span><span class="p">:</span> <span class="n">asb</span><span class="o">.</span><span class="n">Airfoil</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+    <span class="k">def</span> <span class="nf">get_params_from_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">shape</span><span class="p">:</span> <span class="n">asb</span><span class="o">.</span><span class="n">Airfoil</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">        Get the parameters from the given shape.</span>
 <span class="sd">        Args:</span>
@@ -429,7 +443,7 @@
 <span class="sd">        Generate random parameters within the bounds.</span>
 
 <span class="sd">        Args:</span>
-<span class="sd">            seed (int, optional): Seed for the random number generator. Default is ``None``.</span>
+<span class="sd">            seed (int, optional): Seed for the random number generator (default: ``None``).</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            np.ndarray: Random parameters within the bounds.</span>
@@ -480,6 +494,15 @@
 <a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.AirfoilCSTParametrizer.get_shape_from_params">[docs]</a>
     <span class="k">def</span> <span class="nf">get_shape_from_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">params</span><span class="p">):</span>
         <span class="c1"># Check if the params are within the bounds</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Create a Kulfan (CST) airfoil from the given parameters.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            params (np.ndarray): Upper surface weights, lower surface weights, leading edge weight and trailing edge thickness.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            asb.KulfanAirfoil: Created airfoil.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">upper_surface_params</span><span class="p">,</span> <span class="n">lower_surface_params</span><span class="p">,</span> <span class="n">leading_edge_weight</span><span class="p">,</span> <span class="n">TE_thickness</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_deserialize_params</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
         <span class="n">airfoil</span> <span class="o">=</span> <span class="n">asb</span><span class="o">.</span><span class="n">KulfanAirfoil</span><span class="p">(</span>
             <span class="n">upper_weights</span><span class="o">=</span><span class="n">upper_surface_params</span><span class="p">,</span>
@@ -494,6 +517,15 @@
 <div class="viewcode-block" id="AirfoilCSTParametrizer.get_params_from_shape">
 <a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.AirfoilCSTParametrizer.get_params_from_shape">[docs]</a>
     <span class="k">def</span> <span class="nf">get_params_from_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">airfoil</span><span class="p">:</span> <span class="n">asb</span><span class="o">.</span><span class="n">Airfoil</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the CST parameters of an airfoil, converting it to a Kulfan airfoil if needed.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            airfoil (asb.Airfoil): Airfoil to get the parameters from.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            np.ndarray: Upper surface weights, lower surface weights, leading edge weight and trailing edge thickness, in float32.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">airfoil</span><span class="p">,</span> <span class="n">asb</span><span class="o">.</span><span class="n">KulfanAirfoil</span><span class="p">):</span>
             <span class="n">airfoil</span> <span class="o">=</span> <span class="n">airfoil</span><span class="o">.</span><span class="n">to_kulfan_airfoil</span><span class="p">(</span><span class="n">n_weights_per_side</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">num_upper_surface_params</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">hstack</span><span class="p">(</span>
@@ -516,8 +548,8 @@
 <span class="sd">        If source is &quot;uiuc&quot;, generate random airfoil from the UIUC dataset.</span>
 
 <span class="sd">        Args:</span>
-<span class="sd">            source (str): Source of the airfoil. Can be &quot;naca&quot; or &quot;uiuc&quot;. Default is &quot;naca&quot;.</span>
-<span class="sd">            seed (int, optional): Seed for the random number generator. Default is ``None``.</span>
+<span class="sd">            source (str, optional): Source of the airfoil. Can be &quot;naca&quot; or &quot;uiuc&quot; (default: ``&quot;naca&quot;``).</span>
+<span class="sd">            seed (int, optional): Seed for the random number generator (default: ``None``).</span>
 <span class="sd">        Returns:</span>
 <span class="sd">            np.ndarray: Random parameters for an airfoil.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
@@ -539,7 +571,7 @@
             <span class="n">random_airfoil</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">uiuc_airfoil_names</span><span class="p">[</span><span class="n">random_idx</span><span class="p">]</span>
             <span class="n">airfoil</span> <span class="o">=</span> <span class="n">asb</span><span class="o">.</span><span class="n">Airfoil</span><span class="p">(</span><span class="n">random_airfoil</span><span class="p">)</span><span class="o">.</span><span class="n">to_kulfan_airfoil</span><span class="p">(</span><span class="n">n_weights_per_side</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">num_upper_surface_params</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>  
-            <span class="k">raise</span> <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Invalid source. Choose &#39;naca&#39; or &#39;uiuc&#39;.&quot;</span><span class="p">)</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Invalid source. Choose &#39;naca&#39; or &#39;uiuc&#39;.&quot;</span><span class="p">)</span>
         
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_params_from_shape</span><span class="p">(</span><span class="n">airfoil</span><span class="p">)</span></div>
 
@@ -572,8 +604,24 @@
 <div class="viewcode-block" id="WingParameterizer">
 <a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.WingParameterizer">[docs]</a>
 <span class="k">class</span> <span class="nc">WingParameterizer</span><span class="p">(</span><span class="n">BaseParameterizer</span><span class="p">):</span>
-<div class="viewcode-block" id="WingParameterizer.__init__">
-<a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.WingParameterizer.__init__">[docs]</a>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Parameterization of a wing by the chord and twist of its sections and the span, sweep and dihedral of its regions.</span>
+
+<span class="sd">    The bounds for the chord, twist, span, sweep, and dihedral parameters are tuples with two lists,</span>
+<span class="sd">    the first list is the lower bound and the second list is the upper bound. If the upper and lower</span>
+<span class="sd">    bounds are the same, the parameter will not be considered for optimization. A section of the wing</span>
+<span class="sd">    is created for each chord and twist pair, and a region of the wing is created for each span, sweep,</span>
+<span class="sd">    and dihedral triplet; the number of sections should be one more than the number of regions.</span>
+<span class="sd">    The angles need to be in degrees.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        airfoil (asb.Airfoil): The airfoil to be used for the wing sections.</span>
+<span class="sd">        chord_bounds (Tuple[List]): Bounds for the chord of each section.</span>
+<span class="sd">        twist_bounds (Tuple[List]): Bounds for the twist of each section.</span>
+<span class="sd">        span_bounds (Tuple[List]): Bounds for the span of each region.</span>
+<span class="sd">        sweep_bounds (Tuple[List]): Bounds for the sweep of each region.</span>
+<span class="sd">        dihedral_bounds (Tuple[List]): Bounds for the dihedral of each region.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">airfoil</span><span class="p">:</span> <span class="n">asb</span><span class="o">.</span><span class="n">Airfoil</span><span class="p">,</span>
@@ -583,13 +631,6 @@
         <span class="n">sweep_bounds</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">List</span><span class="p">],</span>
         <span class="n">dihedral_bounds</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">List</span><span class="p">],</span>
     <span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Initialize the WingParametrizerDust class.</span>
-<span class="sd">        </span>
-<span class="sd">        Args:</span>
-<span class="sd">            airfoil (asb.Airfoil): The airfoil to be used for the wing sections.</span>
-<span class="sd">            The bounds for the chord, twist, span, sweep, and dihedral parameters are tuples with two lists, the first list is the lower bound and the second list is the upper bound. If the upper and lower bounds are the same, the parameter will not be considered for optimization. A section of the wing is created for each chord and twist pair, and a region of the wing is created for each span, sweep, and dihedral triplet, the number of sections should be one more than the number of regions. The angles need to be in degrees.</span>
-<span class="sd">        &quot;&quot;&quot;</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">lower_bounds</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
             <span class="n">chord_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">twist_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">span_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">sweep_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">dihedral_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="p">)</span>
@@ -602,13 +643,21 @@
         <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">span_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">sweep_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">span_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">dihedral_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="s2">&quot;Span, sweep and dihedral bounds must have the same length&quot;</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">num_sections</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">chord_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">num_regions</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">span_bounds</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-        <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_sections</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_regions</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">&quot;There should be one more chord section than span section&quot;</span></div>
-
+        <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_sections</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">num_regions</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">&quot;There should be one more chord section than span section&quot;</span>
 
 
 <div class="viewcode-block" id="WingParameterizer.get_shape_from_params">
 <a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.WingParameterizer.get_shape_from_params">[docs]</a>
     <span class="k">def</span> <span class="nf">get_shape_from_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">params</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Create a symmetric wing from the given parameters.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            params (np.ndarray): Parameters of the wing, either only the optimizable ones or all of them.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            asb.Wing: Created wing.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">params</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">lower_bounds</span><span class="p">):</span>   
             <span class="n">competed_params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_complete_params</span><span class="p">(</span><span class="n">params</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
@@ -650,6 +699,15 @@
 <div class="viewcode-block" id="WingParameterizer.get_params_from_shape">
 <a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.WingParameterizer.get_params_from_shape">[docs]</a>
     <span class="k">def</span> <span class="nf">get_params_from_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">wing</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the optimizable parameters of a wing.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            wing (asb.Wing): Wing to get the parameters from.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            np.ndarray: Optimizable parameters of the wing, in float32.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">chords</span> <span class="o">=</span> <span class="p">[</span><span class="n">section</span><span class="o">.</span><span class="n">chord</span> <span class="k">for</span> <span class="n">section</span> <span class="ow">in</span> <span class="n">wing</span><span class="o">.</span><span class="n">xsecs</span><span class="p">]</span>
         <span class="n">twists</span> <span class="o">=</span> <span class="p">[</span><span class="n">section</span><span class="o">.</span><span class="n">twist</span> <span class="k">for</span> <span class="n">section</span> <span class="ow">in</span> <span class="n">wing</span><span class="o">.</span><span class="n">xsecs</span><span class="p">]</span>
         <span class="n">coordinates</span> <span class="o">=</span> <span class="p">[</span><span class="n">wing</span><span class="o">.</span><span class="n">_compute_xyz_le_of_WingXSec</span><span class="p">(</span><span class="n">i</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">wing</span><span class="o">.</span><span class="n">xsecs</span><span class="p">))]</span>
@@ -672,6 +730,15 @@
 <div class="viewcode-block" id="WingParameterizer.generate_random_params">
 <a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.WingParameterizer.generate_random_params">[docs]</a>
     <span class="k">def</span> <span class="nf">generate_random_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate random optimizable parameters, uniformly within the bounds.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            seed (int, optional): Seed for the random number generator (default: ``None``).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            np.ndarray: Random optimizable parameters.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">seed</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
         <span class="n">new_params</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">lower_bounds</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">upper_bounds</span><span class="p">)</span>
@@ -683,6 +750,12 @@
 <div class="viewcode-block" id="WingParameterizer.get_optimizable_bounds">
 <a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.WingParameterizer.get_optimizable_bounds">[docs]</a>
     <span class="k">def</span> <span class="nf">get_optimizable_bounds</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get the bounds of the optimizable parameters.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            tuple[np.ndarray, np.ndarray]: Lower and upper bounds of the optimizable parameters.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">lower_bounds</span><span class="p">[</span><span class="o">~</span><span class="bp">self</span><span class="o">.</span><span class="n">non_optimizable_params_mask</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">upper_bounds</span><span class="p">[</span><span class="o">~</span><span class="bp">self</span><span class="o">.</span><span class="n">non_optimizable_params_mask</span><span class="p">]</span></div>
 </div>
 
@@ -727,7 +800,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

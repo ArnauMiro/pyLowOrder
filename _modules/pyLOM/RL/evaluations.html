@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -259,6 +266,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -373,19 +387,18 @@
 <div class="viewcode-block" id="run_episode">
 <a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.run_episode">[docs]</a>
 <span class="k">def</span> <span class="nf">run_episode</span><span class="p">(</span><span class="n">rl_model</span><span class="p">,</span> <span class="n">env</span><span class="p">,</span> <span class="n">initial_shape</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">keep_unconverged</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Runs a single episode of the RL agent in the given environment.</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Run a single episode of the RL agent in the given environment.</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        rl_model: The RL model to evaluate.</span>
-<span class="sd">        env: The environment in which to run the episode.</span>
-<span class="sd">        initial_shape: An initial airfoil shape to start the episode with. Default: ``None``, which means a random shape will be generated.</span>
-<span class="sd">        seed: A seed for reproducibility. Default: ``None``.</span>
-<span class="sd">        keep_unconverged: If True, keeps the last state and reward even if the episode was truncated. Default: ``False``.</span>
+<span class="sd">        rl_model (object): The RL model to evaluate, with a ``predict`` method (e.g. a stable_baselines3 model).</span>
+<span class="sd">        env (gym.Env): The environment in which to run the episode.</span>
+<span class="sd">        initial_shape (object, optional): An initial airfoil shape to start the episode with. ``None`` means a random shape will be generated (default: ``None``).</span>
+<span class="sd">        seed (int, optional): A seed for reproducibility (default: ``None``).</span>
+<span class="sd">        keep_unconverged (bool, optional): If ``True``, keeps the last state and reward even if the episode was truncated (default: ``False``).</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        rewards: A list of cumulative rewards at each step.</span>
-<span class="sd">        states: A list of airfoil shapes at each step.</span>
+<span class="sd">        tuple[list, list]: The cumulative rewards at each step, and the airfoil shapes at each step.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">done</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="n">truncated</span> <span class="o">=</span> <span class="kc">False</span>
@@ -420,18 +433,17 @@
 <div class="viewcode-block" id="evaluate_airfoil_agent">
 <a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.evaluate_airfoil_agent">[docs]</a>
 <span class="k">def</span> <span class="nf">evaluate_airfoil_agent</span><span class="p">(</span><span class="n">agent</span><span class="p">,</span> <span class="n">env</span><span class="p">,</span> <span class="n">num_episodes</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">save_path</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Evaluates an RL agent on a set of airfoils from the UIUC airfoil database and prints a summary of the results.</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Evaluate an RL agent on a random set of airfoils from the UIUC airfoil database and print a summary of the results.</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        agent: The RL agent to evaluate.</span>
-<span class="sd">        env: The environment in which to run the episodes.</span>
-<span class="sd">        num_episodes: The number of airfoils to evaluate. Default: 200.</span>
-<span class="sd">        save_path: If provided, saves the results to a CSV file at this path. Default: ``None``.</span>
+<span class="sd">        agent (object): The RL agent to evaluate.</span>
+<span class="sd">        env (gym.Env): The environment in which to run the episodes.</span>
+<span class="sd">        num_episodes (int, optional): The number of airfoils to evaluate (default: ``200``).</span>
+<span class="sd">        save_path (str, optional): If provided, saves the results to a CSV file at this path (default: ``None``).</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        all_rewards: A list with the lists of cumulative rewards for each airfoil optimization.</span>
-<span class="sd">        states: A list with lists of airfoil shapes for each step of the optimization of each airfoil.</span>
+<span class="sd">        tuple[list, list]: The lists of cumulative rewards for each airfoil optimization, and the lists of airfoil shapes for each step of the optimization of each airfoil.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">all_rewards</span><span class="p">,</span> <span class="n">states</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
     <span class="n">airfoil_list</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">listdir</span><span class="p">(</span><span class="n">airfoil_database_root</span><span class="p">),</span> <span class="n">num_episodes</span><span class="p">)</span>
@@ -456,15 +468,16 @@
 <div class="viewcode-block" id="evaluate_airfoil_agent_whole_uiuc">
 <a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.evaluate_airfoil_agent_whole_uiuc">[docs]</a>
 <span class="k">def</span> <span class="nf">evaluate_airfoil_agent_whole_uiuc</span><span class="p">(</span><span class="n">agent</span><span class="p">,</span> <span class="n">env</span><span class="p">,</span> <span class="n">save_path</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Evaluates an RL agent on all airfoils in the UIUC airfoil database and prints a summary of the results.</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Evaluate an RL agent on all airfoils in the UIUC airfoil database and print a summary of the results.</span>
+
 <span class="sd">    Args:</span>
-<span class="sd">        agent: The RL agent to evaluate.</span>
-<span class="sd">        env: The environment in which to run the episodes.</span>
-<span class="sd">        save_path: If provided, saves the results to a CSV file at this path. Default: ``None``.</span>
+<span class="sd">        agent (object): The RL agent to evaluate.</span>
+<span class="sd">        env (gym.Env): The environment in which to run the episodes.</span>
+<span class="sd">        save_path (str, optional): If provided, saves the results to a CSV file at this path (default: ``None``).</span>
+
 <span class="sd">    Returns:</span>
-<span class="sd">        all_rewards: A list with the lists of cumulative rewards for each airfoil optimization.</span>
-<span class="sd">        states: A list with lists of airfoil shapes for each step of the optimization of each airfoil.</span>
+<span class="sd">        tuple[list, list]: The lists of cumulative rewards for each airfoil optimization, and the lists of airfoil shapes for each step of the optimization of each airfoil.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">return</span> <span class="n">evaluate_airfoil_agent</span><span class="p">(</span>
         <span class="n">agent</span><span class="p">,</span>
@@ -477,14 +490,16 @@
 <div class="viewcode-block" id="evaluate_airfoil_agent_whole_uiuc_mpi">
 <a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.evaluate_airfoil_agent_whole_uiuc_mpi">[docs]</a>
 <span class="k">def</span> <span class="nf">evaluate_airfoil_agent_whole_uiuc_mpi</span><span class="p">(</span><span class="n">agent</span><span class="p">,</span> <span class="n">env</span><span class="p">,</span> <span class="n">save_results_path</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Evaluates an RL agent on all airfoils in the UIUC airfoil database using MPI for parallel processing and saves the results to a CSV file.</span>
-<span class="sd">    If this function is used on a script, it should be run with `mpiexec -n &lt;num_processes&gt; python &lt;script_name&gt;.py`.</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Evaluate an RL agent on all airfoils in the UIUC airfoil database using MPI and save the results to a CSV file.</span>
+
+<span class="sd">    Rank 0 distributes the airfoils and gathers the results, so at least two ranks are needed.</span>
+<span class="sd">    If this function is used in a script, it should be run with ``mpiexec -n &lt;num_processes&gt; python &lt;script_name&gt;.py``.</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        agent: The RL agent to evaluate.</span>
-<span class="sd">        env: The environment in which to run the episodes.</span>
-<span class="sd">        save_results_path: If provided, saves the results to a CSV file at this path.</span>
+<span class="sd">        agent (object): The RL agent to evaluate.</span>
+<span class="sd">        env (gym.Env): The environment in which to run the episodes.</span>
+<span class="sd">        save_results_path (str): Path of the CSV file with the results; nothing is saved if ``None``.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">rank</span> <span class="o">=</span> <span class="n">MPI_RANK</span>
     <span class="n">size</span> <span class="o">=</span> <span class="n">MPI_SIZE</span>
@@ -545,6 +560,16 @@
 
 
 <span class="k">def</span> <span class="nf">extract_metrics</span><span class="p">(</span><span class="n">rewards</span><span class="p">,</span> <span class="n">states</span><span class="p">):</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Extract the initial, final and best rewards and the initial and best shapes of each optimization.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        rewards (list): Cumulative rewards at each step of each optimization.</span>
+<span class="sd">        states (list): Shapes at each step of each optimization.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        tuple: Initial rewards, final rewards and best rewards (np.ndarray), and initial states and best states (list).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">initial_rewards</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">reward</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">reward</span> <span class="ow">in</span> <span class="n">rewards</span><span class="p">])</span>
     <span class="n">final_rewards</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">reward</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">reward</span> <span class="ow">in</span> <span class="n">rewards</span><span class="p">])</span>
     <span class="n">best_rewards</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="nb">max</span><span class="p">(</span><span class="n">reward</span><span class="p">)</span> <span class="k">for</span> <span class="n">reward</span> <span class="ow">in</span> <span class="n">rewards</span><span class="p">])</span>
@@ -555,6 +580,14 @@
 
 
 <span class="k">def</span> <span class="nf">save_results_to_csv</span><span class="p">(</span><span class="n">rewards</span><span class="p">,</span> <span class="n">states</span><span class="p">,</span> <span class="n">save_results_path</span><span class="p">):</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Save the initial and best parameters and CL/CD of each optimization to a CSV file.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        rewards (list): Cumulative rewards at each step of each optimization.</span>
+<span class="sd">        states (list): Shapes at each step of each optimization.</span>
+<span class="sd">        save_results_path (str): Path of the CSV file.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">initial_rewards</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">best_rewards</span><span class="p">,</span> <span class="n">initial_states</span><span class="p">,</span> <span class="n">best_states</span> <span class="o">=</span> <span class="n">extract_metrics</span><span class="p">(</span><span class="n">rewards</span><span class="p">,</span> <span class="n">states</span><span class="p">)</span>
     <span class="n">columns_names</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;initial_param_&quot;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">initial_states</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])]</span>
     <span class="n">columns_names</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">&quot;best_param_&quot;</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">best_states</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])]</span>
@@ -566,6 +599,13 @@
 
 
 <span class="k">def</span> <span class="nf">print_metric_summary</span><span class="p">(</span><span class="n">rewards</span><span class="p">,</span> <span class="n">states</span><span class="p">):</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Print the number of converged airfoils and the statistics of the best CL/CD and its increment.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        rewards (list): Cumulative rewards at each step of each optimization.</span>
+<span class="sd">        states (list): Shapes at each step of each optimization.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">initial_rewards</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">best_rewards</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">extract_metrics</span><span class="p">(</span><span class="n">rewards</span><span class="p">,</span> <span class="n">states</span><span class="p">)</span>
     <span class="c1"># remove states that didn&#39;t converge</span>
     <span class="n">converged_mask</span> <span class="o">=</span> <span class="p">(</span><span class="n">initial_rewards</span> <span class="o">&gt;</span> <span class="n">NON_CONVERGED_REWARD</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">best_rewards</span> <span class="o">&gt;</span> <span class="n">NON_CONVERGED_REWARD</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">initial_rewards</span> <span class="o">!=</span> <span class="n">best_rewards</span><span class="p">)</span>
@@ -617,7 +657,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

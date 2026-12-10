@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -259,6 +266,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -375,23 +389,26 @@
 <div class="viewcode-block" id="run">
 <a class="viewcode-back" href="../../../api/pyLOM.PCA.html#pyLOM.PCA.run">[docs]</a>
 <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;PCA.run&#39;</span><span class="p">)</span>
-<span class="k">def</span> <span class="nf">run</span><span class="p">(</span><span class="n">X</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">divide_variance</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">randomized</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">q</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span><span class="nb">int</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
+<span class="k">def</span> <span class="nf">run</span><span class="p">(</span><span class="n">X</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">divide_variance</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span><span class="nb">str</span><span class="o">=</span><span class="s1">&#39;tsqr_svd&#39;</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">q</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span><span class="nb">int</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
 <span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Run PCA analysis of a matrix.</span>
+<span class="sd">	Principal component analysis of a data matrix, through the POD.</span>
+
+<span class="sd">	The temporal mean is always removed. The rows (features) of X are</span>
+<span class="sd">	distributed over the MPI ranks; the samples are the columns.</span>
 
 <span class="sd">	Args:</span>
-<span class="sd">		X (np.ndarray): data matrix of size [ndims*nmesh,n_temp_snapshots].</span>
-<span class="sd">		divide_variance (bool, optional): whether or not to normalize the data with the variance. It is only effective when removing the mean (default: ``False``).</span>
-<span class="sd">		randomized (bool, optional): whether to perform randomized PCA or not (default: ``False``).</span>
-<span class="sd">		r (int, optional): in case of performing randomized PCA, how many modes do we want to recover. This option has no effect when randomized=False (default: ``1``).</span>
-<span class="sd">		q (int, optional): in case of performing randomized PCA, how many power iterations are performed. This option has no effect when randomized=False (default: ``3``).</span>
-<span class="sd">		seed (int, optional): seed for reproducibility of randomized operations. This option has no effect when randomized=False (default: ``-1``).</span>
+<span class="sd">		X (np.ndarray): Local rows of the data matrix (M,N).</span>
+<span class="sd">		divide_variance (bool, optional): Divide each row by its variance (default: ``True``).</span>
+<span class="sd">		method (str, optional): SVD algorithm, as in POD.run: ``&#39;tsqr_svd&#39;``, ``&#39;svd&#39;`` (serial only) or ``&#39;randomized&#39;`` (default: ``&#39;tsqr_svd&#39;``).</span>
+<span class="sd">		r (int, optional): Number of components of the randomized SVD (default: ``1``).</span>
+<span class="sd">		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).</span>
+<span class="sd">		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method=&#39;randomized&#39; (default: ``-1``).</span>
 
 <span class="sd">	Returns:</span>
-<span class="sd">		[(np.ndarray), (np.ndarray)]: components and scores.</span>
+<span class="sd">		tuple[np.ndarray, np.ndarray]: Local rows of the components (M,K) and scores of each sample (N,K).</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 
-	<span class="n">U</span><span class="p">,</span><span class="n">S</span><span class="p">,</span><span class="n">V</span> <span class="o">=</span> <span class="n">podrun</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">remove_mean</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">divide_variance</span><span class="o">=</span><span class="n">divide_variance</span><span class="p">,</span> <span class="n">randomized</span><span class="o">=</span><span class="n">randomized</span><span class="p">,</span> <span class="n">r</span><span class="o">=</span><span class="n">r</span><span class="p">,</span> <span class="n">q</span><span class="o">=</span><span class="n">q</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span>
+	<span class="n">U</span><span class="p">,</span><span class="n">S</span><span class="p">,</span><span class="n">V</span> <span class="o">=</span> <span class="n">podrun</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">remove_mean</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">divide_variance</span><span class="o">=</span><span class="n">divide_variance</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">,</span> <span class="n">r</span><span class="o">=</span><span class="n">r</span><span class="p">,</span> <span class="n">q</span><span class="o">=</span><span class="n">q</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span>
 
 	<span class="k">return</span> <span class="n">U</span><span class="p">,</span> <span class="n">vecmat</span><span class="p">(</span><span class="n">S</span><span class="p">,</span><span class="n">V</span><span class="p">)</span><span class="o">.</span><span class="n">T</span></div>
 
@@ -436,7 +453,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

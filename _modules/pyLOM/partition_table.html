@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -259,6 +266,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -373,16 +387,31 @@
 <div class="viewcode-block" id="PartitionTable">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.PartitionTable">[docs]</a>
 <span class="k">class</span> <span class="nc">PartitionTable</span><span class="p">(</span><span class="nb">object</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	The partition table class contains information on the </span>
-<span class="sd">	partition used for the given dataset or  it can generate</span>
-<span class="sd">	a new partition</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Partition of a mesh or dataset over the MPI ranks: the number of cells and</span>
+<span class="sd">	points of each partition. It can be read with the data or built as a new</span>
+<span class="sd">	partition.</span>
+
+<span class="sd">	Attributes:</span>
+<span class="sd">		_nparts (int): Number of partitions.</span>
+<span class="sd">		_ids (np.ndarray): Identifier of each partition, from 1 (nparts,).</span>
+<span class="sd">		_elements (np.ndarray): Number of cells of each partition (nparts,).</span>
+<span class="sd">		_points (np.ndarray): Number of points of each partition (nparts,).</span>
+<span class="sd">		_master (bool): Rank 0 is a master without data; always False in serial.</span>
+<span class="sd">		_inods (np.ndarray): Points of this partition, set by :meth:`create_partition_points`; None until then.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 <div class="viewcode-block" id="PartitionTable.__init__">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.PartitionTable.__init__">[docs]</a>
 	<span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">nparts</span><span class="p">,</span><span class="n">ids</span><span class="p">,</span><span class="n">elements</span><span class="p">,</span><span class="n">points</span><span class="p">,</span><span class="n">has_master</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Class constructor</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Build a partition table.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			nparts (int): Number of partitions.</span>
+<span class="sd">			ids (np.ndarray): Identifier of each partition, from 1 (nparts,).</span>
+<span class="sd">			elements (np.ndarray): Number of cells of each partition (nparts,).</span>
+<span class="sd">			points (np.ndarray): Number of points of each partition (nparts,).</span>
+<span class="sd">			has_master (bool, optional): Rank 0 is a master without data; only used in parallel runs (default: ``False``).</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_nparts</span>   <span class="o">=</span> <span class="n">nparts</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_ids</span>      <span class="o">=</span> <span class="n">ids</span>
@@ -392,22 +421,38 @@
 		<span class="bp">self</span><span class="o">.</span><span class="n">_inods</span>    <span class="o">=</span> <span class="kc">None</span></div>
 
 
+<div class="viewcode-block" id="PartitionTable.__str__">
+<a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.PartitionTable.__str__">[docs]</a>
 	<span class="k">def</span> <span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Returns:</span>
+<span class="sd">			str: Table with the identifier and the number of cells and points of each partition.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">out</span>  <span class="o">=</span> <span class="s1">&#39;Partition Table:</span><span class="se">\n</span><span class="s1">number of partitions: </span><span class="si">%d</span><span class="se">\n</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_partitions</span>
 		<span class="n">out</span> <span class="o">+=</span> <span class="s1">&#39;</span><span class="se">\t</span><span class="s1">Ids  |  Elements  |  Points  </span><span class="se">\n</span><span class="s1">&#39;</span>
 		<span class="k">for</span> <span class="n">ipart</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_partitions</span><span class="p">):</span>
 			<span class="n">out</span> <span class="o">+=</span> <span class="s1">&#39;</span><span class="se">\t</span><span class="s1"> </span><span class="si">%03d</span><span class="s1"> |    </span><span class="si">%04d</span><span class="s1">    |    </span><span class="si">%04d</span><span class="s1"> </span><span class="se">\n</span><span class="s1">&#39;</span> <span class="o">%</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">Ids</span><span class="p">[</span><span class="n">ipart</span><span class="p">],</span><span class="bp">self</span><span class="o">.</span><span class="n">Elements</span><span class="p">[</span><span class="n">ipart</span><span class="p">],</span><span class="bp">self</span><span class="o">.</span><span class="n">Points</span><span class="p">[</span><span class="n">ipart</span><span class="p">])</span>
-		<span class="k">return</span> <span class="n">out</span>
+		<span class="k">return</span> <span class="n">out</span></div>
+
 
 <div class="viewcode-block" id="PartitionTable.partition_bounds">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.PartitionTable.partition_bounds">[docs]</a>
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;PartTable.pbounds&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">partition_bounds</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">rank</span><span class="p">,</span><span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span><span class="n">points</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Compute the partition bounds for a given rank</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		First and last (excluded) global rows of a rank.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			rank (int): MPI rank.</span>
+<span class="sd">			ndim (int, optional): Rows per point or cell, for fields with several components (default: ``1``).</span>
+<span class="sd">			points (bool, optional): Use the points (True) or the cells (False) (default: ``True``).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			tuple[int, int]: Start and end rows.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
-		<span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_master</span> <span class="ow">and</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">MPI_SIZE</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span> 
-			<span class="k">return</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span>
+		<span class="c1"># The master holds no data</span>
+		<span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_master</span> <span class="ow">and</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">MPI_SIZE</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+			<span class="k">return</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span>
 		<span class="n">offst</span>    <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_master</span> <span class="k">else</span> <span class="mi">0</span>
 		<span class="n">mask_idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">Ids</span> <span class="o">&lt;</span> <span class="n">rank</span> <span class="o">+</span> <span class="n">offst</span>
 		<span class="n">this_idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">Ids</span> <span class="o">==</span> <span class="n">rank</span> <span class="o">+</span> <span class="n">offst</span>
@@ -421,63 +466,86 @@
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.PartitionTable.create_partition_points">[docs]</a>
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;PartTable.set_ppoints&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">create_partition_points</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">conec</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Find which nodes this partition has</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Find the points of this partition from its connectivity and update the point counts.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			conec (np.ndarray): Connectivity of the local cells, with global point indices; -1 pads cells with fewer nodes.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
-		<span class="bp">self</span><span class="o">.</span><span class="n">_inods</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">conec</span><span class="o">.</span><span class="n">flatten</span><span class="p">())</span>
+		<span class="n">conec</span>       <span class="o">=</span> <span class="n">conec</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span>
+		<span class="bp">self</span><span class="o">.</span><span class="n">_inods</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">conec</span><span class="p">[</span><span class="n">conec</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">])</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">update_points</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_inods</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span></div>
 
 
 <div class="viewcode-block" id="PartitionTable.partition_points">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.PartitionTable.partition_points">[docs]</a>
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;PartTable.ppoints&#39;</span><span class="p">)</span>
-	<span class="k">def</span> <span class="nf">partition_points</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">npoints</span><span class="p">,</span><span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Compute the points to be read for this partition</span>
+	<span class="k">def</span> <span class="nf">partition_points</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">ndim</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Global rows of the points of this partition, as found by create_partition_points.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			ndim (int, optional): Rows per point; the rows of point p are ndim*p, ..., ndim*p + ndim - 1 (default: ``1``).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: Global rows (npoints*ndim,).</span>
 <span class="sd">		&#39;&#39;&#39;</span>
-		<span class="n">mynods</span>  <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([],</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
-		<span class="c1"># Deal with multiple dimensions</span>
-		<span class="k">for</span> <span class="n">idim</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ndim</span><span class="p">):</span>
-			<span class="n">mynods</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hstack</span><span class="p">((</span><span class="n">mynods</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">_inods</span><span class="o">+</span><span class="n">idim</span><span class="o">*</span><span class="n">npoints</span><span class="p">))</span>
-		<span class="k">return</span> <span class="n">mynods</span>		</div>
+		<span class="k">return</span> <span class="p">(</span><span class="n">ndim</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_inods</span><span class="p">[:,</span><span class="kc">None</span><span class="p">]</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">ndim</span><span class="p">,</span><span class="n">dtype</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_inods</span><span class="o">.</span><span class="n">dtype</span><span class="p">))</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span></div>
 
 
 <div class="viewcode-block" id="PartitionTable.reorder_points">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.PartitionTable.reorder_points">[docs]</a>
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;PartTable.reorder&#39;</span><span class="p">)</span>
-	<span class="k">def</span> <span class="nf">reorder_points</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">xyz</span><span class="p">,</span><span class="n">conectivity</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Reorder the points array so that in matches with</span>
-<span class="sd">		the partition table, in serial algorithm.</span>
+	<span class="k">def</span> <span class="nf">reorder_points</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">xyz</span><span class="p">,</span><span class="n">connectivity</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Reorder the points to follow the partition table, in serial.</span>
+
+<span class="sd">		The output holds the nodes of the cells of each partition, partition after</span>
+<span class="sd">		partition. A node shared by several partitions appears once in each of them,</span>
+<span class="sd">		so the output can have more points than the input.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			xyz (np.ndarray): Point coordinates (npoints,ndim).</span>
+<span class="sd">			connectivity (np.ndarray): Connectivity of all the cells, partition after partition; -1 pads cells with fewer nodes.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			np.ndarray: Reordered coordinates.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
-		<span class="n">xyz_new</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">xyz</span><span class="p">)</span>
-		<span class="c1"># Loop all the partitions</span>
+		<span class="n">mynods</span> <span class="o">=</span> <span class="p">[]</span>
+		<span class="c1"># Loop all the partitions, their elements are consecutive in the connectivity</span>
 		<span class="k">for</span> <span class="n">ipart</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_partitions</span><span class="p">):</span>
-			<span class="n">mynods</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">partition_points</span><span class="p">(</span><span class="n">ipart</span><span class="p">,</span><span class="n">conectivity</span><span class="p">)</span>
-			<span class="c1"># Rearrange the node vector</span>
-			<span class="n">nstart</span>  <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">Points</span><span class="p">[:</span><span class="n">ipart</span><span class="p">])</span>
-			<span class="n">nend</span>    <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">Points</span><span class="p">[</span><span class="n">ipart</span><span class="p">]</span> <span class="o">+</span> <span class="n">nstart</span>
-			<span class="n">xyz_new</span><span class="p">[</span><span class="n">nstart</span><span class="p">:</span><span class="n">nend</span><span class="p">]</span> <span class="o">=</span> <span class="n">xyz</span><span class="p">[</span><span class="n">mynods</span><span class="p">]</span>
+			<span class="n">istart</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">Elements</span><span class="p">[:</span><span class="n">ipart</span><span class="p">]))</span>
+			<span class="n">iend</span>   <span class="o">=</span> <span class="n">istart</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">Elements</span><span class="p">[</span><span class="n">ipart</span><span class="p">])</span>
+			<span class="n">conec</span>  <span class="o">=</span> <span class="n">connectivity</span><span class="p">[</span><span class="n">istart</span><span class="p">:</span><span class="n">iend</span><span class="p">]</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span>
+			<span class="c1"># Negative entries pad the elements with fewer nodes</span>
+			<span class="n">mynods</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">conec</span><span class="p">[</span><span class="n">conec</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">]))</span>
 		<span class="c1"># Return</span>
-		<span class="k">return</span> <span class="n">xyz_new</span></div>
+		<span class="k">return</span> <span class="n">xyz</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">mynods</span><span class="p">)]</span></div>
 
 
 <div class="viewcode-block" id="PartitionTable.update_points">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.PartitionTable.update_points">[docs]</a>
 	<span class="k">def</span> <span class="nf">update_points</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">npoints_new</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Update the number of points on the table</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Update the number of points of every partition.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			npoints_new (int): New number of points of this rank; gathered from all the ranks.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">p</span> <span class="o">=</span> <span class="n">mpi_gather</span><span class="p">(</span><span class="n">npoints_new</span><span class="p">,</span><span class="nb">all</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-		<span class="bp">self</span><span class="o">.</span><span class="n">_points</span> <span class="o">=</span> <span class="n">p</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">p</span><span class="p">,</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">p</span><span class="p">],</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span></div>
+		<span class="n">p</span> <span class="o">=</span> <span class="n">p</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">p</span><span class="p">,</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">p</span><span class="p">],</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
+		<span class="c1"># The master is not one of the partitions</span>
+		<span class="bp">self</span><span class="o">.</span><span class="n">_points</span> <span class="o">=</span> <span class="n">p</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_master</span> <span class="k">else</span> <span class="n">p</span></div>
 
 
 <div class="viewcode-block" id="PartitionTable.check_split">
 <a class="viewcode-back" href="../../api/pyLOM.html#pyLOM.PartitionTable.check_split">[docs]</a>
 	<span class="k">def</span> <span class="nf">check_split</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		See if a table has the same number of subdomains</span>
-<span class="sd">		than the number of mpi ranks</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Whether the table has one partition per rank (plus the master, if any).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			bool: True if the data can be read with the stored partition.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="c1"># Deal with master and serial</span>
 		<span class="n">offst</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_master</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">MPI_SIZE</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="mi">0</span>
@@ -489,8 +557,17 @@
 	<span class="nd">@classmethod</span>
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;PartTable.new&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">new</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span><span class="n">nparts</span><span class="p">,</span><span class="n">nelems</span><span class="p">,</span><span class="n">npoints</span><span class="p">,</span><span class="n">has_master</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Create a new partition table, in serial algorithm.</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		New partition table that splits the cells and points evenly, in serial.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			nparts (int): Number of partitions.</span>
+<span class="sd">			nelems (int): Total number of cells.</span>
+<span class="sd">			npoints (int): Total number of points.</span>
+<span class="sd">			has_master (bool, optional): Rank 0 is a master without data (default: ``False``).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			PartitionTable: The new table.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">ids</span>      <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">nparts</span><span class="p">,),</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
 		<span class="n">points</span>   <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">nparts</span><span class="p">,),</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
@@ -513,9 +590,17 @@
 	<span class="nd">@classmethod</span>
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;PartTable.from_pyQvarsi&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">from_pyQvarsi</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span><span class="n">ptable</span><span class="p">,</span><span class="n">porder</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span><span class="n">ndime</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span><span class="n">has_master</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Create a partition table from a partition table coming</span>
-<span class="sd">		from pyQvarsi</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Partition table from a pyQvarsi partition table.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			ptable (pyQvarsi.PartitionTable): Table to convert.</span>
+<span class="sd">			porder (int, optional): Polynomial order of the elements; each one becomes porder**ndime linear cells (default: ``1``).</span>
+<span class="sd">			ndime (int, optional): Number of dimensions of the elements (default: ``3``).</span>
+<span class="sd">			has_master (bool, optional): Rank 0 is a master without data (default: ``False``).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			PartitionTable: The new table.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">nparts</span>   <span class="o">=</span> <span class="n">ptable</span><span class="o">.</span><span class="n">n_partitions</span>
 		<span class="n">ids</span>      <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="n">nparts</span><span class="o">+</span><span class="mi">1</span><span class="p">,</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">)</span>
@@ -526,21 +611,27 @@
 
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">n_partitions</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;int: Number of partitions.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nparts</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">Ids</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Identifier of each partition, from 1.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ids</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">Elements</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Number of cells of each partition.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_elements</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">Points</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Number of points of each partition.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_points</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">has_master</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;bool: Whether rank 0 is a master without data.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_master</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">nodes</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;np.ndarray: Global indices of the points of this partition, or None if not computed.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_inods</span>
 	<span class="nd">@nodes</span><span class="o">.</span><span class="n">setter</span>
 	<span class="k">def</span> <span class="nf">nodes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">inods</span><span class="p">):</span>
@@ -587,7 +678,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

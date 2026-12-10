@@ -56,7 +56,7 @@
     <link rel="prev" title="pyLOM.SPOD" href="pyLOM.SPOD.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -155,6 +155,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -267,6 +274,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -315,9 +329,13 @@
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.DMD.html">pyLOM.DMD</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.GPOD.html">pyLOM.GPOD</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.GPR.html">pyLOM.GPR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="pyLOM.LAMINE.html">pyLOM.LAMINE</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.MANIFOLD.html">pyLOM.MANIFOLD</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="pyLOM.NN.html">pyLOM.NN</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.GAVI.html">pyLOM.NN.GAVI</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.architectures.html">pyLOM.NN.architectures</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.gns.html">pyLOM.NN.gns</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.utils.html">pyLOM.NN.utils</a></li>
 </ul>
 </details></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.PCA.html">pyLOM.PCA</a></li>
@@ -399,38 +417,181 @@
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.h5_append_dset">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_append_dset</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xyz</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">varDict</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fieldDict</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ordering</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">point</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'a'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mpio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nopartition</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_append_dset" title="Link to this definition">#</a></dt>
-<dd><p>Save a Dataset in HDF5</p>
+<dd><p>Append the variables and fields of a dataset as a new part of an HDF5 file.</p>
+<p>The file is created if it has no dataset yet. The part number is read from
+the file, so several files can be appended in the same run and a file written
+by an earlier run can be continued.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>xyz</strong> (<em>np.ndarray</em>) – Local point coordinates (npoints,ndim).</p></li>
+<li><p><strong>varDict</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – Variables, <code class="docutils literal notranslate"><span class="pre">{'name':</span> <span class="pre">{'idim':</span> <span class="pre">int,</span> <span class="pre">'value':</span> <span class="pre">np.ndarray}}</span></code>.</p></li>
+<li><p><strong>fieldDict</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – Fields, <code class="docutils literal notranslate"><span class="pre">{'name':</span> <span class="pre">{'ndim':</span> <span class="pre">int,</span> <span class="pre">'value':</span> <span class="pre">np.ndarray}}</span></code>.</p></li>
+<li><p><strong>ordering</strong> (<em>np.ndarray</em>) – Global index of each local point (npoints,).</p></li>
+<li><p><strong>point</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Whether the data is on points (True) or cells (False).</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a>) – Partition table of the data.</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Mode to open the file (default: <code class="docutils literal notranslate"><span class="pre">'a'</span></code>).</p></li>
+<li><p><strong>mpio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Use parallel IO when running on several ranks (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>nopartition</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Save without repeated points, so any number of ranks can read the file; parallel IO only (default: <code class="docutils literal notranslate"><span class="pre">False</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pyLOM.io.h5_append_dset_resizable">
+<span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_append_dset_resizable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xyz</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">varDict</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fieldDict</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ordering</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">point</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">append_total_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'a'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mpio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nopartition</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_append_dset_resizable" title="Link to this definition">#</a></dt>
+<dd><p>Append a block of fixed size to resizable HDF5 arrays.</p>
+<p>The file keeps the <code class="docutils literal notranslate"><span class="pre">VARIABLES</span></code> and <code class="docutils literal notranslate"><span class="pre">FIELDS</span></code> layout of a regular save. A
+cursor stored in the file separates the number of entries written from the
+reserved capacity, so reopening the file continues after the last committed
+block.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>xyz</strong> (<em>np.ndarray</em>) – Local point coordinates (npoints,ndim).</p></li>
+<li><p><strong>varDict</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – Variables of the block, <code class="docutils literal notranslate"><span class="pre">{'name':</span> <span class="pre">{'idim':</span> <span class="pre">int,</span> <span class="pre">'value':</span> <span class="pre">np.ndarray}}</span></code>.</p></li>
+<li><p><strong>fieldDict</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – Fields of the block, <code class="docutils literal notranslate"><span class="pre">{'name':</span> <span class="pre">{'ndim':</span> <span class="pre">int,</span> <span class="pre">'value':</span> <span class="pre">np.ndarray}}</span></code>.</p></li>
+<li><p><strong>ordering</strong> (<em>np.ndarray</em>) – Global index of each local point (npoints,).</p></li>
+<li><p><strong>point</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Whether the data is on points (True) or cells (False).</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a>) – Partition table of the data.</p></li>
+<li><p><strong>append_total_size</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Initial, or enlarged, physical capacity; the append dimension stays unlimited (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>, one block).</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Mode to open the file (default: <code class="docutils literal notranslate"><span class="pre">'a'</span></code>).</p></li>
+<li><p><strong>mpio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Use parallel IO; required when running on several ranks (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>nopartition</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Store the rows by their global index, so any number of ranks can read the file (default: <code class="docutils literal notranslate"><span class="pre">False</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Every block must have the length, names, dtypes and dimensions of the
+first. With <code class="docutils literal notranslate"><span class="pre">nopartition</span></code>, points repeated on several ranks must have the
+same coordinates and field values on all of them. Every rank must pass the
+same names, dtypes, block size and <code class="docutils literal notranslate"><span class="pre">append_total_size</span></code>, and every block
+the mesh and partition of the first; this is not checked. Files with
+reserved capacity need a pyLOM version that reads the append cursor.</p>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pyLOM.io.h5_create_compressed">
+<span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_create_compressed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">basedir</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">r</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">nmod</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">nvars</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">nlayers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">conv_chan</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">kernel</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">nAEsG</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">nptxAE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">dtype</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.dtype.html#numpy.dtype" title="(in NumPy v2.5)"><span class="pre">dtype</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_create_compressed" title="Link to this definition">#</a></dt>
+<dd><p>Create the HDF5 file of a Q matrix compressed with GAVI.</p>
+<p>The file holds the scalers (<code class="docutils literal notranslate"><span class="pre">STATS</span></code>), the decoder parameters (<code class="docutils literal notranslate"><span class="pre">DECODER</span></code>)
+and the factorized latent spaces (<code class="docutils literal notranslate"><span class="pre">LATENTS</span></code>) of every autoencoder; the
+datasets are filled later with h5_flush_compressed. The compression method is described in the paper below.</p>
+<p>Eiximeno, B., Miró, A., Kumar, V., Encinar, M. P., Rodríguez, I., &amp; Lehmkuhl, O. (2026).
+Towards a co-processing strategy for data compression of turbulent flows using geometry
+agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
+<a class="reference external" href="https://doi.org/10.1088/1742-6596/3230/1/012016">https://doi.org/10.1088/1742-6596/3230/1/012016</a></p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Name of the file, without the .h5 extension.</p></li>
+<li><p><strong>basedir</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Directory of the file.</p></li>
+<li><p><strong>r</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Truncation of the latent space.</p></li>
+<li><p><strong>nmod</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of modes being compressed.</p></li>
+<li><p><strong>nvars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of variables being compressed.</p></li>
+<li><p><strong>nlayers</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of convolutional layers of the decoder.</p></li>
+<li><p><strong>conv_chan</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of convolutional channels of each layer of the decoder.</p></li>
+<li><p><strong>kernel</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Kernel size of the convolutions.</p></li>
+<li><p><strong>nAEsG</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Total number of autoencoders.</p></li>
+<li><p><strong>nptxAE</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of points of each autoencoder.</p></li>
+<li><p><strong>dtype</strong> (<em>np.dtype</em>) – Precision of the stored arrays.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pyLOM.io.h5_flush_compressed">
+<span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_flush_compressed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">basedir</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">ist</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">ien</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">means</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">stds</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">weights</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">biases</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">Q</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">B</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_flush_compressed" title="Link to this definition">#</a></dt>
+<dd><p>Write the results of some autoencoders in a file created by h5_create_compressed. The compression method is described in the paper below.</p>
+<p>Eiximeno, B., Miró, A., Kumar, V., Encinar, M. P., Rodríguez, I., &amp; Lehmkuhl, O. (2026).
+Towards a co-processing strategy for data compression of turbulent flows using geometry
+agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
+<a class="reference external" href="https://doi.org/10.1088/1742-6596/3230/1/012016">https://doi.org/10.1088/1742-6596/3230/1/012016</a></p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Name of the file, without the .h5 extension.</p></li>
+<li><p><strong>basedir</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Directory of the file.</p></li>
+<li><p><strong>ist</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – First autoencoder of this rank.</p></li>
+<li><p><strong>ien</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Last autoencoder of this rank (excluded).</p></li>
+<li><p><strong>means</strong> (<em>np.ndarray</em>) – Means of the compressed data.</p></li>
+<li><p><strong>stds</strong> (<em>np.ndarray</em>) – Standard deviations of the compressed data.</p></li>
+<li><p><strong>weights</strong> (<em>np.ndarray</em>) – Weights of the decoders.</p></li>
+<li><p><strong>biases</strong> (<em>np.ndarray</em>) – Biases of the decoders.</p></li>
+<li><p><strong>Q</strong> (<em>np.ndarray</em>) – Q matrices of the factorized latent vectors.</p></li>
+<li><p><strong>B</strong> (<em>np.ndarray</em>) – B matrices of the factorized latent vectors.</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.h5_load_DMD">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_load_DMD</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">vars</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nmod</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_load_DMD" title="Link to this definition">#</a></dt>
-<dd><p>Load DMD variables from an HDF5 file.</p>
+<dd><p>Load DMD results from an HDF5 file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>vars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a>) – Arrays to load, any of <code class="docutils literal notranslate"><span class="pre">'Phi'</span></code>, <code class="docutils literal notranslate"><span class="pre">'mu'</span></code> (real and imaginary parts) and <code class="docutils literal notranslate"><span class="pre">'bJov'</span></code>.</p></li>
+<li><p><strong>nmod</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of modes to load; -1 loads them all.</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a><em>, </em><em>optional</em>) – Partition table to read the distributed array with; the one in the file when None (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The requested arrays, in the order Phi, muReal, muImag, bJov.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.h5_load_POD">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_load_POD</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">vars</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nmod</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_load_POD" title="Link to this definition">#</a></dt>
-<dd><p>Load POD variables from an HDF5 file.</p>
+<dd><p>Load POD results from an HDF5 file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>vars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a>) – Arrays to load, any of <code class="docutils literal notranslate"><span class="pre">'U'</span></code>, <code class="docutils literal notranslate"><span class="pre">'S'</span></code> and <code class="docutils literal notranslate"><span class="pre">'V'</span></code>.</p></li>
+<li><p><strong>nmod</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of modes to load; -1 loads them all.</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a><em>, </em><em>optional</em>) – Partition table to read the distributed array with; the one in the file when None (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The requested arrays, in the order U, S, V.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.h5_load_QR">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_load_QR</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">vars</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_load_QR" title="Link to this definition">#</a></dt>
-<dd><p>Load QR variables from an HDF5 file.</p>
+<dd><p>Load matrices of a QR factorization from an HDF5 file.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>fname</strong> (<em>string</em>) – file name</p></li>
-<li><p><strong>vars</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#list" title="(in Python v3.14)"><em>list</em></a>) – variables to load, it must be any of Q, B, Y.</p></li>
-<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a><em>, </em><em>optional</em>) – partition table used to load the data (default, None)</p></li>
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>vars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a>) – Matrices to load, any of <code class="docutils literal notranslate"><span class="pre">'Q'</span></code>, <code class="docutils literal notranslate"><span class="pre">'Y'</span></code> and <code class="docutils literal notranslate"><span class="pre">'B'</span></code>.</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a><em>, </em><em>optional</em>) – Partition table to read the distributed array with; the one in the file when None (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>list of the np.ndarray requested to load.</p>
+<dd class="field-even"><p>The requested matrices, in the order Q, Y, B.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#list" title="(in Python v3.14)">list</a></p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -438,52 +599,185 @@
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.h5_load_SPOD">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_load_SPOD</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">vars</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nmod</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_load_SPOD" title="Link to this definition">#</a></dt>
-<dd><p>Load SPOD variables from an HDF5 file.</p>
+<dd><p>Load SPOD results from an HDF5 file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>vars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a>) – Arrays to load, any of <code class="docutils literal notranslate"><span class="pre">'L'</span></code>, <code class="docutils literal notranslate"><span class="pre">'P'</span></code>, <code class="docutils literal notranslate"><span class="pre">'f'</span></code> and <code class="docutils literal notranslate"><span class="pre">'A'</span></code> (only if it was saved).</p></li>
+<li><p><strong>nmod</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of modes (frequencies) of P and A to load; -1 loads them all.</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a><em>, </em><em>optional</em>) – Partition table to read the distributed array with; the one in the file when None (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The requested arrays, in the order L, P, f, A.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pyLOM.io.h5_load_compressed">
+<span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_load_compressed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">basedir</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.partition_table.PartitionTable"><span class="pre">PartitionTable</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">nelxAE</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_load_compressed" title="Link to this definition">#</a></dt>
+<dd><p>Load the data needed to decompress a Q matrix compressed with GAVI. The compression method is described in the paper below.</p>
+<p>Eiximeno, B., Miró, A., Kumar, V., Encinar, M. P., Rodríguez, I., &amp; Lehmkuhl, O. (2026).
+Towards a co-processing strategy for data compression of turbulent flows using geometry
+agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
+<a class="reference external" href="https://doi.org/10.1088/1742-6596/3230/1/012016">https://doi.org/10.1088/1742-6596/3230/1/012016</a></p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Name of the file, with its extension.</p></li>
+<li><p><strong>basedir</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Directory of the file.</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a>) – Partition of the mesh where the data is decompressed.</p></li>
+<li><p><strong>nelxAE</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of cells of each autoencoder.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Means and standard deviations of the inputs, weights and biases of the decoders, and the Q and B matrices of the factorized latent spaces of the autoencoders of this rank.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.h5_load_dset">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_load_dset</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mpio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_load_dset" title="Link to this definition">#</a></dt>
-<dd><p>Load a dataset in HDF5</p>
+<dd><p>Load a dataset from an HDF5 file, in serial or in parallel.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a><em>, </em><em>optional</em>) – Partition table to read the data with; a table with nodes (e.g. from a mesh) reads those points. A new even split is used when None, when it does not match the number of ranks, or when its counts do not add up to the rows in the file (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+<li><p><strong>mpio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Use parallel IO when running on several ranks; otherwise every rank opens the file on its own (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Local coordinates xyz, global index of each local point, whether the data is on points, partition table, variables and fields.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pyLOM.io.h5_load_graph_serial">
+<span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_load_graph_serial</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_load_graph_serial" title="Link to this definition">#</a></dt>
+<dd><p>Load a graph saved by h5_save_graph_serial.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Number of nodes, number of edges, edge index (2,E) as int64, node features and edge features, as ordered dictionaries in the stored order and precision.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.h5_load_mesh">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_load_mesh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mpio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_load_mesh" title="Link to this definition">#</a></dt>
-<dd><p>Load a mesh in HDF5</p>
+<dd><p>Load a mesh from an HDF5 file, in serial or in parallel.</p>
+<p>A file without repeated points (saved in serial, or in parallel with
+<code class="docutils literal notranslate"><span class="pre">nopartition=True</span></code>) is repartitioned for the current number of ranks;
+a file saved in parallel with repeated points needs the same number of ranks.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>mpio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Use parallel IO when running on several ranks; otherwise every rank opens the file on its own (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Mesh type, local coordinates, local connectivity, element types, global cell indices, global point indices and partition table.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pyLOM.io.h5_load_partition_table">
+<span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_load_partition_table</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_load_partition_table" title="Link to this definition">#</a></dt>
+<dd><p>Load a partition table from an HDF5 file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The stored partition table.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable">PartitionTable</a></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.h5_save_DMD">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_save_DMD</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">muReal</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">muImag</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">Phi</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bJov</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nvars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pointData</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'w'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_save_DMD" title="Link to this definition">#</a></dt>
-<dd><p>Store DMD variables into an HDF5 file.
-Can be appended to another HDF by setting the
-mode to ‘a’. Then no partition table will be saved.</p>
+<dd><p>Save DMD results to an HDF5 file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>muReal</strong> (<em>np.ndarray</em>) – Real part of the eigenvalues (K,).</p></li>
+<li><p><strong>muImag</strong> (<em>np.ndarray</em>) – Imaginary part of the eigenvalues (K,).</p></li>
+<li><p><strong>Phi</strong> (<em>np.ndarray</em>) – Local rows of the modes (M,K).</p></li>
+<li><p><strong>bJov</strong> (<em>np.ndarray</em>) – Amplitudes (K,).</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a>) – Partition table of the data.</p></li>
+<li><p><strong>nvars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of variables stacked in the data (default: <code class="docutils literal notranslate"><span class="pre">1</span></code>).</p></li>
+<li><p><strong>pointData</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Whether the data is on points (True) or cells (False) (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Mode to open the file, <code class="docutils literal notranslate"><span class="pre">'w'</span></code> to overwrite it or <code class="docutils literal notranslate"><span class="pre">'a'</span></code> to add to it; in append mode the version and partition table are not written again (default: <code class="docutils literal notranslate"><span class="pre">'w'</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.h5_save_POD">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_save_POD</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">U</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">S</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">V</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nvars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pointData</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'w'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_save_POD" title="Link to this definition">#</a></dt>
-<dd><p>Store POD variables into an HDF5 file.
-Can be appended to another HDF by setting the
-mode to ‘a’. Then no partition table will be saved.</p>
+<dd><p>Save POD results to an HDF5 file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>U</strong> (<em>np.ndarray</em>) – Local rows of the spatial modes, or None to skip them.</p></li>
+<li><p><strong>S</strong> (<em>np.ndarray</em>) – Singular values, or None to skip them.</p></li>
+<li><p><strong>V</strong> (<em>np.ndarray</em>) – Temporal coefficients, or None to skip them.</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a>) – Partition table of the data.</p></li>
+<li><p><strong>nvars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of variables stacked in the data (default: <code class="docutils literal notranslate"><span class="pre">1</span></code>).</p></li>
+<li><p><strong>pointData</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Whether the data is on points (True) or cells (False) (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Mode to open the file, <code class="docutils literal notranslate"><span class="pre">'w'</span></code> to overwrite it or <code class="docutils literal notranslate"><span class="pre">'a'</span></code> to add to it; in append mode the version and partition table are not written again (default: <code class="docutils literal notranslate"><span class="pre">'w'</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.h5_save_QR">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_save_QR</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">Q</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">Y</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">B</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nvars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pointData</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'w'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_save_QR" title="Link to this definition">#</a></dt>
-<dd><p>Store QR variables into an HDF5 file. Can be appended to another HDF by setting the mode to ‘a’. Then no partition table will be saved.</p>
+<dd><p>Save the matrices of a QR factorization to an HDF5 file.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>fname</strong> (<em>string</em>) – file name</p></li>
-<li><p><strong>Q</strong> (<em>np.ndarray</em>) – Q matrix</p></li>
-<li><p><strong>Y</strong> (<em>np.ndarray</em>) – Randomized matrix before QR</p></li>
-<li><p><strong>B</strong> (<em>np.ndarray</em>) – R upper triangular matrix or B in case of doing randomized QR</p></li>
-<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a>) – partition table</p></li>
-<li><p><strong>nvars</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#int" title="(in Python v3.14)"><em>int</em></a><em>, </em><em>optional</em>) – number of variables analyzed jointly (default=1)</p></li>
-<li><p><strong>pointData</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.14)"><em>bool</em></a><em>, </em><em>optional</em>) – whether is point data or cell data (default=True)</p></li>
-<li><p><strong>mode</strong> (<em>Writing</em>) – the h5 will be written again or appended.</p></li>
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>Q</strong> (<em>np.ndarray</em>) – Local rows of Q, or None to skip it.</p></li>
+<li><p><strong>Y</strong> (<em>np.ndarray</em>) – Local rows of the randomized sketch, or None to skip it.</p></li>
+<li><p><strong>B</strong> (<em>np.ndarray</em>) – R, or B of a randomized QR, or None to skip it; the same on every rank.</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a>) – Partition table of the data.</p></li>
+<li><p><strong>nvars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of variables stacked in the data (default: <code class="docutils literal notranslate"><span class="pre">1</span></code>).</p></li>
+<li><p><strong>pointData</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Whether the data is on points (True) or cells (False) (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Mode to open the file, <code class="docutils literal notranslate"><span class="pre">'w'</span></code> to overwrite it or <code class="docutils literal notranslate"><span class="pre">'a'</span></code> to add to it; in append mode the version and partition table are not written again (default: <code class="docutils literal notranslate"><span class="pre">'w'</span></code>).</p></li>
 </ul>
 </dd>
 </dl>
@@ -491,66 +785,221 @@ mode to ‘a’. Then no partition table will be saved.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.h5_save_SPOD">
-<span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_save_SPOD</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">L</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">P</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">f</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nvars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pointData</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'w'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_save_SPOD" title="Link to this definition">#</a></dt>
-<dd><p>Store SPOD variables into an HDF5 file.
-Can be appended to another HDF by setting the
-mode to ‘a’. Then no partition table will be saved.</p>
+<span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_save_SPOD</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">L</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">P</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">f</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nvars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pointData</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'w'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">A</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_save_SPOD" title="Link to this definition">#</a></dt>
+<dd><p>Save SPOD results to an HDF5 file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>L</strong> (<em>np.ndarray</em>) – Modal energy (nf,nBlks).</p></li>
+<li><p><strong>P</strong> (<em>np.ndarray</em>) – Local rows of the modes (M*nBlks,nf).</p></li>
+<li><p><strong>f</strong> (<em>np.ndarray</em>) – Frequencies (nf,).</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a>) – Partition table of the data.</p></li>
+<li><p><strong>nvars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Number of variables stacked in the data (default: <code class="docutils literal notranslate"><span class="pre">1</span></code>).</p></li>
+<li><p><strong>pointData</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Whether the data is on points (True) or cells (False) (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Mode to open the file, <code class="docutils literal notranslate"><span class="pre">'w'</span></code> to overwrite it or <code class="docutils literal notranslate"><span class="pre">'a'</span></code> to add to it; in append mode the version and partition table are not written again (default: <code class="docutils literal notranslate"><span class="pre">'w'</span></code>).</p></li>
+<li><p><strong>A</strong> (<em>np.ndarray</em><em>, </em><em>optional</em>) – Block expansion coefficients (nBlks*nBlks,nf), the same on every rank; not saved when None (default: <code class="docutils literal notranslate"><span class="pre">None</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.h5_save_VAE">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_save_VAE</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kld</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mse</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">val_loss</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">train_loss_avg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">corrcoef</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'w'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_save_VAE" title="Link to this definition">#</a></dt>
-<dd><p>Store VAE results.</p>
+<dd><p>Save the training history of a variational autoencoder to an HDF5 file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>kld</strong> (<em>np.ndarray</em>) – Kullback-Leibler divergence per epoch.</p></li>
+<li><p><strong>mse</strong> (<em>np.ndarray</em>) – Mean squared error per epoch.</p></li>
+<li><p><strong>val_loss</strong> (<em>np.ndarray</em>) – Validation loss per epoch.</p></li>
+<li><p><strong>train_loss_avg</strong> (<em>np.ndarray</em>) – Average training loss per epoch.</p></li>
+<li><p><strong>corrcoef</strong> (<em>np.ndarray</em>) – Correlation coefficients.</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Mode to open the file (default: <code class="docutils literal notranslate"><span class="pre">'w'</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.h5_save_dset">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_save_dset</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xyz</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">varDict</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fieldDict</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ordering</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">point</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'w'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mpio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nopartition</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_save_dset" title="Link to this definition">#</a></dt>
-<dd><p>Save a Dataset in HDF5</p>
+<dd><p>Save a dataset to an HDF5 file, in serial or in parallel.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>xyz</strong> (<em>np.ndarray</em>) – Local point coordinates (npoints,ndim).</p></li>
+<li><p><strong>varDict</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – Variables, <code class="docutils literal notranslate"><span class="pre">{'name':</span> <span class="pre">{'idim':</span> <span class="pre">int,</span> <span class="pre">'value':</span> <span class="pre">np.ndarray}}</span></code>.</p></li>
+<li><p><strong>fieldDict</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – Fields, <code class="docutils literal notranslate"><span class="pre">{'name':</span> <span class="pre">{'ndim':</span> <span class="pre">int,</span> <span class="pre">'value':</span> <span class="pre">np.ndarray}}</span></code>.</p></li>
+<li><p><strong>ordering</strong> (<em>np.ndarray</em>) – Global index of each local point (npoints,).</p></li>
+<li><p><strong>point</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Whether the data is on points (True) or cells (False).</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a>) – Partition table of the data.</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Mode to open the file (default: <code class="docutils literal notranslate"><span class="pre">'w'</span></code>).</p></li>
+<li><p><strong>mpio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Use parallel IO when running on several ranks (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>nopartition</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Save without repeated points, so any number of ranks can read the file; parallel IO only (default: <code class="docutils literal notranslate"><span class="pre">False</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="pyLOM.io.h5_save_graph_serial">
+<span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_save_graph_serial</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_nodes</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">num_edges</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edge_index</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">node_features_dict</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edge_features_dict</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'w'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_save_graph_serial" title="Link to this definition">#</a></dt>
+<dd><p>Save a graph to an HDF5 file in serial, with a flat schema.</p>
+<p>The file holds a group <code class="docutils literal notranslate"><span class="pre">/GRAPH</span></code> with the attribute <code class="docutils literal notranslate"><span class="pre">schema</span> <span class="pre">=</span> <span class="pre">'graph_flat_v2'</span></code>
+and the datasets <code class="docutils literal notranslate"><span class="pre">numNodes</span></code> (i4[1]), <code class="docutils literal notranslate"><span class="pre">numEdges</span></code> (i4[1]) and <code class="docutils literal notranslate"><span class="pre">edgeIndex</span></code>
+(i4[2,E]), plus the groups <code class="docutils literal notranslate"><span class="pre">NODEFEATRS</span></code> and <code class="docutils literal notranslate"><span class="pre">EDGEFEATRS</span></code> with one dataset per
+feature, (N,k) or (E,k) in the precision of the graph, and their names, in
+order, in the attribute <code class="docutils literal notranslate"><span class="pre">feature_names</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>num_nodes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of nodes.</p></li>
+<li><p><strong>num_edges</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of edges.</p></li>
+<li><p><strong>edge_index</strong> (<em>np.ndarray</em>) – Edges as (2,E) or (E,2) node indices.</p></li>
+<li><p><strong>node_features_dict</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – Node features, name to array (N,k).</p></li>
+<li><p><strong>edge_features_dict</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – Edge features, name to array (E,k).</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Mode to open the file (default: <code class="docutils literal notranslate"><span class="pre">'w'</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.h5_save_mesh">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">h5_save_mesh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mtype</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">xyz</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">conec</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eltype</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cellO</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pointO</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'w'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mpio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nopartition</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.h5_save_mesh" title="Link to this definition">#</a></dt>
-<dd><p>Save a Mesh in HDF5</p>
+<dd><p>Save a mesh to an HDF5 file, in serial or in parallel.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>mtype</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Mesh type, <code class="docutils literal notranslate"><span class="pre">'STRUCT2D'</span></code>, <code class="docutils literal notranslate"><span class="pre">'STRUCT3D'</span></code> or <code class="docutils literal notranslate"><span class="pre">'UNSTRUCT'</span></code>.</p></li>
+<li><p><strong>xyz</strong> (<em>np.ndarray</em>) – Local point coordinates (npoints,ndim).</p></li>
+<li><p><strong>conec</strong> (<em>np.ndarray</em>) – Local connectivity (ncells,nnodcell).</p></li>
+<li><p><strong>eltype</strong> (<em>np.ndarray</em>) – Element type of each local cell (ncells,).</p></li>
+<li><p><strong>cellO</strong> (<em>np.ndarray</em>) – Global index of each local cell (ncells,).</p></li>
+<li><p><strong>pointO</strong> (<em>np.ndarray</em>) – Global index of each local point (npoints,).</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a>) – Partition table of the mesh.</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Mode to open the file (default: <code class="docutils literal notranslate"><span class="pre">'w'</span></code>).</p></li>
+<li><p><strong>mpio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Use parallel IO when running on several ranks (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>nopartition</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Save without repeated points, so any number of ranks can read the file; parallel IO only (default: <code class="docutils literal notranslate"><span class="pre">False</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.pkl_load">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">pkl_load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.pkl_load" title="Link to this definition">#</a></dt>
-<dd><p>Load an object in pkl format</p>
+<dd><p>Load an object saved with pickle.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The loaded object.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)">object</a></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.pkl_save">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">pkl_save</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">obj</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.pkl_save" title="Link to this definition">#</a></dt>
-<dd><p>Save an object in pkl format</p>
+<dd><p>Save an object with pickle.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>obj</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><em>object</em></a>) – Object to save.</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.pv_writer">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">pv_writer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">Mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">Dataset</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">casestr</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">basedir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'./'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">idim</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instants</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">[0]</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">times</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">[0.]</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">vars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">[]</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fmt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'vtkh5'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'w'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">legacy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.pv_writer" title="Link to this definition">#</a></dt>
-<dd><p>Store the data using various formats for ParaView.</p>
-<p>This method differs from save in the fact that save is used
-to recover the field, write only outputs the data.</p>
+<dd><p>Write a mesh and some fields in a format ParaView can read.</p>
+<p>Unlike Dataset.save, which stores the data to recover it later, this only
+writes output for visualization: one mesh file and one file per instant
+that links it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>Mesh</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.Mesh" title="pyLOM.Mesh"><em>Mesh</em></a>) – Mesh of the data.</p></li>
+<li><p><strong>Dataset</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.Dataset" title="pyLOM.Dataset"><em>pyLOM.Dataset</em></a>) – Dataset with the fields.</p></li>
+<li><p><strong>casestr</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Name of the case, used in the file names.</p></li>
+<li><p><strong>basedir</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Output directory, created if needed (default: <code class="docutils literal notranslate"><span class="pre">'./'</span></code>).</p></li>
+<li><p><strong>idim</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Axis of the fields, after the points, that the instants index (default: <code class="docutils literal notranslate"><span class="pre">0</span></code>).</p></li>
+<li><p><strong>instants</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>, </em><em>optional</em>) – Instants to write (default: <code class="docutils literal notranslate"><span class="pre">[0]</span></code>).</p></li>
+<li><p><strong>times</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>, </em><em>optional</em>) – Time of each instant (default: <code class="docutils literal notranslate"><span class="pre">[0.]</span></code>).</p></li>
+<li><p><strong>vars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>, </em><em>optional</em>) – Names of the fields to write (default: <code class="docutils literal notranslate"><span class="pre">[]</span></code>).</p></li>
+<li><p><strong>fmt</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Output format; only <code class="docutils literal notranslate"><span class="pre">'vtkh5'</span></code> (or <code class="docutils literal notranslate"><span class="pre">'vtkhdf'</span></code>) (default: <code class="docutils literal notranslate"><span class="pre">'vtkh5'</span></code>).</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Mode to open the files (default: <code class="docutils literal notranslate"><span class="pre">'w'</span></code>).</p></li>
+<li><p><strong>legacy</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Use the legacy file names, <code class="docutils literal notranslate"><span class="pre">&lt;case&gt;-mesh-vtk.hdf</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;case&gt;-&lt;instant&gt;-vtk.hdf</span></code>, instead of <code class="docutils literal notranslate"><span class="pre">.vtkhdf</span></code> (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.vtkh5_link_mesh">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">vtkh5_link_mesh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mpio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'w'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.vtkh5_link_mesh" title="Link to this definition">#</a></dt>
-<dd><p>Link the mesh component into a VTKH5 file</p>
+<dd><p>Create a VTKHDF file that links the mesh stored in another file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the new file.</p></li>
+<li><p><strong>lname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the mesh file, relative to the new file.</p></li>
+<li><p><strong>mpio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Use parallel IO when running on several ranks (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Mode to open the file (default: <code class="docutils literal notranslate"><span class="pre">'w'</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.vtkh5_save_field">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">vtkh5_save_field</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">instant</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">time</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">point</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">varDict</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mpio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'a'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.vtkh5_save_field" title="Link to this definition">#</a></dt>
-<dd><p>Save the mesh component into a VTKH5 file</p>
+<dd><p>Write fields of one instant in a VTKHDF file, in serial or in parallel.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file, which must already hold or link the mesh.</p></li>
+<li><p><strong>instant</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Index of the instant.</p></li>
+<li><p><strong>time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Time of the instant.</p></li>
+<li><p><strong>point</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Whether the data is on points (True) or cells (False).</p></li>
+<li><p><strong>varDict</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – Fields, name to local array (n,) or (n,ndim).</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a>) – Partition table of the data.</p></li>
+<li><p><strong>mpio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Use parallel IO when running on several ranks (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Mode to open the file (default: <code class="docutils literal notranslate"><span class="pre">'a'</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.io.vtkh5_save_mesh">
 <span class="sig-prename descclassname"><span class="pre">pyLOM.io.</span></span><span class="sig-name descname"><span class="pre">vtkh5_save_mesh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fname</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mesh</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ptable</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mpio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'w'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pyLOM.io.vtkh5_save_mesh" title="Link to this definition">#</a></dt>
-<dd><p>Save the mesh component into a VTKH5 file</p>
+<dd><p>Save a mesh to a VTKHDF file, in serial or in parallel.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>fname</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Path of the file.</p></li>
+<li><p><strong>mesh</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.Mesh" title="pyLOM.Mesh"><em>Mesh</em></a>) – Mesh to save.</p></li>
+<li><p><strong>ptable</strong> (<a class="reference internal" href="pyLOM.html#pyLOM.PartitionTable" title="pyLOM.PartitionTable"><em>PartitionTable</em></a>) – Partition table of the mesh.</p></li>
+<li><p><strong>mpio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Use parallel IO when running on several ranks (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+<li><p><strong>mode</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Mode to open the file (default: <code class="docutils literal notranslate"><span class="pre">'w'</span></code>).</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 </section>
@@ -605,18 +1054,25 @@ to recover the field, write only outputs the data.</p>
     <ul class="visible nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#module-pyLOM.io">Module contents</a><ul class="visible nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_append_dset"><code class="docutils literal notranslate"><span class="pre">h5_append_dset()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_append_dset_resizable"><code class="docutils literal notranslate"><span class="pre">h5_append_dset_resizable()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_create_compressed"><code class="docutils literal notranslate"><span class="pre">h5_create_compressed()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_flush_compressed"><code class="docutils literal notranslate"><span class="pre">h5_flush_compressed()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_load_DMD"><code class="docutils literal notranslate"><span class="pre">h5_load_DMD()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_load_POD"><code class="docutils literal notranslate"><span class="pre">h5_load_POD()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_load_QR"><code class="docutils literal notranslate"><span class="pre">h5_load_QR()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_load_SPOD"><code class="docutils literal notranslate"><span class="pre">h5_load_SPOD()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_load_compressed"><code class="docutils literal notranslate"><span class="pre">h5_load_compressed()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_load_dset"><code class="docutils literal notranslate"><span class="pre">h5_load_dset()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_load_graph_serial"><code class="docutils literal notranslate"><span class="pre">h5_load_graph_serial()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_load_mesh"><code class="docutils literal notranslate"><span class="pre">h5_load_mesh()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_load_partition_table"><code class="docutils literal notranslate"><span class="pre">h5_load_partition_table()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_save_DMD"><code class="docutils literal notranslate"><span class="pre">h5_save_DMD()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_save_POD"><code class="docutils literal notranslate"><span class="pre">h5_save_POD()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_save_QR"><code class="docutils literal notranslate"><span class="pre">h5_save_QR()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_save_SPOD"><code class="docutils literal notranslate"><span class="pre">h5_save_SPOD()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_save_VAE"><code class="docutils literal notranslate"><span class="pre">h5_save_VAE()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_save_dset"><code class="docutils literal notranslate"><span class="pre">h5_save_dset()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_save_graph_serial"><code class="docutils literal notranslate"><span class="pre">h5_save_graph_serial()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.h5_save_mesh"><code class="docutils literal notranslate"><span class="pre">h5_save_mesh()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.pkl_load"><code class="docutils literal notranslate"><span class="pre">pkl_load()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pyLOM.io.pkl_save"><code class="docutils literal notranslate"><span class="pre">pkl_save()</span></code></a></li>
@@ -679,7 +1135,7 @@ to recover the field, write only outputs the data.</p>
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -259,6 +266,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -394,34 +408,47 @@
 <div class="viewcode-block" id="show_plots">
 <a class="viewcode-back" href="../../../api/pyLOM.html#pyLOM.show_plots">[docs]</a>
 <span class="k">def</span> <span class="nf">show_plots</span><span class="p">():</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Wrapper to matplotlib.pyplot.show()</span>
-<span class="sd">	&#39;&#39;&#39;</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;Show the figures, as matplotlib.pyplot.show.&#39;&#39;&#39;</span>
 	<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span></div>
 
 
 <div class="viewcode-block" id="close_plots">
 <a class="viewcode-back" href="../../../api/pyLOM.html#pyLOM.close_plots">[docs]</a>
 <span class="k">def</span> <span class="nf">close_plots</span><span class="p">():</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Wrapper to matplotlib.pyplot.close()</span>
-<span class="sd">	&#39;&#39;&#39;</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;Close the current figure, as matplotlib.pyplot.close.&#39;&#39;&#39;</span>
 	<span class="n">plt</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></div>
 
 
 <div class="viewcode-block" id="style_plots">
 <a class="viewcode-back" href="../../../api/pyLOM.html#pyLOM.style_plots">[docs]</a>
 <span class="k">def</span> <span class="nf">style_plots</span><span class="p">(</span><span class="n">styleDict</span><span class="o">=</span><span class="n">DEFAULTSTYLE</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Define a common plot style in the scripts</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Set a common matplotlib style.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		styleDict (dict, optional): Groups of rc parameters, ``{&#39;group&#39;: {&#39;parameter&#39;: value}}`` (default: ``DEFAULTSTYLE``).</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">styleDict</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
 		<span class="n">matplotlib</span><span class="o">.</span><span class="n">rc</span><span class="p">(</span><span class="n">key</span><span class="p">,</span><span class="o">**</span><span class="n">styleDict</span><span class="p">[</span><span class="n">key</span><span class="p">])</span></div>
 
 
 <span class="k">def</span> <span class="nf">plotFieldStruct2D</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span><span class="n">nx</span><span class="p">,</span><span class="n">ny</span><span class="p">,</span><span class="n">ndim</span><span class="p">,</span><span class="n">xyz</span><span class="p">,</span><span class="n">field</span><span class="p">,</span><span class="n">dim</span><span class="p">,</span><span class="n">cmap</span><span class="p">,</span><span class="n">clear</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Plot a 2D point or cell centered field on an structured mesh</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Filled contours of a field on a 2D structured mesh.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		ax (matplotlib.axes.Axes): Axes to draw in.</span>
+<span class="sd">		nx (int): Number of points in x.</span>
+<span class="sd">		ny (int): Number of points in y.</span>
+<span class="sd">		ndim (int): Number of components of the field.</span>
+<span class="sd">		xyz (np.ndarray): Coordinates (nx*ny,ndim).</span>
+<span class="sd">		field (np.ndarray): Field values, components interleaved point by point (ndim*nx*ny,).</span>
+<span class="sd">		dim (int): Component to plot, from 0; a negative value plots the magnitude.</span>
+<span class="sd">		cmap (matplotlib.colors.Colormap): Colormap; coolwarm when None.</span>
+<span class="sd">		clear (bool, optional): Clear the axes first (default: ``False``).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		matplotlib.contour.QuadContourSet: The contours.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="c1"># Clear the axis if needed</span>
 	<span class="k">if</span> <span class="n">clear</span><span class="p">:</span> <span class="n">ax</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
@@ -433,14 +460,24 @@
 	<span class="c1"># Obtain data matrix</span>
 	<span class="n">Z</span> <span class="o">=</span> <span class="n">field</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">nx</span><span class="p">,</span><span class="n">ny</span><span class="p">,</span><span class="n">ndim</span><span class="p">),</span><span class="n">order</span><span class="o">=</span><span class="s1">&#39;c&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">T</span> <span class="k">if</span> <span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">field</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">nx</span><span class="p">,</span><span class="n">ny</span><span class="p">),</span><span class="n">order</span><span class="o">=</span><span class="s1">&#39;c&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
 	<span class="n">levels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">-</span><span class="mf">1e-2</span><span class="p">,</span> <span class="mf">1e-2</span><span class="p">,</span> <span class="mi">11</span><span class="p">)</span>
-	<span class="k">return</span> <span class="n">ax</span><span class="o">.</span><span class="n">contourf</span><span class="p">(</span><span class="n">X</span><span class="p">,</span><span class="n">Y</span><span class="p">,</span><span class="n">Z</span><span class="p">[</span><span class="n">ndim</span><span class="p">,:,:]</span> <span class="k">if</span> <span class="n">dim</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">Z</span><span class="p">,</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="n">ndim</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">Z</span><span class="p">,</span><span class="n">cmap</span><span class="o">=</span><span class="n">cmap</span><span class="p">)</span>
+	<span class="c1"># Scalar field, component dim of a vector field, or its magnitude when dim &lt; 0</span>
+	<span class="k">if</span> <span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span> <span class="n">Zp</span> <span class="o">=</span> <span class="n">Z</span>
+	<span class="k">else</span><span class="p">:</span>         <span class="n">Zp</span> <span class="o">=</span> <span class="n">Z</span><span class="p">[</span><span class="n">dim</span><span class="p">,:,:]</span> <span class="k">if</span> <span class="n">dim</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">Z</span><span class="p">,</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+	<span class="k">return</span> <span class="n">ax</span><span class="o">.</span><span class="n">contourf</span><span class="p">(</span><span class="n">X</span><span class="p">,</span><span class="n">Y</span><span class="p">,</span><span class="n">Zp</span><span class="p">,</span><span class="n">cmap</span><span class="o">=</span><span class="n">cmap</span><span class="p">)</span>
 
 <div class="viewcode-block" id="plotResidual">
 <a class="viewcode-back" href="../../../api/pyLOM.POD.html#pyLOM.plotResidual">[docs]</a>
 <span class="k">def</span> <span class="nf">plotResidual</span><span class="p">(</span><span class="n">S</span><span class="p">,</span><span class="n">fig</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span><span class="n">ax</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Given the S matrix as a vector, plot</span>
-<span class="sd">	the accumulated residual.</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Plot the residual of the truncation against the number of modes kept.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		S (np.ndarray): Singular values (K,).</span>
+<span class="sd">		fig (matplotlib.figure.Figure, optional): Figure to draw in; a new one is created when None (default: ``None``).</span>
+<span class="sd">		ax (matplotlib.axes.Axes, optional): Axes to draw in; new ones are created when None (default: ``None``).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]: Figure and axes of the plot.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">S</span> <span class="o">=</span> <span class="n">gpu_to_cpu</span><span class="p">(</span><span class="n">S</span><span class="p">)</span>
 	<span class="c1"># Build figure and axes</span>
@@ -464,8 +501,14 @@
 <div class="viewcode-block" id="plotModalErrorBars">
 <a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.plotModalErrorBars">[docs]</a>
 <span class="k">def</span> <span class="nf">plotModalErrorBars</span><span class="p">(</span><span class="n">error</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Do a barplot of a 1D array of errors, where each element is the error associated in the prediction of a mode.</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Bar plot of the error of each mode.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		error (np.ndarray): Error of each mode (K,).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		tuple[matplotlib.figure.Figure, matplotlib.axes.Axes]: Figure and axes of the plot.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">error</span><span class="p">))</span><span class="o">+</span><span class="mi">1</span>
 	<span class="n">cmap</span>    <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">cm</span><span class="o">.</span><span class="n">jet</span>
@@ -484,8 +527,17 @@
 <div class="viewcode-block" id="plotTimeSeries">
 <a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.plotTimeSeries">[docs]</a>
 <span class="k">def</span> <span class="nf">plotTimeSeries</span><span class="p">(</span><span class="n">time</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">truth</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">pred</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">std</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Function to plot the comparison between the truth and predicted N temporal series.</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Compare predicted and true time series, with a 95% band when the standard deviation is given.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		time (np.ndarray): Instants (nt,).</span>
+<span class="sd">		truth (np.ndarray): True series (N,nt).</span>
+<span class="sd">		pred (np.ndarray): Predicted series (N,nt).</span>
+<span class="sd">		std (np.ndarray, optional): Standard deviation of the prediction (N,nt) (default: ``None``).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		tuple[matplotlib.figure.Figure, np.ndarray]: Figure and its N axes.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">N</span><span class="p">,</span> <span class="n">nt</span> <span class="o">=</span> <span class="n">truth</span><span class="o">.</span><span class="n">shape</span>
 	<span class="n">std</span>   <span class="o">=</span> <span class="n">std</span> <span class="k">if</span> <span class="n">std</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">N</span><span class="p">,</span><span class="n">nt</span><span class="p">))</span>
@@ -510,9 +562,14 @@
 	<span class="kn">import</span> <span class="nn">pyvista</span> <span class="k">as</span> <span class="nn">pv</span>
 
 	<span class="k">def</span> <span class="nf">_cells_and_offsets</span><span class="p">(</span><span class="n">conec</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Build the offsets and cells array to create am</span>
-<span class="sd">		UnstructuredGrid</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Build the cells and offsets arrays of a pyVista UnstructuredGrid.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			conec (np.ndarray): Connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			tuple[np.ndarray, np.ndarray]: Cells, the number of nodes of each cell followed by its nodes, without the padding, and offsets (ncells+1,), the cumulative number of nodes.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="c1"># Compute points per cell</span>
 		<span class="n">ppcell</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">conec</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">,</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
@@ -528,8 +585,19 @@
 
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;plots.pyvista_snap&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">plotSnapshot</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span><span class="n">dset</span><span class="p">,</span><span class="nb">vars</span><span class="o">=</span><span class="p">[],</span><span class="n">idim</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span><span class="n">instant</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Plot using pyVista</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Plot fields of one instant on the mesh with pyvista; only warns if pyvista is not available.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			mesh (Mesh): Mesh of the data.</span>
+<span class="sd">			dset (pyLOM.Dataset): Dataset with the fields.</span>
+<span class="sd">			vars (list, optional): Names of the fields to plot (default: ``[]``).</span>
+<span class="sd">			idim (int, optional): Axis of the fields, after the points, that the instants index (default: ``0``).</span>
+<span class="sd">			instant (int, optional): Instant to plot (default: ``0``).</span>
+<span class="sd">			**kwargs: Passed to pyvista&#39;s plot.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			object: The output of pyvista&#39;s plot.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="c1"># First create the unstructured grid</span>
 		<span class="n">cells</span><span class="p">,</span> <span class="n">offsets</span> <span class="o">=</span> <span class="n">_cells_and_offsets</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">connectivity</span><span class="p">)</span>
@@ -548,8 +616,23 @@
 
 	<span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;plots.pyvista_layout&#39;</span><span class="p">)</span>
 	<span class="k">def</span> <span class="nf">plotLayout</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span><span class="n">dset</span><span class="p">,</span><span class="n">nrows</span><span class="p">,</span><span class="n">ncols</span><span class="p">,</span><span class="n">imode</span><span class="p">,</span><span class="nb">vars</span><span class="o">=</span><span class="p">[],</span><span class="n">cmap</span><span class="o">=</span><span class="s1">&#39;jet&#39;</span><span class="p">,</span><span class="n">title</span><span class="o">=</span><span class="s1">&#39;&#39;</span><span class="p">,</span><span class="n">off_screen</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Plot using pyVista</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Plot one component of several fields in a grid of pyvista subplots; only warns if pyvista is not available.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			mesh (Mesh): Mesh of the data.</span>
+<span class="sd">			dset (pyLOM.Dataset): Dataset with the fields.</span>
+<span class="sd">			nrows (int): Number of rows of subplots.</span>
+<span class="sd">			ncols (int): Number of columns of subplots.</span>
+<span class="sd">			imode (int): Component of the fields to plot.</span>
+<span class="sd">			vars (list, optional): Names of the fields, one per subplot (default: ``[]``).</span>
+<span class="sd">			cmap (str, optional): Colormap (default: ``&#39;jet&#39;``).</span>
+<span class="sd">			title (str, optional): Title of the first subplot (default: ``&#39;&#39;``).</span>
+<span class="sd">			off_screen (bool, optional): Render without opening a window (default: ``False``).</span>
+<span class="sd">			**kwargs: Passed to pyvista&#39;s show, for example ``screenshot``.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			object: The output of pyvista&#39;s show.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="c1"># First create the unstructured grid</span>
 		<span class="n">cells</span><span class="p">,</span> <span class="n">offsets</span> <span class="o">=</span> <span class="n">_cells_and_offsets</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">connectivity</span><span class="p">)</span>
@@ -581,15 +664,41 @@
 <div class="viewcode-block" id="plotSnapshot">
 <a class="viewcode-back" href="../../../api/pyLOM.POD.html#pyLOM.plotSnapshot">[docs]</a>
 	<span class="k">def</span> <span class="nf">plotSnapshot</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span><span class="n">dset</span><span class="p">,</span><span class="nb">vars</span><span class="o">=</span><span class="p">[],</span><span class="n">idim</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span><span class="n">instant</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Plot using pyVista</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Plot fields of one instant on the mesh with pyvista; only warns if pyvista is not available.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			mesh (Mesh): Mesh of the data.</span>
+<span class="sd">			dset (pyLOM.Dataset): Dataset with the fields.</span>
+<span class="sd">			vars (list, optional): Names of the fields to plot (default: ``[]``).</span>
+<span class="sd">			idim (int, optional): Axis of the fields, after the points, that the instants index (default: ``0``).</span>
+<span class="sd">			instant (int, optional): Instant to plot (default: ``0``).</span>
+<span class="sd">			**kwargs: Passed to pyvista&#39;s plot.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			object: The output of pyvista&#39;s plot.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">raiseWarning</span><span class="p">(</span><span class="s1">&#39;Import - Problems loading pyVista!&#39;</span><span class="p">,</span><span class="kc">False</span><span class="p">)</span></div>
 
 
 	<span class="k">def</span> <span class="nf">plotLayout</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span><span class="n">dset</span><span class="p">,</span><span class="n">nrows</span><span class="p">,</span><span class="n">ncols</span><span class="p">,</span><span class="n">imode</span><span class="p">,</span><span class="nb">vars</span><span class="o">=</span><span class="p">[],</span><span class="n">cmap</span><span class="o">=</span><span class="s1">&#39;jet&#39;</span><span class="p">,</span><span class="n">title</span><span class="o">=</span><span class="s1">&#39;&#39;</span><span class="p">,</span><span class="n">off_screen</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Plot using pyVista</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Plot one component of several fields in a grid of pyvista subplots; only warns if pyvista is not available.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			mesh (Mesh): Mesh of the data.</span>
+<span class="sd">			dset (pyLOM.Dataset): Dataset with the fields.</span>
+<span class="sd">			nrows (int): Number of rows of subplots.</span>
+<span class="sd">			ncols (int): Number of columns of subplots.</span>
+<span class="sd">			imode (int): Component of the fields to plot.</span>
+<span class="sd">			vars (list, optional): Names of the fields, one per subplot (default: ``[]``).</span>
+<span class="sd">			cmap (str, optional): Colormap (default: ``&#39;jet&#39;``).</span>
+<span class="sd">			title (str, optional): Title of the first subplot (default: ``&#39;&#39;``).</span>
+<span class="sd">			off_screen (bool, optional): Render without opening a window (default: ``False``).</span>
+<span class="sd">			**kwargs: Passed to pyvista&#39;s show, for example ``screenshot``.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			object: The output of pyvista&#39;s show.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">raiseWarning</span><span class="p">(</span><span class="s1">&#39;Import - Problems loading pyVista!&#39;</span><span class="p">,</span><span class="kc">False</span><span class="p">)</span>
 </pre></div>
@@ -633,7 +742,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

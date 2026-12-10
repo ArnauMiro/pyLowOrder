@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -262,6 +269,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -338,9 +352,6 @@
     
     <li class="breadcrumb-item"><a href="../../index.html" class="nav-link">Module code</a></li>
     
-    
-    <li class="breadcrumb-item"><a href="../NN.html" class="nav-link">pyLOM.NN</a></li>
-    
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">pyLOM.NN.aerodynamics</span></li>
   </ul>
 </nav>
@@ -382,24 +393,24 @@
     <span class="n">alpha</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
     <span class="n">coordinates</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">normals</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">components</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;CL&quot;</span><span class="p">,</span> <span class="s2">&quot;CD&quot;</span><span class="p">,</span> <span class="s2">&quot;CM&quot;</span><span class="p">},</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">]:</span>
+    <span class="n">components</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;CL&quot;</span><span class="p">,</span> <span class="s2">&quot;CD&quot;</span><span class="p">,</span> <span class="s2">&quot;CMx&quot;</span><span class="p">,</span> <span class="s2">&quot;CMy&quot;</span><span class="p">,</span> <span class="s2">&quot;CMz&quot;</span><span class="p">)</span> <span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Calculate selected aerodynamic coefficients (CL, CD, CM) from pressure and skin friction coefficients.</span>
+<span class="sd">    Calculate selected aerodynamic coefficients (CL, CD, CMx, CMy, CMz) from pressure and skin friction coefficients.</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        CoefPressure (torch.Tensor): Tensor of shape (n,) or (n,1) with the pressure coefficients of the surface.</span>
+<span class="sd">        CoefPressure (torch.Tensor): Tensor of shape (n,) or (n,1) with the pressure coefficients of the surface, or ``None`` to use the skin friction only.</span>
 <span class="sd">        SRef (float): Reference area.</span>
 <span class="sd">        MomentCenter (torch.Tensor): Tensor of shape (3,) with the moment center coordinates.</span>
 <span class="sd">        cRef (float): Reference chord length.</span>
-<span class="sd">        CoefSkinFriction (torch.Tensor, optional): Tensor of shape (n,3) with the skin friction coefficients of the surface (default: `None).</span>
-<span class="sd">        alpha (torch.Tensor): Angle of attack in deg.</span>
-<span class="sd">        coordinates (torch.Tensor): Tensor of shape (n,3) with the coordinates of the surface points.</span>
-<span class="sd">        normals (torch.Tensor): Tensor of shape (n,3) with the normal vectors of the surface.</span>
-<span class="sd">        components (set[str]): Set containing any combination of &quot;CL&quot;, &quot;CD&quot;, &quot;CM&quot; indicating what to compute.</span>
+<span class="sd">        CoefSkinFriction (torch.Tensor, optional): Tensor of shape (n,3) with the skin friction coefficients of the surface (default: ``None``).</span>
+<span class="sd">        alpha (torch.Tensor or float, optional): Angle of attack in deg (default: ``0``).</span>
+<span class="sd">        coordinates (torch.Tensor): Tensor of shape (n,3) with the coordinates of the surface points. Required despite its ``None`` default.</span>
+<span class="sd">        normals (torch.Tensor): Tensor of shape (n,3) with the normal vectors of the surface, scaled by the area of each element. Required despite its ``None`` default.</span>
+<span class="sd">        components (tuple[str, ...], optional): Any combination of &quot;CL&quot;, &quot;CD&quot;, &quot;CMx&quot;, &quot;CMy&quot;, &quot;CMz&quot; indicating what to compute (default: ``(&quot;CL&quot;, &quot;CD&quot;, &quot;CMx&quot;, &quot;CMy&quot;, &quot;CMz&quot;)``).</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        set[torch.Tensor]: A set of tensors containing the requested aerodynamic coefficients.</span>
+<span class="sd">        tuple[torch.Tensor, ...]: The requested aerodynamic coefficients, in the order of ``components``.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="n">normals</span><span class="o">.</span><span class="n">ndimension</span><span class="p">()</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">normals</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
         <span class="n">normals</span> <span class="o">=</span> <span class="n">normals</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
@@ -448,10 +459,20 @@
         <span class="n">CDf</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">ForceFriction</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">*</span> <span class="n">torch</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">alpha</span><span class="p">)</span> <span class="o">+</span> <span class="n">ForceFriction</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">torch</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">alpha</span><span class="p">))</span> <span class="k">if</span> <span class="n">CoefSkinFriction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
         <span class="n">results</span><span class="p">[</span><span class="s2">&quot;CD&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">CDp</span> <span class="o">+</span> <span class="n">CDf</span><span class="p">)</span> <span class="o">/</span> <span class="n">SRef</span>
 
-    <span class="k">if</span> <span class="s2">&quot;CM&quot;</span> <span class="ow">in</span> <span class="n">components</span><span class="p">:</span>
+    <span class="k">if</span> <span class="s2">&quot;CMx&quot;</span> <span class="ow">in</span> <span class="n">components</span><span class="p">:</span>
+        <span class="n">Mxp</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">cross</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">ForcePressure</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">CoefPressure</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">Mxf</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">cross</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">ForceFriction</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">CoefSkinFriction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">results</span><span class="p">[</span><span class="s2">&quot;CMx&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">Mxp</span> <span class="o">+</span> <span class="n">Mxf</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">SRef</span> <span class="o">*</span> <span class="n">cRef</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="s2">&quot;CMy&quot;</span> <span class="ow">in</span> <span class="n">components</span><span class="p">:</span>
         <span class="n">Mp</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">cross</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">ForcePressure</span><span class="p">)[:,</span> <span class="mi">1</span><span class="p">])</span> <span class="k">if</span> <span class="n">CoefPressure</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
         <span class="n">Mf</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">cross</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">ForceFriction</span><span class="p">)[:,</span> <span class="mi">1</span><span class="p">])</span> <span class="k">if</span> <span class="n">CoefSkinFriction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
-        <span class="n">results</span><span class="p">[</span><span class="s2">&quot;CM&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">Mp</span> <span class="o">+</span> <span class="n">Mf</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">SRef</span> <span class="o">*</span> <span class="n">cRef</span><span class="p">)</span>
+        <span class="n">results</span><span class="p">[</span><span class="s2">&quot;CMy&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">Mp</span> <span class="o">+</span> <span class="n">Mf</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">SRef</span> <span class="o">*</span> <span class="n">cRef</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="s2">&quot;CMz&quot;</span> <span class="ow">in</span> <span class="n">components</span><span class="p">:</span>
+        <span class="n">Mzp</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">cross</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">ForcePressure</span><span class="p">)[:,</span> <span class="mi">2</span><span class="p">])</span> <span class="k">if</span> <span class="n">CoefPressure</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">Mzf</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">cross</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">ForceFriction</span><span class="p">)[:,</span> <span class="mi">2</span><span class="p">])</span> <span class="k">if</span> <span class="n">CoefSkinFriction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">results</span><span class="p">[</span><span class="s2">&quot;CMz&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">Mzp</span> <span class="o">+</span> <span class="n">Mzf</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">SRef</span> <span class="o">*</span> <span class="n">cRef</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">results</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">components</span><span class="p">)</span></div>
 
@@ -465,22 +486,22 @@
     <span class="n">alpha</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
     <span class="n">coordinates</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">normals</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">components</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;CL&quot;</span><span class="p">,</span> <span class="s2">&quot;CD&quot;</span><span class="p">,</span> <span class="s2">&quot;CM&quot;</span><span class="p">},</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">]:</span>
+    <span class="n">components</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;CL&quot;</span><span class="p">,</span> <span class="s2">&quot;CD&quot;</span><span class="p">,</span> <span class="s2">&quot;CMx&quot;</span><span class="p">,</span> <span class="s2">&quot;CMy&quot;</span><span class="p">,</span> <span class="s2">&quot;CMz&quot;</span><span class="p">),</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Calculate the Jacobians of selected aerodynamic coefficients (CL, CD, CM)</span>
+<span class="sd">    Calculate the Jacobians of selected aerodynamic coefficients (CL, CD, CMx, CMy, CMz) with respect to the pressure coefficients.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        SRef (float): Reference area.</span>
 <span class="sd">        MomentCenter (torch.Tensor): Tensor of shape (3,) with the moment center coordinates.</span>
 <span class="sd">        cRef (float): Reference chord length.</span>
-<span class="sd">        alpha (torch.Tensor): Angle of attack in deg.</span>
-<span class="sd">        coordinates (torch.Tensor): Tensor of shape (n,3) with the coordinates of the surface points.</span>
-<span class="sd">        normals (torch.Tensor): Tensor of shape (n,3) with the normal vectors of the surface.</span>
-<span class="sd">        components (set[str]): Set containing any combination of &quot;CL&quot;, &quot;CD&quot;, &quot;CM&quot; indicating what to compute.</span>
+<span class="sd">        alpha (torch.Tensor or float, optional): Angle of attack in deg (default: ``0``).</span>
+<span class="sd">        coordinates (torch.Tensor): Tensor of shape (n,3) with the coordinates of the surface points. Required despite its ``None`` default.</span>
+<span class="sd">        normals (torch.Tensor): Tensor of shape (n,3) with the normal vectors of the surface, scaled by the area of each element. Required despite its ``None`` default.</span>
+<span class="sd">        components (tuple[str, ...], optional): Any combination of &quot;CL&quot;, &quot;CD&quot;, &quot;CMx&quot;, &quot;CMy&quot;, &quot;CMz&quot; indicating what to compute (default: ``(&quot;CL&quot;, &quot;CD&quot;, &quot;CMx&quot;, &quot;CMy&quot;, &quot;CMz&quot;)``).</span>
 <span class="sd">    </span>
 <span class="sd">    Returns:</span>
-<span class="sd">        set[torch.Tensor]: A set of tensors containing the requested aerodynamic coefficient Jacobians.</span>
+<span class="sd">        tuple[torch.Tensor, ...]: The Jacobians of the requested aerodynamic coefficients, in the order of ``components``.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="k">if</span> <span class="n">normals</span><span class="o">.</span><span class="n">ndimension</span><span class="p">()</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">normals</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
@@ -505,8 +526,14 @@
     <span class="k">if</span> <span class="s2">&quot;CD&quot;</span> <span class="ow">in</span> <span class="n">components</span><span class="p">:</span>
         <span class="n">results</span><span class="p">[</span><span class="s2">&quot;CD&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="n">SRef</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="o">-</span><span class="n">normals</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">torch</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">alpha</span><span class="p">)</span> <span class="o">-</span> <span class="n">normals</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">*</span> <span class="n">torch</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">alpha</span><span class="p">))</span>
 
-    <span class="k">if</span> <span class="s2">&quot;CM&quot;</span> <span class="ow">in</span> <span class="n">components</span><span class="p">:</span>
-        <span class="n">results</span><span class="p">[</span><span class="s2">&quot;CM&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="n">SRef</span> <span class="o">*</span> <span class="n">cRef</span><span class="p">))</span> <span class="o">*</span> <span class="p">(</span><span class="n">r</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">normals</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">-</span> <span class="n">r</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">*</span> <span class="n">normals</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
+    <span class="k">if</span> <span class="s2">&quot;CMx&quot;</span> <span class="ow">in</span> <span class="n">components</span><span class="p">:</span>
+        <span class="n">results</span><span class="p">[</span><span class="s2">&quot;CMx&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="n">SRef</span> <span class="o">*</span> <span class="n">cRef</span><span class="p">))</span> <span class="o">*</span> <span class="p">(</span><span class="n">r</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">*</span> <span class="n">normals</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">r</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">normals</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">])</span>
+    
+    <span class="k">if</span> <span class="s2">&quot;CMy&quot;</span> <span class="ow">in</span> <span class="n">components</span><span class="p">:</span>
+        <span class="n">results</span><span class="p">[</span><span class="s2">&quot;CMy&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="n">SRef</span> <span class="o">*</span> <span class="n">cRef</span><span class="p">))</span> <span class="o">*</span> <span class="p">(</span><span class="n">r</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">normals</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">-</span> <span class="n">r</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">*</span> <span class="n">normals</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
+    
+    <span class="k">if</span> <span class="s2">&quot;CMz&quot;</span> <span class="ow">in</span> <span class="n">components</span><span class="p">:</span>
+        <span class="n">results</span><span class="p">[</span><span class="s2">&quot;CMz&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="n">SRef</span> <span class="o">*</span> <span class="n">cRef</span><span class="p">))</span> <span class="o">*</span> <span class="p">(</span><span class="n">r</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">normals</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">r</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">normals</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])</span>
 
     <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">results</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">components</span><span class="p">)</span></div>
 
@@ -551,7 +578,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>
