@@ -6,7 +6,12 @@
 # embedding (DMD.hankel) adds rows, so DMD can find more frequencies than half
 # the number of latent variables, and DMD.forecast predicts the next snapshots.
 #
-# Last revision: 03/12/2026
+# The temporal mean is not removed: the training window does not hold a whole
+# number of periods, so removing its mean would leave a constant offset in the
+# signal, and a wide matrix has no spare rank for the mode that would carry it.
+# Without mean removal the four modes reproduce the signal exactly.
+#
+# Last revision: 10/12/2026
 from __future__ import print_function, division
 
 import numpy as np
@@ -32,20 +37,18 @@ Ltrain = np.ascontiguousarray(L[:,:NTRAIN])
 
 ## Time delay embedding: (2,NTRAIN) to (2*DELAYS,NTRAIN-DELAYS+1)
 H = pyLOM.DMD.hankel(Ltrain,DELAYS)
-# DMD.run removes the mean but does not return it; forecast needs it
-H_mean = pyLOM.math.temporal_mean(H)
 
 
 ## Run DMD with the LAPACK SVD, since H is wide
-muReal,muImag,Phi,bJov = pyLOM.DMD.run(H,NMODES,remove_mean=True,method='svd')
+muReal,muImag,Phi,bJov = pyLOM.DMD.run(H,NMODES,remove_mean=False,method='svd')
 delta, omega = pyLOM.DMD.frequency_damping(muReal,muImag,DT)
 pyLOM.pprint(0,'Strouhal numbers:',np.sort(omega[omega > 0])/(2*np.pi))
 
 
 ## Reconstruction and forecast
-# The time counts steps from the first training snapshot
-L_rec  = pyLOM.DMD.forecast(Phi,muReal,muImag,bJov,np.arange(NTRAIN),H_mean,DELAYS)
-L_fore = pyLOM.DMD.forecast(Phi,muReal,muImag,bJov,np.arange(NTRAIN,NTRAIN+NFORE),H_mean,DELAYS)
+# The time counts steps from the first training snapshot; no mean to add back
+L_rec  = pyLOM.DMD.forecast(Phi,muReal,muImag,bJov,np.arange(NTRAIN),d=DELAYS)
+L_fore = pyLOM.DMD.forecast(Phi,muReal,muImag,bJov,np.arange(NTRAIN,NTRAIN+NFORE),d=DELAYS)
 err = lambda A,B: np.linalg.norm(A-B)/np.linalg.norm(B)
 pyLOM.pprint(0,'Reconstruction error: %.3f, forecast error: %.3f'%(err(L_rec,Ltrain),err(L_fore,L[:,NTRAIN:])))
 

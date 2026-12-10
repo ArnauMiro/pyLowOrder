@@ -11,10 +11,14 @@
 # so the mean of the training window is not removed: removing it would leave a
 # constant offset that no oscillating mode can represent.
 #
+# The example also saves the BOP-DMD results with their statistics, runs the
+# probabilistic forecast from the saved file and plots the uncertainty of the
+# eigenvalues.
+#
 # Last revision: 10/12/2026
 from __future__ import print_function, division
 
-import numpy as np
+import os, numpy as np
 import matplotlib.pyplot as plt
 import pyLOM
 
@@ -27,6 +31,7 @@ NFORE  = 51    # forecast snapshots
 NOISE  = 0.05  # standard deviation of the noise
 DELAYS = 2     # number of delays of the embedding
 NMODES = 4     # DMD modes: one pair per frequency
+OUTDIR = 'out' # folder of the saved results
 
 
 ## Synthetic latent signal: 2 rows, a fundamental and a harmonic, plus noise
@@ -55,9 +60,19 @@ for name, (mR,mI,P,b) in results.items():
 	delta, omega = pyLOM.DMD.frequency_damping(mR,mI,DT)
 	Lrec = pyLOM.DMD.forecast(P,mR,mI,b,steps,d=DELAYS)
 	pyLOM.pprint(0,'%-14s St = %s, forecast error against the clean signal: %.3f'%(name,np.round(np.sort(omega[omega > 0])/(2*np.pi),4),err(Lrec[:,NTRAIN:],L[:,NTRAIN:Lrec.shape[1]])))
-# Probabilistic forecast: mean and variance over draws of the eigenvalues and amplitudes
-mean, var = pyLOM.DMD.forecastBOP(Phi,bJov,stats,steps,d=DELAYS,draw='paper',seed=2)
 pyLOM.pprint(0,'Standard deviation of the BOP-DMD eigenvalues:',np.round(stats['alpha_std'],5))
+
+
+## Save the BOP-DMD results with their statistics and load them back
+# The latent space has no mesh: a partition table with one partition holds its rows
+os.makedirs(OUTDIR,exist_ok=True)
+ptable = pyLOM.PartitionTable.new(1,H.shape[0],H.shape[0])
+pyLOM.DMD.save(os.path.join(OUTDIR,'bopdmd.h5'),muReal,muImag,Phi,bJov,ptable,stats=stats)
+Phi_l,muReal_l,muImag_l,bJov_l,stats_l = pyLOM.DMD.load(os.path.join(OUTDIR,'bopdmd.h5'),vars=['Phi','mu','bJov','stats'],ptable=ptable)
+
+
+## Probabilistic forecast from the loaded results: mean and variance over draws of the eigenvalues and amplitudes
+mean, var = pyLOM.DMD.forecastBOP(Phi_l,bJov_l,stats_l,steps,d=DELAYS,draw='paper',seed=2)
 
 
 ## Plots
@@ -73,5 +88,8 @@ for i in range(2):
 ax[0].legend(ncol=2)
 ax[1].set_xlabel('t')
 pyLOM.DMD.ritzSpectrum(muReal,muImag)
+# Eigenvalues of every trial with their 95% confidence ellipses, and the histograms of the first mode
+pyLOM.DMD.eigenvalueUncertainty(stats_l)
+pyLOM.DMD.eigenvalueHistogram(stats_l,mode=1)
 pyLOM.cr_info()
 plt.show()
