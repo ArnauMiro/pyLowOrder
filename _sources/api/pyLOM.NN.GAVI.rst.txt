@@ -1,0 +1,10 @@
+pyLOM.NN.GAVI
+=============
+
+Module contents
+---------------
+
+.. automodule:: pyLOM.NN.GAVI
+   :members:
+   :undoc-members:
+   :show-inheritance:

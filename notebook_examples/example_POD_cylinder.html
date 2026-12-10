@@ -59,7 +59,7 @@
     <link rel="prev" title="Examples" href="../examples.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -158,6 +158,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -270,6 +277,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -322,6 +336,7 @@
 <li class="toctree-l1"><a class="reference internal" href="NN/PINNs/burgers_PINN_training_pipeline.html">Train a PINN (Physics Informed Neural Network) with a custom PDE</a></li>
 <li class="toctree-l1"><a class="reference internal" href="NN/MLP_training.html">How to train an MLP using the Pipeline</a></li>
 <li class="toctree-l1"><a class="reference internal" href="NN/KAN_training.html">How to train an KAN using the Pipeline</a></li>
+<li class="toctree-l1"><a class="reference internal" href="NN/GNS_training.html">How to train a GNS using the Pipeline</a></li>
 </ul>
 </div>
 </nav></div>
@@ -460,12 +475,12 @@ this case we’ll retain all the modes with a singular value larger than 5e-6.</
 </pre></div>
 </div>
 </div>
-<p>Instead of computing the full POD matrices and then truncate the results, we can also perform randomized POD straightaway to save some computational time and memory resources. To do so, we must activate the randomized flag of the POD.run function, specify the number of modes that we want to compute and the number of power iterations (recommended between 1 and 3).</p>
+<p>Instead of computing the full POD matrices and then truncate the results, we can also perform randomized POD straightaway to save some computational time and memory resources. To do so, we must set method=’randomized’ in the POD.run function, specify the number of modes that we want to compute and the number of power iterations (recommended between 1 and 3).</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[6]:
 </pre></div>
 </div>
-<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">PSI</span><span class="p">,</span><span class="n">S</span><span class="p">,</span><span class="n">V</span> <span class="o">=</span> <span class="n">pyLOM</span><span class="o">.</span><span class="n">POD</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">X</span><span class="p">,</span><span class="n">remove_mean</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span><span class="n">randomized</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span><span class="n">r</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span><span class="n">q</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span> <span class="c1"># PSI are POD modes</span>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">PSI</span><span class="p">,</span><span class="n">S</span><span class="p">,</span><span class="n">V</span> <span class="o">=</span> <span class="n">pyLOM</span><span class="o">.</span><span class="n">POD</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">X</span><span class="p">,</span><span class="n">remove_mean</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span><span class="n">method</span><span class="o">=</span><span class="s1">&#39;randomized&#39;</span><span class="p">,</span><span class="n">r</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span><span class="n">q</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span> <span class="c1"># PSI are POD modes</span>
 </pre></div>
 </div>
 </div>
@@ -651,7 +666,7 @@ Falling back to a static output.
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

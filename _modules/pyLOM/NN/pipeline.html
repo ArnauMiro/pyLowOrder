@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -262,6 +269,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -338,9 +352,6 @@
     
     <li class="breadcrumb-item"><a href="../../index.html" class="nav-link">Module code</a></li>
     
-    
-    <li class="breadcrumb-item"><a href="../NN.html" class="nav-link">pyLOM.NN</a></li>
-    
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">pyLOM.NN.pipeline</span></li>
   </ul>
 </nav>
@@ -367,10 +378,12 @@
 <span class="c1">#</span>
 <span class="c1"># Last rev: 02/10/2024</span>
 
-<span class="kn">from</span> <span class="nn">typing</span>         <span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Any</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span><span class="o">,</span> <span class="nn">copy</span><span class="o">,</span> <span class="nn">torch</span>
+
+<span class="kn">from</span> <span class="nn">typing</span>         <span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Tuple</span>
 <span class="kn">from</span> <span class="nn">.optimizer</span>     <span class="kn">import</span> <span class="n">OptunaOptimizer</span>
-<span class="kn">from</span> <span class="nn">..utils.errors</span> <span class="kn">import</span> <span class="n">raiseWarning</span>
-<span class="kn">from</span> <span class="nn">..</span>            <span class="kn">import</span> <span class="n">pprint</span>
+<span class="kn">from</span> <span class="nn">..utils.errors</span> <span class="kn">import</span> <span class="n">raiseWarning</span><span class="p">,</span> <span class="n">raiseError</span>
+<span class="kn">from</span> <span class="nn">..</span>             <span class="kn">import</span> <span class="n">pprint</span>
 
 <div class="viewcode-block" id="Pipeline">
 <a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.Pipeline">[docs]</a>
@@ -380,20 +393,17 @@
 <span class="sd">    To optimize a model, provide an optimizer and model class.</span>
 <span class="sd">    To train a model with fixed parameters, provide a model and training parameters.</span>
 
-<span class="sd">    Args: </span>
-<span class="sd">        train_dataset: The training dataset.</span>
-<span class="sd">        valid_dataset (optional): The validation dataset. Default is ``None``.</span>
-<span class="sd">        test_dataset (optional): The test dataset. Default is ``None``.</span>
-<span class="sd">        model (Model, optional): The model to train. Default is ``None``. </span>
+<span class="sd">    Args:</span>
+<span class="sd">        train_dataset (Dataset): The training dataset.</span>
+<span class="sd">        valid_dataset (Dataset, optional): The validation dataset (default: ``None``).</span>
+<span class="sd">        test_dataset (Dataset, optional): The test dataset (default: ``None``).</span>
+<span class="sd">        model (Model, optional): The model to train (default: ``None``).</span>
 <span class="sd">            If optimizer and model_class are provided, this is not used.</span>
-<span class="sd">        training_params (Dict, optional): The parameters for training the model. Default is ``None``. </span>
+<span class="sd">        training_params (Dict, optional): The parameters for training the model (default: ``None``).</span>
 <span class="sd">            If optimizer and model_class are provided, this is not used.</span>
-<span class="sd">        optimizer (OptunaOptimizer, optional): The optimizer to use for optimization. Default is ``None``.</span>
-<span class="sd">        model_class (Model, optional): The model class to use for optimization. Default is ``None``.</span>
-<span class="sd">        evaluators (List, optional): The evaluators to use for evaluating the model. Default is ``[]``.</span>
-
-<span class="sd">    Raises:</span>
-<span class="sd">        AssertionError: If neither model and training_params nor optimizer and model_class are provided.</span>
+<span class="sd">        optimizer (OptunaOptimizer, optional): The optimizer to use for optimization (default: ``None``).</span>
+<span class="sd">        model_class (Model, optional): The model class to use for optimization (default: ``None``).</span>
+<span class="sd">        evaluators (List, optional): The evaluators to use for evaluating the model (default: ``[]``).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span>
@@ -416,9 +426,12 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">model_class</span> <span class="o">=</span> <span class="n">model_class</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">evaluators</span> <span class="o">=</span> <span class="n">evaluators</span>
 
-        <span class="k">assert</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">optimizer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">model_class</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_model</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">training_params</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="p">),</span> <span class="s2">&quot;Either model and training_params or optimizer and model_class must be provided&quot;</span>
+        <span class="n">ok_opt_pipeline</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">optimizer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model_class</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">ok_fixed_train</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_model</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">training_params</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">ok_opt_pipeline</span> <span class="ow">or</span> <span class="n">ok_fixed_train</span><span class="p">):</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Either model and training_params or optimizer and model_class must be provided&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">ok_opt_pipeline</span> <span class="ow">and</span> <span class="n">ok_fixed_train</span><span class="p">:</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Provide either model and training_params or optimizer and model_class, not both&quot;</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span> <span class="nf">model</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -434,7 +447,7 @@
 <span class="sd">        Run the pipeline, this will train the model and return the output of the model&#39;s fit method. If optuna is used, the model will be trained with the optimized parameters.</span>
 
 <span class="sd">        Returns:</span>
-<span class="sd">            model_output (Any): The output of the model&#39;s fit method.</span>
+<span class="sd">            Any: The output of the model&#39;s fit method.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">optimizer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -449,10 +462,604 @@
             <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;Training now a model with optimized parameters&quot;</span><span class="p">)</span>
 
         <span class="n">model_output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_model</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset</span><span class="p">,</span> <span class="n">eval_dataset</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">test_dataset</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">training_params</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset</span><span class="p">,</span> <span class="n">eval_dataset</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">training_params</span>
         <span class="p">)</span>
 
         <span class="k">return</span> <span class="n">model_output</span></div>
+
+    
+<div class="viewcode-block" id="Pipeline.evaluate">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.Pipeline.evaluate">[docs]</a>
+    <span class="k">def</span> <span class="nf">evaluate</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">evaluators</span><span class="p">,</span>
+        <span class="n">scalers</span><span class="p">:</span> <span class="n">List</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span>
+        <span class="n">set_to_use</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;test&quot;</span><span class="p">,</span>
+        <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">evaluation_params</span><span class="p">:</span> <span class="n">Dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Dict</span><span class="p">,</span> <span class="n">List</span><span class="p">]:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the model on the test dataset.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            evaluators (List): The list of evaluators to use for evaluation.</span>
+<span class="sd">            scalers (List, optional): The list of scalers to use for rescaling the inputs and outputs (default: ``[None, None]``).</span>
+<span class="sd">            set_to_use (str, optional): The dataset to use for evaluation, must be one of &quot;train&quot;, &quot;valid&quot; or &quot;test&quot; (default: ``&quot;test&quot;``).</span>
+<span class="sd">            verbose (bool, optional): Whether to print the evaluation metrics (default: ``True``).</span>
+<span class="sd">            evaluation_params (Dict, optional): The parameters to use for evaluation. If not provided, the training parameters will be used for evaluation (default: ``None``).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Tuple[Dict, List]: A tuple containing the dictionary of metrics and the list of [x_true, y_true, y_pred].</span>
+<span class="sd">            </span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">set_to_use</span> <span class="o">==</span> <span class="s2">&quot;train&quot;</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Train dataset not provided, cannot evaluate model&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset</span>
+        <span class="k">elif</span> <span class="n">set_to_use</span> <span class="o">==</span> <span class="s2">&quot;valid&quot;</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Validation dataset not provided, cannot evaluate model&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">test_dataset</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Test dataset not provided, cannot evaluate model&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">test_dataset</span>
+
+        <span class="k">if</span> <span class="n">evaluation_params</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_params</span> <span class="o">=</span> <span class="n">evaluation_params</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">training_params</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;Evaluation parameters not provided, using training parameters for evaluation&quot;</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">training_params</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Neither evaluation parameters nor training parameters are available, cannot evaluate model&quot;</span><span class="p">)</span>
+        
+        <span class="k">if</span> <span class="n">scalers</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">scalers</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;scalers must be a list of two elements: [input_scaler, output_scaler]&quot;</span><span class="p">)</span>
+            <span class="n">input_scaler</span><span class="p">,</span> <span class="n">output_scaler</span> <span class="o">=</span> <span class="n">scalers</span>
+
+        <span class="k">def</span> <span class="nf">_evaluate_model</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">training_params</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">evaluators</span><span class="p">,</span> <span class="n">inputs_scaler</span><span class="p">,</span> <span class="n">outputs_scaler</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kwargs</span><span class="o">=</span><span class="p">{}):</span>
+            <span class="n">y_pred</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="o">**</span><span class="n">training_params</span><span class="p">)</span>
+            <span class="n">x_true</span><span class="p">,</span> <span class="n">y_true</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[:]</span>
+            <span class="k">if</span> <span class="n">inputs_scaler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">x_true</span> <span class="o">=</span> <span class="n">inputs_scaler</span><span class="o">.</span><span class="n">inverse_transform</span><span class="p">(</span><span class="n">x_true</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">outputs_scaler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">y_true</span> <span class="o">=</span> <span class="n">outputs_scaler</span><span class="o">.</span><span class="n">inverse_transform</span><span class="p">(</span><span class="n">y_true</span><span class="p">)</span>
+                <span class="n">y_pred</span> <span class="o">=</span> <span class="n">outputs_scaler</span><span class="o">.</span><span class="n">inverse_transform</span><span class="p">(</span><span class="n">y_pred</span><span class="p">)</span>
+            <span class="n">metrics</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">for</span> <span class="n">evaluator</span> <span class="ow">in</span> <span class="n">evaluators</span><span class="p">:</span>
+                <span class="n">metrics</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">evaluator</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+                <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+                    <span class="n">evaluator</span><span class="o">.</span><span class="n">print_metrics</span><span class="p">()</span>
+            <span class="k">return</span> <span class="n">metrics</span><span class="p">,</span> <span class="p">[</span><span class="n">x_true</span><span class="p">,</span> <span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">]</span>
+        
+        <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+            <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Evaluation of the model:&quot;</span><span class="p">)</span>
+        <span class="n">metrics</span><span class="p">,</span> <span class="n">predictions</span> <span class="o">=</span> <span class="n">_evaluate_model</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_model</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_params</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset</span><span class="p">,</span>
+            <span class="n">evaluators</span><span class="p">,</span>
+            <span class="n">inputs_scaler</span> <span class="o">=</span> <span class="n">input_scaler</span><span class="p">,</span>
+            <span class="n">outputs_scaler</span> <span class="o">=</span> <span class="n">output_scaler</span><span class="p">,</span>
+            <span class="n">verbose</span> <span class="o">=</span> <span class="n">verbose</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">metrics</span><span class="p">,</span> <span class="n">predictions</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="ClusteredPipeline">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.ClusteredPipeline">[docs]</a>
+<span class="k">class</span> <span class="nc">ClusteredPipeline</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Train one surrogate model per cluster.</span>
+<span class="sd">    </span>
+<span class="sd">    Args:</span>
+<span class="sd">        train_dataset (Dataset): The training dataset.</span>
+<span class="sd">        cluster_col_idx (int): the index of the column containing the cluster labels.</span>
+<span class="sd">        valid_dataset (Dataset, optional): The validation dataset (default: ``None``).</span>
+<span class="sd">        test_dataset (Dataset, optional): The test dataset (default: ``None``).</span>
+<span class="sd">        models_dict (Dict, optional): the dictionary of models to train for each cluster (default: ``None``).</span>
+<span class="sd">        training_params_dict (Dict, optional): the dictionary of training parameters for each cluster (default: ``None``).</span>
+<span class="sd">        optimizers_dict (Dict[OptunaOptimizer], optional): the dictionary of optimizers to use for each cluster (default: ``None``).</span>
+<span class="sd">        model_classes_dict (Dict, optional): the dictionary of model classes to use for each cluster (default: ``None``).</span>
+<span class="sd">        models_outputs_dict (Dict, optional): the dictionary to store the outputs of each model&#39;s fit method (default: ``None``).</span>
+<span class="sd">        scalers (List, optional): Input and output scalers ``[input_scaler, output_scaler]`` fitted over the dataset, if it was scaled before being passed in. The output scaler is used to unscale the cluster column (default: ``None``).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">train_dataset</span><span class="p">,</span>
+        <span class="n">cluster_col_idx</span><span class="p">:</span>        <span class="nb">int</span><span class="p">,</span>
+        <span class="n">valid_dataset</span><span class="p">:</span>          <span class="n">torch</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Dataset</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">test_dataset</span><span class="p">:</span>           <span class="n">torch</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">Dataset</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">models_dict</span><span class="p">:</span>            <span class="n">Dict</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">training_params_dict</span><span class="p">:</span>   <span class="n">Dict</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">optimizers_dict</span><span class="p">:</span>        <span class="n">Dict</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">model_classes_dict</span><span class="p">:</span>     <span class="n">Dict</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">models_outputs_dict</span><span class="p">:</span>    <span class="n">Dict</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">scalers</span><span class="p">:</span>                <span class="n">List</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="n">ok_opt_pipeline</span> <span class="o">=</span> <span class="p">(</span><span class="n">optimizers_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">model_classes_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">ok_fixed_train</span> <span class="o">=</span> <span class="p">(</span><span class="n">models_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">training_params_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">ok_opt_pipeline</span> <span class="ow">or</span> <span class="n">ok_fixed_train</span><span class="p">):</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Either models_dict and training_params_dict or optimizers_dict and model_classes_dict must be provided.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">ok_opt_pipeline</span> <span class="ow">and</span> <span class="n">ok_fixed_train</span><span class="p">:</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Provide either models_dict and training_params_dict or optimizers_dict and model_classes_dict, not both.&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">cluster_col_idx</span> <span class="o">=</span> <span class="n">cluster_col_idx</span>
+
+        <span class="k">if</span> <span class="n">scalers</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">scalers</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;scalers must be a list of two elements: [input_scaler, output_scaler]&quot;</span><span class="p">)</span>
+            <span class="n">input_scaler</span><span class="p">,</span> <span class="n">output_scaler</span> <span class="o">=</span> <span class="n">scalers</span>
+            <span class="k">if</span> <span class="n">output_scaler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">col_scaler</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">output_scaler</span><span class="p">)</span>
+                <span class="n">col_scaler</span><span class="o">.</span><span class="n">keep_columns</span><span class="p">([</span><span class="n">cluster_col_idx</span><span class="p">])</span>
+                <span class="n">train_dataset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unscale_cluster_column</span><span class="p">(</span><span class="n">train_dataset</span><span class="p">,</span> <span class="n">col_scaler</span><span class="p">)</span>
+                <span class="n">valid_dataset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unscale_cluster_column</span><span class="p">(</span><span class="n">valid_dataset</span><span class="p">,</span> <span class="n">col_scaler</span><span class="p">)</span>
+                <span class="n">test_dataset</span>  <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unscale_cluster_column</span><span class="p">(</span><span class="n">test_dataset</span><span class="p">,</span> <span class="n">col_scaler</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset</span> <span class="o">=</span> <span class="n">train_dataset</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">test_dataset</span> <span class="o">=</span> <span class="n">test_dataset</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset</span> <span class="o">=</span> <span class="n">valid_dataset</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_clusters</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_n_clusters</span><span class="p">()</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">cid</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_cluster_ids</span><span class="p">()]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset_dict</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset_dict</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">test_dataset_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_dataset_dict</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="n">models_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">k</span> <span class="ow">in</span> <span class="n">models_dict</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span><span class="p">):</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;models_dict must contain keys: &quot;</span> <span class="o">+</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span><span class="p">))</span>
+            <span class="k">if</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">models_dict</span><span class="p">)</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_clusters</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Number of models must match number of clusters&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_models</span> <span class="o">=</span> <span class="n">models_dict</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_models</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span><span class="p">}</span>
+
+        <span class="k">if</span> <span class="n">training_params_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">k</span> <span class="ow">in</span> <span class="n">training_params_dict</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span><span class="p">):</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;training_params_dict must contain keys: &quot;</span> <span class="o">+</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span><span class="p">))</span>
+            <span class="k">if</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">training_params_dict</span><span class="p">)</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_clusters</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Number of training_params must match number of clusters&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">training_params_dict</span> <span class="o">=</span> <span class="n">training_params_dict</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">training_params_dict</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span><span class="p">}</span>
+
+        <span class="k">if</span> <span class="n">optimizers_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">k</span> <span class="ow">in</span> <span class="n">optimizers_dict</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span><span class="p">):</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;optimizers_dict must contain keys: &quot;</span> <span class="o">+</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span><span class="p">))</span>
+            <span class="k">if</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">optimizers_dict</span><span class="p">)</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_clusters</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Number of optimizers must match number of clusters&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">optimizers_dict</span> <span class="o">=</span> <span class="n">optimizers_dict</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">optimizers_dict</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span><span class="p">}</span>
+
+        <span class="k">if</span> <span class="n">model_classes_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">k</span> <span class="ow">in</span> <span class="n">model_classes_dict</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span><span class="p">):</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;model_classes_dict must contain keys: &quot;</span> <span class="o">+</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span><span class="p">))</span>
+            <span class="k">if</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">model_classes_dict</span><span class="p">)</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_clusters</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Number of model_classes must match number of clusters&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">model_classes_dict</span> <span class="o">=</span> <span class="n">model_classes_dict</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">model_classes_dict</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span><span class="p">}</span>
+
+        <span class="k">if</span> <span class="n">models_outputs_dict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">k</span> <span class="ow">in</span> <span class="n">models_outputs_dict</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span><span class="p">):</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;models_outputs_dict must contain keys: &quot;</span> <span class="o">+</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span><span class="p">))</span>
+            <span class="k">if</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">models_outputs_dict</span><span class="p">)</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_clusters</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Number of model outputs must match number of clusters&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">model_outputs_dict</span> <span class="o">=</span> <span class="n">models_outputs_dict</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">model_outputs_dict</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">dict_keys</span><span class="p">}</span>
+
+    <span class="k">def</span> <span class="nf">_get_n_clusters</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Number of clusters in the training dataset.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_get_cluster_ids</span><span class="p">())</span>
+
+    <span class="k">def</span> <span class="nf">_unscale_cluster_column</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">col_scaler</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Copy of a dataset with the cluster column unscaled.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            dataset (Dataset): Dataset, or None.</span>
+<span class="sd">            col_scaler (object): Scaler of the cluster column.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">dataset</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">ds_new</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">dataset</span><span class="p">)</span>
+        <span class="n">col</span> <span class="o">=</span> <span class="n">ds_new</span><span class="o">.</span><span class="n">variables_out</span><span class="p">[:,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cluster_col_idx</span><span class="p">:</span><span class="bp">self</span><span class="o">.</span><span class="n">cluster_col_idx</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+        <span class="n">ds_new</span><span class="o">.</span><span class="n">variables_out</span><span class="p">[:,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cluster_col_idx</span><span class="p">:</span><span class="bp">self</span><span class="o">.</span><span class="n">cluster_col_idx</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">col_scaler</span><span class="o">.</span><span class="n">inverse_transform</span><span class="p">(</span><span class="n">col</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">ds_new</span>
+
+    <span class="k">def</span> <span class="nf">_get_cluster_ids</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Cluster identifiers in the training dataset, sorted.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">cluster_col</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset</span><span class="p">[:][</span><span class="mi">1</span><span class="p">][:,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cluster_col_idx</span><span class="p">]</span>
+        <span class="n">cluster_col_np</span> <span class="o">=</span> <span class="n">cluster_col</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span> <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">cluster_col</span><span class="p">,</span> <span class="s2">&quot;detach&quot;</span><span class="p">)</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">cluster_col</span><span class="p">)</span>
+        <span class="n">unique</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">cluster_col_np</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">rint</span><span class="p">(</span><span class="n">unique</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+    
+    <span class="k">def</span> <span class="nf">_create_dataset_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Training, validation and test datasets of the classifier and of the regressor of each cluster.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset_dict</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset_dict</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">test_dataset_dict</span> <span class="o">=</span> <span class="p">{},</span> <span class="p">{},</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_keep_cluster_column</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">train_dataset</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_keep_cluster_column</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">test_dataset_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_keep_cluster_column</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">test_dataset</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">test_dataset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+
+        <span class="k">for</span> <span class="n">cid</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_cluster_ids</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_filter_one_cluster</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">train_dataset</span><span class="p">,</span> <span class="n">cid</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_filter_one_cluster</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset</span><span class="p">,</span> <span class="n">cid</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">test_dataset_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_filter_one_cluster</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">test_dataset</span><span class="p">,</span> <span class="n">cid</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">test_dataset</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset_dict</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset_dict</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">test_dataset_dict</span>
+
+    <span class="k">def</span> <span class="nf">_filter_one_cluster</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">cluster_id</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Samples of one cluster, without the cluster column.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            dataset (Dataset): Dataset.</span>
+<span class="sd">            cluster_id (int): Cluster identifier.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="k">def</span> <span class="nf">filter_by_cluster</span><span class="p">(</span><span class="n">inputs</span><span class="p">,</span> <span class="n">outputs</span><span class="p">,</span> <span class="n">cluster_id</span><span class="p">,</span> <span class="n">cluster_col</span><span class="p">):</span>
+            <span class="n">arr</span> <span class="o">=</span> <span class="n">outputs</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span> <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">outputs</span><span class="p">,</span> <span class="s2">&quot;detach&quot;</span><span class="p">)</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">outputs</span><span class="p">)</span>
+            <span class="n">cluster_vals</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">rint</span><span class="p">(</span><span class="n">arr</span><span class="p">[:,</span> <span class="n">cluster_col</span><span class="p">])</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+            <span class="n">cid</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">rint</span><span class="p">(</span><span class="n">cluster_id</span><span class="p">))</span>
+            <span class="k">return</span> <span class="p">(</span><span class="n">cluster_vals</span> <span class="o">==</span> <span class="n">cid</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+
+        <span class="n">ds_filtered</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span>
+            <span class="n">function</span><span class="o">=</span><span class="n">filter_by_cluster</span><span class="p">,</span>
+            <span class="n">fn_kwargs</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;cluster_id&quot;</span><span class="p">:</span> <span class="n">cluster_id</span><span class="p">,</span> <span class="s2">&quot;cluster_col&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">cluster_col_idx</span><span class="p">},</span>
+            <span class="n">batched</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">batch_size</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">dataset</span><span class="p">),</span>
+            <span class="n">return_views</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">ds_filtered</span><span class="o">.</span><span class="n">remove_column</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cluster_col_idx</span><span class="p">,</span> <span class="n">from_variables_out</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">ds_filtered</span>
+
+    <span class="k">def</span> <span class="nf">_keep_cluster_column</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Copy of a dataset with only the cluster column as output.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            dataset (Dataset): Dataset.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">ds_new</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">dataset</span><span class="p">)</span>
+        <span class="n">ncols</span> <span class="o">=</span> <span class="n">ds_new</span><span class="p">[:][</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+
+        <span class="n">i</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">cluster_col_idx</span>
+        <span class="k">if</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">i</span> <span class="o">=</span> <span class="n">ncols</span> <span class="o">+</span> <span class="n">i</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="n">ncols</span><span class="p">):</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Invalid output column index </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2"> for ncols=</span><span class="si">{</span><span class="n">ncols</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+        <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ncols</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">col</span> <span class="o">!=</span> <span class="n">i</span><span class="p">:</span>
+                <span class="n">ds_new</span><span class="o">.</span><span class="n">remove_column</span><span class="p">(</span><span class="n">col</span><span class="p">,</span> <span class="n">from_variables_out</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+        <span class="n">outs</span> <span class="o">=</span> <span class="n">ds_new</span><span class="p">[:][</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">outs</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">ds_new</span><span class="o">.</span><span class="n">variables_out</span> <span class="o">=</span> <span class="n">outs</span><span class="o">.</span><span class="n">unsqueeze</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">outs</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">outs</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">ds_new</span><span class="o">.</span><span class="n">variables_out</span> <span class="o">=</span> <span class="n">outs</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Expected 1 output column after removal, got shape </span><span class="si">{</span><span class="nb">tuple</span><span class="p">(</span><span class="n">outs</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="n">ds_new</span><span class="o">.</span><span class="n">num_channels</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="k">return</span> <span class="n">ds_new</span>
+
+    <span class="k">def</span> <span class="nf">_drop_cluster_column</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">dataset</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Copy of a dataset without the cluster column.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            dataset (Dataset): Dataset.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">ds_new</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">dataset</span><span class="p">)</span>
+        <span class="n">ds_new</span><span class="o">.</span><span class="n">remove_column</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cluster_col_idx</span><span class="p">,</span> <span class="n">from_variables_out</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">ds_new</span><span class="o">.</span><span class="n">num_channels</span> <span class="o">=</span> <span class="n">ds_new</span><span class="o">.</span><span class="n">num_channels</span> <span class="o">-</span> <span class="mi">1</span>
+        <span class="k">return</span> <span class="n">ds_new</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span> <span class="nf">models</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Dict: The trained models, with the keys ``&quot;classifier&quot;`` and ``&quot;regressor_&lt;cluster id&gt;&quot;``.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_models</span>
+
+<div class="viewcode-block" id="ClusteredPipeline.run">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.ClusteredPipeline.run">[docs]</a>
+    <span class="k">def</span> <span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Run the pipeline: train the classifier that predicts the cluster from the inputs, then one model per cluster.</span>
+
+<span class="sd">        Models that already have an output are skipped. If an optimizer is given for a model, it is trained with the optimized parameters.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Dict: Output of the fit method of each model, with the keys ``&quot;classifier&quot;`` and ``&quot;regressor_&lt;cluster id&gt;&quot;``.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">cluster_ids</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_cluster_ids</span><span class="p">()</span>
+        <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">cluster_ids</span><span class="p">)</span><span class="si">}</span><span class="s2"> clusters: </span><span class="si">{</span><span class="n">cluster_ids</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+        <span class="c1"># Train the classifier to predict the cluster from the inputs</span>
+        <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">--- Classifier ---&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">model_outputs_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">optimizers_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span>
+                    <span class="n">raiseWarning</span><span class="p">(</span><span class="s2">&quot;Validation dataset not provided, using train dataset for evaluation on optimization&quot;</span><span class="p">)</span>
+
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;Optimizing classifier hyperparameters&quot;</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">optimizers_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">optimization_params</span><span class="p">[</span><span class="s2">&quot;n_classes&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_clusters</span>
+                <span class="n">model_classifier</span><span class="p">,</span> <span class="n">training_params_classifier</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model_classes_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">create_optimized_model</span><span class="p">(</span>
+                    <span class="n">train_dataset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">],</span>
+                    <span class="n">eval_dataset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">],</span>
+                    <span class="n">optuna_optimizer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">optimizers_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">],</span>
+                <span class="p">)</span>
+
+                <span class="bp">self</span><span class="o">.</span><span class="n">_models</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">model_classifier</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">training_params_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">training_params_classifier</span>
+            
+            <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;Training the classifier with optimized parameters&quot;</span><span class="p">)</span>
+            <span class="n">model_output_classifier</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_models</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">],</span> 
+                <span class="n">eval_dataset</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">],</span> 
+                <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">training_params_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">],</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">model_outputs_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">model_output_classifier</span>
+        
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;Classifier model already trained, skipping training&quot;</span><span class="p">)</span>
+
+        <span class="c1"># Train one model per cluster</span>
+        <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">cid</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">cluster_ids</span><span class="p">):</span>
+            <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">--- Cluster </span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2"> ---&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">model_outputs_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">optimizers_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span>
+                        <span class="n">raiseWarning</span><span class="p">(</span><span class="s2">&quot;Validation dataset not provided, using train dataset for evaluation on optimization&quot;</span><span class="p">)</span>
+
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;Optimizing model hyperparameters for this cluster&quot;</span><span class="p">)</span>
+                    <span class="n">model_c</span><span class="p">,</span> <span class="n">training_params_c</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model_classes_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">create_optimized_model</span><span class="p">(</span>
+                        <span class="n">train_dataset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">],</span>
+                        <span class="n">eval_dataset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">],</span>
+                        <span class="n">optuna_optimizer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">optimizers_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">],</span>
+                    <span class="p">)</span>
+
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_models</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">model_c</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">training_params_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">training_params_c</span>
+
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;Training a model with optimized parameters&quot;</span><span class="p">)</span>
+                <span class="n">model_output_c</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_models</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+                    <span class="n">train_dataset</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">train_dataset_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">],</span> 
+                    <span class="n">eval_dataset</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">],</span> 
+                    <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">training_params_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">],</span>
+                <span class="p">)</span>
+
+                <span class="bp">self</span><span class="o">.</span><span class="n">model_outputs_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">model_output_c</span>
+
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Model for cluster </span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2"> already trained, skipping training&quot;</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">model_outputs_dict</span></div>
+
+
+<div class="viewcode-block" id="ClusteredPipeline.evaluate">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.ClusteredPipeline.evaluate">[docs]</a>
+    <span class="k">def</span> <span class="nf">evaluate</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> 
+        <span class="n">evaluators_dict</span><span class="p">:</span>    <span class="n">Dict</span><span class="p">,</span>
+        <span class="n">scalers</span><span class="p">:</span>            <span class="n">List</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span> 
+        <span class="n">threshold</span><span class="p">:</span>          <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span> 
+        <span class="n">set_to_use</span><span class="p">:</span>         <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;test&quot;</span><span class="p">,</span> 
+        <span class="n">deep</span><span class="p">:</span>               <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> 
+        <span class="n">verbose</span><span class="p">:</span>            <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Evaluate the classifier, the model of each cluster and the full clustered model on one of the datasets.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            evaluators_dict (Dict): Evaluators for each model, with the keys ``&quot;classifier&quot;``, ``&quot;regressor_&lt;cluster id&gt;&quot;`` and ``&quot;full_model&quot;``. A ``None`` entry skips that model.</span>
+<span class="sd">            scalers (List, optional): Input and output scalers used to scale the data back before computing the metrics, ``None`` or ``[None, None]`` if the data is not scaled (default: ``[None, None]``).</span>
+<span class="sd">            threshold (float, optional): Probability of cluster 1 above which a binary classifier assigns a sample to it, not used by a multiclass classifier (default: ``0.5``).</span>
+<span class="sd">            set_to_use (str, optional): Dataset to evaluate, ``&quot;train&quot;``, ``&quot;valid&quot;`` or ``&quot;test&quot;`` (default: ``&quot;test&quot;``).</span>
+<span class="sd">            deep (bool, optional): Whether to also evaluate the full model on the true and false positives and negatives of the classifier, binary classifier only (default: ``False``).</span>
+<span class="sd">            verbose (bool, optional): Whether to print the metrics (default: ``True``).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Dict: For each evaluated model, a tuple with its metrics and the list ``[x_true, y_true, y_pred]``.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">set_to_use</span> <span class="o">==</span> <span class="s2">&quot;train&quot;</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Train dataset not provided, cannot evaluate models&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">train_dataset_dict</span>
+        <span class="k">elif</span> <span class="n">set_to_use</span> <span class="o">==</span> <span class="s2">&quot;valid&quot;</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Validation dataset not provided, cannot evaluate models&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">valid_dataset_dict</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">test_dataset</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Test dataset not provided, cannot evaluate models&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">test_dataset</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset_dict</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">test_dataset_dict</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">training_params_dict</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Training parameters not available, cannot evaluate models&quot;</span><span class="p">)</span>
+
+        <span class="n">input_scaler</span><span class="p">,</span> <span class="n">output_scaler_regressors</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">scalers</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">scalers</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;scalers must be a list of two elements: [input_scaler, output_scaler]&quot;</span><span class="p">)</span>
+            <span class="n">input_scaler</span><span class="p">,</span> <span class="n">output_scaler</span> <span class="o">=</span> <span class="n">scalers</span>
+            <span class="k">if</span> <span class="n">output_scaler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">output_scaler_regressors</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">output_scaler</span><span class="p">)</span>
+                <span class="n">output_scaler_regressors</span><span class="o">.</span><span class="n">drop_columns</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">cluster_col_idx</span><span class="p">])</span>
+
+        <span class="n">cluster_ids</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_cluster_ids</span><span class="p">()</span>
+
+        <span class="k">def</span> <span class="nf">_evaluate_model</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">training_params</span><span class="p">,</span> <span class="n">dataset</span><span class="p">,</span> <span class="n">evaluators</span><span class="p">,</span> <span class="n">inputs_scaler</span><span class="p">,</span> <span class="n">outputs_scaler</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">kwargs</span><span class="o">=</span><span class="p">{}):</span>
+            <span class="n">y_pred</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="o">**</span><span class="n">training_params</span><span class="p">)</span>
+            <span class="n">x_true</span><span class="p">,</span> <span class="n">y_true</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[:]</span>
+            <span class="k">if</span> <span class="n">inputs_scaler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">x_true</span> <span class="o">=</span> <span class="n">inputs_scaler</span><span class="o">.</span><span class="n">inverse_transform</span><span class="p">(</span><span class="n">x_true</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">outputs_scaler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">y_true</span> <span class="o">=</span> <span class="n">outputs_scaler</span><span class="o">.</span><span class="n">inverse_transform</span><span class="p">(</span><span class="n">y_true</span><span class="p">)</span>
+                <span class="n">y_pred</span> <span class="o">=</span> <span class="n">outputs_scaler</span><span class="o">.</span><span class="n">inverse_transform</span><span class="p">(</span><span class="n">y_pred</span><span class="p">)</span>
+            <span class="n">metrics</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">for</span> <span class="n">evaluator</span> <span class="ow">in</span> <span class="n">evaluators</span><span class="p">:</span>
+                <span class="n">metrics</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">evaluator</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+                <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+                    <span class="n">evaluator</span><span class="o">.</span><span class="n">print_metrics</span><span class="p">()</span>
+            <span class="k">return</span> <span class="n">metrics</span><span class="p">,</span> <span class="p">[</span><span class="n">x_true</span><span class="p">,</span> <span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">]</span>
+
+        <span class="n">metrics_dict</span> <span class="o">=</span> <span class="p">{}</span>
+
+        <span class="k">if</span> <span class="n">evaluators_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Evaluation of the classifier:&quot;</span><span class="p">)</span>
+            <span class="n">metrics_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_evaluate_model</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_models</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">],</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">training_params_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">],</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">],</span>
+                <span class="n">evaluators_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">],</span>
+                <span class="n">inputs_scaler</span> <span class="o">=</span> <span class="n">input_scaler</span><span class="p">,</span>
+                <span class="n">outputs_scaler</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="n">kwargs</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;given_threshold&quot;</span><span class="p">:</span> <span class="n">threshold</span><span class="p">},</span>
+                <span class="n">verbose</span> <span class="o">=</span> <span class="n">verbose</span><span class="p">,</span>
+            <span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">evaluators_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">cid</span> <span class="ow">in</span> <span class="n">cluster_ids</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Evaluation of the regressors per cluster:&quot;</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">cid</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">cluster_ids</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">evaluators_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">--- Cluster </span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2"> ---&quot;</span><span class="p">)</span>
+                <span class="n">metrics_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_evaluate_model</span><span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_models</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">],</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">training_params_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">],</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">],</span>
+                    <span class="n">evaluators_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">],</span>
+                    <span class="n">inputs_scaler</span> <span class="o">=</span> <span class="n">input_scaler</span><span class="p">,</span>
+                    <span class="n">outputs_scaler</span> <span class="o">=</span> <span class="n">output_scaler_regressors</span><span class="p">,</span>
+                    <span class="n">verbose</span> <span class="o">=</span> <span class="n">verbose</span><span class="p">,</span>
+                <span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">evaluators_dict</span><span class="p">[</span><span class="s2">&quot;full_model&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Evaluation of the full clustered model:&quot;</span><span class="p">)</span>
+            <span class="n">probs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_models</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">training_params_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">])</span>
+            <span class="n">x_true</span> <span class="p">,</span> <span class="n">y_true</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_drop_cluster_column</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset</span><span class="p">)[:]</span>
+            <span class="n">y_pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">y_true</span><span class="p">)</span>
+            <span class="c1"># A binary classifier gives the probability of cluster 1, shape (N, 1); a multiclass classifier one column per cluster</span>
+            <span class="n">predicted_class</span> <span class="o">=</span> <span class="p">(</span><span class="n">probs</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">threshold</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span> <span class="k">if</span> <span class="n">probs</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">probs</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">cid</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">cluster_ids</span><span class="p">):</span>
+
+                <span class="k">def</span> <span class="nf">_mask_filter_fn</span><span class="p">(</span><span class="n">inputs</span><span class="p">,</span> <span class="n">outputs</span><span class="p">,</span> <span class="n">mask_np</span><span class="p">):</span>
+                    <span class="k">return</span> <span class="n">mask_np</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+
+                <span class="n">mask</span> <span class="o">=</span> <span class="p">(</span><span class="n">predicted_class</span> <span class="o">==</span> <span class="n">cid</span><span class="p">)</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">):</span>
+                    <span class="n">mask_np</span> <span class="o">=</span> <span class="n">mask</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">mask_np</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+
+                <span class="k">if</span> <span class="n">mask_np</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+                    <span class="n">mask_np</span> <span class="o">=</span> <span class="n">mask_np</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">mask_np</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset</span><span class="p">):</span>
+                    <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Mask length </span><span class="si">{</span><span class="n">mask_np</span><span class="o">.</span><span class="n">size</span><span class="si">}</span><span class="s2"> != dataset length </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+                <span class="n">evaluation_dataset_c</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span>
+                    <span class="n">function</span><span class="o">=</span><span class="n">_mask_filter_fn</span><span class="p">,</span>
+                    <span class="n">fn_kwargs</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;mask_np&quot;</span><span class="p">:</span> <span class="n">mask_np</span><span class="p">},</span>
+                    <span class="n">batched</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                    <span class="n">batch_size</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset</span><span class="p">),</span>
+                    <span class="n">return_views</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                <span class="p">)</span>
+
+                <span class="n">evaluation_dataset_c</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_drop_cluster_column</span><span class="p">(</span><span class="n">evaluation_dataset_c</span><span class="p">)</span>
+                <span class="n">y_pred</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">mask_np</span><span class="p">)]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_models</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">evaluation_dataset_c</span><span class="p">,</span> <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">training_params_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;regressor_</span><span class="si">{</span><span class="n">cid</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">])</span>
+
+            <span class="k">if</span> <span class="n">input_scaler</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">x_true</span> <span class="o">=</span> <span class="n">input_scaler</span><span class="o">.</span><span class="n">inverse_transform</span><span class="p">(</span><span class="n">x_true</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">output_scaler_regressors</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">y_true</span> <span class="o">=</span> <span class="n">output_scaler_regressors</span><span class="o">.</span><span class="n">inverse_transform</span><span class="p">(</span><span class="n">y_true</span><span class="p">)</span>
+                <span class="n">y_pred</span> <span class="o">=</span> <span class="n">output_scaler_regressors</span><span class="o">.</span><span class="n">inverse_transform</span><span class="p">(</span><span class="n">y_pred</span><span class="p">)</span>
+            
+            <span class="n">metrics</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">for</span> <span class="n">evaluator</span> <span class="ow">in</span> <span class="n">evaluators_dict</span><span class="p">[</span><span class="s2">&quot;full_model&quot;</span><span class="p">]:</span>
+                <span class="n">metrics</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">evaluator</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">))</span>
+                <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+                    <span class="n">evaluator</span><span class="o">.</span><span class="n">print_metrics</span><span class="p">()</span>
+
+            <span class="n">metrics_dict</span><span class="p">[</span><span class="s2">&quot;full_model&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">metrics</span><span class="p">,</span> <span class="p">[</span><span class="n">x_true</span><span class="p">,</span> <span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">]</span>
+
+        <span class="c1"># Error of the models conditioned to the classifier output</span>
+        <span class="k">if</span> <span class="n">deep</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_clusters</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+                <span class="n">raiseWarning</span><span class="p">(</span><span class="s2">&quot;Deep evaluation is only supported for binary classification. Skipping deep evaluation.&quot;</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span> 
+                <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Deep evaluation of the full clustered model:&quot;</span><span class="p">)</span>
+                <span class="n">y_true_classifier</span> <span class="o">=</span> <span class="n">metrics_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">][</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span>
+                <span class="n">y_pred_probs_classifier</span> <span class="o">=</span> <span class="n">metrics_dict</span><span class="p">[</span><span class="s2">&quot;classifier&quot;</span><span class="p">][</span><span class="mi">1</span><span class="p">][</span><span class="mi">2</span><span class="p">]</span>
+                <span class="n">y_pred_classifier</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">([</span><span class="mi">0</span> <span class="k">if</span> <span class="n">p</span> <span class="o">&lt;</span> <span class="n">threshold</span> <span class="k">else</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">y_pred_probs_classifier</span><span class="o">.</span><span class="n">flatten</span><span class="p">()])</span>
+
+                <span class="n">mask_tp</span> <span class="o">=</span> <span class="p">(</span> <span class="p">(</span><span class="n">y_true_classifier</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">y_pred_classifier</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span> <span class="p">)</span>
+                <span class="n">mask_tn</span> <span class="o">=</span> <span class="p">(</span> <span class="p">(</span><span class="n">y_true_classifier</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">y_pred_classifier</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span> <span class="p">)</span>
+                <span class="n">mask_fp</span> <span class="o">=</span> <span class="p">(</span> <span class="p">(</span><span class="n">y_true_classifier</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">y_pred_classifier</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span> <span class="p">)</span>
+                <span class="n">mask_fn</span> <span class="o">=</span> <span class="p">(</span> <span class="p">(</span><span class="n">y_true_classifier</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">y_pred_classifier</span><span class="o">.</span><span class="n">flatten</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span> <span class="p">)</span>
+                <span class="n">masks</span> <span class="o">=</span> <span class="p">[</span><span class="n">mask_tp</span><span class="p">,</span> <span class="n">mask_tn</span><span class="p">,</span> <span class="n">mask_fp</span><span class="p">,</span> <span class="n">mask_fn</span><span class="p">]</span>
+                <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;True Positive&#39;</span><span class="p">,</span> <span class="s1">&#39;True Negative&#39;</span><span class="p">,</span> <span class="s1">&#39;False Positive&#39;</span><span class="p">,</span> <span class="s1">&#39;False Negative&#39;</span><span class="p">]</span>
+
+                <span class="n">x_true_model</span> <span class="o">=</span> <span class="n">metrics_dict</span><span class="p">[</span><span class="s2">&quot;full_model&quot;</span><span class="p">][</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+                <span class="n">y_true_model</span> <span class="o">=</span> <span class="n">metrics_dict</span><span class="p">[</span><span class="s2">&quot;full_model&quot;</span><span class="p">][</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span>
+                <span class="n">y_pred_model</span> <span class="o">=</span> <span class="n">metrics_dict</span><span class="p">[</span><span class="s2">&quot;full_model&quot;</span><span class="p">][</span><span class="mi">1</span><span class="p">][</span><span class="mi">2</span><span class="p">]</span>
+
+                <span class="k">for</span> <span class="n">midx</span><span class="p">,</span> <span class="n">mask</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">masks</span><span class="p">):</span>
+                    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">):</span>
+                        <span class="n">mask_np</span> <span class="o">=</span> <span class="n">mask</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">)</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">mask_np</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+
+                    <span class="k">if</span> <span class="n">mask_np</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset</span><span class="p">):</span>
+                        <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Mask length </span><span class="si">{</span><span class="n">mask_np</span><span class="o">.</span><span class="n">size</span><span class="si">}</span><span class="s2"> != dataset length </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">evaluation_dataset</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+                    <span class="n">x_true_cond</span> <span class="o">=</span> <span class="n">x_true_model</span><span class="p">[</span><span class="n">mask_np</span><span class="p">]</span>
+                    <span class="n">y_true_cond</span> <span class="o">=</span> <span class="n">y_true_model</span><span class="p">[</span><span class="n">mask_np</span><span class="p">]</span>
+                    <span class="n">y_pred_cond</span> <span class="o">=</span> <span class="n">y_pred_model</span><span class="p">[</span><span class="n">mask_np</span><span class="p">]</span>
+
+                    <span class="n">metrics_cond</span> <span class="o">=</span> <span class="p">{}</span>
+                    <span class="k">for</span> <span class="n">evaluator</span> <span class="ow">in</span> <span class="n">evaluators_dict</span><span class="p">[</span><span class="s2">&quot;full_model&quot;</span><span class="p">]:</span>
+                        <span class="n">metrics_cond</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">evaluator</span><span class="p">(</span><span class="n">y_true_cond</span><span class="p">,</span> <span class="n">y_pred_cond</span><span class="p">))</span>
+                        <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+                            <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Conditioned on </span><span class="si">{</span><span class="n">names</span><span class="p">[</span><span class="n">midx</span><span class="p">]</span><span class="si">}</span><span class="s2">:&quot;</span><span class="p">)</span>
+                            <span class="n">evaluator</span><span class="o">.</span><span class="n">print_metrics</span><span class="p">()</span>
+
+                    <span class="n">key_suffix</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+                    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">mask_np</span> <span class="o">==</span> <span class="p">(</span><span class="n">mask_tp</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">))):</span>
+                        <span class="n">key_suffix</span> <span class="o">=</span> <span class="s2">&quot;TP&quot;</span>
+                    <span class="k">elif</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">mask_np</span> <span class="o">==</span> <span class="p">(</span><span class="n">mask_tn</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">))):</span>
+                        <span class="n">key_suffix</span> <span class="o">=</span> <span class="s2">&quot;TN&quot;</span>
+                    <span class="k">elif</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">mask_np</span> <span class="o">==</span> <span class="p">(</span><span class="n">mask_fp</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">))):</span>
+                        <span class="n">key_suffix</span> <span class="o">=</span> <span class="s2">&quot;FP&quot;</span>
+                    <span class="k">elif</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">mask_np</span> <span class="o">==</span> <span class="p">(</span><span class="n">mask_fn</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">))):</span>
+                        <span class="n">key_suffix</span> <span class="o">=</span> <span class="s2">&quot;FN&quot;</span>
+
+                    <span class="n">metrics_dict</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;full_model_</span><span class="si">{</span><span class="n">key_suffix</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">metrics_cond</span><span class="p">,</span> <span class="p">[</span><span class="n">x_true_cond</span><span class="p">,</span> <span class="n">y_true_cond</span><span class="p">,</span> <span class="n">y_pred_cond</span><span class="p">]</span>
+
+        <span class="k">return</span> <span class="n">metrics_dict</span></div>
 </div>
 
 </pre></div>
@@ -496,7 +1103,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

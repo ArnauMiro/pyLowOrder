@@ -52,10 +52,11 @@
     <link rel="icon" href="../_static/favicon_tmp.ico"/>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="GNS in pyLOM" href="../NN/GNS/index.html" />
     <link rel="prev" title="Installation from source" href="installation_from_source.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -154,6 +155,13 @@
 <li class="nav-item current active">
   <a class="nav-link nav-internal" href="../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -263,6 +271,13 @@
 <li class="nav-item current active">
   <a class="nav-link nav-internal" href="../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -388,7 +403,7 @@
 <p>Note that the <code class="docutils literal notranslate"><span class="pre">cuda12x</span></code> can be exchanged by:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">cuda</span></code>: Triggers the non-compiled version of <code class="docutils literal notranslate"><span class="pre">cupy</span></code> so that it builds specifically for your system.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">rocm-4-0</span></code>: in order to deploy a version of <code class="docutils literal notranslate"><span class="pre">cupy</span></code> tailored for AMD GPUs using ROCM. ROCM is still experimental. Please be aware that the CUDA/ROCM version should match the ones in your system.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">rocm-7-0</span></code>: in order to deploy a version of <code class="docutils literal notranslate"><span class="pre">cupy</span></code> tailored for AMD GPUs using ROCM. ROCM is still experimental. Please be aware that the CUDA/ROCM version should match the ones in your system.</p></li>
 </ul>
 </section>
 <section id="optional-modules">
@@ -400,8 +415,10 @@
 <p>where <code class="docutils literal notranslate"><span class="pre">module</span></code> can be exchanged by:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">NN</span></code>: Installs the dependencies related to the <strong>NN</strong> module of the tool.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">NN_cupy</span></code>: Installs the <strong>NN</strong> module with a full GPU pipeline, PyTorch and CuPy both on CUDA (<code class="docutils literal notranslate"><span class="pre">torch&gt;=2.11</span></code> and <code class="docutils literal notranslate"><span class="pre">cupy-cuda13x</span></code>). The CUDA versions of PyTorch and CuPy must match, and <code class="docutils literal notranslate"><span class="pre">cupy-cuda13x</span></code> needs a local CUDA 13 toolkit.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">GPR</span></code>: Installs the dependencies related to the <strong>GPR</strong> module of the tool.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">optionals</span></code>: Installs some optional dependencies.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">rl</span></code>: Install the dependencies related to the <strong>RL</strong> module of the tool</p></li>
 </ul>
 </section>
 </section>
@@ -424,6 +441,15 @@
         <p class="prev-next-subtitle">previous</p>
         <p class="prev-next-title">Installation from source</p>
       </div>
+    </a>
+    <a class="right-next"
+       href="../NN/GNS/index.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">GNS in pyLOM</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
     </a>
 </div>
                 </footer>
@@ -499,7 +525,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

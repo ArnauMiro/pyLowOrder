@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -262,6 +269,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -368,20 +382,31 @@
 <span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
 
 <span class="kn">from</span> <span class="nn">..utils.gpu</span> <span class="kn">import</span> <span class="n">cp</span>
-<span class="kn">from</span> <span class="nn">..vmmath</span>    <span class="kn">import</span> <span class="n">vecmat</span><span class="p">,</span> <span class="n">matmul</span><span class="p">,</span> <span class="n">temporal_mean</span><span class="p">,</span> <span class="n">subtract_mean</span><span class="p">,</span> <span class="n">tsqr_svd</span><span class="p">,</span> <span class="n">transpose</span><span class="p">,</span> <span class="n">eigen</span><span class="p">,</span> <span class="n">cholesky</span><span class="p">,</span> <span class="n">diag</span><span class="p">,</span> <span class="n">polar</span><span class="p">,</span> <span class="n">vandermonde</span><span class="p">,</span> <span class="n">conj</span><span class="p">,</span> <span class="n">inv</span><span class="p">,</span> <span class="n">flip</span><span class="p">,</span> <span class="n">matmulp</span><span class="p">,</span> <span class="n">vandermondeTime</span>
+<span class="kn">from</span> <span class="nn">..vmmath</span>    <span class="kn">import</span> <span class="n">vecmat</span><span class="p">,</span> <span class="n">matmul</span><span class="p">,</span> <span class="n">matmulp</span><span class="p">,</span> <span class="n">temporal_mean</span><span class="p">,</span> <span class="n">subtract_mean</span><span class="p">,</span> <span class="n">svd</span><span class="p">,</span> <span class="n">tsqr_svd</span><span class="p">,</span> <span class="n">randomized_svd</span><span class="p">,</span> <span class="n">transpose</span><span class="p">,</span> <span class="n">eigen</span><span class="p">,</span> <span class="n">cholesky</span><span class="p">,</span> <span class="n">diag</span><span class="p">,</span> <span class="n">polar</span><span class="p">,</span> <span class="n">vandermonde</span><span class="p">,</span> <span class="n">conj</span><span class="p">,</span> <span class="n">inv</span><span class="p">,</span> <span class="n">vandermondeTime</span>
 <span class="kn">from</span> <span class="nn">..POD</span>       <span class="kn">import</span> <span class="n">truncate</span>
-<span class="kn">from</span> <span class="nn">..utils</span>     <span class="kn">import</span> <span class="n">cr_nvtx</span> <span class="k">as</span> <span class="n">cr</span><span class="p">,</span> <span class="n">cr_start</span><span class="p">,</span> <span class="n">cr_stop</span>
+<span class="kn">from</span> <span class="nn">..utils</span>     <span class="kn">import</span> <span class="n">cr_nvtx</span> <span class="k">as</span> <span class="n">cr</span><span class="p">,</span> <span class="n">cr_nvtx_block</span><span class="p">,</span> <span class="n">check_svd_method</span>
 
 
 <span class="k">def</span> <span class="nf">_order_modes</span><span class="p">(</span><span class="n">muReal</span><span class="p">,</span> <span class="n">muImag</span><span class="p">,</span> <span class="n">Phi</span><span class="p">,</span> <span class="n">bJov</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">    Order the modes according to its amplitude, forcing that in case of a conjugate eigenvalue, the positive part always is the first one</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Sort the modes by decreasing amplitude, with the positive frequency of each</span>
+<span class="sd">	conjugate pair first. The arrays are reordered and modified in place.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		muReal (np.ndarray): Real part of the eigenvalues (K,).</span>
+<span class="sd">		muImag (np.ndarray): Imaginary part of the eigenvalues (K,).</span>
+<span class="sd">		Phi (np.ndarray): Local rows of the modes (M,K).</span>
+<span class="sd">		bJov (np.ndarray): Amplitudes of the modes (K,).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: muReal, muImag, Phi and bJov, sorted.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">cnp</span>    <span class="o">=</span> <span class="n">cp</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">muReal</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">np</span>
-	<span class="n">muReal</span> <span class="o">=</span> <span class="n">muReal</span><span class="p">[</span><span class="n">flip</span><span class="p">(</span><span class="n">cnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">bJov</span><span class="p">)</span><span class="o">.</span><span class="n">argsort</span><span class="p">())]</span>
-	<span class="n">muImag</span> <span class="o">=</span> <span class="n">muImag</span><span class="p">[</span><span class="n">flip</span><span class="p">(</span><span class="n">cnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">bJov</span><span class="p">)</span><span class="o">.</span><span class="n">argsort</span><span class="p">())]</span>
-	<span class="n">Phi</span>    <span class="o">=</span> <span class="n">transpose</span><span class="p">(</span><span class="n">transpose</span><span class="p">(</span><span class="n">Phi</span><span class="p">)[</span><span class="n">flip</span><span class="p">(</span><span class="n">cnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">bJov</span><span class="p">)</span><span class="o">.</span><span class="n">argsort</span><span class="p">())])</span>
-	<span class="n">bJov</span>   <span class="o">=</span> <span class="n">bJov</span><span class="p">[</span><span class="n">flip</span><span class="p">(</span><span class="n">cnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">bJov</span><span class="p">)</span><span class="o">.</span><span class="n">argsort</span><span class="p">())]</span>
+	<span class="n">idx</span>    <span class="o">=</span> <span class="n">cnp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">bJov</span><span class="p">)</span><span class="o">.</span><span class="n">argsort</span><span class="p">()[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+	<span class="n">muReal</span> <span class="o">=</span> <span class="n">muReal</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>
+	<span class="n">muImag</span> <span class="o">=</span> <span class="n">muImag</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>
+	<span class="n">Phi</span>    <span class="o">=</span> <span class="n">transpose</span><span class="p">(</span><span class="n">transpose</span><span class="p">(</span><span class="n">Phi</span><span class="p">)[</span><span class="n">idx</span><span class="p">])</span>
+	<span class="n">bJov</span>   <span class="o">=</span> <span class="n">bJov</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>
 	<span class="n">p</span> <span class="o">=</span> <span class="kc">False</span>
 	<span class="k">for</span> <span class="n">ii</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">muImag</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
 		<span class="k">if</span> <span class="n">p</span> <span class="o">==</span> <span class="kc">True</span><span class="p">:</span>
@@ -402,77 +427,92 @@
 			<span class="k">continue</span>
 	<span class="k">return</span> <span class="n">muReal</span><span class="p">,</span> <span class="n">muImag</span><span class="p">,</span> <span class="n">Phi</span><span class="p">,</span> <span class="n">bJov</span>
 
-
 <div class="viewcode-block" id="run">
 <a class="viewcode-back" href="../../../api/pyLOM.DMD.html#pyLOM.DMD.run">[docs]</a>
 <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;DMD.run&#39;</span><span class="p">)</span>
-<span class="k">def</span> <span class="nf">run</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">remove_mean</span> <span class="o">=</span> <span class="kc">True</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	DMD analysis of snapshot matrix X</span>
-<span class="sd">	Inputs:</span>
-<span class="sd">		- X[ndims*nmesh,n_temp_snapshots]: data matrix</span>
-<span class="sd">		- remove_mean:                     whether or not to remove the mean flow</span>
+<span class="k">def</span> <span class="nf">run</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">remove_mean</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">&#39;tsqr_svd&#39;</span><span class="p">,</span> <span class="n">q</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">seed</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Dynamic mode decomposition of a snapshot matrix.</span>
+
+<span class="sd">	The rows of X (points times components) are distributed over the MPI ranks;</span>
+<span class="sd">	the snapshots are the columns, equispaced in time. The amplitudes follow</span>
+<span class="sd">	Jovanovic, M. R., Schmid, P. J. and Nichols, J. W. (2014), Sparsity-promoting</span>
+<span class="sd">	dynamic mode decomposition, Phys. Fluids, 26, 024103, doi: 10.1063/1.4863670.</span>
+<span class="sd">	The modes are sorted by decreasing amplitude, with the positive frequency of</span>
+<span class="sd">	each conjugate pair first.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		X (np.ndarray): Local rows of the snapshot matrix (M,N).</span>
+<span class="sd">		r (float): Truncation of the POD basis: the number of modes if r &gt;= 1, the target residual if 0 &lt; r &lt; 1, and the energy fraction abs(r) if r &lt; 0. With method=&#39;randomized&#39; it is the number of modes.</span>
+<span class="sd">		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).</span>
+<span class="sd">		method (str, optional): SVD algorithm of the POD basis of the first N-1 snapshots, as in POD.run: ``&#39;tsqr_svd&#39;`` (at least N-1 rows on each rank with rows), ``&#39;svd&#39;`` (serial only, any shape, e.g. a wide latent space) or ``&#39;randomized&#39;`` (at least r rows on each rank with rows). Not the same option as the method of runMulti (default: ``&#39;tsqr_svd&#39;``).</span>
+<span class="sd">		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).</span>
+<span class="sd">		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method=&#39;randomized&#39; (default: ``-1``).</span>
 
 <span class="sd">	Returns:</span>
-<span class="sd">		- Phi:      DMD Modes</span>
-<span class="sd">		- muReal:   Real part of the eigenvalues</span>
-<span class="sd">		- muImag:   Imaginary part of the eigenvalues</span>
-<span class="sd">		- b:        Amplitude of the DMD modes</span>
-<span class="sd">		- X_DMD:    Reconstructed flow</span>
+<span class="sd">		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: Real part of the eigenvalues muReal (K,), imaginary part muImag (K,), local rows of the modes Phi (M,K) and amplitudes bJov (K,).</span>
 <span class="sd">	&#39;&#39;&#39;</span>
+	<span class="c1"># The SVD is on the first N-1 snapshots</span>
+	<span class="n">check_svd_method</span><span class="p">(</span><span class="n">method</span><span class="p">,</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span><span class="nb">int</span><span class="p">(</span><span class="n">r</span><span class="p">),</span><span class="n">caller</span><span class="o">=</span><span class="s1">&#39;DMD.run&#39;</span><span class="p">)</span>
+	<span class="n">p</span> <span class="o">=</span> <span class="n">cp</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">X</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">np</span>
 	<span class="c1"># Remove temporal mean or not, depending on the user choice</span>
 	<span class="k">if</span> <span class="n">remove_mean</span><span class="p">:</span>
-		<span class="n">cr_start</span><span class="p">(</span><span class="s1">&#39;DMD.temporal_mean&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
-		<span class="c1">#Compute temporal mean</span>
-		<span class="n">X_mean</span> <span class="o">=</span> <span class="n">temporal_mean</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-		<span class="c1">#Subtract temporal mean</span>
-		<span class="n">Y</span> <span class="o">=</span> <span class="n">subtract_mean</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">X_mean</span><span class="p">)</span>
-		<span class="n">cr_stop</span><span class="p">(</span><span class="s1">&#39;DMD.temporal_mean&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
+		<span class="k">with</span> <span class="n">cr_nvtx_block</span><span class="p">(</span><span class="s1">&#39;DMD.temporal_mean&#39;</span><span class="p">):</span>
+			<span class="c1">#Compute temporal mean</span>
+			<span class="n">X_mean</span> <span class="o">=</span> <span class="n">temporal_mean</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+			<span class="c1">#Subtract temporal mean</span>
+			<span class="n">Y</span> <span class="o">=</span> <span class="n">subtract_mean</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">X_mean</span><span class="p">)</span>
 	<span class="k">else</span><span class="p">:</span>
-		<span class="n">Y</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+		<span class="n">Y</span> <span class="o">=</span> <span class="n">X</span>
 
-	<span class="c1"># Compute SVD</span>
-	<span class="n">cr_start</span><span class="p">(</span><span class="s1">&#39;DMD.SVD&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
-	<span class="n">U</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">VT</span> <span class="o">=</span> <span class="n">tsqr_svd</span><span class="p">(</span><span class="n">Y</span><span class="p">[:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
-	<span class="n">cr_stop</span><span class="p">(</span><span class="s1">&#39;DMD.SVD&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
-	<span class="c1"># Truncate according to residual</span>
-	<span class="n">cr_start</span><span class="p">(</span><span class="s1">&#39;DMD.truncate&#39;</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-	<span class="n">U</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">VT</span> <span class="o">=</span> <span class="n">truncate</span><span class="p">(</span><span class="n">U</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">VT</span><span class="p">,</span> <span class="n">r</span><span class="p">)</span>
-	<span class="n">cr_stop</span><span class="p">(</span><span class="s1">&#39;DMD.truncate&#39;</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+	<span class="c1"># Snapshot pairs: a column slice is not contiguous, and the compiled routines need it</span>
+	<span class="k">with</span> <span class="n">cr_nvtx_block</span><span class="p">(</span><span class="s1">&#39;DMD.split_snapshots&#39;</span><span class="p">):</span>
+		<span class="n">Y1</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">Y</span><span class="p">[:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+		<span class="n">Y2</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">Y</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:])</span>
+
+	<span class="c1"># Compute SVD: randomized, with r the number of modes as in POD, or TSQR or LAPACK SVD and truncation</span>
+	<span class="k">with</span> <span class="n">cr_nvtx_block</span><span class="p">(</span><span class="s1">&#39;DMD.SVD&#39;</span><span class="p">):</span>
+		<span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">&#39;randomized&#39;</span><span class="p">:</span>
+			<span class="n">U</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">VT</span> <span class="o">=</span> <span class="n">randomized_svd</span><span class="p">(</span><span class="n">Y1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">r</span><span class="p">),</span> <span class="n">q</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span>
+		<span class="k">elif</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">&#39;svd&#39;</span><span class="p">:</span>
+			<span class="n">U</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">VT</span> <span class="o">=</span> <span class="n">svd</span><span class="p">(</span><span class="n">Y1</span><span class="p">)</span>
+		<span class="k">else</span><span class="p">:</span>
+			<span class="n">U</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">VT</span> <span class="o">=</span> <span class="n">tsqr_svd</span><span class="p">(</span><span class="n">Y1</span><span class="p">)</span>
+	<span class="k">if</span> <span class="ow">not</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">&#39;randomized&#39;</span><span class="p">:</span>
+		<span class="k">with</span> <span class="n">cr_nvtx_block</span><span class="p">(</span><span class="s1">&#39;DMD.truncate&#39;</span><span class="p">):</span>
+			<span class="n">U</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">VT</span> <span class="o">=</span> <span class="n">truncate</span><span class="p">(</span><span class="n">U</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">VT</span><span class="p">,</span> <span class="n">r</span><span class="p">)</span>
 
 	<span class="c1"># Project A (Jacobian of the snapshots) into POD basis</span>
-	<span class="n">cr_start</span><span class="p">(</span><span class="s1">&#39;DMD.linear_mapping&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
-	<span class="n">aux1</span>   <span class="o">=</span> <span class="n">matmulp</span><span class="p">(</span><span class="n">transpose</span><span class="p">(</span><span class="n">U</span><span class="p">),</span> <span class="n">Y</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:])</span>
-	<span class="n">aux2</span>   <span class="o">=</span> <span class="n">transpose</span><span class="p">(</span><span class="n">vecmat</span><span class="p">(</span><span class="mf">1.</span><span class="o">/</span><span class="n">S</span><span class="p">,</span> <span class="n">VT</span><span class="p">))</span>
-	<span class="n">Atilde</span> <span class="o">=</span> <span class="n">matmul</span><span class="p">(</span><span class="n">aux1</span><span class="p">,</span> <span class="n">aux2</span><span class="p">)</span>
-	<span class="n">cr_stop</span><span class="p">(</span><span class="s1">&#39;DMD.linear_mapping&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
+	<span class="k">with</span> <span class="n">cr_nvtx_block</span><span class="p">(</span><span class="s1">&#39;DMD.linear_mapping&#39;</span><span class="p">):</span>
+		<span class="n">aux1</span>   <span class="o">=</span> <span class="n">matmulp</span><span class="p">(</span><span class="n">transpose</span><span class="p">(</span><span class="n">U</span><span class="p">),</span> <span class="n">Y2</span><span class="p">)</span>
+		<span class="n">aux2</span>   <span class="o">=</span> <span class="n">transpose</span><span class="p">(</span><span class="n">vecmat</span><span class="p">(</span><span class="mf">1.</span><span class="o">/</span><span class="n">S</span><span class="p">,</span> <span class="n">VT</span><span class="p">))</span>
+		<span class="n">Atilde</span> <span class="o">=</span> <span class="n">matmul</span><span class="p">(</span><span class="n">aux1</span><span class="p">,</span> <span class="n">aux2</span><span class="p">)</span>
 
 	<span class="c1"># Eigendecomposition of Atilde: Eigenvectors given as complex matrix</span>
 	<span class="c1"># NOTE: there is no implementation of eig in cupy yet</span>
-	<span class="n">cr_start</span><span class="p">(</span><span class="s1">&#39;DMD.modes&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
-	<span class="n">muReal</span><span class="p">,</span> <span class="n">muImag</span><span class="p">,</span> <span class="n">w</span> <span class="o">=</span> <span class="n">eigen</span><span class="p">(</span><span class="n">Atilde</span><span class="p">)</span>
-	<span class="n">muReal</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">muReal</span><span class="p">)</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">Atilde</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">muReal</span>
-	<span class="n">muImag</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">muImag</span><span class="p">)</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">Atilde</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">muImag</span>
-	<span class="n">w</span>      <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">w</span><span class="p">)</span>      <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">Atilde</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">w</span>
+	<span class="k">with</span> <span class="n">cr_nvtx_block</span><span class="p">(</span><span class="s1">&#39;DMD.modes&#39;</span><span class="p">):</span>
+		<span class="n">muReal</span><span class="p">,</span> <span class="n">muImag</span><span class="p">,</span> <span class="n">w</span> <span class="o">=</span> <span class="n">eigen</span><span class="p">(</span><span class="n">Atilde</span><span class="p">)</span>
+		<span class="n">muReal</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">muReal</span><span class="p">)</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">Atilde</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">muReal</span>
+		<span class="n">muImag</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">muImag</span><span class="p">)</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">Atilde</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">muImag</span>
+		<span class="n">w</span>      <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">w</span><span class="p">)</span>      <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">Atilde</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">w</span>
 
-	<span class="c1"># Mode computation</span>
-	<span class="n">Phi</span> <span class="o">=</span>  <span class="n">matmul</span><span class="p">(</span><span class="n">matmul</span><span class="p">(</span><span class="n">matmul</span><span class="p">(</span><span class="n">Y</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:],</span> <span class="n">transpose</span><span class="p">(</span><span class="n">VT</span><span class="p">)),</span> <span class="n">diag</span><span class="p">(</span><span class="mi">1</span><span class="o">/</span><span class="n">S</span><span class="p">)),</span> <span class="n">w</span><span class="p">)</span><span class="o">/</span><span class="p">(</span><span class="n">muReal</span> <span class="o">+</span> <span class="n">muImag</span><span class="o">*</span><span class="mi">1</span><span class="n">J</span><span class="p">)</span>
-	<span class="n">cr_stop</span><span class="p">(</span><span class="s1">&#39;DMD.modes&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
+		<span class="c1"># Mode computation: matmul needs both matrices in the same dtype</span>
+		<span class="n">ZVS</span> <span class="o">=</span> <span class="n">matmul</span><span class="p">(</span><span class="n">matmul</span><span class="p">(</span><span class="n">Y2</span><span class="p">,</span> <span class="n">transpose</span><span class="p">(</span><span class="n">VT</span><span class="p">)),</span> <span class="n">diag</span><span class="p">(</span><span class="mi">1</span><span class="o">/</span><span class="n">S</span><span class="p">))</span>
+		<span class="n">Phi</span> <span class="o">=</span> <span class="n">matmul</span><span class="p">(</span><span class="n">ZVS</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">result_type</span><span class="p">(</span><span class="n">ZVS</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">w</span><span class="o">.</span><span class="n">dtype</span><span class="p">)),</span> <span class="n">w</span><span class="p">)</span><span class="o">/</span><span class="p">(</span><span class="n">muReal</span> <span class="o">+</span> <span class="n">muImag</span><span class="o">*</span><span class="mi">1</span><span class="n">J</span><span class="p">)</span>
 
 	<span class="c1"># Amplitudes according to: Jovanovic et. al. 2014 DOI: 10.1063</span>
-	<span class="n">cr_start</span><span class="p">(</span><span class="s1">&#39;DMD.amplitudes&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
-	<span class="n">Vand</span> <span class="o">=</span> <span class="n">vandermonde</span><span class="p">(</span><span class="n">muReal</span><span class="p">,</span> <span class="n">muImag</span><span class="p">,</span> <span class="n">muReal</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">Y</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
-	<span class="n">P</span>    <span class="o">=</span> <span class="n">matmul</span><span class="p">(</span><span class="n">transpose</span><span class="p">(</span><span class="n">conj</span><span class="p">(</span><span class="n">w</span><span class="p">)),</span> <span class="n">w</span><span class="p">)</span><span class="o">*</span><span class="n">conj</span><span class="p">(</span><span class="n">matmul</span><span class="p">(</span><span class="n">Vand</span><span class="p">,</span> <span class="n">transpose</span><span class="p">(</span><span class="n">conj</span><span class="p">(</span><span class="n">Vand</span><span class="p">))))</span>
-	<span class="n">Pl</span>   <span class="o">=</span> <span class="n">cholesky</span><span class="p">(</span><span class="n">P</span><span class="p">)</span>
-	<span class="n">G</span>    <span class="o">=</span> <span class="n">matmul</span><span class="p">(</span><span class="n">diag</span><span class="p">(</span><span class="n">S</span><span class="p">),</span> <span class="n">VT</span><span class="p">)</span>
-	<span class="n">q</span>    <span class="o">=</span> <span class="n">conj</span><span class="p">(</span><span class="n">diag</span><span class="p">(</span><span class="n">matmul</span><span class="p">(</span><span class="n">matmul</span><span class="p">(</span><span class="n">Vand</span><span class="p">,</span> <span class="n">transpose</span><span class="p">(</span><span class="n">conj</span><span class="p">(</span><span class="n">G</span><span class="p">))),</span> <span class="n">w</span><span class="p">)))</span>
-	<span class="n">bJov</span> <span class="o">=</span> <span class="n">matmul</span><span class="p">(</span><span class="n">inv</span><span class="p">(</span><span class="n">transpose</span><span class="p">(</span><span class="n">conj</span><span class="p">(</span><span class="n">Pl</span><span class="p">))),</span> <span class="n">matmul</span><span class="p">(</span><span class="n">inv</span><span class="p">(</span><span class="n">Pl</span><span class="p">),</span> <span class="n">q</span><span class="p">))</span> <span class="c1">#Amplitudes according to Jovanovic 2014</span>
-	<span class="n">cr_stop</span><span class="p">(</span><span class="s1">&#39;DMD.amplitudes&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
+	<span class="c1"># matmul works on matrices, so the vector of amplitudes goes through it as one column</span>
+	<span class="k">with</span> <span class="n">cr_nvtx_block</span><span class="p">(</span><span class="s1">&#39;DMD.amplitudes&#39;</span><span class="p">):</span>
+		<span class="n">Vand</span> <span class="o">=</span> <span class="n">vandermonde</span><span class="p">(</span><span class="n">muReal</span><span class="p">,</span> <span class="n">muImag</span><span class="p">,</span> <span class="n">muReal</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">Y1</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+		<span class="n">P</span>    <span class="o">=</span> <span class="n">matmul</span><span class="p">(</span><span class="n">transpose</span><span class="p">(</span><span class="n">conj</span><span class="p">(</span><span class="n">w</span><span class="p">)),</span> <span class="n">w</span><span class="p">)</span><span class="o">*</span><span class="n">conj</span><span class="p">(</span><span class="n">matmul</span><span class="p">(</span><span class="n">Vand</span><span class="p">,</span> <span class="n">transpose</span><span class="p">(</span><span class="n">conj</span><span class="p">(</span><span class="n">Vand</span><span class="p">))))</span>
+		<span class="n">Pl</span>   <span class="o">=</span> <span class="n">cholesky</span><span class="p">(</span><span class="n">P</span><span class="p">)</span>
+		<span class="n">G</span>    <span class="o">=</span> <span class="n">matmul</span><span class="p">(</span><span class="n">diag</span><span class="p">(</span><span class="n">S</span><span class="p">),</span> <span class="n">VT</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+		<span class="n">qa</span>   <span class="o">=</span> <span class="n">conj</span><span class="p">(</span><span class="n">diag</span><span class="p">(</span><span class="n">matmul</span><span class="p">(</span><span class="n">matmul</span><span class="p">(</span><span class="n">Vand</span><span class="p">,</span> <span class="n">transpose</span><span class="p">(</span><span class="n">conj</span><span class="p">(</span><span class="n">G</span><span class="p">))),</span> <span class="n">w</span><span class="p">)))</span>
+		<span class="n">bJov</span> <span class="o">=</span> <span class="n">matmul</span><span class="p">(</span><span class="n">inv</span><span class="p">(</span><span class="n">transpose</span><span class="p">(</span><span class="n">conj</span><span class="p">(</span><span class="n">Pl</span><span class="p">))),</span> <span class="n">matmul</span><span class="p">(</span><span class="n">inv</span><span class="p">(</span><span class="n">Pl</span><span class="p">),</span> <span class="n">qa</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span><span class="mi">1</span><span class="p">)))</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span> <span class="c1">#Amplitudes according to Jovanovic 2014</span>
 
 	<span class="c1"># Order modes and eigenvalues according to its amplitude</span>
-	<span class="n">cr_start</span><span class="p">(</span><span class="s1">&#39;DMD.order&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
-	<span class="n">muReal</span><span class="p">,</span> <span class="n">muImag</span><span class="p">,</span> <span class="n">Phi</span><span class="p">,</span> <span class="n">bJov</span> <span class="o">=</span> <span class="n">_order_modes</span><span class="p">(</span><span class="n">muReal</span><span class="p">,</span> <span class="n">muImag</span><span class="p">,</span> <span class="n">Phi</span><span class="p">,</span> <span class="n">bJov</span><span class="p">)</span>
-	<span class="n">cr_stop</span><span class="p">(</span><span class="s1">&#39;DMD.order&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
+	<span class="k">with</span> <span class="n">cr_nvtx_block</span><span class="p">(</span><span class="s1">&#39;DMD.order&#39;</span><span class="p">):</span>
+		<span class="n">muReal</span><span class="p">,</span> <span class="n">muImag</span><span class="p">,</span> <span class="n">Phi</span><span class="p">,</span> <span class="n">bJov</span> <span class="o">=</span> <span class="n">_order_modes</span><span class="p">(</span><span class="n">muReal</span><span class="p">,</span> <span class="n">muImag</span><span class="p">,</span> <span class="n">Phi</span><span class="p">,</span> <span class="n">bJov</span><span class="p">)</span>
 
 	<span class="k">return</span> <span class="n">muReal</span><span class="p">,</span> <span class="n">muImag</span><span class="p">,</span> <span class="n">Phi</span><span class="p">,</span> <span class="n">bJov</span></div>
 
@@ -480,12 +520,20 @@
 <div class="viewcode-block" id="frequency_damping">
 <a class="viewcode-back" href="../../../api/pyLOM.DMD.html#pyLOM.DMD.frequency_damping">[docs]</a>
 <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;DMD.frequency_damping&#39;</span><span class="p">)</span>
-<span class="k">def</span> <span class="nf">frequency_damping</span><span class="p">(</span><span class="n">real</span><span class="p">,</span> <span class="n">imag</span><span class="p">,</span> <span class="n">dt</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Computation of the damping ratio and the frequency of each mode</span>
+<span class="k">def</span> <span class="nf">frequency_damping</span><span class="p">(</span><span class="n">muReal</span><span class="p">,</span> <span class="n">muImag</span><span class="p">,</span> <span class="n">dt</span><span class="p">):</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Growth rate and angular frequency of the DMD modes.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		muReal (np.ndarray): Real part of the eigenvalues (K,).</span>
+<span class="sd">		muImag (np.ndarray): Imaginary part of the eigenvalues (K,).</span>
+<span class="sd">		dt (float): Time step between snapshots.</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		tuple[np.ndarray, np.ndarray]: Growth rate delta = log(abs(mu))/dt and angular frequency omega = arg(mu)/dt.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
-	<span class="n">p</span> <span class="o">=</span> <span class="n">cp</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">real</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">np</span>
-	<span class="n">mod</span><span class="p">,</span> <span class="n">arg</span> <span class="o">=</span> <span class="n">polar</span><span class="p">(</span><span class="n">real</span><span class="p">,</span> <span class="n">imag</span><span class="p">)</span> <span class="c1">#Create vmmath/complex.c?</span>
+	<span class="n">p</span> <span class="o">=</span> <span class="n">cp</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">muReal</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">np</span>
+	<span class="n">mod</span><span class="p">,</span> <span class="n">arg</span> <span class="o">=</span> <span class="n">polar</span><span class="p">(</span><span class="n">muReal</span><span class="p">,</span> <span class="n">muImag</span><span class="p">)</span> <span class="c1">#Create vmmath/complex.c?</span>
 	<span class="c1"># Computation of the damping ratio of the mode</span>
 	<span class="n">delta</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">mod</span><span class="p">)</span><span class="o">/</span><span class="n">dt</span>
 	<span class="c1"># Computation of the frequency of the mode</span>
@@ -495,20 +543,44 @@
 
 <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;DMD.mode_computation&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">mode_computation</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">V</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">W</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Computation of DMD Modes</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	DMD modes from the POD of the snapshots and the eigenvectors of the reduced operator.</span>
+
+<span class="sd">	Computes X VT^T diag(1/S) W. It is not exported and not used by :func:`run`, which also divides by the eigenvalues (exact DMD).</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		X (np.ndarray): Local rows of the shifted snapshots (M,N).</span>
+<span class="sd">		V (np.ndarray): Temporal coefficients of the POD, VT (K,N).</span>
+<span class="sd">		S (np.ndarray): Singular values (K,).</span>
+<span class="sd">		W (np.ndarray): Eigenvectors of the reduced operator (K,K).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		np.ndarray: Local rows of the modes (M,K).</span>
 <span class="sd">	&#39;&#39;&#39;</span>
-	<span class="n">p</span> <span class="o">=</span> <span class="n">cp</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">X</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">np</span>
-	<span class="k">return</span>  <span class="n">matmul</span><span class="p">(</span><span class="n">matmul</span><span class="p">(</span><span class="n">matmul</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">transpose</span><span class="p">(</span><span class="n">V</span><span class="p">)),</span> <span class="n">diag</span><span class="p">(</span><span class="mi">1</span><span class="o">/</span><span class="n">S</span><span class="p">)),</span> <span class="n">p</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">W</span><span class="p">))</span>
+	<span class="n">XVS</span> <span class="o">=</span> <span class="n">matmul</span><span class="p">(</span><span class="n">matmul</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">transpose</span><span class="p">(</span><span class="n">V</span><span class="p">)),</span> <span class="n">diag</span><span class="p">(</span><span class="mi">1</span><span class="o">/</span><span class="n">S</span><span class="p">))</span>
+	<span class="k">return</span> <span class="n">matmul</span><span class="p">(</span><span class="n">XVS</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">result_type</span><span class="p">(</span><span class="n">XVS</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">W</span><span class="o">.</span><span class="n">dtype</span><span class="p">)),</span> <span class="n">W</span><span class="p">)</span>
 
 <div class="viewcode-block" id="reconstruction_jovanovic">
 <a class="viewcode-back" href="../../../api/pyLOM.DMD.html#pyLOM.DMD.reconstruction_jovanovic">[docs]</a>
 <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;DMD.reconstruction_jovanovic&#39;</span><span class="p">)</span>
-<span class="k">def</span> <span class="nf">reconstruction_jovanovic</span><span class="p">(</span><span class="n">Phi</span><span class="p">,</span> <span class="n">real</span><span class="p">,</span> <span class="n">imag</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">bJov</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">    Reconstruction of the DMD modes according to the Jovanovic method</span>
+<span class="k">def</span> <span class="nf">reconstruction_jovanovic</span><span class="p">(</span><span class="n">Phi</span><span class="p">,</span> <span class="n">muReal</span><span class="p">,</span> <span class="n">muImag</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">bJov</span><span class="p">):</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Reconstruct the snapshots from the DMD modes, eigenvalues and amplitudes.</span>
+
+<span class="sd">	The eigenvalues are raised to the power t, so t counts time steps from the</span>
+<span class="sd">	first snapshot passed to run: t = (time - time[0])/dt, not the physical time.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		Phi (np.ndarray): Local rows of the modes (M,K).</span>
+<span class="sd">		muReal (np.ndarray): Real part of the eigenvalues (K,).</span>
+<span class="sd">		muImag (np.ndarray): Imaginary part of the eigenvalues (K,).</span>
+<span class="sd">		t (np.ndarray): Instants to reconstruct, in time steps (Nt,).</span>
+<span class="sd">		bJov (np.ndarray): Amplitudes (K,).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		np.ndarray: Real part of the reconstructed snapshots (M,Nt).</span>
 <span class="sd">	&#39;&#39;&#39;</span>
-	<span class="n">Vand</span> <span class="o">=</span> <span class="n">vandermondeTime</span><span class="p">(</span><span class="n">real</span><span class="p">,</span> <span class="n">imag</span><span class="p">,</span> <span class="n">real</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">t</span><span class="p">)</span>
+	<span class="n">Vand</span> <span class="o">=</span> <span class="n">vandermondeTime</span><span class="p">(</span><span class="n">muReal</span><span class="p">,</span> <span class="n">muImag</span><span class="p">,</span> <span class="n">muReal</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">t</span><span class="p">)</span>
 	<span class="k">return</span> <span class="n">matmul</span><span class="p">(</span><span class="n">Phi</span><span class="p">,</span> <span class="n">matmul</span><span class="p">(</span><span class="n">diag</span><span class="p">(</span><span class="n">bJov</span><span class="p">),</span> <span class="n">Vand</span><span class="p">))</span><span class="o">.</span><span class="n">real</span></div>
 
 </pre></div>
@@ -552,7 +624,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

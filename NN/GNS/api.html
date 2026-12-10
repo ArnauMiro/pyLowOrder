@@ -6,8 +6,9 @@
 
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pyLOM.NN &#8212; pyLOM  documentation</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>GNS API Reference (Practical) &#8212; pyLOM  documentation</title>
   
   
   
@@ -47,13 +48,14 @@
     <script src="../../_static/copybutton.js?v=f281be69"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
     <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
-    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/pyLOM/NN';</script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'NN/GNS/api';</script>
     <link rel="icon" href="../../_static/favicon_tmp.ico"/>
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
+    <link rel="prev" title="GNS Usage" href="usage.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -155,6 +157,13 @@
   </a>
 </li>
 
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
       
@@ -214,6 +223,10 @@
   
 
   
+    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
 </div>
 
     </header>
@@ -224,10 +237,8 @@
       
       
       
-        
-      
       <dialog id="pst-primary-sidebar-modal"></dialog>
-      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
         
 
   
@@ -259,6 +270,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -300,6 +318,19 @@
     
   </div>
   
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item">
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="usage.html">GNS Usage</a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">GNS API Reference (Practical)</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
   
   <div class="sidebar-primary-items__end sidebar-primary__section">
       <div class="sidebar-primary-item">
@@ -336,9 +367,9 @@
       </a>
     </li>
     
-    <li class="breadcrumb-item"><a href="../index.html" class="nav-link">Module code</a></li>
+    <li class="breadcrumb-item"><a href="index.html" class="nav-link">GNS in pyLOM</a></li>
     
-    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">pyLOM.NN</span></li>
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">GNS API Reference (Practical)</span></li>
   </ul>
 </nav>
 </div>
@@ -355,70 +386,87 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <h1>Source code for pyLOM.NN</h1><div class="highlight"><pre>
-<span></span><span class="ch">#!/usr/bin/env python</span>
-<span class="c1">#</span>
-<span class="c1"># pyLOM - Python Low Order Modeling.</span>
-<span class="c1">#</span>
-<span class="c1"># NN Module</span>
-<span class="c1">#</span>
-<span class="c1"># Last rev: 09/10/2024</span>
-
-<span class="c1"># Supress prints from tensorflow</span>
-<span class="kn">import</span> <span class="nn">os</span><span class="o">,</span> <span class="nn">torch</span><span class="o">,</span> <span class="nn">torch.nn</span> <span class="k">as</span> <span class="nn">nn</span>
-<span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s1">&#39;TF_CPP_MIN_LOG_LEVEL&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="s1">&#39;3&#39;</span>  
-<span class="n">DEVICE</span> <span class="o">=</span> <span class="s2">&quot;cuda&quot;</span> <span class="k">if</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">()</span> <span class="k">else</span> <span class="s2">&quot;cpu&quot;</span>
-
-<span class="kn">from</span> <span class="nn">..utils.plots</span>  <span class="kn">import</span> <span class="n">plotSnapshot</span><span class="p">,</span> <span class="n">plotModalErrorBars</span><span class="p">,</span> <span class="n">plotTimeSeries</span>
-
-<span class="kn">from</span> <span class="nn">.pipeline</span>      <span class="kn">import</span> <span class="n">Pipeline</span>
-<span class="kn">from</span> <span class="nn">.utils</span>         <span class="kn">import</span> <span class="n">Dataset</span><span class="p">,</span> <span class="n">MinMaxScaler</span><span class="p">,</span> <span class="n">select_device</span><span class="p">,</span> <span class="n">betaLinearScheduler</span><span class="p">,</span> <span class="n">create_results_folder</span><span class="p">,</span> <span class="n">set_seed</span>
-
-<span class="kn">from</span> <span class="nn">.optimizer</span>     <span class="kn">import</span> <span class="n">OptunaOptimizer</span>
-
-<span class="kn">from</span> <span class="nn">.stats</span>         <span class="kn">import</span> <span class="n">RegressionEvaluator</span>
-<span class="kn">from</span> <span class="nn">.callbacks</span>     <span class="kn">import</span> <span class="n">EarlyStopper</span>
-
-<span class="kn">from</span> <span class="nn">.interpolator</span> <span class="kn">import</span> <span class="n">Interpolator</span>
-<span class="kn">from</span> <span class="nn">.aerodynamics</span> <span class="kn">import</span> <span class="n">global_coeff</span><span class="p">,</span> <span class="n">jacobians_pressure</span>
-
-<span class="kn">from</span> <span class="nn">.architectures.mlp</span>               <span class="kn">import</span> <span class="n">MLP</span>
-<span class="kn">from</span> <span class="nn">.architectures.kan</span>               <span class="kn">import</span> <span class="n">KAN</span><span class="p">,</span> <span class="n">KAN_SIN</span><span class="p">,</span> <span class="n">ChebyshevLayer</span><span class="p">,</span> <span class="n">JacobiLayer</span><span class="p">,</span> <span class="n">SineLayer</span>
-<span class="kn">from</span> <span class="nn">.architectures.autoencoders</span>      <span class="kn">import</span> <span class="n">Autoencoder</span><span class="p">,</span> <span class="n">VariationalAutoencoder</span>
-<span class="kn">from</span> <span class="nn">.architectures.encoders_decoders</span> <span class="kn">import</span> <span class="n">Encoder2D</span><span class="p">,</span> <span class="n">Decoder2D</span><span class="p">,</span> <span class="n">Encoder3D</span><span class="p">,</span> <span class="n">Decoder3D</span><span class="p">,</span> <span class="n">ShallowDecoder</span>
-<span class="kn">from</span> <span class="nn">.architectures.pinn</span>              <span class="kn">import</span> <span class="n">PINN</span><span class="p">,</span> <span class="n">BurgersPINN</span><span class="p">,</span> <span class="n">Euler2DPINN</span><span class="p">,</span> <span class="n">NavierStokesIncompressible2DPINN</span><span class="p">,</span> <span class="n">BoundaryCondition</span>
-<span class="kn">from</span> <span class="nn">.architectures.shred</span>             <span class="kn">import</span> <span class="n">SHRED</span>
-
-
-
-<span class="c1"># Wrapper of the activation functions</span>
-<div class="viewcode-block" id="tanh">
-<a class="viewcode-back" href="../../api/pyLOM.NN.html#pyLOM.NN.tanh">[docs]</a>
-<span class="k">def</span> <span class="nf">tanh</span><span class="p">():</span>      <span class="k">return</span> <span class="n">nn</span><span class="o">.</span><span class="n">Tanh</span><span class="p">()</span></div>
-
-<div class="viewcode-block" id="relu">
-<a class="viewcode-back" href="../../api/pyLOM.NN.html#pyLOM.NN.relu">[docs]</a>
-<span class="k">def</span> <span class="nf">relu</span><span class="p">():</span>      <span class="k">return</span> <span class="n">nn</span><span class="o">.</span><span class="n">ReLU</span><span class="p">()</span></div>
-
-<div class="viewcode-block" id="elu">
-<a class="viewcode-back" href="../../api/pyLOM.NN.html#pyLOM.NN.elu">[docs]</a>
-<span class="k">def</span> <span class="nf">elu</span><span class="p">():</span>       <span class="k">return</span> <span class="n">nn</span><span class="o">.</span><span class="n">ELU</span><span class="p">()</span></div>
-
-<div class="viewcode-block" id="sigmoid">
-<a class="viewcode-back" href="../../api/pyLOM.NN.html#pyLOM.NN.sigmoid">[docs]</a>
-<span class="k">def</span> <span class="nf">sigmoid</span><span class="p">():</span>   <span class="k">return</span> <span class="n">nn</span><span class="o">.</span><span class="n">Sigmoid</span><span class="p">()</span></div>
-
-<div class="viewcode-block" id="leakyRelu">
-<a class="viewcode-back" href="../../api/pyLOM.NN.html#pyLOM.NN.leakyRelu">[docs]</a>
-<span class="k">def</span> <span class="nf">leakyRelu</span><span class="p">():</span> <span class="k">return</span> <span class="n">nn</span><span class="o">.</span><span class="n">LeakyReLU</span><span class="p">()</span></div>
-
-<div class="viewcode-block" id="silu">
-<a class="viewcode-back" href="../../api/pyLOM.NN.html#pyLOM.NN.silu">[docs]</a>
-<span class="k">def</span> <span class="nf">silu</span><span class="p">():</span>      <span class="k">return</span> <span class="n">nn</span><span class="o">.</span><span class="n">SiLU</span><span class="p">()</span></div>
-
-
-<span class="k">del</span> <span class="n">os</span><span class="p">,</span> <span class="n">torch</span>
+  <section id="gns-api-reference-practical">
+<h1>GNS API Reference (Practical)<a class="headerlink" href="#gns-api-reference-practical" title="Link to this heading">#</a></h1>
+<p>This page summarizes the public interfaces used by current repository scripts.</p>
+<section id="pylom-nn-architectures-gns-gns">
+<h2><code class="docutils literal notranslate"><span class="pre">pyLOM.NN.architectures.gns.GNS</span></code><a class="headerlink" href="#pylom-nn-architectures-gns-gns" title="Link to this heading">#</a></h2>
+<p>Main constructors:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">GNS.from_graph(config,</span> <span class="pre">graph:</span> <span class="pre">Graph)</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">GNS.from_graph_path(config,</span> <span class="pre">graph_path:</span> <span class="pre">str</span> <span class="pre">|</span> <span class="pre">Path)</span></code></p></li>
+</ul>
+<p>Main methods:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">fit(train_dataset,</span> <span class="pre">eval_dataset=None,</span> <span class="pre">config,</span> <span class="pre">reset_state=True,</span> <span class="pre">...)</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">predict(X,</span> <span class="pre">config=None,</span> <span class="pre">...)</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">save(path)</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">load(path,</span> <span class="pre">device=...)</span></code></p></li>
+</ul>
+<p>Notes:</p>
+<ul class="simple">
+<li><p>The model stores graph provenance via <code class="docutils literal notranslate"><span class="pre">graph_spec</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fit</span></code> returns logs including <code class="docutils literal notranslate"><span class="pre">train_loss</span></code> and <code class="docutils literal notranslate"><span class="pre">test_loss</span></code>.</p></li>
+</ul>
+</section>
+<section id="pylom-nn-gns-graph-graph">
+<h2><code class="docutils literal notranslate"><span class="pre">pyLOM.NN.gns.graph.Graph</span></code><a class="headerlink" href="#pylom-nn-gns-graph-graph" title="Link to this heading">#</a></h2>
+<p>Key constructors/methods:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">Graph.from_pyLOM_mesh(mesh,</span> <span class="pre">device=None)</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Graph.save(fname,</span> <span class="pre">mode=None)</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Graph.load(fname,</span> <span class="pre">device=...)</span></code></p></li>
+</ul>
+<p>Feature storage:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">node_features_dict</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">edge_features_dict</span></code></p></li>
+<li><p>concatenated <code class="docutils literal notranslate"><span class="pre">x</span></code> / <code class="docutils literal notranslate"><span class="pre">edge_attr</span></code></p></li>
+</ul>
+</section>
+<section id="pylom-nn-pipeline-pipeline">
+<h2><code class="docutils literal notranslate"><span class="pre">pyLOM.NN.pipeline.Pipeline</span></code><a class="headerlink" href="#pylom-nn-pipeline-pipeline" title="Link to this heading">#</a></h2>
+<p>Constructor:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">Pipeline</span><span class="p">(</span>
+    <span class="n">train_dataset</span><span class="p">,</span>
+    <span class="n">valid_dataset</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">test_dataset</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">model</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">training_params</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">optimizer</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">model_class</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span>
 </pre></div>
+</div>
+<p>Behavior:</p>
+<ul class="simple">
+<li><p>fixed-training mode: requires <code class="docutils literal notranslate"><span class="pre">model</span></code> + <code class="docutils literal notranslate"><span class="pre">training_params</span></code></p></li>
+<li><p>optuna mode: requires <code class="docutils literal notranslate"><span class="pre">optimizer</span></code> + <code class="docutils literal notranslate"><span class="pre">model_class</span></code></p></li>
+<li><p>in optuna mode, if <code class="docutils literal notranslate"><span class="pre">valid_dataset</span></code> is missing, it falls back to <code class="docutils literal notranslate"><span class="pre">train_dataset</span></code></p></li>
+</ul>
+</section>
+<section id="experiment-helpers-pylom-nn-utils-experiment">
+<h2>Experiment helpers (<code class="docutils literal notranslate"><span class="pre">pyLOM.NN.utils.experiment</span></code>)<a class="headerlink" href="#experiment-helpers-pylom-nn-utils-experiment" title="Link to this heading">#</a></h2>
+<p>Most-used function:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">save_experiment_artifacts(...)</span></code></p></li>
+</ul>
+<p>Companion plotting utilities commonly used in scripts:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">plot_train_test_loss(...)</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">plot_true_vs_pred(...)</span></code></p></li>
+</ul>
+</section>
+<section id="evaluators-and-datasets">
+<h2>Evaluators and datasets<a class="headerlink" href="#evaluators-and-datasets" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">pyLOM.NN.Dataset.load(...)</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pyLOM.NN.utils.RegressionEvaluator</span></code></p></li>
+</ul>
+<p>For generated API docs with full signatures, see <code class="docutils literal notranslate"><span class="pre">docs/source/api/pyLOM.NN*.rst</span></code> pages.</p>
+</section>
+</section>
+
 
                 </article>
               
@@ -429,12 +477,68 @@
                 <footer class="prev-next-footer d-print-none">
                   
 <div class="prev-next-area">
+    <a class="left-prev"
+       href="usage.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">GNS Usage</p>
+      </div>
+    </a>
 </div>
                 </footer>
               
             </div>
             
             
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav class="bd-toc-nav page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pylom-nn-architectures-gns-gns"><code class="docutils literal notranslate"><span class="pre">pyLOM.NN.architectures.gns.GNS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pylom-nn-gns-graph-graph"><code class="docutils literal notranslate"><span class="pre">pyLOM.NN.gns.graph.Graph</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pylom-nn-pipeline-pipeline"><code class="docutils literal notranslate"><span class="pre">pyLOM.NN.pipeline.Pipeline</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#experiment-helpers-pylom-nn-utils-experiment">Experiment helpers (<code class="docutils literal notranslate"><span class="pre">pyLOM.NN.utils.experiment</span></code>)</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#evaluators-and-datasets">Evaluators and datasets</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  
+  <div class="tocsection editthispage">
+    <a href="https://github.com/ArnauMiro/pyLowOrder/edit/master/docs/source/NN/GNS/api.md">
+      <i class="fa-solid fa-pencil"></i>
+      
+      
+        
+          Edit on GitHub
+        
+      
+    </a>
+  </div>
+</div>
+
+  <div class="sidebar-secondary-item">
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../../_sources/NN/GNS/api.md.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div></div>
+
+</div></div>
               
             
           </div>
@@ -459,7 +563,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -262,6 +269,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -362,7 +376,7 @@
 <span class="c1">#</span>
 <span class="c1"># Utils - Chrono modules for performance.</span>
 <span class="c1">#</span>
-<span class="c1"># Last rev: 09/07/2021</span>
+<span class="c1"># Last rev: 24/11/2026</span>
 <span class="kn">from</span> <span class="nn">__future__</span> <span class="kn">import</span> <span class="n">print_function</span><span class="p">,</span> <span class="n">division</span>
 
 <span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span><span class="o">,</span> <span class="nn">copy</span><span class="o">,</span> <span class="nn">functools</span>
@@ -371,25 +385,59 @@
 <span class="kn">from</span> <span class="nn">.errors</span> <span class="kn">import</span> <span class="n">raiseError</span><span class="p">,</span> <span class="n">raiseWarning</span>
 
 
+<span class="c1">#: Timing channels by name.</span>
 <span class="n">CHANNEL_DICT</span> <span class="o">=</span> <span class="p">{}</span>
 
 
 <span class="k">class</span> <span class="nc">channel</span><span class="p">(</span><span class="nb">object</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	This is a channel for the cr counter</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Timing channel: number of calls and minimum, maximum and total time.</span>
+
+<span class="sd">	Attributes:</span>
+<span class="sd">		_name (str): Name of the channel.</span>
+<span class="sd">		_tmax (float): Maximum time of one call.</span>
+<span class="sd">		_tmin (float): Minimum time of one call.</span>
+<span class="sd">		_tsum (float): Total time.</span>
+<span class="sd">		_nop (int): Number of calls.</span>
+<span class="sd">		_tini (float): Start time of the running call; 0 when the channel is stopped.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">tmax</span><span class="p">,</span> <span class="n">tmin</span><span class="p">,</span> <span class="n">tsum</span><span class="p">,</span> <span class="n">nop</span><span class="p">,</span> <span class="n">tini</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Build a channel.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			name (str): Name of the channel.</span>
+<span class="sd">			tmax (float): Maximum time of one call.</span>
+<span class="sd">			tmin (float): Minimum time of one call.</span>
+<span class="sd">			tsum (float): Total time.</span>
+<span class="sd">			nop (int): Number of calls.</span>
+<span class="sd">			tini (float): Start time of the running call; 0 when the channel is stopped.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_name</span> <span class="o">=</span> <span class="n">name</span> <span class="c1"># Name of the channel</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_tmax</span> <span class="o">=</span> <span class="n">tmax</span> <span class="c1"># Maximum time of the channel</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_tmin</span> <span class="o">=</span> <span class="n">tmin</span> <span class="c1"># Minimum time of the channel</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_tsum</span> <span class="o">=</span> <span class="n">tsum</span> <span class="c1"># Total time of the channel</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_nop</span>  <span class="o">=</span> <span class="n">nop</span>  <span class="c1"># Number of operations</span>
-		<span class="bp">self</span><span class="o">.</span><span class="n">_tini</span> <span class="o">=</span> <span class="n">tini</span> <span class="c1"># Initial instant (if == 0 channel is not being take into account)</span>
+		<span class="bp">self</span><span class="o">.</span><span class="n">_tini</span> <span class="o">=</span> <span class="n">tini</span> <span class="c1"># Initial instant (if == 0 channel is not being taken into account)</span>
 
 	<span class="k">def</span> <span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Returns:</span>
+<span class="sd">			str: Name, number of calls and minimum, maximum, average and total time.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="s1">&#39;name </span><span class="si">%-30s</span><span class="s1"> n </span><span class="si">%9d</span><span class="s1"> tmin </span><span class="si">%e</span><span class="s1"> tmax </span><span class="si">%e</span><span class="s1"> tavg </span><span class="si">%e</span><span class="s1"> tsum </span><span class="si">%e</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">nop</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">tmin</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">tmax</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">tavg</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">tsum</span><span class="p">)</span>
 
 	<span class="k">def</span> <span class="fm">__add__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Combine two channels: the number of calls and total times add up, and</span>
+<span class="sd">		the minimum and maximum are those of both.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			other (channel): Channel to add.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			channel: New combined channel.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="n">new</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
 		<span class="n">new</span><span class="o">.</span><span class="n">_tmax</span>  <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">new</span><span class="o">.</span><span class="n">_tmax</span><span class="p">,</span><span class="n">other</span><span class="o">.</span><span class="n">_tmax</span><span class="p">)</span>
 		<span class="n">new</span><span class="o">.</span><span class="n">_tmin</span>  <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">new</span><span class="o">.</span><span class="n">_tmin</span><span class="p">,</span><span class="n">other</span><span class="o">.</span><span class="n">_tmin</span><span class="p">)</span>
@@ -398,6 +446,15 @@
 		<span class="k">return</span> <span class="n">new</span>
 
 	<span class="k">def</span> <span class="fm">__iadd__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Add another channel to this one, as :meth:`__add__` but in place.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			other (channel): Channel to add.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			channel: This channel.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_tmax</span>  <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_tmax</span><span class="p">,</span><span class="n">other</span><span class="o">.</span><span class="n">_tmax</span><span class="p">)</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_tmin</span>  <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_tmin</span><span class="p">,</span><span class="n">other</span><span class="o">.</span><span class="n">_tmin</span><span class="p">)</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_tsum</span> <span class="o">+=</span> <span class="n">other</span><span class="o">.</span><span class="n">_tsum</span>
@@ -405,9 +462,7 @@
 		<span class="k">return</span> <span class="bp">self</span>
 
 	<span class="k">def</span> <span class="nf">reset</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Reset the channel</span>
-<span class="sd">		&#39;&#39;&#39;</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;Reset all the counters of the channel.&#39;&#39;&#39;</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_tmax</span> <span class="o">=</span> <span class="mf">0.0</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_tmin</span> <span class="o">=</span> <span class="mf">0.0</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_tsum</span> <span class="o">=</span> <span class="mf">0.0</span>
@@ -415,83 +470,170 @@
 		<span class="bp">self</span><span class="o">.</span><span class="n">_tini</span> <span class="o">=</span> <span class="mf">0.0</span>
 
 	<span class="k">def</span> <span class="nf">restart</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;Mark the channel as stopped.&#39;&#39;&#39;</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_tini</span> <span class="o">=</span> <span class="mf">0.0</span>
 
 	<span class="k">def</span> <span class="nf">start</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">tini</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Start a call.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			tini (float): Start time.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_tini</span> <span class="o">=</span> <span class="n">tini</span>
 
 	<span class="k">def</span> <span class="nf">increase_nop</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;Count one more call.&#39;&#39;&#39;</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_nop</span> <span class="o">+=</span> <span class="mi">1</span>
 
 	<span class="k">def</span> <span class="nf">increase_time</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">time</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Add time to the total.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			time (float): Time to add.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="bp">self</span><span class="o">.</span><span class="n">_tsum</span> <span class="o">+=</span> <span class="n">time</span>
 
 	<span class="k">def</span> <span class="nf">set_max</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">time</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Update the maximum time with a new call.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			time (float): Time of the call.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">if</span> <span class="n">time</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tmax</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nop</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tmax</span> <span class="o">=</span> <span class="n">time</span>
 
 	<span class="k">def</span> <span class="nf">set_min</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">time</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Update the minimum time with a new call.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			time (float): Time of the call.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">if</span> <span class="n">time</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tmin</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nop</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tmin</span> <span class="o">=</span> <span class="n">time</span>
 
 	<span class="k">def</span> <span class="nf">elapsed</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">time</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Time since the running call started.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			time (float): Current time.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			float: Elapsed time.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="n">time</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tini</span>
 
 	<span class="k">def</span> <span class="nf">is_running</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Whether a call is running.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			bool: True if the channel was started and not stopped.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tini</span> <span class="o">==</span> <span class="mi">0</span>
 
 	<span class="nd">@classmethod</span>
 	<span class="k">def</span> <span class="nf">new</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span><span class="n">name</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		Create a new channel</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		New channel with all the counters at zero.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			name (str): Name of the channel.</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			channel: The new channel.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">name</span><span class="p">,</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
 
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">name</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;str: Name of the channel.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_name</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">nop</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;int: Number of calls.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nop</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">tmin</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;float: Minimum time of one call.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tmin</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">tmax</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;float: Maximum time of one call.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tmax</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">tavg</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;float: Average time of one call.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tsum</span><span class="o">/</span><span class="p">(</span><span class="mf">1.</span><span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nop</span><span class="p">)</span>
 	<span class="nd">@property</span>
 	<span class="k">def</span> <span class="nf">tsum</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;float: Total time.&#39;&#39;&#39;</span>
 		<span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tsum</span>
 
 
 <span class="k">def</span> <span class="nf">_newch</span><span class="p">(</span><span class="n">ch_name</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Add a new channel to the list</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Create a timing channel and store it.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		ch_name (str): Name of the channel.</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		channel: The new channel.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">CHANNEL_DICT</span><span class="p">[</span><span class="n">ch_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">channel</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="n">ch_name</span><span class="p">)</span>
 	<span class="k">return</span> <span class="n">CHANNEL_DICT</span><span class="p">[</span><span class="n">ch_name</span><span class="p">]</span>
 
 <span class="k">def</span> <span class="nf">_findch</span><span class="p">(</span><span class="n">ch_name</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Look for the channel</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Find a channel by its name.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		ch_name (str): Name of the channel.</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		channel: The channel, or None if it does not exist.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">return</span> <span class="n">CHANNEL_DICT</span><span class="p">[</span><span class="n">ch_name</span><span class="p">]</span> <span class="k">if</span> <span class="n">ch_name</span> <span class="ow">in</span> <span class="n">CHANNEL_DICT</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span>
 
 <span class="k">def</span> <span class="nf">_addsuff</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Append a two digit suffix to a channel name.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		ch_name (str): Name of the channel.</span>
+<span class="sd">		suff (int, optional): Suffix; none is added when it is not positive (default: ``-1``).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		str: Name of the channel with the suffix.</span>
+<span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">return</span> <span class="n">ch_name</span> <span class="k">if</span> <span class="n">suff</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="s1">&#39;</span><span class="si">%s%02d</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">)</span>
 
 <span class="k">def</span> <span class="nf">_findch_crash</span><span class="p">(</span><span class="n">ch_name</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Look for the channel and crash if it does not exist</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Find a channel by its name and raise an error if it does not exist.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		ch_name (str): Name of the channel.</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		channel: The channel.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">if</span> <span class="ow">not</span> <span class="n">ch_name</span> <span class="ow">in</span> <span class="n">CHANNEL_DICT</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
 		<span class="n">raiseError</span><span class="p">(</span><span class="s1">&#39;Channel </span><span class="si">%s</span><span class="s1"> does not exist!&#39;</span> <span class="o">%</span> <span class="n">ch_name</span><span class="p">)</span>
 	<span class="k">return</span> <span class="n">CHANNEL_DICT</span><span class="p">[</span><span class="n">ch_name</span><span class="p">]</span>
 
 <span class="k">def</span> <span class="nf">_findch_create</span><span class="p">(</span><span class="n">ch_name</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Find the channel and if not found create it</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Find a channel by its name, creating it if it does not exist.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		ch_name (str): Name of the channel.</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		channel: The channel.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">return</span> <span class="n">CHANNEL_DICT</span><span class="p">[</span><span class="n">ch_name</span><span class="p">]</span> <span class="k">if</span> <span class="n">ch_name</span> <span class="ow">in</span> <span class="n">CHANNEL_DICT</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="k">else</span> <span class="n">_newch</span><span class="p">(</span><span class="n">ch_name</span><span class="p">)</span>
 
@@ -503,6 +645,18 @@
 	<span class="k">return</span> <span class="n">MPI</span><span class="o">.</span><span class="n">Wtime</span><span class="p">()</span>
 
 <span class="k">def</span> <span class="nf">_reduce_cr</span><span class="p">(</span><span class="n">cr1</span><span class="p">,</span><span class="n">cr2</span><span class="p">,</span><span class="n">dtype</span><span class="p">):</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Merge two dictionaries of channels, adding the channels with the same</span>
+<span class="sd">	name; used as the MPI reduction operation of the channels.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		cr1 (dict): Channels by name; it is updated and returned.</span>
+<span class="sd">		cr2 (dict): Channels by name to add.</span>
+<span class="sd">		dtype (MPI.Datatype): MPI datatype, required by the MPI reduction interface.</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		dict: cr1 with the channels of cr2 added.</span>
+<span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">cr2</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
 		<span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">cr1</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
 			<span class="c1"># Key exists in cr1, then simply accumulate</span>
@@ -514,6 +668,9 @@
 <span class="n">cr_reduce</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">Op</span><span class="o">.</span><span class="n">Create</span><span class="p">(</span><span class="n">_reduce_cr</span><span class="p">,</span> <span class="n">commute</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 <span class="k">def</span> <span class="nf">_info_serial</span><span class="p">():</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Print the channels of this rank, sorted by total time.</span>
+<span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">tsum_array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">CHANNEL_DICT</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="o">.</span><span class="n">tsum</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">CHANNEL_DICT</span><span class="o">.</span><span class="n">keys</span><span class="p">()])</span>
 	<span class="n">name_array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">CHANNEL_DICT</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">CHANNEL_DICT</span><span class="o">.</span><span class="n">keys</span><span class="p">()])</span>
 
@@ -525,6 +682,9 @@
 	<span class="nb">print</span><span class="p">(</span><span class="s1">&#39;&#39;</span><span class="p">,</span><span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 <span class="k">def</span> <span class="nf">_info_parallel</span><span class="p">():</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Combine the channels of all the ranks and print them on rank 0, sorted by total time.</span>
+<span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">CHANNEL_DICT_G</span> <span class="o">=</span> <span class="n">mpi_reduce</span><span class="p">(</span><span class="n">CHANNEL_DICT</span><span class="p">,</span><span class="n">root</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span><span class="n">op</span><span class="o">=</span><span class="n">cr_reduce</span><span class="p">,</span><span class="nb">all</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
 	<span class="k">if</span> <span class="n">MPI_RANK</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
@@ -542,17 +702,19 @@
 <div class="viewcode-block" id="cr_reset">
 <a class="viewcode-back" href="../../../api/pyLOM.html#pyLOM.cr_reset">[docs]</a>
 <span class="k">def</span> <span class="nf">cr_reset</span><span class="p">():</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Delete all channels and start again</span>
-<span class="sd">	&#39;&#39;&#39;</span>
-	<span class="n">CHANNEL_DICT</span> <span class="o">=</span> <span class="p">{}</span></div>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;Delete all the timing channels.&#39;&#39;&#39;</span>
+	<span class="c1"># clear() empties the module dictionary, an assignment would only create a local variable</span>
+	<span class="n">CHANNEL_DICT</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span></div>
 
 
 <div class="viewcode-block" id="cr_info">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.cr_info">[docs]</a>
 <span class="k">def</span> <span class="nf">cr_info</span><span class="p">(</span><span class="n">rank</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Print information - order by major sum</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Print the timing channels, sorted by total time.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		rank (int, optional): Rank that prints only its own channels; with a negative value the channels of all the ranks are combined and printed on rank 0 (default: ``-1``).</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">if</span> <span class="n">rank</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">rank</span> <span class="o">==</span> <span class="n">MPI_RANK</span><span class="p">:</span>
 		<span class="n">_info_serial</span><span class="p">()</span>
@@ -563,8 +725,12 @@
 <div class="viewcode-block" id="cr_start">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.cr_start">[docs]</a>
 <span class="k">def</span> <span class="nf">cr_start</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Start the chrono of a channel</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Start the timer of a channel, creating it if needed.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		ch_name (str): Name of the channel.</span>
+<span class="sd">		suff (int): Suffix added to the name as two digits when positive; 0 for none.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">name_tmp</span> <span class="o">=</span> <span class="n">_addsuff</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">)</span>
 	<span class="n">channel</span>  <span class="o">=</span> <span class="n">_findch_create</span><span class="p">(</span><span class="n">name_tmp</span><span class="p">)</span>
@@ -576,8 +742,12 @@
 <div class="viewcode-block" id="cr_stop">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.cr_stop">[docs]</a>
 <span class="k">def</span> <span class="nf">cr_stop</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Stop the chrono of a channel</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Stop the timer of a channel and add the elapsed time to it.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		ch_name (str): Name of the channel.</span>
+<span class="sd">		suff (int): Suffix added to the name as two digits when positive; 0 for none.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">end</span>      <span class="o">=</span> <span class="n">_gettime</span><span class="p">()</span>
 	<span class="n">name_tmp</span> <span class="o">=</span> <span class="n">_addsuff</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">)</span>
@@ -593,8 +763,15 @@
 
 
 <span class="k">def</span> <span class="nf">cr_time</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Get the time of a channel that is running; channel keeps running</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Time since a running channel started; the channel keeps running.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		ch_name (str): Name of the channel.</span>
+<span class="sd">		suff (int): Suffix added to the name as two digits when positive; 0 for none.</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		float: Elapsed time in seconds.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">end</span> <span class="o">=</span> <span class="n">_gettime</span><span class="p">()</span>
 	<span class="n">name_tmp</span> <span class="o">=</span> <span class="n">_addsuff</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">)</span>
@@ -604,37 +781,132 @@
 <div class="viewcode-block" id="cr">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.cr">[docs]</a>
 <span class="k">def</span> <span class="nf">cr</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	CR decorator</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Decorator that times every call of a function in a channel.</span>
+
+<span class="sd">	The channel is stopped even if the function raises.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		ch_name (str): Name of the channel.</span>
+<span class="sd">		suff (int, optional): Suffix added to the name as two digits when positive (default: ``0``).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		callable: The decorator.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">def</span> <span class="nf">decorator</span><span class="p">(</span><span class="n">func</span><span class="p">):</span>
 		<span class="nd">@functools</span><span class="o">.</span><span class="n">wraps</span><span class="p">(</span><span class="n">func</span><span class="p">)</span>
 		<span class="k">def</span> <span class="nf">wrapper</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 			<span class="n">cr_start</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">)</span>
-			<span class="n">out</span> <span class="o">=</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-			<span class="n">cr_stop</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">)</span>
-			<span class="k">return</span> <span class="n">out</span>
+			<span class="c1"># Stop the channel even if func raises, otherwise it stays running and the next call aborts</span>
+			<span class="k">try</span><span class="p">:</span>
+				<span class="k">return</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+			<span class="k">finally</span><span class="p">:</span>
+				<span class="n">cr_stop</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">)</span>
 		<span class="k">return</span> <span class="n">wrapper</span>
 	<span class="k">return</span> <span class="n">decorator</span></div>
+
+
+<div class="viewcode-block" id="cr_block">
+<a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.cr_block">[docs]</a>
+<span class="k">class</span> <span class="nc">cr_block</span><span class="p">(</span><span class="nb">object</span><span class="p">):</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Context manager that times the code inside a with block in a channel.</span>
+
+<span class="sd">	Use it instead of a cr_start and cr_stop pair: the channel is stopped even if</span>
+<span class="sd">	the block raises. For example::</span>
+
+<span class="sd">		with cr_block(&#39;POD.SVD&#39;):</span>
+<span class="sd">			U, S, V = svd(A)</span>
+<span class="sd">	&#39;&#39;&#39;</span>
+	<span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s1">&#39;_name&#39;</span><span class="p">,</span><span class="s1">&#39;_suff&#39;</span><span class="p">)</span>
+
+<div class="viewcode-block" id="cr_block.__init__">
+<a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.cr_block.__init__">[docs]</a>
+	<span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Build the context manager.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			ch_name (str): Name of the channel.</span>
+<span class="sd">			suff (int, optional): Suffix added to the name as two digits when positive (default: ``0``).</span>
+<span class="sd">		&#39;&#39;&#39;</span>
+		<span class="bp">self</span><span class="o">.</span><span class="n">_name</span> <span class="o">=</span> <span class="n">ch_name</span>
+		<span class="bp">self</span><span class="o">.</span><span class="n">_suff</span> <span class="o">=</span> <span class="n">suff</span></div>
+
+
+	<span class="k">def</span> <span class="fm">__enter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+		<span class="n">cr_start</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_name</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">_suff</span><span class="p">)</span>
+		<span class="k">return</span> <span class="bp">self</span>
+
+	<span class="k">def</span> <span class="fm">__exit__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">exc_type</span><span class="p">,</span><span class="n">exc_value</span><span class="p">,</span><span class="n">traceback</span><span class="p">):</span>
+		<span class="n">cr_stop</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_name</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">_suff</span><span class="p">)</span>
+		<span class="k">return</span> <span class="kc">False</span> <span class="c1"># do not hide the exception</span></div>
 
 
 <span class="k">try</span><span class="p">:</span>
 	<span class="kn">import</span> <span class="nn">nvtx</span>
 
 	<span class="k">def</span> <span class="nf">cr_nvtx</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="s2">&quot;green&quot;</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		CR NVTX decorator</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Decorator that times every call of a function in a channel and marks it as an NVTX range.</span>
+
+<span class="sd">		Without the nvtx package it only times the calls. The channel is stopped</span>
+<span class="sd">		even if the function raises.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			ch_name (str): Name of the channel and of the NVTX range.</span>
+<span class="sd">			suff (int, optional): Suffix added to the name as two digits when positive (default: ``0``).</span>
+<span class="sd">			color (str, optional): Color of the NVTX range (default: ``&#39;green&#39;``).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			callable: The decorator.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">def</span> <span class="nf">decorator</span><span class="p">(</span><span class="n">func</span><span class="p">):</span>
 			<span class="nd">@functools</span><span class="o">.</span><span class="n">wraps</span><span class="p">(</span><span class="n">func</span><span class="p">)</span>
 			<span class="k">def</span> <span class="nf">wrapper</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 				<span class="n">cr_start</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">)</span>
-				<span class="k">with</span> <span class="n">nvtx</span><span class="o">.</span><span class="n">annotate</span><span class="p">(</span><span class="n">message</span><span class="o">=</span><span class="n">ch_name</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="n">color</span><span class="p">):</span>
-					<span class="n">out</span> <span class="o">=</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-				<span class="n">cr_stop</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">)</span>
-				<span class="k">return</span> <span class="n">out</span>
+				<span class="c1"># Stop the channel even if func raises, otherwise it stays running and the next call aborts</span>
+				<span class="k">try</span><span class="p">:</span>
+					<span class="k">with</span> <span class="n">nvtx</span><span class="o">.</span><span class="n">annotate</span><span class="p">(</span><span class="n">message</span><span class="o">=</span><span class="n">ch_name</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="n">color</span><span class="p">):</span>
+						<span class="k">return</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+				<span class="k">finally</span><span class="p">:</span>
+					<span class="n">cr_stop</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">)</span>
 			<span class="k">return</span> <span class="n">wrapper</span>
 		<span class="k">return</span> <span class="n">decorator</span>
+
+	<span class="k">class</span> <span class="nc">cr_nvtx_block</span><span class="p">(</span><span class="n">cr_block</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Context manager that times a with block in a channel and marks it as an NVTX range.</span>
+
+<span class="sd">		Without the nvtx package it is the same as cr_block. The channel is stopped</span>
+<span class="sd">		even if the block raises.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
+		<span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s1">&#39;_annot&#39;</span><span class="p">,)</span>
+
+		<span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="s2">&quot;green&quot;</span><span class="p">):</span>
+<span class="w">			</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">			Build the context manager.</span>
+
+<span class="sd">			Args:</span>
+<span class="sd">				ch_name (str): Name of the channel and of the NVTX range.</span>
+<span class="sd">				suff (int, optional): Suffix added to the name as two digits when positive (default: ``0``).</span>
+<span class="sd">				color (str, optional): Color of the NVTX range; ignored without nvtx (default: ``&#39;green&#39;``).</span>
+<span class="sd">			&#39;&#39;&#39;</span>
+			<span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">)</span>
+			<span class="bp">self</span><span class="o">.</span><span class="n">_annot</span> <span class="o">=</span> <span class="n">nvtx</span><span class="o">.</span><span class="n">annotate</span><span class="p">(</span><span class="n">message</span><span class="o">=</span><span class="n">ch_name</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="n">color</span><span class="p">)</span>
+
+		<span class="k">def</span> <span class="fm">__enter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+			<span class="n">cr_start</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_name</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">_suff</span><span class="p">)</span>
+			<span class="bp">self</span><span class="o">.</span><span class="n">_annot</span><span class="o">.</span><span class="fm">__enter__</span><span class="p">()</span>
+			<span class="k">return</span> <span class="bp">self</span>
+
+		<span class="k">def</span> <span class="fm">__exit__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">exc_type</span><span class="p">,</span><span class="n">exc_value</span><span class="p">,</span><span class="n">traceback</span><span class="p">):</span>
+			<span class="c1"># Same order as cr_nvtx: close the NVTX range, then stop the channel</span>
+			<span class="k">try</span><span class="p">:</span>
+				<span class="bp">self</span><span class="o">.</span><span class="n">_annot</span><span class="o">.</span><span class="fm">__exit__</span><span class="p">(</span><span class="n">exc_type</span><span class="p">,</span><span class="n">exc_value</span><span class="p">,</span><span class="n">traceback</span><span class="p">)</span>
+			<span class="k">finally</span><span class="p">:</span>
+				<span class="n">cr_stop</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_name</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">_suff</span><span class="p">)</span>
+			<span class="k">return</span> <span class="kc">False</span> <span class="c1"># do not hide the exception</span>
 
 <span class="k">except</span><span class="p">:</span>
 	<span class="n">raiseWarning</span><span class="p">(</span><span class="s1">&#39;Import - NVTX not present!&#39;</span><span class="p">,</span><span class="kc">False</span><span class="p">)</span>
@@ -642,18 +914,57 @@
 <div class="viewcode-block" id="cr_nvtx">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.cr_nvtx">[docs]</a>
 	<span class="k">def</span> <span class="nf">cr_nvtx</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="s2">&quot;green&quot;</span><span class="p">):</span>
-<span class="w">		</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">		CR NVTX decorator</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Decorator that times every call of a function in a channel and marks it as an NVTX range.</span>
+
+<span class="sd">		Without the nvtx package it only times the calls. The channel is stopped</span>
+<span class="sd">		even if the function raises.</span>
+
+<span class="sd">		Args:</span>
+<span class="sd">			ch_name (str): Name of the channel and of the NVTX range.</span>
+<span class="sd">			suff (int, optional): Suffix added to the name as two digits when positive (default: ``0``).</span>
+<span class="sd">			color (str, optional): Color of the NVTX range (default: ``&#39;green&#39;``).</span>
+
+<span class="sd">		Returns:</span>
+<span class="sd">			callable: The decorator.</span>
 <span class="sd">		&#39;&#39;&#39;</span>
 		<span class="k">def</span> <span class="nf">decorator</span><span class="p">(</span><span class="n">func</span><span class="p">):</span>
 			<span class="nd">@functools</span><span class="o">.</span><span class="n">wraps</span><span class="p">(</span><span class="n">func</span><span class="p">)</span>
 			<span class="k">def</span> <span class="nf">wrapper</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
 				<span class="n">cr_start</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">)</span>
-				<span class="n">out</span> <span class="o">=</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-				<span class="n">cr_stop</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">)</span>
-				<span class="k">return</span> <span class="n">out</span>
+				<span class="c1"># Stop the channel even if func raises, otherwise it stays running and the next call aborts</span>
+				<span class="k">try</span><span class="p">:</span>
+					<span class="k">return</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+				<span class="k">finally</span><span class="p">:</span>
+					<span class="n">cr_stop</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">)</span>
 			<span class="k">return</span> <span class="n">wrapper</span>
 		<span class="k">return</span> <span class="n">decorator</span></div>
+
+
+<div class="viewcode-block" id="cr_nvtx_block">
+<a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.cr_nvtx_block">[docs]</a>
+	<span class="k">class</span> <span class="nc">cr_nvtx_block</span><span class="p">(</span><span class="n">cr_block</span><span class="p">):</span>
+<span class="w">		</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">		Context manager that times a with block in a channel and marks it as an NVTX range.</span>
+
+<span class="sd">		Without the nvtx package it is the same as cr_block. The channel is stopped</span>
+<span class="sd">		even if the block raises.</span>
+<span class="sd">		&#39;&#39;&#39;</span>
+		<span class="vm">__slots__</span> <span class="o">=</span> <span class="p">()</span>
+
+<div class="viewcode-block" id="cr_nvtx_block.__init__">
+<a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.cr_nvtx_block.__init__">[docs]</a>
+		<span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span><span class="n">color</span><span class="o">=</span><span class="s2">&quot;green&quot;</span><span class="p">):</span>
+<span class="w">			</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">			Build the context manager.</span>
+
+<span class="sd">			Args:</span>
+<span class="sd">				ch_name (str): Name of the channel and of the NVTX range.</span>
+<span class="sd">				suff (int, optional): Suffix added to the name as two digits when positive (default: ``0``).</span>
+<span class="sd">				color (str, optional): Color of the NVTX range; ignored without nvtx (default: ``&#39;green&#39;``).</span>
+<span class="sd">			&#39;&#39;&#39;</span>
+			<span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">ch_name</span><span class="p">,</span><span class="n">suff</span><span class="p">)</span></div>
+</div>
 
 </pre></div>
 
@@ -696,7 +1007,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

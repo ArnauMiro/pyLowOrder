@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -259,6 +266,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -378,8 +392,7 @@
 <a class="viewcode-back" href="../../../api/pyLOM.GPOD.html#pyLOM.GPOD.GappyPOD">[docs]</a>
 <span class="k">class</span> <span class="nc">GappyPOD</span><span class="p">:</span>
 <span class="w">	</span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">	This class implements the Gappy POD algorithm. Gappy POD model for reconstructing </span>
-<span class="sd">	incomplete data using POD basis modes.</span>
+<span class="sd">	Gappy POD model for reconstructing incomplete data using POD basis modes.</span>
 
 <span class="sd">	Attributes:</span>
 <span class="sd">		centered (bool): If True, subtract the mean from inputs.</span>
@@ -390,7 +403,7 @@
 <span class="sd">		mean (np.ndarray or cp.ndarray): Mean vector computed during fitting.</span>
 <span class="sd">		U_truncated (np.ndarray or cp.ndarray): Truncated POD modes.</span>
 <span class="sd">		S_truncated (np.ndarray or cp.ndarray): Corresponding singular values.</span>
-<span class="sd">		U_truncated_scaled (np.ndarray or cp.ndarray or cp.ndarray): Modes scaled by singular values.</span>
+<span class="sd">		U_truncated_scaled (np.ndarray or cp.ndarray): Modes scaled by singular values.</span>
 <span class="sd">	&quot;&quot;&quot;</span>
 <div class="viewcode-block" id="GappyPOD.__init__">
 <a class="viewcode-back" href="../../../api/pyLOM.GPOD.html#pyLOM.GPOD.GappyPOD.__init__">[docs]</a>
@@ -406,20 +419,16 @@
 <span class="sd">		Initialize a Gappy POD instance.</span>
 
 <span class="sd">		Args:</span>
-<span class="sd">			centered (bool): Whether to subtract the mean from data.</span>
-<span class="sd">			apply_truncation (bool): Whether to truncate POD modes.</span>
-<span class="sd">			truncation_param (float or int): Parameter controlling truncation (r):</span>
-<span class="sd">				If r &gt;= 1, it is treated as the number of modes.</span>
-<span class="sd">				If r &lt; 1 and r &gt; 0 it is treated as the residual target.</span>
-<span class="sd">				If r &lt; 1 and r &lt; 0 it is treated as the fraction of cumulative energy to retain.</span>
-<span class="sd">				Note:  must be in (0,-1] and r = -1 is valid</span>
-<span class="sd">			reconstruction_method (str): </span>
-<span class="sd">				&quot;standard&quot; for least squares.</span>
-<span class="sd">				&quot;ridge&quot; for ridge regression.</span>
-<span class="sd">			ridge_lambda (float): Regularization parameter for ridge solver.</span>
+<span class="sd">			centered (bool, optional): Whether to subtract the mean from data (default: ``False``).</span>
+<span class="sd">			apply_truncation (bool, optional): Whether to truncate POD modes (default: ``False``).</span>
+<span class="sd">			truncation_param (float or int, optional): Truncation parameter r, as in ``pyLOM.POD.truncate``: the number of modes if r &gt;= 1,</span>
+<span class="sd">				the target residual if 0 &lt; r &lt; 1, and the fraction of the cumulative sum of the singular values to retain, abs(r),</span>
+<span class="sd">				if -1 &lt;= r &lt; 0 (default: ``-0.99``).</span>
+<span class="sd">			reconstruction_method (str, optional): ``&quot;standard&quot;`` for least squares or ``&quot;ridge&quot;`` for ridge regression (default: ``&quot;standard&quot;``).</span>
+<span class="sd">			ridge_lambda (float, optional): Regularization parameter for ridge solver (default: ``0.01``).</span>
 
-<span class="sd">		Raises:</span>
-<span class="sd">			ValueError: If `reconstruction_method` is not &quot;standard&quot; or &quot;ridge&quot;.</span>
+<span class="sd">		Note:</span>
+<span class="sd">			The run is aborted with ``raiseError`` if ``reconstruction_method`` is not &quot;standard&quot; or &quot;ridge&quot;.</span>
 <span class="sd">		&quot;&quot;&quot;</span>
 		<span class="c1"># Validate reconstruction method</span>
 		<span class="k">if</span> <span class="ow">not</span> <span class="n">reconstruction_method</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">&quot;standard&quot;</span><span class="p">,</span> <span class="s2">&quot;ridge&quot;</span><span class="p">]:</span>
@@ -446,16 +455,12 @@
 <span class="sd">		the data and truncates modes.</span>
 
 <span class="sd">		Args:</span>
-<span class="sd">			snapshot_matrix (np.ndarray or cp.ndarray):</span>
-<span class="sd">				Array of shape (n_features, n_samples) containing training snapshots.</span>
-<span class="sd">			**kwargs: Additional keyword arguments forwarded to the POD `run` function.</span>
-
-<span class="sd">		Returns:</span>
-<span class="sd">			None</span>
+<span class="sd">			snapshot_matrix (np.ndarray or cp.ndarray): Array of shape (n_features, n_samples) containing training snapshots.</span>
+<span class="sd">			**kwargs: Additional keyword arguments forwarded to the POD ``run`` function.</span>
 <span class="sd">		&quot;&quot;&quot;</span>
 		<span class="n">cnp</span> <span class="o">=</span> <span class="n">cp</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">snapshot_matrix</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">np</span>
 		<span class="c1"># Center data if required</span>
-		<span class="bp">self</span><span class="o">.</span><span class="n">mean</span> <span class="o">=</span> <span class="n">temporal_mean</span><span class="p">(</span><span class="n">snapshot_matrix</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">centered</span> <span class="k">else</span> <span class="n">cnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">snapshot_matrix</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+		<span class="bp">self</span><span class="o">.</span><span class="n">mean</span> <span class="o">=</span> <span class="n">temporal_mean</span><span class="p">(</span><span class="n">snapshot_matrix</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">centered</span> <span class="k">else</span> <span class="n">cnp</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">snapshot_matrix</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="n">dtype</span><span class="o">=</span><span class="n">snapshot_matrix</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
 		<span class="n">X</span> <span class="o">=</span> <span class="n">subtract_mean</span><span class="p">(</span><span class="n">snapshot_matrix</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">mean</span><span class="p">)</span>
 
 		<span class="c1"># Compute SVD through POD this way we can reuse some nice features</span>
@@ -479,15 +484,13 @@
 <span class="sd">		Uses the fitted POD basis to estimate missing values in the input vector.</span>
 
 <span class="sd">		Args:</span>
-<span class="sd">			gappy_vector (np.ndarray or cp.ndarray):</span>
-<span class="sd">				Input vector of length n_features where missing entries are zeroed.</span>
+<span class="sd">			gappy_vector (np.ndarray or cp.ndarray): Input vector of length n_features where missing entries are zeroed.</span>
 
 <span class="sd">		Returns:</span>
-<span class="sd">			np.ndarray or cp.ndarray:</span>
-<span class="sd">				Full reconstructed vector of length n_features.</span>
+<span class="sd">			np.ndarray or cp.ndarray: Full reconstructed vector of length n_features.</span>
 
-<span class="sd">		Raises:</span>
-<span class="sd">			RuntimeError: If the model has not been fitted prior to prediction.</span>
+<span class="sd">		Note:</span>
+<span class="sd">			The run is aborted with ``raiseError`` if the model has not been fitted prior to prediction.</span>
 <span class="sd">		&quot;&quot;&quot;</span>
 		<span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">U_truncated_scaled</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
 			<span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;The model must be fitted before calling predict.&quot;</span><span class="p">)</span>
@@ -518,20 +521,14 @@
 <span class="sd">		updating missing entries based on previous reconstructions.</span>
 
 <span class="sd">		Args:</span>
-<span class="sd">			incomplete_snapshot (np.ndarray or cp.ndarray):</span>
-<span class="sd">				Array of shape (n_features, n_samples) with zeros indicating missing values.</span>
+<span class="sd">			incomplete_snapshot (np.ndarray or cp.ndarray): Array of shape (n_features, n_samples) with zeros indicating missing values.</span>
 <span class="sd">			iter_num (int): Number of iterations to perform.</span>
 
 <span class="sd">		Returns:</span>
-<span class="sd">			tuple:</span>
-<span class="sd">				- reconstructed (np.ndarray or cp.ndarray):</span>
-<span class="sd">					Reconstructed snapshot matrix of same shape as input.</span>
-<span class="sd">				- eig_spec_iter (np.ndarray or cp.ndarray):</span>
-<span class="sd">					Eigenvalue spectrum (normalized squared singular values)</span>
-<span class="sd">					at each iteration, shape (n_samples, iter_num).</span>
-<span class="sd">				- cumulative_energy (np.ndarray or cp.ndarray):</span>
-<span class="sd">					Cumulative energy content of modes per iteration,</span>
-<span class="sd">					shape (n_modes, iter_num).</span>
+<span class="sd">			tuple[np.ndarray, np.ndarray, np.ndarray]: Reconstructed snapshot matrix of same shape as input,</span>
+<span class="sd">			eigenvalue spectrum (normalized squared singular values) at each iteration, shape (n_samples, iter_num),</span>
+<span class="sd">			and cumulative energy content of modes per iteration, shape (n_modes, iter_num).</span>
+<span class="sd">			Arrays are cupy arrays for a cupy input.</span>
 <span class="sd">		&quot;&quot;&quot;</span>
 		<span class="n">cnp</span> <span class="o">=</span> <span class="n">cp</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">incomplete_snapshot</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">np</span>
 		<span class="c1"># Step 1: Create mask for missing values</span>
@@ -620,7 +617,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

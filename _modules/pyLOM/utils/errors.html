@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -259,6 +266,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -372,8 +386,15 @@
 <div class="viewcode-block" id="round">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.utils.round">[docs]</a>
 <span class="k">def</span> <span class="nf">round</span><span class="p">(</span><span class="n">value</span><span class="p">,</span><span class="n">precision</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Truncate array by a certain precision</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Round to a number of decimal places.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		value (np.ndarray or float): Values to round.</span>
+<span class="sd">		precision (int): Number of decimal places.</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		np.ndarray or float: Rounded values.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">fact</span>  <span class="o">=</span> <span class="mi">10</span><span class="o">**</span><span class="n">precision</span>
 	<span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">value</span><span class="o">*</span><span class="n">fact</span><span class="p">)</span><span class="o">/</span><span class="n">fact</span></div>
@@ -383,9 +404,11 @@
 <div class="viewcode-block" id="raiseError">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.utils.raiseError">[docs]</a>
 <span class="k">def</span> <span class="nf">raiseError</span><span class="p">(</span><span class="n">errmsg</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Raise a controlled error and abort execution on</span>
-<span class="sd">	all processes.</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Print an error with the rank and abort every MPI process.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		errmsg (str): Error message.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="nb">print</span><span class="p">(</span><span class="s1">&#39;</span><span class="si">%d</span><span class="s1"> - </span><span class="si">%s</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="p">(</span><span class="n">MPI_RANK</span><span class="p">,</span><span class="n">errmsg</span><span class="p">),</span><span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span><span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 	<span class="n">MPI_COMM</span><span class="o">.</span><span class="n">Abort</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span></div>
@@ -395,14 +418,17 @@
 <div class="viewcode-block" id="raiseWarning">
 <a class="viewcode-back" href="../../../api/pyLOM.utils.html#pyLOM.utils.raiseWarning">[docs]</a>
 <span class="k">def</span> <span class="nf">raiseWarning</span><span class="p">(</span><span class="n">warnmsg</span><span class="p">,</span><span class="n">allranks</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">	</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Raise a controlled warning but don&#39;t abort execution on</span>
-<span class="sd">	all processes.</span>
+<span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">	Print a warning to the standard error without stopping the run.</span>
+
+<span class="sd">	Args:</span>
+<span class="sd">		warnmsg (str): Warning message.</span>
+<span class="sd">		allranks (bool, optional): Print from every rank, with its number; otherwise only rank 0 prints (default: ``False``).</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">if</span> <span class="n">allranks</span><span class="p">:</span>
 		<span class="nb">print</span><span class="p">(</span><span class="s1">&#39;Warning! </span><span class="si">%d</span><span class="s1"> - </span><span class="si">%s</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="p">(</span><span class="n">MPI_RANK</span><span class="p">,</span><span class="n">warnmsg</span><span class="p">),</span><span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span><span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 	<span class="k">else</span><span class="p">:</span>
-		<span class="k">if</span> <span class="n">MPI_RANK</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span> <span class="nb">print</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="s1">&#39;Warning! </span><span class="si">%s</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="p">(</span><span class="n">warnmsg</span><span class="p">),</span><span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span><span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+		<span class="k">if</span> <span class="n">MPI_RANK</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span> <span class="nb">print</span><span class="p">(</span><span class="s1">&#39;Warning! </span><span class="si">%s</span><span class="s1">&#39;</span> <span class="o">%</span> <span class="p">(</span><span class="n">warnmsg</span><span class="p">),</span><span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">,</span><span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
 
 </pre></div>
 
@@ -445,7 +471,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

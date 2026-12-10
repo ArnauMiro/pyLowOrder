@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -259,6 +266,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -393,9 +407,9 @@
 <span class="sd">    including angle of attack, Reynolds number, and Mach number.</span>
 <span class="sd">    </span>
 <span class="sd">    Args:</span>
-<span class="sd">        alpha (float): Angle of attack in degrees. Default is ``2`` degrees.</span>
-<span class="sd">        reynolds (float): Reynolds number for the simulation. Default is ``1e6``.</span>
-<span class="sd">        mach (float): Mach number for the simulation. Default is ``0.5``.</span>
+<span class="sd">        alpha (float, optional): Angle of attack in degrees (default: ``2``).</span>
+<span class="sd">        Reynolds (float, optional): Reynolds number for the simulation (default: ``1e6``).</span>
+<span class="sd">        mach (float, optional): Mach number for the simulation (default: ``0.5``).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">alpha</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">2</span>  <span class="c1"># degrees</span>
     <span class="n">Reynolds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e6</span>
@@ -408,12 +422,12 @@
 <span class="nd">@dataclass</span>
 <span class="k">class</span> <span class="nc">WingOperatingConditions</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Configuration for wing operating conditions</span>
+<span class="sd">    Configuration for wing operating conditions.</span>
 <span class="sd">    </span>
 <span class="sd">    Args:</span>
-<span class="sd">        velocity (float): Flight velocity in m/s. Default is ``150`` m/s.</span>
-<span class="sd">        altitude (float): Altitude in meters. Default is ``500`` m.</span>
-<span class="sd">        alpha (float): Angle of attack in degrees. Default is ``2``.</span>
+<span class="sd">        velocity (float, optional): Flight velocity in m/s (default: ``150``).</span>
+<span class="sd">        altitude (float, optional): Altitude in meters (default: ``500``).</span>
+<span class="sd">        alpha (float, optional): Angle of attack in degrees (default: ``2``).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">velocity</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">150</span>  <span class="c1"># m/s</span>
     <span class="n">altitude</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">500</span>  <span class="c1"># m</span>
@@ -436,15 +450,15 @@
 <span class="sd">    points and their bounds for both upper and lower surfaces.</span>
 <span class="sd">    </span>
 <span class="sd">    Args:</span>
-<span class="sd">        n_weights_per_side (int): Number of control points per surface side. Default is ``8``.</span>
+<span class="sd">        n_weights_per_side (int, optional): Number of control points per surface side (default: ``8``).</span>
 <span class="sd">        leading_edge_weight_bounds (Tuple[float, float]): Min and max values for </span>
-<span class="sd">            the leading edge weight parameter. Default is ``(-0.05, 0.75)``.</span>
+<span class="sd">            the leading edge weight parameter (default: ``(-0.05, 0.75)``).</span>
 <span class="sd">        te_thickness_bounds (Tuple[float, float]): Min and max values for </span>
-<span class="sd">            trailing edge thickness. Default is ``(0.0005, 0.01)``.</span>
+<span class="sd">            trailing edge thickness (default: ``(0.0005, 0.01)``).</span>
 <span class="sd">        upper_edge_bounds (Tuple[float, float]): Min and max values for </span>
-<span class="sd">            upper surface control points. Default is ``(-1.5, 1.25)``.</span>
+<span class="sd">            upper surface control points (default: ``(-1.5, 1.25)``).</span>
 <span class="sd">        lower_edge_bounds (Tuple[float, float]): Min and max values for </span>
-<span class="sd">            lower surface control points. Default is ``(-0.75, 1.5)``.</span>
+<span class="sd">            lower surface control points (default: ``(-0.75, 1.5)``).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">n_weights_per_side</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">8</span>
     <span class="n">leading_edge_weight_bounds</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="mf">0.05</span><span class="p">,</span> <span class="mf">0.75</span><span class="p">)</span>
@@ -486,19 +500,19 @@
 <span class="nd">@dataclass</span>
 <span class="k">class</span> <span class="nc">WingParameterizerConfig</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Configuration for wing parameterization</span>
+<span class="sd">    Configuration for wing parameterization.</span>
 <span class="sd">    </span>
 <span class="sd">    This class defines the parameters used to create a wing shape, including</span>
 <span class="sd">    airfoil type, chord, twist, span, sweep, and dihedral angles. It provides</span>
 <span class="sd">    methods to create a WingParameterizer instance based on these settings.</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        airfoil_name (str): Name of an airfoil from the UIUC airfoil dataset to use for the wing. If a custom `asb.Airfoil` wants to me used, pleas create the parameterizere directly with `pyLOM.RL.WingParameterizer`. Default is &quot;naca0012&quot;.</span>
-<span class="sd">        chord_bounds (List[List[float]]): Bounds for the chord length. Default is [[0.75, 0.45], [1.25, 0.75]].</span>
-<span class="sd">        twist_bounds (List[List[float]]): Bounds for the twist angle in degrees. Default is [[-2, -2], [2, 2]].</span>
-<span class="sd">        span_bounds (List[List[float]]): Bounds for the span length. Default is [[1.5], [2]].</span>
-<span class="sd">        sweep_bounds (List[List[float]]): Bounds for the sweep angle in degrees. Default is [[-5], [15]].</span>
-<span class="sd">        dihedral_bounds (List[List[float]]): Bounds for the dihedral angle in degrees. Default is [[-2], [7]].</span>
+<span class="sd">        airfoil_name (str, optional): Name of an airfoil from the UIUC airfoil dataset to use for the wing. To use a custom ``asb.Airfoil``, create the parameterizer directly with ``pyLOM.RL.WingParameterizer`` (default: ``&quot;naca0012&quot;``).</span>
+<span class="sd">        chord_bounds (List[List[float]], optional): Bounds for the chord length (default: ``[[0.75, 0.45], [1.25, 0.75]]``).</span>
+<span class="sd">        twist_bounds (List[List[float]], optional): Bounds for the twist angle in degrees (default: ``[[-2, -2], [2, 2]]``).</span>
+<span class="sd">        span_bounds (List[List[float]], optional): Bounds for the span length (default: ``[[1.5], [2]]``).</span>
+<span class="sd">        sweep_bounds (List[List[float]], optional): Bounds for the sweep angle in degrees (default: ``[[-5], [15]]``).</span>
+<span class="sd">        dihedral_bounds (List[List[float]], optional): Bounds for the dihedral angle in degrees (default: ``[[-2], [7]]``).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">airfoil_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;naca0012&quot;</span>
     <span class="n">chord_bounds</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="p">[[</span><span class="mf">0.75</span><span class="p">,</span> <span class="mf">0.45</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.25</span><span class="p">,</span> <span class="mf">0.75</span><span class="p">]])</span>
@@ -510,7 +524,12 @@
 <div class="viewcode-block" id="WingParameterizerConfig.create_parameterizer">
 <a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.WingParameterizerConfig.create_parameterizer">[docs]</a>
     <span class="k">def</span> <span class="nf">create_parameterizer</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Creates a WingParameterizer based on this configuration&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Create a WingParameterizer based on this configuration.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            WingParameterizer: The parameterizer.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="n">WingParameterizer</span><span class="p">(</span>
             <span class="n">airfoil</span><span class="o">=</span><span class="n">asb</span><span class="o">.</span><span class="n">Airfoil</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">airfoil_name</span><span class="p">),</span>
             <span class="n">chord_bounds</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">chord_bounds</span><span class="p">,</span>
@@ -605,14 +624,14 @@
 <span class="sd">        </span>
 <span class="sd">        Args:</span>
 <span class="sd">            solver_name (str): The name of the solver to create.</span>
-<span class="sd">            conditions (Optional[AirfoilOperatingConditions]): Configuration parameters </span>
-<span class="sd">                for the solver. If None, default values will be used.</span>
+<span class="sd">            conditions (AirfoilOperatingConditions, optional): Configuration parameters</span>
+<span class="sd">                for the solver. If ``None``, default values will be used (default: ``None``).</span>
 <span class="sd">                </span>
 <span class="sd">        Returns:</span>
 <span class="sd">            BaseSolver: The created solver instance.</span>
 <span class="sd">            </span>
-<span class="sd">        Raises:</span>
-<span class="sd">            ValueError: If the solver name is not recognized.</span>
+<span class="sd">        Note:</span>
+<span class="sd">            The run is aborted with ``raiseError`` if the solver name is not recognized.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">solver_name</span> <span class="o">=</span> <span class="n">solver_name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
         
@@ -621,9 +640,7 @@
         <span class="k">elif</span> <span class="n">SolverRegistry</span><span class="o">.</span><span class="n">is_wing_solver</span><span class="p">(</span><span class="n">solver_name</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">SolverFactory</span><span class="o">.</span><span class="n">create_wing_solver</span><span class="p">(</span><span class="n">solver_name</span><span class="p">,</span> <span class="n">conditions</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Solver </span><span class="si">{</span><span class="n">solver_name</span><span class="si">}</span><span class="s2"> not recognized. Available solvers: </span><span class="si">{</span><span class="n">SolverRegistry</span><span class="o">.</span><span class="n">get_all_solvers</span><span class="p">()</span><span class="si">}</span><span class="s2">&quot;</span>
-            <span class="p">)</span></div>
+            <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Solver </span><span class="si">{</span><span class="n">solver_name</span><span class="si">}</span><span class="s2"> not recognized. Available solvers: </span><span class="si">{</span><span class="n">SolverRegistry</span><span class="o">.</span><span class="n">get_all_solvers</span><span class="p">()</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span></div>
 
     
 <div class="viewcode-block" id="SolverFactory.create_airfoil_solver">
@@ -637,14 +654,14 @@
 <span class="sd">        </span>
 <span class="sd">        Args:</span>
 <span class="sd">            solver_name (str): The name of the airfoil solver to create.</span>
-<span class="sd">            conditions (Optional[AirfoilOperatingConditions]): Configuration parameters </span>
-<span class="sd">                for the solver. If None, default values will be used.</span>
+<span class="sd">            conditions (AirfoilOperatingConditions, optional): Configuration parameters</span>
+<span class="sd">                for the solver. If ``None``, default values will be used (default: ``None``).</span>
 <span class="sd">                </span>
 <span class="sd">        Returns:</span>
 <span class="sd">            BaseSolver: The created airfoil solver instance.</span>
 <span class="sd">            </span>
-<span class="sd">        Raises:</span>
-<span class="sd">            ValueError: If the solver name is not recognized as a valid airfoil solver.</span>
+<span class="sd">        Note:</span>
+<span class="sd">            The run is aborted with ``raiseError`` if the solver name is not recognized as a valid airfoil solver.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="n">conditions</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">conditions</span> <span class="o">=</span> <span class="n">AirfoilOperatingConditions</span><span class="p">()</span>
@@ -664,14 +681,23 @@
         <span class="k">elif</span> <span class="n">solver_name</span> <span class="o">==</span> <span class="s2">&quot;dummy&quot;</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">DummySolver</span><span class="p">()</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Solver </span><span class="si">{</span><span class="n">solver_name</span><span class="si">}</span><span class="s2"> not recognized&quot;</span><span class="p">)</span></div>
+            <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Solver </span><span class="si">{</span><span class="n">solver_name</span><span class="si">}</span><span class="s2"> not recognized&quot;</span><span class="p">)</span></div>
 
     
 <div class="viewcode-block" id="SolverFactory.create_wing_solver">
 <a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.SolverFactory.create_wing_solver">[docs]</a>
     <span class="nd">@staticmethod</span>
     <span class="k">def</span> <span class="nf">create_wing_solver</span><span class="p">(</span><span class="n">solver_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">conditions</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">WingOperatingConditions</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a wing solver&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Create a wing solver.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            solver_name (str): Name of the solver, ``&quot;avl&quot;`` or ``&quot;aerosandbox&quot;``.</span>
+<span class="sd">            conditions (WingOperatingConditions, optional): Operating conditions, the defaults of WingOperatingConditions if ``None`` (default: ``None``).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            object: The wing solver.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="n">conditions</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">conditions</span> <span class="o">=</span> <span class="n">WingOperatingConditions</span><span class="p">()</span>
             
@@ -685,7 +711,7 @@
                 <span class="n">atmosphere</span><span class="o">=</span><span class="n">conditions</span><span class="o">.</span><span class="n">atmosphere</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Solver </span><span class="si">{</span><span class="n">solver_name</span><span class="si">}</span><span class="s2"> not recognized&quot;</span><span class="p">)</span></div>
+            <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Solver </span><span class="si">{</span><span class="n">solver_name</span><span class="si">}</span><span class="s2"> not recognized&quot;</span><span class="p">)</span></div>
 </div>
 
 
@@ -706,15 +732,15 @@
 
 <span class="sd">    Args:</span>
 <span class="sd">        solver_name (str): Name of the solver to use.</span>
-<span class="sd">        parameterizer: Parameterizer object that defines the shape to optimize (if None, a default will be used)</span>
-<span class="sd">        num_envs (int): Number of parallel environments to create. If greater than 1, you need to wrap the code in ``if __name__ == &quot;__main__&quot;:`` to avoid issues with multiprocessing. Ref: https://stable-baselines3.readthedocs.io/en/master/guide/vec_envs.html. Default is ``1``.</span>
-<span class="sd">        episode_max_length (int): Maximum episode length. Default is ``64``.</span>
-<span class="sd">        operating_conditions (Optional[AirfoilOperatingConditions]): Operating conditions for the solver. Default is ``None``.</span>
-<span class="sd">        thickness_penalization_factor (float): Penalty factor for thickness changes. Default is ``0``.</span>
-<span class="sd">        initial_seed (Optional[int]): Initial random seed. Default is ``None``.</span>
+<span class="sd">        parameterizer (BaseParameterizer, optional): Parameterizer object that defines the shape to optimize; a default one is used if ``None`` (default: ``None``).</span>
+<span class="sd">        num_envs (int, optional): Number of parallel environments to create. If greater than 1, you need to wrap the code in ``if __name__ == &quot;__main__&quot;:`` to avoid issues with multiprocessing. Ref: https://stable-baselines3.readthedocs.io/en/master/guide/vec_envs.html (default: ``1``).</span>
+<span class="sd">        episode_max_length (int, optional): Maximum episode length (default: ``64``).</span>
+<span class="sd">        operating_conditions (AirfoilOperatingConditions or WingOperatingConditions, optional): Operating conditions for the solver (default: ``None``).</span>
+<span class="sd">        thickness_penalization_factor (float, optional): Penalty factor for thickness changes (default: ``0``).</span>
+<span class="sd">        initial_seed (int, optional): Initial random seed (default: ``None``).</span>
 <span class="sd">        </span>
 <span class="sd">    Returns:</span>
-<span class="sd">        gym.Env: The created environment</span>
+<span class="sd">        gym.Env: The created environment.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">solver_name</span> <span class="o">=</span> <span class="n">solver_name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
     
@@ -744,7 +770,7 @@
         <span class="k">elif</span> <span class="n">SolverRegistry</span><span class="o">.</span><span class="n">is_wing_solver</span><span class="p">(</span><span class="n">solver_name</span><span class="p">):</span>
             <span class="n">parameterizer</span> <span class="o">=</span> <span class="n">WingParameterizerConfig</span><span class="p">()</span><span class="o">.</span><span class="n">create_parameterizer</span><span class="p">()</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Solver </span><span class="si">{</span><span class="n">solver_name</span><span class="si">}</span><span class="s2"> not recognized&quot;</span><span class="p">)</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Solver </span><span class="si">{</span><span class="n">solver_name</span><span class="si">}</span><span class="s2"> not recognized&quot;</span><span class="p">)</span>
     
     <span class="c1"># Create the environment</span>
     <span class="n">env_args</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
@@ -800,7 +826,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

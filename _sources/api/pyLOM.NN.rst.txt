@@ -7,7 +7,10 @@ Subpackages
 .. toctree::
    :maxdepth: 4
 
+   pyLOM.NN.GAVI
    pyLOM.NN.architectures
+   pyLOM.NN.gns
+   pyLOM.NN.utils
 
 Module contents
 ---------------

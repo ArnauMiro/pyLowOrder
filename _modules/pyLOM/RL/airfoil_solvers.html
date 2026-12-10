@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -259,6 +266,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -380,10 +394,12 @@
 <a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.BaseSolver.__call__">[docs]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">shape</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">        Compute the reward for the given shape.</span>
+
 <span class="sd">        Args:</span>
-<span class="sd">            shape: Shape to compute the reward for.</span>
+<span class="sd">            shape (object): Shape to compute the reward for.</span>
+
 <span class="sd">        Returns:</span>
 <span class="sd">            float: Reward for the shape.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
@@ -397,15 +413,15 @@
 <span class="k">class</span> <span class="nc">XFoilSolver</span><span class="p">(</span><span class="n">BaseSolver</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">    XFoil solver for airfoil analysis. It uses the XFoil library to compute the lift and drag coefficients. Under the hood, it uses the XFoil class from aerosandbox.</span>
-<span class="sd">    Requires XFoil to be on installed your machine; XFoil is available here: https://github.com/RobotLocomotion/xfoil/</span>
+<span class="sd">    Requires XFoil to be installed on your machine; XFoil is available here: https://github.com/RobotLocomotion/xfoil/</span>
 <span class="sd">    And xfoil to be in your PATH. You can check this by running `which xfoil` in your terminal.</span>
 <span class="sd">    </span>
 <span class="sd">    Args:</span>
 <span class="sd">        alpha (float): Angle of attack in degrees.</span>
 <span class="sd">        mach (float): Mach number.</span>
-<span class="sd">        Reynolds (float, optional): Reynolds number. If not provided, inviscid mode is used. Default is ``None``.</span>
-<span class="sd">        check_selfintersection (bool, optional): If True, check for self-intersection of the airfoil when computing lift/drag. If the airfoil self-intersects, XFoil will return NON_CONVERGED_REWARD. Default is ``False``.</span>
-<span class="sd">        xfoil_params (dict, optional): Additional parameters that are passed to the XFoil class. For example, you can set `xfoil_params={&quot;xfoil_repanel&quot;: True}` to repanel the airfoil. Default is ``{}``.</span>
+<span class="sd">        Reynolds (float, optional): Reynolds number. If not provided, inviscid mode is used (default: ``None``).</span>
+<span class="sd">        check_selfintersection (bool, optional): If True, check for self-intersection of the airfoil when computing lift/drag. If the airfoil self-intersects, XFoil will return NON_CONVERGED_REWARD (default: ``False``).</span>
+<span class="sd">        xfoil_params (dict, optional): Additional parameters that are passed to the XFoil class. For example, you can set `xfoil_params={&quot;xfoil_repanel&quot;: True}` to repanel the airfoil (default: ``{}``).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alpha</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">mach</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">Reynolds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">check_selfintersection</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">xfoil_params</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}):</span>
@@ -419,7 +435,18 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">check_selfintersection</span> <span class="o">=</span> <span class="n">check_selfintersection</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">xfoil_params</span> <span class="o">=</span> <span class="n">xfoil_params</span>
 
+<div class="viewcode-block" id="XFoilSolver.__call__">
+<a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.XFoilSolver.__call__">[docs]</a>
     <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">airfoil</span><span class="p">:</span> <span class="n">asb</span><span class="o">.</span><span class="n">Airfoil</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Compute the reward for an airfoil: the lift-to-drag ratio given by XFoil, or ``NON_CONVERGED_REWARD`` if XFoil fails or the airfoil self-intersects (when checked).</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            airfoil (asb.Airfoil): Airfoil to evaluate.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            float: Reward for the airfoil.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">check_selfintersection</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_if_self_intersecting</span><span class="p">(</span><span class="n">airfoil</span><span class="p">):</span>
             <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;Airfoil self-intersecting&quot;</span><span class="p">)</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">NON_CONVERGED_REWARD</span>
@@ -446,7 +473,8 @@
 
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;XFoil failed&quot;</span><span class="p">,</span> <span class="n">e</span><span class="p">)</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">NON_CONVERGED_REWARD</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">NON_CONVERGED_REWARD</span></div>
+
     
     <span class="k">def</span> <span class="nf">_check_if_self_intersecting</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">airfoil</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="mf">0.0005</span><span class="p">):</span>
         <span class="n">coordinates_thickness</span> <span class="o">=</span> <span class="n">airfoil</span><span class="o">.</span><span class="n">local_thickness</span><span class="p">()</span>
@@ -469,7 +497,7 @@
 <span class="sd">    Args:</span>
 <span class="sd">        alpha (float): Angle of attack in degrees.</span>
 <span class="sd">        Reynolds (float): Reynolds number.</span>
-<span class="sd">        model_size (str, optional): Size of the model. Default is &quot;xxxlarge&quot;. Other options are &quot;xxsmall&quot;, &quot;xsmall&quot;, &quot;small&quot;, &quot;medium&quot;, &quot;large&quot;, &quot;xlarge&quot;, &quot;xxlarge&quot;, &quot;xxxlarge&quot;.</span>
+<span class="sd">        model_size (str, optional): Size of the model, one of &quot;xxsmall&quot;, &quot;xsmall&quot;, &quot;small&quot;, &quot;medium&quot;, &quot;large&quot;, &quot;xlarge&quot;, &quot;xxlarge&quot;, &quot;xxxlarge&quot; (default: ``&quot;xxxlarge&quot;``).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alpha</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">Reynolds</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">model_size</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;xxxlarge&quot;</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
@@ -477,7 +505,18 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">=</span> <span class="n">alpha</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">model_size</span> <span class="o">=</span> <span class="n">model_size</span>
 
+<div class="viewcode-block" id="NeuralFoilSolver.__call__">
+<a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.NeuralFoilSolver.__call__">[docs]</a>
     <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">airfoil</span><span class="p">:</span> <span class="n">asb</span><span class="o">.</span><span class="n">Airfoil</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Compute the reward for an airfoil: the lift-to-drag ratio given by NeuralFoil, multiplied by its analysis confidence.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            airfoil (asb.Airfoil): Airfoil to evaluate.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            float: Reward for the airfoil.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">params</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
             <span class="n">airfoil</span><span class="o">=</span><span class="n">airfoil</span><span class="p">,</span>
             <span class="n">alpha</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">alpha</span><span class="p">,</span>
@@ -489,6 +528,7 @@
         <span class="n">confidence</span> <span class="o">=</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;analysis_confidence&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">reward</span> <span class="o">=</span> <span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">&quot;CL&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;CD&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span> <span class="o">*</span> <span class="n">confidence</span>
         <span class="k">return</span> <span class="n">reward</span></div>
+</div>
 
     
 
@@ -502,8 +542,20 @@
     <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
 
+<div class="viewcode-block" id="DummySolver.__call__">
+<a class="viewcode-back" href="../../../api/pyLOM.RL.html#pyLOM.RL.DummySolver.__call__">[docs]</a>
     <span class="k">def</span> <span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">shape</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Return a constant reward.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            shape (object): Shape, not used.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            int: 0.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="mi">0</span></div>
+</div>
 
 </pre></div>
 
@@ -546,7 +598,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -262,6 +269,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -338,9 +352,6 @@
     
     <li class="breadcrumb-item"><a href="../../index.html" class="nav-link">Module code</a></li>
     
-    
-    <li class="breadcrumb-item"><a href="../NN.html" class="nav-link">pyLOM.NN</a></li>
-    
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">pyLOM.NN.optimizer</span></li>
   </ul>
 </nav>
@@ -365,11 +376,14 @@
 <span class="c1">#</span>
 <span class="c1"># NN optimizer routines using optuna.</span>
 <span class="c1">#</span>
-<span class="c1"># Last rev: 02/10/2024</span>
+<span class="c1"># Last rev: 24/11/2026</span>
 
 <span class="kn">import</span> <span class="nn">json</span>
 
+<span class="kn">import</span> <span class="nn">os</span>
 <span class="kn">from</span> <span class="nn">typing</span>         <span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Dict</span>
+<span class="kn">from</span> <span class="nn">pathlib</span>        <span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span> <span class="nn">itertools</span>      <span class="kn">import</span> <span class="n">count</span>
 <span class="kn">from</span> <span class="nn">..utils.errors</span> <span class="kn">import</span> <span class="n">raiseError</span>
 <span class="kn">from</span> <span class="nn">..</span>             <span class="kn">import</span> <span class="n">pprint</span>
 
@@ -379,29 +393,42 @@
     <span class="kn">from</span> <span class="nn">optuna.trial</span>      <span class="kn">import</span> <span class="n">TrialState</span>
     <span class="kn">from</span> <span class="nn">optuna.exceptions</span> <span class="kn">import</span> <span class="n">TrialPruned</span>
 
-
     <span class="k">class</span> <span class="nc">OptunaOptimizer</span><span class="p">():</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Hyperparameter optimizer based on Optuna. Models use it in their ``create_optimized_model`` method.</span>
+
 <span class="sd">        Args:</span>
 <span class="sd">            optimization_params (Dict): A dictionary containing the parameters to optimize.</span>
-<span class="sd">            n_trials (int): The number of trials to run. Default is ``100``.</span>
-<span class="sd">            direction (str): The direction to optimize. Can be &#39;minimize&#39; or &#39;maximize&#39;. Default is ``&#39;minimize&#39;``.</span>
-<span class="sd">            pruner (optuna.pruners.BasePruner): The pruner to use. Default is ``None``.</span>
-<span class="sd">            save_dir (str): The directory to save the best parameters. Default is ``None``.</span>
+<span class="sd">            n_trials (int, optional): The number of trials to run (default: ``100``).</span>
+<span class="sd">            direction (str, optional): The direction to optimize. Can be &#39;minimize&#39; or &#39;maximize&#39; (default: ``&#39;minimize&#39;``).</span>
+<span class="sd">            sampler (optuna.samplers.BaseSampler, optional): The sampler to use, the optuna default if ``None`` (default: ``None``).</span>
+<span class="sd">            pruner (optuna.pruners.BasePruner, optional): The pruner to use (default: ``None``).</span>
+<span class="sd">            save_dir (str, optional): The directory to save the best parameters (default: ``None``).</span>
+<span class="sd">            storage (str, optional): The storage URL to use for the study (default: ``None``).</span>
+<span class="sd">            study_name (str, optional): The name of the study (default: ``None``).</span>
+<span class="sd">            load_if_exists (bool, optional): Whether to load the study if it exists (default: ``True``).</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span>
             <span class="bp">self</span><span class="p">,</span>
             <span class="n">optimization_params</span><span class="p">:</span> <span class="n">Dict</span><span class="p">,</span>
             <span class="n">n_trials</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100</span><span class="p">,</span>
             <span class="n">direction</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">&#39;minimize&#39;</span><span class="p">,</span>
-            <span class="n">pruner</span><span class="p">:</span> <span class="n">optuna</span><span class="o">.</span><span class="n">pruners</span><span class="o">.</span><span class="n">BasePruner</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-            <span class="n">save_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="n">sampler</span><span class="p">:</span> <span class="n">optuna</span><span class="o">.</span><span class="n">samplers</span><span class="o">.</span><span class="n">BaseSampler</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">pruner</span><span class="p">:</span> <span class="n">optuna</span><span class="o">.</span><span class="n">pruners</span><span class="o">.</span><span class="n">BasePruner</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">save_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">storage</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">study_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">load_if_exists</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
         <span class="p">):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">num_trials</span> <span class="o">=</span> <span class="n">n_trials</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">direction</span> <span class="o">=</span> <span class="n">direction</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sampler</span> <span class="o">=</span> <span class="n">sampler</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">pruner</span> <span class="o">=</span> <span class="n">pruner</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_optimization_params</span> <span class="o">=</span> <span class="n">optimization_params</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">save_dir</span> <span class="o">=</span> <span class="n">save_dir</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">storage</span> <span class="o">=</span> <span class="n">storage</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">study_name</span> <span class="o">=</span> <span class="n">study_name</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">load_if_exists</span> <span class="o">=</span> <span class="n">load_if_exists</span>
 
         <span class="nd">@property</span>
         <span class="k">def</span> <span class="nf">optimization_params</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
@@ -409,12 +436,56 @@
 <span class="sd">            Get the optimization parameters.</span>
 <span class="sd">            &quot;&quot;&quot;</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_optimization_params</span>
+        
+        <span class="k">def</span> <span class="nf">_create_study</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Create an Optuna study with the specified parameters.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">storage</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">study</span> <span class="o">=</span> <span class="n">optuna</span><span class="o">.</span><span class="n">create_study</span><span class="p">(</span>
+                    <span class="n">study_name</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">study_name</span><span class="p">,</span>
+                    <span class="n">storage</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">storage</span><span class="p">,</span>
+                    <span class="n">direction</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span>
+                    <span class="n">sampler</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">sampler</span><span class="p">,</span>
+                    <span class="n">pruner</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">pruner</span><span class="p">,</span>
+                    <span class="n">load_if_exists</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">load_if_exists</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">study</span> <span class="o">=</span> <span class="n">optuna</span><span class="o">.</span><span class="n">create_study</span><span class="p">(</span>
+                    <span class="n">direction</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span>
+                    <span class="n">sampler</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">sampler</span><span class="p">,</span>
+                    <span class="n">pruner</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">pruner</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="k">return</span> <span class="n">study</span>
+        
+        <span class="nd">@staticmethod</span>
+        <span class="k">def</span> <span class="nf">_unflatten_dict</span><span class="p">(</span><span class="n">flat_dict</span><span class="p">,</span> <span class="n">sep</span><span class="o">=</span><span class="s2">&quot;.&quot;</span><span class="p">):</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Convert a flat dictionary with keys containing separators into a nested dictionary.</span>
 
+<span class="sd">            Args:</span>
+<span class="sd">                flat_dict (Dict): The flat dictionary to convert.</span>
+<span class="sd">                sep (str, optional): The separator used in the keys to indicate nesting (default: ``&quot;.&quot;``).</span>
+<span class="sd">            </span>
+<span class="sd">            Returns:</span>
+<span class="sd">                Dict: A nested dictionary constructed from the flat dictionary.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="n">nested</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">flat_dict</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="n">parts</span> <span class="o">=</span> <span class="n">key</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">sep</span><span class="p">)</span>
+                <span class="n">d</span> <span class="o">=</span> <span class="n">nested</span>
+                <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>
+                    <span class="k">if</span> <span class="n">part</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">d</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="n">part</span><span class="p">],</span> <span class="nb">dict</span><span class="p">):</span>
+                        <span class="n">d</span><span class="p">[</span><span class="n">part</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+                    <span class="n">d</span> <span class="o">=</span> <span class="n">d</span><span class="p">[</span><span class="n">part</span><span class="p">]</span>
+                <span class="n">d</span><span class="p">[</span><span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span> <span class="o">=</span> <span class="n">value</span>
+            <span class="k">return</span> <span class="n">nested</span>
+        
 <div class="viewcode-block" id="OptunaOptimizer.optimize">
 <a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaOptimizer.optimize">[docs]</a>
         <span class="k">def</span> <span class="nf">optimize</span><span class="p">(</span>
-                <span class="bp">self</span><span class="p">,</span> 
-                <span class="n">objective_function</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">optuna</span><span class="o">.</span><span class="n">Trial</span><span class="p">],</span> <span class="nb">float</span><span class="p">],</span>
+            <span class="bp">self</span><span class="p">,</span> 
+            <span class="n">objective_function</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">optuna</span><span class="o">.</span><span class="n">Trial</span><span class="p">],</span> <span class="nb">float</span><span class="p">],</span>
         <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
 <span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
 <span class="sd">            Optimize a model given an objective function.</span>
@@ -425,18 +496,25 @@
 <span class="sd">            Returns:</span>
 <span class="sd">                Dict: The best parameters obtained from the optimization.</span>
 <span class="sd">            &quot;&quot;&quot;</span>
-            <span class="n">study</span> <span class="o">=</span> <span class="n">optuna</span><span class="o">.</span><span class="n">create_study</span><span class="p">(</span><span class="n">direction</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">direction</span><span class="p">,</span> <span class="n">pruner</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">pruner</span><span class="p">)</span>
+            <span class="n">study</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_study</span><span class="p">()</span>
             <span class="n">study</span><span class="o">.</span><span class="n">optimize</span><span class="p">(</span><span class="n">objective_function</span><span class="p">,</span> <span class="n">n_trials</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">num_trials</span><span class="p">)</span>
+            <span class="n">OptunaOptimizer</span><span class="o">.</span><span class="n">_print_optimization_report</span><span class="p">(</span><span class="n">study</span><span class="p">)</span>
+
+            <span class="n">best_params_flat</span> <span class="o">=</span> <span class="n">study</span><span class="o">.</span><span class="n">best_params</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">save_dir</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">file_path</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">save_dir</span><span class="p">)</span> <span class="o">+</span> <span class="s1">&#39;/best_params.json&#39;</span>
-                <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="n">study</span><span class="o">.</span><span class="n">best_params</span><span class="p">,</span> <span class="nb">open</span><span class="p">(</span><span class="n">file_path</span><span class="p">,</span> <span class="s1">&#39;w&#39;</span><span class="p">))</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_save_best_params</span><span class="p">(</span><span class="n">best_params_flat</span><span class="p">)</span>
 
-            <span class="bp">self</span><span class="o">.</span><span class="n">_print_optimization_report</span><span class="p">(</span><span class="n">study</span><span class="p">)</span>
-            
-            <span class="k">return</span> <span class="n">study</span><span class="o">.</span><span class="n">best_params</span></div>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unflatten_dict</span><span class="p">(</span><span class="n">best_params_flat</span><span class="p">)</span></div>
 
-        
-        <span class="k">def</span> <span class="nf">_print_optimization_report</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">study</span><span class="p">):</span>
+
+        <span class="nd">@staticmethod</span>
+        <span class="k">def</span> <span class="nf">_print_optimization_report</span><span class="p">(</span><span class="n">study</span><span class="p">):</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Print a summary report of the optimization results.</span>
+<span class="sd">            </span>
+<span class="sd">            Args:</span>
+<span class="sd">                study (optuna.study.Study): The Optuna study object containing the optimization results.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
             <span class="n">pruned_trials</span> <span class="o">=</span> <span class="n">study</span><span class="o">.</span><span class="n">get_trials</span><span class="p">(</span><span class="n">deepcopy</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">states</span><span class="o">=</span><span class="p">[</span><span class="n">TrialState</span><span class="o">.</span><span class="n">PRUNED</span><span class="p">])</span>
             <span class="n">completed_trials</span> <span class="o">=</span> <span class="n">study</span><span class="o">.</span><span class="n">get_trials</span><span class="p">(</span><span class="n">deepcopy</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">states</span><span class="o">=</span><span class="p">[</span><span class="n">TrialState</span><span class="o">.</span><span class="n">COMPLETE</span><span class="p">])</span>
             
@@ -454,23 +532,475 @@
                 <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;    </span><span class="si">{}</span><span class="s2">: </span><span class="si">{}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">value</span><span class="p">))</span>
             <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
 
+        <span class="k">def</span> <span class="nf">_save_best_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">best_params_flat</span><span class="p">:</span> <span class="n">Dict</span><span class="p">):</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Save the best parameters to a JSON file in the specified directory. </span>
+<span class="sd">            If a study name is provided, the file is saved using that name and overwritten if it already exists. Otherwise, a unique numbered filename is generated.</span>
+<span class="sd">            </span>
+<span class="sd">            Args:</span>
+<span class="sd">                best_params_flat (Dict): The best parameters in flat format to save.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="n">save_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">save_dir</span><span class="p">)</span>
+            <span class="n">save_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">study_name</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">file_path</span> <span class="o">=</span> <span class="n">save_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">study_name</span><span class="si">}</span><span class="s2">.json&quot;</span>
+                <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">file_path</span><span class="p">,</span> <span class="s2">&quot;w&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                    <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="n">best_params_flat</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">count</span><span class="p">():</span>
+                    <span class="n">file_path</span> <span class="o">=</span> <span class="n">save_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;best_params_</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">.json&quot;</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="n">file_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+                        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">file_path</span><span class="p">,</span> <span class="s2">&quot;x&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                            <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="n">best_params_flat</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                        <span class="k">break</span>
+        
+        <span class="nd">@staticmethod</span>
+        <span class="k">def</span> <span class="nf">_deep_update</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">updates</span><span class="p">):</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Recursively update a nested dictionary with another dictionary.</span>
+<span class="sd">            </span>
+<span class="sd">            Args:</span>
+<span class="sd">                base (Dict): The original dictionary to be updated.</span>
+<span class="sd">                updates (Dict): The dictionary containing updates, which can be nested.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">updates</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">),</span> <span class="nb">dict</span><span class="p">):</span>
+                    <span class="n">OptunaOptimizer</span><span class="o">.</span><span class="n">_deep_update</span><span class="p">(</span><span class="n">base</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="n">v</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">base</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">v</span>
+
+<div class="viewcode-block" id="OptunaOptimizer.apply_to">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaOptimizer.apply_to">[docs]</a>
+        <span class="nd">@staticmethod</span>
+        <span class="k">def</span> <span class="nf">apply_to</span><span class="p">(</span>
+            <span class="n">base_params</span><span class="p">:</span> <span class="n">Dict</span><span class="p">,</span>
+            <span class="n">optimized_params</span><span class="p">:</span> <span class="n">Dict</span><span class="p">,</span>
+            <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Apply optimized parameters to a base parameter dictionary.</span>
+
+<span class="sd">            Args:</span>
+<span class="sd">                base_params (Dict): The base parameter dictionary to update.</span>
+<span class="sd">                optimized_params (Dict): The optimized parameters to apply, which can be a nested dictionary.</span>
+<span class="sd">                verbose (bool, optional): Whether to print the updated parameters (default: ``False``).</span>
+
+<span class="sd">            Returns:</span>
+<span class="sd">                Dict: The updated parameter dictionary with the optimized parameters applied.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+
+            <span class="n">OptunaOptimizer</span><span class="o">.</span><span class="n">_deep_update</span><span class="p">(</span><span class="n">base_params</span><span class="p">,</span> <span class="n">optimized_params</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Applying optimized hyperparameters:&quot;</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">optimized_params</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;    </span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">v</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+            <span class="k">return</span> <span class="n">base_params</span></div>
+
+
+<div class="viewcode-block" id="OptunaOptimizer.load_best_params">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaOptimizer.load_best_params">[docs]</a>
+        <span class="nd">@staticmethod</span>
+        <span class="k">def</span> <span class="nf">load_best_params</span><span class="p">(</span>
+            <span class="n">base_params</span><span class="p">:</span> <span class="n">Dict</span><span class="p">,</span>
+            <span class="n">json_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+            <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Load best hyperparameters from a JSON file (flat Optuna format), unflatten them and apply them to a base parameter dictionary.</span>
+
+<span class="sd">            Args:</span>
+<span class="sd">                base_params (Dict): The base parameter dictionary to update.</span>
+<span class="sd">                json_path (str): The path to the JSON file containing the best parameters in flat format.</span>
+<span class="sd">                verbose (bool, optional): Whether to print the updated parameters (default: ``True``).</span>
+
+<span class="sd">            Returns:</span>
+<span class="sd">                Dict: The updated parameter dictionary with the best parameters applied.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">json_path</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                <span class="n">flat_params</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+
+            <span class="n">nested_params</span> <span class="o">=</span> <span class="n">OptunaOptimizer</span><span class="o">.</span><span class="n">_unflatten_dict</span><span class="p">(</span><span class="n">flat_params</span><span class="p">)</span>
+            <span class="n">OptunaOptimizer</span><span class="o">.</span><span class="n">apply_to</span><span class="p">(</span><span class="n">base_params</span><span class="p">,</span> <span class="n">optimized_params</span><span class="o">=</span><span class="n">nested_params</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="n">verbose</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">base_params</span></div>
+
+
+
+    <span class="k">class</span> <span class="nc">OptunaStudyManager</span><span class="p">():</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Manager class for Optuna studies stored in a database.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            storage (str): The storage URL to use for accessing studies. Example: &#39;sqlite:///path/to/optuna_studies.db&#39;</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">storage</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">storage</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">&#39;sqlite:///&#39;</span><span class="p">):</span>
+                <span class="n">storage</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">&#39;sqlite:///</span><span class="si">{</span><span class="n">storage</span><span class="si">}</span><span class="s1">&#39;</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">storage</span> <span class="o">=</span> <span class="n">storage</span>
+
+<div class="viewcode-block" id="OptunaStudyManager.storage_file_exists">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaStudyManager.storage_file_exists">[docs]</a>
+        <span class="k">def</span> <span class="nf">storage_file_exists</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Check if the storage file exists for the given storage URL.</span>
+<span class="sd">            </span>
+<span class="sd">            Returns:</span>
+<span class="sd">                bool: True if the storage file exists, False otherwise.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="n">db_path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">storage</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;sqlite:///&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">db_path</span><span class="p">)</span></div>
+
+        
+<div class="viewcode-block" id="OptunaStudyManager.study_exists">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaStudyManager.study_exists">[docs]</a>
+        <span class="k">def</span> <span class="nf">study_exists</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">study_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Check if a study with the given name exists in the database.</span>
+<span class="sd">            </span>
+<span class="sd">            Args:</span>
+<span class="sd">                study_name (str): The name of the study to check.</span>
+<span class="sd">                </span>
+<span class="sd">            Returns:</span>
+<span class="sd">                bool: True if the study exists, False otherwise.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">storage_file_exists</span><span class="p">():</span>
+                <span class="k">return</span> <span class="kc">False</span>
+            
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">optuna</span><span class="o">.</span><span class="n">load_study</span><span class="p">(</span><span class="n">study_name</span><span class="o">=</span><span class="n">study_name</span><span class="p">,</span> <span class="n">storage</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">storage</span><span class="p">)</span>
+                <span class="k">return</span> <span class="kc">True</span>
+            <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">False</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error checking study existence: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="k">return</span> <span class="kc">False</span></div>
+
+
+<div class="viewcode-block" id="OptunaStudyManager.get_study_names">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaStudyManager.get_study_names">[docs]</a>
+        <span class="k">def</span> <span class="nf">get_study_names</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Get a list of all study names available in the database.</span>
+<span class="sd">            </span>
+<span class="sd">            Returns:</span>
+<span class="sd">                list: A list of study names.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">storage_file_exists</span><span class="p">():</span>
+                <span class="k">return</span> <span class="p">[]</span>
+        
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">study_summaries</span> <span class="o">=</span> <span class="n">optuna</span><span class="o">.</span><span class="n">get_all_study_summaries</span><span class="p">(</span><span class="n">storage</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">storage</span><span class="p">)</span>
+                <span class="k">return</span> <span class="p">[</span><span class="n">summary</span><span class="o">.</span><span class="n">study_name</span> <span class="k">for</span> <span class="n">summary</span> <span class="ow">in</span> <span class="n">study_summaries</span><span class="p">]</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error retrieving study names: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="k">return</span> <span class="p">[]</span></div>
+
+
+<div class="viewcode-block" id="OptunaStudyManager.list_studies">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaStudyManager.list_studies">[docs]</a>
+        <span class="k">def</span> <span class="nf">list_studies</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            List all available studies in the database with their summary statistics.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">study_summaries</span> <span class="o">=</span> <span class="n">optuna</span><span class="o">.</span><span class="n">get_all_study_summaries</span><span class="p">(</span><span class="n">storage</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">storage</span><span class="p">)</span>
+                
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">study_summaries</span><span class="p">:</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;No studies found in the database.&quot;</span><span class="p">)</span>
+                    <span class="k">return</span>
+                
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="s2">&quot;=&quot;</span><span class="o">*</span><span class="mi">80</span><span class="p">)</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;AVAILABLE STUDIES&quot;</span><span class="p">)</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;=&quot;</span><span class="o">*</span><span class="mi">80</span><span class="p">)</span>
+                
+                <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">summary</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">study_summaries</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">. Study: </span><span class="si">{</span><span class="n">summary</span><span class="o">.</span><span class="n">study_name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;   Direction: </span><span class="si">{</span><span class="n">summary</span><span class="o">.</span><span class="n">direction</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;   Number of trials: </span><span class="si">{</span><span class="n">summary</span><span class="o">.</span><span class="n">n_trials</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                    
+                    <span class="k">if</span> <span class="n">summary</span><span class="o">.</span><span class="n">best_trial</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                        <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;   Best value: </span><span class="si">{</span><span class="n">summary</span><span class="o">.</span><span class="n">best_trial</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                        <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;   Best trial number: </span><span class="si">{</span><span class="n">summary</span><span class="o">.</span><span class="n">best_trial</span><span class="o">.</span><span class="n">number</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;   Best value: N/A (no completed trials)&quot;</span><span class="p">)</span>
+                    
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;   Created at: </span><span class="si">{</span><span class="n">summary</span><span class="o">.</span><span class="n">datetime_start</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error listing studies: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="OptunaStudyManager.get_study_trials">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaStudyManager.get_study_trials">[docs]</a>
+        <span class="k">def</span> <span class="nf">get_study_trials</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">study_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Get the trials of a study and their states.</span>
+<span class="sd">            </span>
+<span class="sd">            Args:</span>
+<span class="sd">                study_name (str): The name of the study to check.</span>
+<span class="sd">                </span>
+<span class="sd">            Returns:</span>
+<span class="sd">                Dict[str, int]: A dictionary with trial states as keys and the trial as values.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">study_exists</span><span class="p">(</span><span class="n">study_name</span><span class="p">):</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Study &#39;</span><span class="si">{</span><span class="n">study_name</span><span class="si">}</span><span class="s2">&#39; not found in optuna database.&quot;</span><span class="p">)</span>
+                    <span class="k">return</span> <span class="p">{}</span>
+                
+                <span class="n">study</span> <span class="o">=</span> <span class="n">optuna</span><span class="o">.</span><span class="n">load_study</span><span class="p">(</span><span class="n">study_name</span><span class="o">=</span><span class="n">study_name</span><span class="p">,</span> <span class="n">storage</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">storage</span><span class="p">)</span>
+                <span class="n">pruned_trials</span> <span class="o">=</span> <span class="n">study</span><span class="o">.</span><span class="n">get_trials</span><span class="p">(</span><span class="n">deepcopy</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">states</span><span class="o">=</span><span class="p">[</span><span class="n">TrialState</span><span class="o">.</span><span class="n">PRUNED</span><span class="p">])</span>
+                <span class="n">complete_trials</span> <span class="o">=</span> <span class="n">study</span><span class="o">.</span><span class="n">get_trials</span><span class="p">(</span><span class="n">deepcopy</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">states</span><span class="o">=</span><span class="p">[</span><span class="n">TrialState</span><span class="o">.</span><span class="n">COMPLETE</span><span class="p">])</span>
+                <span class="n">failed_trials</span> <span class="o">=</span> <span class="n">study</span><span class="o">.</span><span class="n">get_trials</span><span class="p">(</span><span class="n">deepcopy</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">states</span><span class="o">=</span><span class="p">[</span><span class="n">TrialState</span><span class="o">.</span><span class="n">FAIL</span><span class="p">])</span>
+                
+                <span class="k">return</span> <span class="p">{</span>
+                    <span class="s2">&quot;pruned&quot;</span><span class="p">:</span> <span class="n">pruned_trials</span><span class="p">,</span>
+                    <span class="s2">&quot;complete&quot;</span><span class="p">:</span> <span class="n">complete_trials</span><span class="p">,</span>
+                    <span class="s2">&quot;failed&quot;</span><span class="p">:</span> <span class="n">failed_trials</span>
+                <span class="p">}</span>
+                
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error retrieving study trials: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="k">return</span> <span class="p">{}</span></div>
+
+        
+<div class="viewcode-block" id="OptunaStudyManager.study_summary">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaStudyManager.study_summary">[docs]</a>
+        <span class="k">def</span> <span class="nf">study_summary</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">study_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Print a detailed summary of a specific study.</span>
+<span class="sd">            </span>
+<span class="sd">            Args:</span>
+<span class="sd">                study_name (str): The name of the study to summarize.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">study_exists</span><span class="p">(</span><span class="n">study_name</span><span class="p">):</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Study &#39;</span><span class="si">{</span><span class="n">study_name</span><span class="si">}</span><span class="s2">&#39; not found in optuna database.&quot;</span><span class="p">)</span>
+                    <span class="k">return</span>
+                
+                <span class="n">study</span> <span class="o">=</span> <span class="n">optuna</span><span class="o">.</span><span class="n">load_study</span><span class="p">(</span><span class="n">study_name</span><span class="o">=</span><span class="n">study_name</span><span class="p">,</span> <span class="n">storage</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">storage</span><span class="p">)</span>
+                <span class="n">study_trials</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_study_trials</span><span class="p">(</span><span class="n">study_name</span><span class="p">)</span>
+                
+                <span class="n">pruned_trials</span> <span class="o">=</span> <span class="n">study_trials</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;pruned&quot;</span><span class="p">,</span> <span class="p">[])</span>
+                <span class="n">complete_trials</span> <span class="o">=</span> <span class="n">study_trials</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;complete&quot;</span><span class="p">,</span> <span class="p">[])</span>
+                <span class="n">failed_trials</span> <span class="o">=</span> <span class="n">study_trials</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;failed&quot;</span><span class="p">,</span> <span class="p">[])</span>
+                
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="s2">&quot;=&quot;</span><span class="o">*</span><span class="mi">80</span><span class="p">)</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;STUDY SUMMARY: </span><span class="si">{</span><span class="n">study_name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;=&quot;</span><span class="o">*</span><span class="mi">80</span><span class="p">)</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Direction: </span><span class="si">{</span><span class="n">study</span><span class="o">.</span><span class="n">direction</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Total trials: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">study</span><span class="o">.</span><span class="n">trials</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;  - Completed: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">complete_trials</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;  - Pruned: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">pruned_trials</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;  - Failed: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">failed_trials</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                
+                <span class="k">if</span> <span class="n">study</span><span class="o">.</span><span class="n">best_trial</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Best trial:&quot;</span><span class="p">)</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;  Trial number: </span><span class="si">{</span><span class="n">study</span><span class="o">.</span><span class="n">best_trial</span><span class="o">.</span><span class="n">number</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;  Value: </span><span class="si">{</span><span class="n">study</span><span class="o">.</span><span class="n">best_trial</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;  Parameters:&quot;</span><span class="p">)</span>
+                    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">study</span><span class="o">.</span><span class="n">best_trial</span><span class="o">.</span><span class="n">params</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                        <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;    </span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">No completed trials available.&quot;</span><span class="p">)</span>
+                
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error getting study summary: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span></div>
+
+        
+<div class="viewcode-block" id="OptunaStudyManager.delete_study">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaStudyManager.delete_study">[docs]</a>
+        <span class="k">def</span> <span class="nf">delete_study</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">study_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">confirm</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Delete a study from the database.</span>
+<span class="sd">            </span>
+<span class="sd">            Args:</span>
+<span class="sd">                study_name (str): The name of the study to delete.</span>
+<span class="sd">                confirm (bool, optional): Whether to ask for confirmation before deleting (default: ``True``).</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">study_exists</span><span class="p">(</span><span class="n">study_name</span><span class="p">):</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Study &#39;</span><span class="si">{</span><span class="n">study_name</span><span class="si">}</span><span class="s2">&#39; not found in optuna database.&quot;</span><span class="p">)</span>
+                    <span class="k">return</span>
+                
+                <span class="k">if</span> <span class="n">confirm</span><span class="p">:</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Are you sure you want to delete study &#39;</span><span class="si">{</span><span class="n">study_name</span><span class="si">}</span><span class="s2">&#39;?&quot;</span><span class="p">)</span>
+                    <span class="n">response</span> <span class="o">=</span> <span class="nb">input</span><span class="p">(</span><span class="s2">&quot;Type &#39;yes&#39; to confirm: &quot;</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="s1">&#39;yes&#39;</span><span class="p">:</span>
+                        <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;Deletion cancelled.&quot;</span><span class="p">)</span>
+                        <span class="k">return</span>
+                
+                <span class="n">optuna</span><span class="o">.</span><span class="n">delete_study</span><span class="p">(</span><span class="n">study_name</span><span class="o">=</span><span class="n">study_name</span><span class="p">,</span> <span class="n">storage</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">storage</span><span class="p">)</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Study &#39;</span><span class="si">{</span><span class="n">study_name</span><span class="si">}</span><span class="s2">&#39; successfully deleted.&quot;</span><span class="p">)</span>
+                
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error deleting study: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span></div>
+
+        
+<div class="viewcode-block" id="OptunaStudyManager.export_best_params">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaStudyManager.export_best_params">[docs]</a>
+        <span class="k">def</span> <span class="nf">export_best_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">study_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">output_file</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Export the best parameters from a study to a JSON file.</span>
+<span class="sd">            </span>
+<span class="sd">            Args:</span>
+<span class="sd">                study_name (str): The name of the study.</span>
+<span class="sd">                output_file (str, optional): Path to save the JSON file. If None, returns dict only (default: ``None``).</span>
+<span class="sd">                </span>
+<span class="sd">            Returns:</span>
+<span class="sd">                Dict: The best parameters.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">study_exists</span><span class="p">(</span><span class="n">study_name</span><span class="p">):</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Study &#39;</span><span class="si">{</span><span class="n">study_name</span><span class="si">}</span><span class="s2">&#39; not found in optuna database.&quot;</span><span class="p">)</span>
+                    <span class="k">return</span> <span class="p">{}</span>
+
+                <span class="n">study</span> <span class="o">=</span> <span class="n">optuna</span><span class="o">.</span><span class="n">load_study</span><span class="p">(</span><span class="n">study_name</span><span class="o">=</span><span class="n">study_name</span><span class="p">,</span> <span class="n">storage</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">storage</span><span class="p">)</span>
+                
+                <span class="k">if</span> <span class="n">study</span><span class="o">.</span><span class="n">best_trial</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;No completed trials in study &#39;</span><span class="si">{</span><span class="n">study_name</span><span class="si">}</span><span class="s2">&#39;.&quot;</span><span class="p">)</span>
+                    <span class="k">return</span> <span class="p">{}</span>
+                
+                <span class="n">best_params</span> <span class="o">=</span> <span class="n">study</span><span class="o">.</span><span class="n">best_params</span>
+                
+                <span class="k">if</span> <span class="n">output_file</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">output_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">output_file</span><span class="p">)</span>
+                    <span class="n">output_path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                    
+                    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="s1">&#39;w&#39;</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                        <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="n">best_params</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                    
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Best parameters exported to: </span><span class="si">{</span><span class="n">output_file</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                
+                <span class="k">return</span> <span class="n">best_params</span>
+                
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error exporting best parameters: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span></div>
+
+        
+<div class="viewcode-block" id="OptunaStudyManager.compare_studies">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaStudyManager.compare_studies">[docs]</a>
+        <span class="k">def</span> <span class="nf">compare_studies</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">study_names</span><span class="p">:</span> <span class="nb">list</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Display a comparison of multiple studies side by side.</span>
+<span class="sd">            </span>
+<span class="sd">            Args:</span>
+<span class="sd">                study_names (list): List of study names to compare.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="s2">&quot;=&quot;</span><span class="o">*</span><span class="mi">80</span><span class="p">)</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;STUDY COMPARISON&quot;</span><span class="p">)</span>
+                <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;=&quot;</span><span class="o">*</span><span class="mi">80</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+                
+                <span class="k">for</span> <span class="n">study_name</span> <span class="ow">in</span> <span class="n">study_names</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">study_exists</span><span class="p">(</span><span class="n">study_name</span><span class="p">):</span>
+                        <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Study &#39;</span><span class="si">{</span><span class="n">study_name</span><span class="si">}</span><span class="s2">&#39; not found in optuna database.&quot;</span><span class="p">)</span>
+                        <span class="k">continue</span>
+                    
+                    <span class="n">study</span> <span class="o">=</span> <span class="n">optuna</span><span class="o">.</span><span class="n">load_study</span><span class="p">(</span><span class="n">study_name</span><span class="o">=</span><span class="n">study_name</span><span class="p">,</span> <span class="n">storage</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">storage</span><span class="p">)</span>
+                    
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Study: </span><span class="si">{</span><span class="n">study_name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">study</span><span class="o">.</span><span class="n">best_trial</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                        <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;  Best value: </span><span class="si">{</span><span class="n">study</span><span class="o">.</span><span class="n">best_trial</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                        <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;  Trials: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">study</span><span class="o">.</span><span class="n">trials</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                        <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;  Best params: &quot;</span><span class="p">)</span>
+                        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">study</span><span class="o">.</span><span class="n">best_trial</span><span class="o">.</span><span class="n">params</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                            <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;    </span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;  Best value: N/A&quot;</span><span class="p">)</span>
+                        <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;  Trials: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">study</span><span class="o">.</span><span class="n">trials</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                    <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
+                
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error comparing studies: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="OptunaStudyManager.is_study_complete">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaStudyManager.is_study_complete">[docs]</a>
+        <span class="k">def</span> <span class="nf">is_study_complete</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">study_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">expected_trials</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Check if a study has completed all its trials.</span>
+<span class="sd">            </span>
+<span class="sd">            Args:</span>
+<span class="sd">                study_name (str): The name of the study to check.</span>
+<span class="sd">                expected_trials (int): The total number of trials expected for the study.</span>
+<span class="sd">                </span>
+<span class="sd">            Returns:</span>
+<span class="sd">                bool: True if the study has completed all expected trials, False otherwise.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">study_exists</span><span class="p">(</span><span class="n">study_name</span><span class="p">):</span>
+                    <span class="k">return</span> <span class="kc">False</span>
+            
+            <span class="k">try</span><span class="p">:</span>         
+                <span class="n">study_trials</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_study_trials</span><span class="p">(</span><span class="n">study_name</span><span class="p">)</span>
+                <span class="n">finished_trials</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">study_trials</span><span class="p">[</span><span class="s2">&quot;complete&quot;</span><span class="p">])</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">study_trials</span><span class="p">[</span><span class="s2">&quot;pruned&quot;</span><span class="p">])</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">study_trials</span><span class="p">[</span><span class="s2">&quot;failed&quot;</span><span class="p">])</span>
+                <span class="k">return</span> <span class="n">finished_trials</span> <span class="o">&gt;=</span> <span class="n">expected_trials</span>
+                
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error checking study completion: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="k">return</span> <span class="kc">False</span></div>
+
+
+<div class="viewcode-block" id="OptunaStudyManager.remaining_trials">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaStudyManager.remaining_trials">[docs]</a>
+        <span class="k">def</span> <span class="nf">remaining_trials</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">study_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">expected_trials</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">            </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">            Get the number of remaining trials for a study to complete.</span>
+<span class="sd">            </span>
+<span class="sd">            Args:</span>
+<span class="sd">                study_name (str): The name of the study to check.</span>
+<span class="sd">                expected_trials (int): The total number of trials expected for the study.</span>
+<span class="sd">            </span>
+<span class="sd">            Returns:</span>
+<span class="sd">                int: The number of remaining trials to complete the study.</span>
+<span class="sd">            &quot;&quot;&quot;</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">study_exists</span><span class="p">(</span><span class="n">study_name</span><span class="p">):</span>
+                    <span class="n">study_trials</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_study_trials</span><span class="p">(</span><span class="n">study_name</span><span class="p">)</span>
+                    <span class="n">finished_trials</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">study_trials</span><span class="p">[</span><span class="s2">&quot;complete&quot;</span><span class="p">])</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">study_trials</span><span class="p">[</span><span class="s2">&quot;pruned&quot;</span><span class="p">])</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">study_trials</span><span class="p">[</span><span class="s2">&quot;failed&quot;</span><span class="p">])</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">finished_trials</span> <span class="o">=</span> <span class="mi">0</span>
+            
+                <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">expected_trials</span> <span class="o">-</span> <span class="n">finished_trials</span><span class="p">)</span>
+                
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error checking remaining trials: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="k">return</span> <span class="n">expected_trials</span></div>
+
+
 <span class="k">except</span><span class="p">:</span>
     <span class="k">def</span> <span class="nf">TrialState</span><span class="p">():</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Placeholder for optuna&#39;s TrialState, raises an error when called because optuna is not available.&quot;&quot;&quot;</span>
         <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Package optuna should be installed&quot;</span><span class="p">)</span>
     
     <span class="k">def</span> <span class="nf">TrialPruned</span><span class="p">():</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Placeholder for optuna&#39;s TrialPruned, raises an error when called because optuna is not available.&quot;&quot;&quot;</span>
         <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Package optuna should be installed&quot;</span><span class="p">)</span>
 
 <div class="viewcode-block" id="OptunaOptimizer">
 <a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaOptimizer">[docs]</a>
     <span class="k">class</span> <span class="nc">OptunaOptimizer</span><span class="p">():</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Placeholder for OptunaOptimizer, raises an error when created because optuna is not available.</span>
+
 <span class="sd">        Args:</span>
-<span class="sd">            optimization_params (Dict): A dictionary containing the parameters to optimize.</span>
-<span class="sd">            n_trials (int): The number of trials to run. Default is ``100``.</span>
-<span class="sd">            direction (str): The direction to optimize. Can be &#39;minimize&#39; or &#39;maximize&#39;. Default is ``&#39;minimize&#39;``.</span>
-<span class="sd">            pruner (optuna.pruners.BasePruner): The pruner to use. Default is ``None``.</span>
-<span class="sd">            save_dir (str): The directory to save the best parameters. Default is ``None``.</span>
+<span class="sd">            *args: Not used.</span>
+<span class="sd">            **kwargs: Not used.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="o">*</span><span class="n">args</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+            <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Package optuna should be installed&quot;</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="OptunaStudyManager">
+<a class="viewcode-back" href="../../../api/pyLOM.NN.html#pyLOM.NN.OptunaStudyManager">[docs]</a>
+    <span class="k">class</span> <span class="nc">OptunaStudyManager</span><span class="p">():</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Placeholder for OptunaStudyManager, raises an error when created because optuna is not available.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            *args: Not used.</span>
+<span class="sd">            **kwargs: Not used.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="o">*</span><span class="n">args</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
             <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Package optuna should be installed&quot;</span><span class="p">)</span></div>
@@ -516,7 +1046,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

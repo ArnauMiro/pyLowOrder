@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -262,6 +269,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -338,9 +352,6 @@
     
     <li class="breadcrumb-item"><a href="../../../index.html" class="nav-link">Module code</a></li>
     
-    
-    <li class="breadcrumb-item"><a href="../../NN.html" class="nav-link">pyLOM.NN</a></li>
-    
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">pyLOM.NN.architectures.pinn</span></li>
   </ul>
 </nav>
@@ -359,8 +370,21 @@
                 <article class="bd-article">
                   
   <h1>Source code for pyLOM.NN.architectures.pinn</h1><div class="highlight"><pre>
-<span></span><span class="kn">from</span> <span class="nn">abc</span> <span class="kn">import</span> <span class="n">ABC</span><span class="p">,</span> <span class="n">abstractmethod</span>
-<span class="kn">from</span> <span class="nn">pathlib</span> <span class="kn">import</span> <span class="n">Path</span>
+<span></span><span class="ch">#!/usr/bin/env python</span>
+<span class="c1">#</span>
+<span class="c1"># pyLOM - Python Low Order Modeling.</span>
+<span class="c1">#</span>
+<span class="c1"># PINN (Physics-Informed Neural Network) classes.</span>
+<span class="c1">#</span>
+<span class="c1"># Last rev: 08/12/2026</span>
+<span class="c1">#</span>
+<span class="c1"># Precision: a Dataset keeps the precision it was given, and the data is converted to</span>
+<span class="c1"># the model&#39;s own dtype when it enters the model. The model&#39;s dtype is the dtype of the</span>
+<span class="c1"># network&#39;s weights, next(self.model.parameters()).dtype: float32 by default, float64 if</span>
+<span class="c1"># the model is converted after building (.double() or .to(torch.float64)) or built after</span>
+<span class="c1"># torch.set_default_dtype(torch.float64).</span>
+
+<span class="kn">from</span> <span class="nn">abc</span> <span class="kn">import</span> <span class="n">ABC</span><span class="p">,</span> <span class="n">abstractmethod</span>
 
 <span class="kn">import</span> <span class="nn">matplotlib.pyplot</span> <span class="k">as</span> <span class="nn">plt</span>
 <span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
@@ -369,7 +393,9 @@
 <span class="kn">from</span> <span class="nn">torch.utils.data</span> <span class="kn">import</span> <span class="n">DataLoader</span>
 
 <span class="kn">from</span> <span class="nn">...</span> <span class="kn">import</span> <span class="n">pprint</span><span class="p">,</span> <span class="n">cr</span> <span class="c1"># pyLOM/__init__.py</span>
-<span class="kn">from</span> <span class="nn">..utils</span> <span class="kn">import</span> <span class="n">Dataset</span>
+<span class="kn">from</span> <span class="nn">...utils.errors</span> <span class="kn">import</span> <span class="n">raiseWarning</span>
+<span class="kn">from</span> <span class="nn">..utils.deploy</span> <span class="kn">import</span> <span class="n">export</span>
+<span class="kn">from</span> <span class="nn">..dataset</span> <span class="kn">import</span> <span class="n">Dataset</span>
 
 
 <div class="viewcode-block" id="PINN">
@@ -388,6 +414,8 @@
 <span class="sd">        model (torch.nn.Module): The neural network model.</span>
 
 <span class="sd">    &quot;&quot;&quot;</span>
+    <span class="c1"># Names of the constructor arguments of the subclass that save stores and load passes back</span>
+    <span class="n">_PARAMS</span> <span class="o">=</span> <span class="p">()</span>
 
     <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">neural_net</span><span class="p">,</span> <span class="n">device</span><span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">device</span> <span class="o">=</span> <span class="n">device</span>
@@ -434,8 +462,8 @@
 
 <span class="sd">        Args:</span>
 <span class="sd">            x (torch.Tensor): The input tensor.</span>
-<span class="sd">            y (torch.Tensor, optional): The target tensor. Defaults to None.</span>
-<span class="sd">            batch_size (int, optional): The batch size. Defaults to None.</span>
+<span class="sd">            y (torch.Tensor, optional): The target tensor (default: ``None``).</span>
+<span class="sd">            batch_size (int, optional): The batch size (default: ``None``).</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            Union[torch.utils.data.DataLoader, List[torch.Tensor]]: The data loaders.</span>
@@ -457,7 +485,7 @@
 <span class="sd">            pred (torch.Tensor): The predicted output tensor.</span>
 <span class="sd">            y (torch.Tensor): The target tensor.</span>
 <span class="sd">            boundary_conditions (List[BoundaryCondition]): The list of boundary conditions.</span>
-<span class="sd">            use_bfloat16 (bool, optional): Whether to use bfloat16 precision. Defaults to False.</span>
+<span class="sd">            use_bfloat16 (bool, optional): Whether to use bfloat16 precision (default: ``False``).</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            List[torch.Tensor]: The list of loss tensors.</span>
@@ -485,7 +513,7 @@
 <span class="sd">            x (torch.Tensor): The input tensor.</span>
 <span class="sd">            y (torch.Tensor): The target tensor.</span>
 <span class="sd">            boundary_conditions (List[BoundaryCondition]): The list of boundary conditions.</span>
-<span class="sd">            use_bfloat16 (bool, optional): Whether to use bfloat16 precision. Defaults to False.</span>
+<span class="sd">            use_bfloat16 (bool, optional): Whether to use bfloat16 precision (default: ``False``).</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            List[torch.Tensor]: The list of loss tensors.</span>
@@ -527,17 +555,17 @@
 
 <span class="sd">        Args:</span>
 <span class="sd">            train_dataset (Dataset): The training dataset. If the dataset returns a tuple, the first element is the input and the second element is the target. If not, the PINN is trained without simulation data.</span>
-<span class="sd">            optimizer_class (torch.optim.Optimizer, optional): The optimizer class. Defaults to ``torch.optim.Adam``.</span>
-<span class="sd">            optimizer_params (dict, optional): The optimizer parameters. Defaults to ``{}``.</span>
-<span class="sd">            lr_scheduler_class (torch.optim.lr_scheduler._LRScheduler, optional): The learning rate scheduler class. Defaults to ``None``.</span>
-<span class="sd">            lr_scheduler_params (dict, optional): The learning rate scheduler parameters. Defaults to ``{}``.</span>
-<span class="sd">            epochs (int, optional): The number of epochs to train for. Defaults to ``1000``.</span>
-<span class="sd">            boundary_conditions (List[BoundaryCondition], optional): The list of boundary conditions. Defaults to ``[]``.</span>
-<span class="sd">            update_logs_steps (int, optional): The interval for updating the progress. Defaults to ``100``.</span>
-<span class="sd">            loaded_logs (dict, optional): Loaded training logs to be used as initial logs. Defaults to ``None``.</span>
-<span class="sd">            batch_size (int, optional): The batch size. If none, the batch size will be equal to the number of collocation points given on `train_dataset`. Defaults to ``None``.</span>
-<span class="sd">            eval_dataset (BaseDataset, optional): The evaluation dataset. Defaults to ``None``.</span>
-<span class="sd">            use_bfloat16 (bool, optional): Whether to use bfloat16 precision. Defaults to ``False``.</span>
+<span class="sd">            optimizer_class (torch.optim.Optimizer, optional): The optimizer class (default: ``torch.optim.Adam``).</span>
+<span class="sd">            optimizer_params (dict, optional): The optimizer parameters (default: ``{}``).</span>
+<span class="sd">            lr_scheduler_class (torch.optim.lr_scheduler._LRScheduler, optional): The learning rate scheduler class (default: ``None``).</span>
+<span class="sd">            lr_scheduler_params (dict, optional): The learning rate scheduler parameters (default: ``{}``).</span>
+<span class="sd">            epochs (int, optional): The number of epochs to train for (default: ``1000``).</span>
+<span class="sd">            boundary_conditions (List[BoundaryCondition], optional): The list of boundary conditions (default: ``[]``).</span>
+<span class="sd">            update_logs_steps (int, optional): The interval for updating the progress (default: ``1``).</span>
+<span class="sd">            loaded_logs (dict, optional): Loaded training logs to be used as initial logs (default: ``None``).</span>
+<span class="sd">            batch_size (int, optional): The batch size. If none, the batch size will be equal to the number of collocation points given on `train_dataset` (default: ``None``).</span>
+<span class="sd">            eval_dataset (BaseDataset, optional): The evaluation dataset (default: ``None``).</span>
+<span class="sd">            use_bfloat16 (bool, optional): Whether to use bfloat16 precision (default: ``False``).</span>
 <span class="sd">            **kwargs: Additional keyword arguments.</span>
 
 <span class="sd">        Returns:</span>
@@ -565,9 +593,11 @@
         <span class="k">if</span> <span class="n">lr_scheduler_class</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">lr_scheduler</span> <span class="o">=</span> <span class="n">lr_scheduler_class</span><span class="p">(</span><span class="n">optimizer</span><span class="p">,</span> <span class="o">**</span><span class="n">lr_scheduler_params</span><span class="p">)</span>
 
+        <span class="c1"># Batches keep the dataset precision, the model works in its own dtype</span>
+        <span class="n">dtype</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">())</span><span class="o">.</span><span class="n">dtype</span>
         <span class="k">def</span> <span class="nf">closure</span><span class="p">():</span>
-            <span class="n">x_batch</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
-            <span class="n">y_batch</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">)</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="n">x_batch</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
+            <span class="n">y_batch</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span> <span class="k">else</span> <span class="kc">None</span>
 
             <span class="n">optimizer</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>
             <span class="n">losses</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_loss</span><span class="p">(</span><span class="n">x_batch</span><span class="p">,</span> <span class="n">y_batch</span><span class="p">,</span> <span class="n">boundary_conditions</span><span class="p">,</span> <span class="n">use_bfloat16</span><span class="p">)</span>
@@ -605,8 +635,8 @@
                 <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
                 <span class="n">test_loss</span> <span class="o">=</span> <span class="mi">0</span>
                 <span class="k">for</span> <span class="n">batch</span> <span class="ow">in</span> <span class="n">test_data_loader</span><span class="p">:</span>
-                    <span class="n">x_batch</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
-                    <span class="n">y_batch</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">)</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span> <span class="k">else</span> <span class="kc">None</span>
+                    <span class="n">x_batch</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
+                    <span class="n">y_batch</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span> <span class="k">else</span> <span class="kc">None</span>
                     <span class="n">losses</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_loss</span><span class="p">(</span><span class="n">x_batch</span><span class="p">,</span> <span class="n">y_batch</span><span class="p">,</span> <span class="n">boundary_conditions</span><span class="p">)</span>
                     <span class="n">test_loss</span> <span class="o">+=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">losses</span><span class="p">)</span><span class="o">.</span><span class="n">item</span><span class="p">()</span>
                 <span class="n">logs</span><span class="p">[</span><span class="s2">&quot;test_loss&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">test_loss</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">test_data_loader</span><span class="p">))</span>
@@ -624,6 +654,7 @@
 
 <span class="sd">        Args:</span>
 <span class="sd">            X (Dataset): The input dataset.</span>
+<span class="sd">            **kwargs: Not used.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            np.ndarray: The predictions of the model.</span>
@@ -632,7 +663,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">X</span><span class="p">[:]</span>
         <span class="n">input_data</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="c1"># keep only the input data</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">(</span><span class="n">input_data</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">))</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">(</span><span class="n">input_data</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">next</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">())</span><span class="o">.</span><span class="n">dtype</span><span class="p">))</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span></div>
 
 
 <div class="viewcode-block" id="PINN.__repr__">
@@ -694,41 +725,60 @@
         <span class="k">pass</span></div>
 
 
+<div class="viewcode-block" id="PINN.export">
+<a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.PINN.export">[docs]</a>
+    <span class="k">def</span> <span class="nf">export</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">path</span><span class="p">:</span><span class="nb">str</span><span class="p">,</span><span class="n">example_input</span><span class="p">:</span><span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span><span class="n">dynamic_batch</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span><span class="n">aot</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">        Export the model with ``torch.export`` for inference outside Python (e.g. C++), see :func:`pyLOM.NN.export`.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            path (str): Path of the exported file, usually with the ``.pt2`` extension.</span>
+<span class="sd">            example_input (torch.Tensor): Example input of the neural network, batch first.</span>
+<span class="sd">            dynamic_batch (bool, optional): If ``True``, the batch size may change at inference (default: ``True``).</span>
+<span class="sd">            aot (bool, optional): If ``True``, compile an AOTInductor package for C++; otherwise save the ExportedProgram (default: ``True``).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            str: The path of the exported file.</span>
+<span class="sd">        &#39;&#39;&#39;</span>
+        <span class="k">return</span> <span class="n">export</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">,</span><span class="n">path</span><span class="p">,</span><span class="n">example_input</span><span class="p">,</span><span class="n">dynamic_batch</span><span class="p">,</span><span class="n">aot</span><span class="p">)</span></div>
+
+
 <div class="viewcode-block" id="PINN.save">
 <a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.PINN.save">[docs]</a>
-    <span class="k">def</span> <span class="nf">save</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Saves the model to a file using torchscript.</span>
+    <span class="k">def</span> <span class="nf">save</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">path</span><span class="p">:</span><span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">        Save the model to a file: the neural network module (pickled with torch.save) and the</span>
+<span class="sd">        constructor arguments of the PINN (e.g. the viscosity of BurgersPINN). The network class</span>
+<span class="sd">        must be importable when the file is loaded.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            path (str): The path to save the model.</span>
+<span class="sd">        &#39;&#39;&#39;</span>
+        <span class="n">checkpoint</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;neural_net&#39;</span> <span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">,</span>
+            <span class="s1">&#39;params&#39;</span>     <span class="p">:</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_PARAMS</span><span class="p">},</span>
+        <span class="p">}</span>
+        <span class="n">torch</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">checkpoint</span><span class="p">,</span><span class="n">path</span><span class="p">)</span></div>
 
-<span class="sd">        &quot;&quot;&quot;</span>
-
-        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-        <span class="n">scripted_model</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">jit</span><span class="o">.</span><span class="n">script</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>
-        <span class="n">scripted_model</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">path</span><span class="p">)</span></div>
-
-        
 
 <div class="viewcode-block" id="PINN.load">
 <a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.PINN.load">[docs]</a>
     <span class="nd">@classmethod</span>
-    <span class="k">def</span> <span class="nf">load</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s1">&#39;cpu&#39;</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Loads the model from a file.</span>
+    <span class="k">def</span> <span class="nf">load</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span><span class="n">path</span><span class="p">:</span><span class="nb">str</span><span class="p">,</span><span class="n">device</span><span class="p">:</span><span class="nb">str</span><span class="o">=</span><span class="s1">&#39;cpu&#39;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s1">&#39;PINN&#39;</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">        Load a model saved with save. The loaded model can be trained further.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            path (str): The path to load the model.</span>
-<span class="sd">            neural_net (torch.nn.Module): The neural network model.</span>
-<span class="sd">            device (str, optional): The device to run the model on. Defaults to &#39;cpu&#39;.</span>
+<span class="sd">            device (str, optional): The device to run the model on (default: ``&#39;cpu&#39;``).</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            PINN: The loaded PINN model.</span>
+<span class="sd">        &#39;&#39;&#39;</span>
+        <span class="n">checkpoint</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">path</span><span class="p">,</span><span class="n">map_location</span><span class="o">=</span><span class="n">device</span><span class="p">,</span><span class="n">weights_only</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">raiseWarning</span><span class="p">(</span><span class="s2">&quot;The model has been loaded with weights_only set to False. According with torch documentation, this is not recommended if you do not trust the source of your saved model, as it could lead to arbitrary code execution.&quot;</span><span class="p">)</span>
 
-<span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">model</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">jit</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">map_location</span><span class="o">=</span><span class="n">device</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">neural_net</span><span class="o">=</span><span class="n">model</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">neural_net</span><span class="o">=</span><span class="n">checkpoint</span><span class="p">[</span><span class="s1">&#39;neural_net&#39;</span><span class="p">],</span><span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span><span class="o">**</span><span class="n">checkpoint</span><span class="p">[</span><span class="s1">&#39;params&#39;</span><span class="p">])</span></div>
 </div>
 
 
@@ -766,6 +816,7 @@
 
     <span class="nd">@property</span>
     <span class="k">def</span> <span class="nf">points</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;torch.Tensor: The points where the boundary condition is defined.&quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_points</span></div>
 
 
@@ -775,7 +826,7 @@
 <span class="sd">    This class represents a Dirichlet boundary condition.</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        points (Tensor): The predicted values on the points where the boundary condition is defined.</span>
+<span class="sd">        points (Tensor): The points where the boundary condition is defined.</span>
 <span class="sd">        values (Tensor): The values of the boundary condition.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">points</span><span class="p">,</span> <span class="n">values</span><span class="p">):</span>
@@ -783,6 +834,15 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_values</span> <span class="o">=</span> <span class="n">values</span>
 
     <span class="k">def</span> <span class="nf">loss</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pred</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Compute the mean squared difference between the prediction and the values of the boundary condition.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            pred (torch.Tensor): The predicted values on the points where the boundary condition is defined.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            torch.Tensor: The loss value.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="n">torch</span><span class="o">.</span><span class="n">mean</span><span class="p">((</span><span class="n">pred</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_values</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
 
 <div class="viewcode-block" id="BurgersPINN">
@@ -798,8 +858,10 @@
 <span class="sd">    Args:</span>
 <span class="sd">        neural_net (torch.nn.Module): The neural network model.</span>
 <span class="sd">        device (str): The device to run the model on (e.g., &#39;cpu&#39;, &#39;cuda&#39;).</span>
-<span class="sd">        viscosity (float): The viscosity coefficient.</span>
+<span class="sd">        viscosity (float, optional): The viscosity coefficient (default: ``0.01``).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">_PARAMS</span> <span class="o">=</span> <span class="p">(</span><span class="s1">&#39;viscosity&#39;</span><span class="p">,)</span>
+
     <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">neural_net</span><span class="p">,</span> <span class="n">device</span><span class="p">,</span> <span class="n">viscosity</span><span class="o">=</span><span class="mf">0.01</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">neural_net</span><span class="p">,</span> <span class="n">device</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">viscosity</span> <span class="o">=</span> <span class="n">viscosity</span>
@@ -807,6 +869,16 @@
 <div class="viewcode-block" id="BurgersPINN.pde_loss">
 <a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.BurgersPINN.pde_loss">[docs]</a>
     <span class="k">def</span> <span class="nf">pde_loss</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pred</span><span class="p">,</span> <span class="o">*</span><span class="n">input_variables</span><span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Compute the residual loss of the Burgers&#39; equation.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            pred (torch.Tensor): The predicted output tensor.</span>
+<span class="sd">            *input_variables (torch.Tensor): The input variables t and x.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            torch.Tensor: Mean squared residual of the equations.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">t</span><span class="p">,</span> <span class="n">x</span> <span class="o">=</span> <span class="n">input_variables</span>
         <span class="n">u</span> <span class="o">=</span> <span class="n">pred</span>
         <span class="n">u_t</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">autograd</span><span class="o">.</span><span class="n">grad</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">grad_outputs</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">ones_like</span><span class="p">(</span><span class="n">u</span><span class="p">),</span> <span class="n">create_graph</span><span class="o">=</span><span class="kc">True</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
@@ -836,8 +908,10 @@
 <span class="sd">    Args:</span>
 <span class="sd">        neural_net (torch.nn.Module): The neural network model.</span>
 <span class="sd">        device (str): The device to run the model on (e.g., &#39;cpu&#39;, &#39;cuda&#39;).</span>
-<span class="sd">        Re (float): The Reynolds number.</span>
+<span class="sd">        Re (float, optional): The Reynolds number (default: ``50``).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">_PARAMS</span> <span class="o">=</span> <span class="p">(</span><span class="s1">&#39;Re&#39;</span><span class="p">,)</span>
 
     <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">neural_net</span><span class="p">,</span> <span class="n">device</span><span class="p">,</span> <span class="n">Re</span><span class="o">=</span><span class="mi">50</span><span class="p">):</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">neural_net</span><span class="p">,</span> <span class="n">device</span><span class="p">)</span>
@@ -847,6 +921,17 @@
 <a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.NavierStokesIncompressible2DPINN.pde_loss">[docs]</a>
     <span class="k">def</span> <span class="nf">pde_loss</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pred</span> <span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">):</span>
 
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Compute the residual loss of the incompressible Navier-Stokes equations.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            pred (torch.Tensor): The predicted output tensor.</span>
+<span class="sd">            x (torch.Tensor): The x coordinates.</span>
+<span class="sd">            y (torch.Tensor): The y coordinates.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            torch.Tensor: Mean squared residual of the equations.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span> <span class="n">pred</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">:</span><span class="mi">1</span><span class="p">],</span> <span class="n">pred</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:</span><span class="mi">2</span><span class="p">],</span> <span class="n">pred</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">:</span><span class="mi">3</span><span class="p">]</span>        
 
         <span class="c1"># Spatial gradients</span>
@@ -910,6 +995,16 @@
 <a class="viewcode-back" href="../../../../api/pyLOM.NN.html#pyLOM.NN.Euler2DPINN.pde_loss">[docs]</a>
     <span class="k">def</span> <span class="nf">pde_loss</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pred</span><span class="p">,</span> <span class="o">*</span><span class="n">input_variables</span><span class="p">):</span>
 
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Compute the residual loss of the Euler equations.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            pred (torch.Tensor): The predicted output tensor.</span>
+<span class="sd">            *input_variables (torch.Tensor): The input variables x and y (steady equations).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            torch.Tensor: Mean squared residual of the equations.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">x_coord</span> <span class="o">=</span> <span class="n">input_variables</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">y_coord</span> <span class="o">=</span> <span class="n">input_variables</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">rho</span><span class="p">,</span> <span class="n">u</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="n">E</span> <span class="o">=</span> <span class="n">pred</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">:</span><span class="mi">1</span><span class="p">],</span> <span class="n">pred</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:</span><span class="mi">2</span><span class="p">],</span> <span class="n">pred</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">:</span><span class="mi">3</span><span class="p">],</span> <span class="n">pred</span><span class="p">[:,</span> <span class="mi">3</span><span class="p">:</span><span class="mi">4</span><span class="p">]</span>
@@ -993,7 +1088,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

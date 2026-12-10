@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -262,6 +269,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -362,54 +376,49 @@
 <span class="c1">#</span>
 <span class="c1"># Last revision: 11/02/2025</span>
 <span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
-<span class="kn">from</span> <span class="nn">scipy.sparse.csgraph</span> <span class="kn">import</span> <span class="n">shortest_path</span>
+<span class="kn">from</span> <span class="nn">scipy.sparse.csgraph</span> <span class="kn">import</span> <span class="n">shortest_path</span><span class="p">,</span> <span class="n">connected_components</span>
 <span class="kn">from</span> <span class="nn">scipy.linalg</span> <span class="kn">import</span> <span class="n">eigh</span>
 
-<span class="kn">from</span> <span class="nn">..utils.gpu</span> <span class="kn">import</span> <span class="n">cp</span>
 <span class="kn">from</span> <span class="nn">..vmmath</span>    <span class="kn">import</span> <span class="n">euclidean_d</span>
-<span class="kn">from</span> <span class="nn">..utils</span>     <span class="kn">import</span> <span class="n">cr_nvtx</span> <span class="k">as</span> <span class="n">cr</span><span class="p">,</span> <span class="n">raiseError</span><span class="p">,</span> <span class="n">pprint</span>
+<span class="kn">from</span> <span class="nn">..utils</span>     <span class="kn">import</span> <span class="n">cr_nvtx</span> <span class="k">as</span> <span class="n">cr</span><span class="p">,</span> <span class="n">raiseError</span><span class="p">,</span> <span class="n">pprint</span><span class="p">,</span> <span class="n">gpu_to_cpu</span>
 
 
 <div class="viewcode-block" id="isomap">
 <a class="viewcode-back" href="../../../api/pyLOM.MANIFOLD.html#pyLOM.MANIFOLD.isomap">[docs]</a>
 <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;MANIFOLD.isomap&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">isomap</span><span class="p">(</span><span class="n">X</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">dims</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span> <span class="n">n_size</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span> <span class="n">comp</span><span class="p">:</span><span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span> <span class="p">,</span><span class="n">verbose</span><span class="p">:</span><span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Computes Isomap embedding using the algorithm of Tenenbaum, de Silva, and Langford (2000).</span>
-<span class="sd">    </span>
-<span class="sd">    Parameters:</span>
-<span class="sd">    X : ndarray</span>
-<span class="sd">        NxM Data matrix with N points in the mesh for M simulations</span>
-<span class="sd">    dims: int</span>
-<span class="sd">        Embedding dimensionality to use </span>
-<span class="sd">    n_size : int</span>
-<span class="sd">        Neighborhood size (number of neighbors for &#39;k&#39; method)</span>
-<span class="sd">    comp: int</span>
-<span class="sd">        Component to embed, if more than 1 (defaults to 1, the largest)</span>
-<span class="sd">    verbose: bool</span>
-<span class="sd">        Display information (default is True)</span>
-<span class="sd">    </span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">    Isomap embedding (Tenenbaum, de Silva and Langford, 2000).</span>
+
+<span class="sd">    Each column of X is a sample (for example one simulation); the rows are the</span>
+<span class="sd">    points of the mesh, split over the MPI ranks. The neighborhood graph keeps the</span>
+<span class="sd">    n_size nearest neighbors of each sample, the geodesic distances are the</span>
+<span class="sd">    shortest paths in that graph, and classical MDS embeds one connected component.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        X (np.ndarray): Local rows of the data matrix (Ni,M).</span>
+<span class="sd">        dims (int): Dimension of the embedding.</span>
+<span class="sd">        n_size (int): Number of neighbors of each sample.</span>
+<span class="sd">        comp (int, optional): Connected component to embed, from 1 (the largest); the largest when out of range (default: ``1``).</span>
+<span class="sd">        verbose (bool, optional): Print progress information on rank 0 (default: ``True``).</span>
+
 <span class="sd">    Returns:</span>
-<span class="sd">    Y : ndarray</span>
-<span class="sd">        Contains coordinates for d-dimensional embeddings in Y.</span>
-<span class="sd">    R : list</span>
-<span class="sd">        Residual variances for the embedding in Y.</span>
-<span class="sd">    E : ndarray</span>
-<span class="sd">        Edge matrix for neighborhood graph.</span>
-<span class="sd">    &quot;&quot;&quot;</span>    
+<span class="sd">        tuple[np.ndarray, float, np.ndarray]: Coordinates of the embedded samples (dims,Nc), with Nc the size of the component, residual variance of the embedding and edge matrix of the neighborhood graph (M,M).</span>
+<span class="sd">    &#39;&#39;&#39;</span>
     <span class="c1"># Compute pairwise distances in a condensed form and convert to a square form</span>
-    <span class="n">D</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">(</span><span class="n">euclidean_d</span><span class="p">(</span><span class="n">X</span><span class="p">))</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">X</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">euclidean_d</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+    <span class="n">D</span> <span class="o">=</span> <span class="n">gpu_to_cpu</span><span class="p">(</span><span class="n">euclidean_d</span><span class="p">(</span><span class="n">X</span><span class="p">))</span>
 
     <span class="c1"># Step 0: Initialization and Parameters</span>
     <span class="n">N</span> <span class="o">=</span> <span class="n">D</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="c1"># The neighborhood graph needs the distance between every pair of samples: a square matrix</span>
     <span class="k">if</span> <span class="n">D</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">N</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;D must be a square matrix&quot;</span><span class="p">)</span>
+        <span class="n">raiseError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Distance matrix &lt;D&gt; is </span><span class="si">{</span><span class="n">N</span><span class="si">}</span><span class="s1">x</span><span class="si">{</span><span class="n">D</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s1"> but must be square&#39;</span><span class="p">)</span>
 
     <span class="n">K</span> <span class="o">=</span> <span class="n">n_size</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">K</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
         <span class="n">raiseError</span><span class="p">(</span><span class="s2">&quot;Number of neighbors for &#39;k&#39; method must be a positive integer&quot;</span><span class="p">)</span>
     
-    <span class="n">INF</span> <span class="o">=</span> <span class="mi">1000</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">D</span><span class="p">)</span> <span class="o">*</span> <span class="n">N</span>  <span class="c1"># Effectively infinite distance</span>
+    <span class="n">INF</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span>  <span class="c1"># Non-edge: scipy&#39;s csgraph reads infinite entries of a dense matrix as missing edges</span>
         
     <span class="c1"># Step 1: Construct neighborhood graph</span>
     <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
@@ -422,18 +431,20 @@
 
     <span class="n">D</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">D</span><span class="p">,</span> <span class="n">D</span><span class="o">.</span><span class="n">T</span><span class="p">)</span>  <span class="c1"># Ensure distance matrix is symmetric</span>
 
-    <span class="n">E</span> <span class="o">=</span> <span class="p">(</span><span class="n">D</span> <span class="o">!=</span> <span class="n">INF</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>  <span class="c1"># Edge matrix for neighborhood graph</span>
+    <span class="n">E</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">D</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>  <span class="c1"># Edge matrix for neighborhood graph</span>
 
     <span class="c1"># Step 2: Compute shortest paths using Floyd-Warshall algorithm</span>
     <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
         <span class="n">pprint</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="s2">&quot;Computing shortest paths...&quot;</span><span class="p">,</span><span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
-    <span class="n">G</span> <span class="o">=</span> <span class="n">shortest_path</span><span class="p">(</span><span class="n">D</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">&#39;FW&#39;</span><span class="p">,</span> <span class="n">directed</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">unweighted</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="c1"># scipy computes the paths in double precision, the result keeps the precision of X</span>
+    <span class="n">G</span> <span class="o">=</span> <span class="n">shortest_path</span><span class="p">(</span><span class="n">D</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s1">&#39;FW&#39;</span><span class="p">,</span> <span class="n">directed</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">unweighted</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">D</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span><span class="n">copy</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
     <span class="c1"># Step 3: Identify connected components</span>
-    <span class="n">firsts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">((</span><span class="n">G</span> <span class="o">==</span> <span class="n">INF</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">N</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-    <span class="n">comps</span><span class="p">,</span> <span class="n">indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">firsts</span><span class="p">,</span> <span class="n">return_inverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="n">size_comps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">indices</span> <span class="o">==</span> <span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">comps</span><span class="p">))])</span>
+    <span class="c1"># (points that cannot reach each other have an infinite geodesic distance)</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">firsts</span>  <span class="o">=</span> <span class="n">connected_components</span><span class="p">(</span><span class="n">E</span><span class="p">,</span> <span class="n">directed</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">comps</span>      <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">firsts</span><span class="p">)</span>
+    <span class="n">size_comps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">firsts</span> <span class="o">==</span> <span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">comps</span><span class="p">])</span>
     
     <span class="n">sorted_indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">size_comps</span><span class="p">)[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
     <span class="n">comps</span> <span class="o">=</span> <span class="n">comps</span><span class="p">[</span><span class="n">sorted_indices</span><span class="p">]</span>
@@ -452,7 +463,7 @@
     <span class="n">N</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">index</span><span class="p">)</span>
 
     <span class="c1"># Step 4: Construct low-dimensional embeddings using Classical MDS</span>
-    <span class="n">H</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">N</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="n">N</span><span class="p">,</span> <span class="n">N</span><span class="p">))</span> <span class="o">/</span> <span class="n">N</span>
+    <span class="n">H</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">N</span><span class="p">,</span><span class="n">dtype</span><span class="o">=</span><span class="n">G</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="n">N</span><span class="p">,</span> <span class="n">N</span><span class="p">),</span><span class="n">dtype</span><span class="o">=</span><span class="n">G</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span> <span class="o">/</span> <span class="n">N</span>
     <span class="n">B</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.5</span> <span class="o">*</span> <span class="n">H</span> <span class="o">@</span> <span class="p">(</span><span class="n">G</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span> <span class="o">@</span> <span class="n">H</span>  <span class="c1"># Centering the matrix</span>
     
     <span class="n">eigenvalues</span><span class="p">,</span> <span class="n">eigenvectors</span> <span class="o">=</span> <span class="n">eigh</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">subset_by_index</span><span class="o">=</span><span class="p">[</span><span class="n">N</span> <span class="o">-</span> <span class="n">dims</span><span class="p">,</span> <span class="n">N</span> <span class="o">-</span> <span class="mi">1</span><span class="p">])</span>
@@ -486,26 +497,27 @@
 <a class="viewcode-back" href="../../../api/pyLOM.MANIFOLD.html#pyLOM.MANIFOLD.mds">[docs]</a>
 <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;MANIFOLD.mds&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">mds</span><span class="p">(</span><span class="n">X</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">dims</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span> <span class="n">verbose</span><span class="p">:</span><span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">    Computes the MDS embedding using a custom approach with squared distances and eigen-decomposition.</span>
-<span class="sd">    </span>
-<span class="sd">    Parameters:</span>
-<span class="sd">    X : ndarray</span>
-<span class="sd">        NxM Data matrix with N points in the mesh for M simulations</span>
-<span class="sd">    dims : int</span>
-<span class="sd">        Embedding dimensionality to use (p in your MATLAB code)</span>
-<span class="sd">    </span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
+<span class="sd">    Classical multidimensional scaling of the columns of a data matrix.</span>
+
+<span class="sd">    Each column of X is a sample; the rows are the points of the mesh, split over</span>
+<span class="sd">    the MPI ranks. Only the eigenvalues above a round off threshold are kept.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        X (np.ndarray): Local rows of the data matrix (Ni,M).</span>
+<span class="sd">        dims (int): Dimension of the embedding.</span>
+<span class="sd">        verbose (bool, optional): Not used (default: ``True``).</span>
+
 <span class="sd">    Returns:</span>
-<span class="sd">    Y : ndarray</span>
-<span class="sd">        Contains coordinates for d-dimensional embeddings in Y.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">        np.ndarray: Coordinates of the embedded samples (k,M), with k &lt;= dims the number of positive eigenvalues kept.</span>
+<span class="sd">    &#39;&#39;&#39;</span>
     <span class="c1"># Step 1: Compute the pairwise Euclidean distance matrix and square it</span>
-    <span class="n">D</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">asnumpy</span><span class="p">(</span><span class="n">euclidean_d</span><span class="p">(</span><span class="n">X</span><span class="p">))</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">X</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">euclidean_d</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+    <span class="n">D</span> <span class="o">=</span> <span class="n">gpu_to_cpu</span><span class="p">(</span><span class="n">euclidean_d</span><span class="p">(</span><span class="n">X</span><span class="p">))</span>
     <span class="n">D</span> <span class="o">=</span> <span class="n">D</span> <span class="o">*</span> <span class="n">D</span>
 
     <span class="c1"># Step 2: Apply the custom centering formula to get matrix B</span>
     <span class="n">n</span> <span class="o">=</span> <span class="n">D</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="n">C</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="n">n</span><span class="p">,</span><span class="n">n</span><span class="p">))</span><span class="o">/</span><span class="n">n</span>
+    <span class="n">C</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="n">dtype</span><span class="o">=</span><span class="n">D</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="n">n</span><span class="p">,</span><span class="n">n</span><span class="p">),</span><span class="n">dtype</span><span class="o">=</span><span class="n">D</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span><span class="o">/</span><span class="n">n</span>
     <span class="n">B</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.5</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">matmul</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">matmul</span><span class="p">(</span><span class="n">C</span><span class="p">,</span><span class="n">D</span><span class="p">),</span><span class="n">C</span><span class="p">)</span>
 
     <span class="c1"># Step 3: Compute eigen-decomposition</span>
@@ -523,7 +535,7 @@
     <span class="n">threshold</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">eigenvalues</span><span class="p">))</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">finfo</span><span class="p">(</span><span class="n">eigenvalues</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span><span class="o">.</span><span class="n">eps</span><span class="o">**</span><span class="p">(</span><span class="mi">3</span> <span class="o">/</span> <span class="mi">4</span><span class="p">)</span>
     <span class="n">keep</span> <span class="o">=</span> <span class="n">eigenvalues</span> <span class="o">&gt;</span> <span class="n">threshold</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">keep</span><span class="p">):</span>
-        <span class="n">Y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+        <span class="n">Y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span><span class="n">dtype</span><span class="o">=</span><span class="n">D</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="c1"># Compute the embedding with kept eigenvalues and corresponding eigenvectors</span>
         <span class="n">Y</span> <span class="o">=</span> <span class="n">eigenvectors</span><span class="p">[:,</span> <span class="n">keep</span><span class="p">]</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">eigenvalues</span><span class="p">[</span><span class="n">keep</span><span class="p">])</span>
@@ -571,7 +583,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

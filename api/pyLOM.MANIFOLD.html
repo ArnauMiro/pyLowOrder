@@ -53,10 +53,10 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="pyLOM.NN" href="pyLOM.NN.html" />
-    <link rel="prev" title="pyLOM.GPR" href="pyLOM.GPR.html" />
+    <link rel="prev" title="pyLOM.LAMINE" href="pyLOM.LAMINE.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -155,6 +155,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -267,6 +274,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -315,9 +329,13 @@
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.DMD.html">pyLOM.DMD</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.GPOD.html">pyLOM.GPOD</a></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.GPR.html">pyLOM.GPR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="pyLOM.LAMINE.html">pyLOM.LAMINE</a></li>
 <li class="toctree-l2 current active"><a class="current reference internal" href="#">pyLOM.MANIFOLD</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="pyLOM.NN.html">pyLOM.NN</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.GAVI.html">pyLOM.NN.GAVI</a></li>
 <li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.architectures.html">pyLOM.NN.architectures</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.gns.html">pyLOM.NN.gns</a></li>
+<li class="toctree-l3"><a class="reference internal" href="pyLOM.NN.utils.html">pyLOM.NN.utils</a></li>
 </ul>
 </details></li>
 <li class="toctree-l2"><a class="reference internal" href="pyLOM.PCA.html">pyLOM.PCA</a></li>
@@ -398,54 +416,52 @@
 <span id="module-contents"></span><h2>Module contents<a class="headerlink" href="#module-pyLOM.MANIFOLD" title="Link to this heading">#</a></h2>
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.MANIFOLD.isomap">
-<span class="sig-prename descclassname"><span class="pre">pyLOM.MANIFOLD.</span></span><span class="sig-name descname"><span class="pre">isomap</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.4)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">dims</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/functions.html#int" title="(in Python v3.14)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/functions.html#int" title="(in Python v3.14)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">comp</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/functions.html#int" title="(in Python v3.14)"><span class="pre">int</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.14)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/MANIFOLD/wrapper.html#isomap"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.MANIFOLD.isomap" title="Link to this definition">#</a></dt>
-<dd><p>Computes Isomap embedding using the algorithm of Tenenbaum, de Silva, and Langford (2000).</p>
-<p>Parameters:
-X : ndarray</p>
-<blockquote>
-<div><p>NxM Data matrix with N points in the mesh for M simulations</p>
-</div></blockquote>
-<dl class="simple">
-<dt>dims: int</dt><dd><p>Embedding dimensionality to use</p>
+<span class="sig-prename descclassname"><span class="pre">pyLOM.MANIFOLD.</span></span><span class="sig-name descname"><span class="pre">isomap</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">dims</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">comp</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/MANIFOLD/wrapper.html#isomap"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.MANIFOLD.isomap" title="Link to this definition">#</a></dt>
+<dd><p>Isomap embedding (Tenenbaum, de Silva and Langford, 2000).</p>
+<p>Each column of X is a sample (for example one simulation); the rows are the
+points of the mesh, split over the MPI ranks. The neighborhood graph keeps the
+n_size nearest neighbors of each sample, the geodesic distances are the
+shortest paths in that graph, and classical MDS embeds one connected component.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>X</strong> (<em>np.ndarray</em>) – Local rows of the data matrix (Ni,M).</p></li>
+<li><p><strong>dims</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Dimension of the embedding.</p></li>
+<li><p><strong>n_size</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of neighbors of each sample.</p></li>
+<li><p><strong>comp</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Connected component to embed, from 1 (the largest); the largest when out of range (default: <code class="docutils literal notranslate"><span class="pre">1</span></code>).</p></li>
+<li><p><strong>verbose</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Print progress information on rank 0 (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+</ul>
 </dd>
-<dt>n_size<span class="classifier">int</span></dt><dd><p>Neighborhood size (number of neighbors for ‘k’ method)</p>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Coordinates of the embedded samples (dims,Nc), with Nc the size of the component, residual variance of the embedding and edge matrix of the neighborhood graph (M,M).</p>
 </dd>
-<dt>comp: int</dt><dd><p>Component to embed, if more than 1 (defaults to 1, the largest)</p>
-</dd>
-<dt>verbose: bool</dt><dd><p>Display information (default is True)</p>
-</dd>
-</dl>
-<p>Returns:
-Y : ndarray</p>
-<blockquote>
-<div><p>Contains coordinates for d-dimensional embeddings in Y.</p>
-</div></blockquote>
-<dl class="simple">
-<dt>R<span class="classifier">list</span></dt><dd><p>Residual variances for the embedding in Y.</p>
-</dd>
-<dt>E<span class="classifier">ndarray</span></dt><dd><p>Edge matrix for neighborhood graph.</p>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a>[np.ndarray, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a>, np.ndarray]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="pyLOM.MANIFOLD.mds">
-<span class="sig-prename descclassname"><span class="pre">pyLOM.MANIFOLD.</span></span><span class="sig-name descname"><span class="pre">mds</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.4)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">dims</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/functions.html#int" title="(in Python v3.14)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.14)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/MANIFOLD/wrapper.html#mds"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.MANIFOLD.mds" title="Link to this definition">#</a></dt>
-<dd><p>Computes the MDS embedding using a custom approach with squared distances and eigen-decomposition.</p>
-<p>Parameters:
-X : ndarray</p>
-<blockquote>
-<div><p>NxM Data matrix with N points in the mesh for M simulations</p>
-</div></blockquote>
-<dl class="simple">
-<dt>dims<span class="classifier">int</span></dt><dd><p>Embedding dimensionality to use (p in your MATLAB code)</p>
+<span class="sig-prename descclassname"><span class="pre">pyLOM.MANIFOLD.</span></span><span class="sig-name descname"><span class="pre">mds</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">X</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">dims</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/pyLOM/MANIFOLD/wrapper.html#mds"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#pyLOM.MANIFOLD.mds" title="Link to this definition">#</a></dt>
+<dd><p>Classical multidimensional scaling of the columns of a data matrix.</p>
+<p>Each column of X is a sample; the rows are the points of the mesh, split over
+the MPI ranks. Only the eigenvalues above a round off threshold are kept.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>X</strong> (<em>np.ndarray</em>) – Local rows of the data matrix (Ni,M).</p></li>
+<li><p><strong>dims</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Dimension of the embedding.</p></li>
+<li><p><strong>verbose</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Not used (default: <code class="docutils literal notranslate"><span class="pre">True</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Coordinates of the embedded samples (k,M), with k &lt;= dims the number of positive eigenvalues kept.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>np.ndarray</p>
 </dd>
 </dl>
-<p>Returns:
-Y : ndarray</p>
-<blockquote>
-<div><p>Contains coordinates for d-dimensional embeddings in Y.</p>
-</div></blockquote>
 </dd></dl>
 
 </section>
@@ -462,12 +478,12 @@ Y : ndarray</p>
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="pyLOM.GPR.html"
+       href="pyLOM.LAMINE.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">pyLOM.GPR</p>
+        <p class="prev-next-title">pyLOM.LAMINE</p>
       </div>
     </a>
     <a class="right-next"
@@ -556,7 +572,7 @@ Y : ndarray</p>
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

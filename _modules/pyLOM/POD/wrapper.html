@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -262,6 +269,13 @@
   </a>
 </li>
 
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
+  </a>
+</li>
+
   </ul>
 </nav></div>
           
@@ -366,47 +380,55 @@
 <span class="kn">from</span> <span class="nn">__future__</span> <span class="kn">import</span> <span class="n">print_function</span>
 <span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span> <span class="c1">## Only for documentation</span>
 
-<span class="kn">from</span> <span class="nn">..vmmath</span>       <span class="kn">import</span> <span class="n">vecmat</span><span class="p">,</span> <span class="n">matmul</span><span class="p">,</span> <span class="n">temporal_mean</span><span class="p">,</span> <span class="n">subtract_mean</span><span class="p">,</span> <span class="n">temporal_variance</span><span class="p">,</span> <span class="n">norm_variance</span><span class="p">,</span> <span class="n">tsqr_svd</span><span class="p">,</span> <span class="n">randomized_svd</span><span class="p">,</span> <span class="n">compute_truncation_residual</span>
-<span class="kn">from</span> <span class="nn">..utils.cr</span>     <span class="kn">import</span> <span class="n">cr_nvtx</span> <span class="k">as</span> <span class="n">cr</span><span class="p">,</span> <span class="n">cr_start</span><span class="p">,</span> <span class="n">cr_stop</span>
+<span class="kn">from</span> <span class="nn">..vmmath</span>       <span class="kn">import</span> <span class="n">vecmat</span><span class="p">,</span> <span class="n">matmul</span><span class="p">,</span> <span class="n">temporal_mean</span><span class="p">,</span> <span class="n">subtract_mean</span><span class="p">,</span> <span class="n">temporal_variance</span><span class="p">,</span> <span class="n">norm_variance</span><span class="p">,</span> <span class="n">svd</span><span class="p">,</span> <span class="n">tsqr_svd</span><span class="p">,</span> <span class="n">randomized_svd</span><span class="p">,</span> <span class="n">compute_truncation_residual</span>
+<span class="kn">from</span> <span class="nn">..utils</span>        <span class="kn">import</span> <span class="n">check_svd_method</span>
+<span class="kn">from</span> <span class="nn">..utils.cr</span>     <span class="kn">import</span> <span class="n">cr_nvtx</span> <span class="k">as</span> <span class="n">cr</span><span class="p">,</span> <span class="n">cr_nvtx_block</span>
 
 
 <span class="c1">## POD run method</span>
 <div class="viewcode-block" id="run">
 <a class="viewcode-back" href="../../../api/pyLOM.POD.html#pyLOM.POD.run">[docs]</a>
 <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;POD.run&#39;</span><span class="p">)</span>
-<span class="k">def</span> <span class="nf">run</span><span class="p">(</span><span class="n">X</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">remove_mean</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">divide_variance</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">randomized</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">q</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span><span class="nb">int</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
+<span class="k">def</span> <span class="nf">run</span><span class="p">(</span><span class="n">X</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">remove_mean</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">divide_variance</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">method</span><span class="p">:</span><span class="nb">str</span><span class="o">=</span><span class="s1">&#39;tsqr_svd&#39;</span><span class="p">,</span> <span class="n">r</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">q</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span><span class="nb">int</span><span class="o">=-</span><span class="mi">1</span><span class="p">):</span>
 <span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Run POD analysis of a matrix.</span>
+<span class="sd">	Proper orthogonal decomposition of a snapshot matrix.</span>
+
+<span class="sd">	The rows of X (points times components) are distributed over the MPI ranks;</span>
+<span class="sd">	the snapshots are the columns.</span>
 
 <span class="sd">	Args:</span>
-<span class="sd">		X (np.ndarray): data matrix of size [ndims*nmesh,n_temp_snapshots].</span>
-<span class="sd">		remove_mean (bool, optional): whether or not to remove the mean flow (default: ``True``).</span>
-<span class="sd">		divide_variance (bool, optional): whether or not to normalize the data with the variance. It is only effective when removing the mean (default: ``False``).</span>
-<span class="sd">		randomized (bool, optional): whether to perform randomized POD or not (default: ``False``).</span>
-<span class="sd">		r (int, optional): in case of performing randomized POD, how many modes do we want to recover. This option has no effect when randomized=False (default: ``1``).</span>
-<span class="sd">		q (int, optional): in case of performing randomized POD, how many power iterations are performed. This option has no effect when randomized=False (default: ``3``).</span>
-<span class="sd">		seed (int, optional): seed for reproducibility of randomized operations. This option has no effect when randomized=False (default: ``-1``).</span>
+<span class="sd">		X (np.ndarray): Local rows of the snapshot matrix (M,N).</span>
+<span class="sd">		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).</span>
+<span class="sd">		divide_variance (bool, optional): Also divide by the temporal variance; only used when remove_mean is True (default: ``False``).</span>
+<span class="sd">		method (str, optional): SVD algorithm: ``&#39;tsqr_svd&#39;`` (parallel TSQR, at least as many rows as columns on each rank with rows), ``&#39;svd&#39;`` (LAPACK SVD, serial only, any shape, e.g. a wide latent space) or ``&#39;randomized&#39;`` (parallel randomized SVD of r modes, at least r rows on each rank with rows). Not the same option as the method of runMulti, which joins several datasets (default: ``&#39;tsqr_svd&#39;``).</span>
+<span class="sd">		r (int, optional): Number of modes of the randomized SVD (default: ``1``).</span>
+<span class="sd">		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).</span>
+<span class="sd">		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method=&#39;randomized&#39; (default: ``-1``).</span>
 
 <span class="sd">	Returns:</span>
-<span class="sd">		[(np.ndarray), (np.ndarray), (np.ndarray)]: POD spatial modes (left singular vectors), singular values and temporal coefficients (right singular vectors).</span>
+<span class="sd">		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the spatial modes U (M,K), singular values S (K,) and temporal coefficients VT (K,N).</span>
 <span class="sd">	&#39;&#39;&#39;</span>
+	<span class="n">check_svd_method</span><span class="p">(</span><span class="n">method</span><span class="p">,</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span><span class="n">r</span><span class="p">,</span><span class="n">caller</span><span class="o">=</span><span class="s1">&#39;POD.run&#39;</span><span class="p">)</span>
 	<span class="k">if</span> <span class="n">remove_mean</span><span class="p">:</span>
-		<span class="n">cr_start</span><span class="p">(</span><span class="s1">&#39;POD.temporal_mean&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
-		<span class="c1"># Compute temporal mean</span>
-		<span class="n">X_mean</span> <span class="o">=</span> <span class="n">temporal_mean</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
-		<span class="c1"># Compute substract temporal mean</span>
-		<span class="k">if</span> <span class="n">divide_variance</span><span class="p">:</span>
-			<span class="n">X_var</span> <span class="o">=</span> <span class="n">temporal_variance</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">X_mean</span><span class="p">)</span>
-			<span class="n">Y</span>     <span class="o">=</span> <span class="n">norm_variance</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">X_mean</span><span class="p">,</span> <span class="n">X_var</span><span class="p">)</span>
-		<span class="k">else</span><span class="p">:</span>
-			<span class="n">Y</span> <span class="o">=</span> <span class="n">subtract_mean</span><span class="p">(</span><span class="n">X</span><span class="p">,</span><span class="n">X_mean</span><span class="p">)</span>
-		<span class="n">cr_stop</span><span class="p">(</span><span class="s1">&#39;POD.temporal_mean&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
+		<span class="k">with</span> <span class="n">cr_nvtx_block</span><span class="p">(</span><span class="s1">&#39;POD.temporal_mean&#39;</span><span class="p">):</span>
+			<span class="c1"># Compute temporal mean</span>
+			<span class="n">X_mean</span> <span class="o">=</span> <span class="n">temporal_mean</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+			<span class="c1"># Compute and subtract the temporal mean</span>
+			<span class="k">if</span> <span class="n">divide_variance</span><span class="p">:</span>
+				<span class="n">X_var</span> <span class="o">=</span> <span class="n">temporal_variance</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">X_mean</span><span class="p">)</span>
+				<span class="n">Y</span>     <span class="o">=</span> <span class="n">norm_variance</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">X_mean</span><span class="p">,</span> <span class="n">X_var</span><span class="p">)</span>
+			<span class="k">else</span><span class="p">:</span>
+				<span class="n">Y</span> <span class="o">=</span> <span class="n">subtract_mean</span><span class="p">(</span><span class="n">X</span><span class="p">,</span><span class="n">X_mean</span><span class="p">)</span>
 	<span class="k">else</span><span class="p">:</span>
 		<span class="n">Y</span> <span class="o">=</span> <span class="n">X</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
 	<span class="c1"># Compute SVD</span>
-	<span class="n">cr_start</span><span class="p">(</span><span class="s1">&#39;POD.SVD&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
-	<span class="n">U</span><span class="p">,</span><span class="n">S</span><span class="p">,</span><span class="n">V</span> <span class="o">=</span> <span class="n">tsqr_svd</span><span class="p">(</span><span class="n">Y</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">randomized</span> <span class="k">else</span> <span class="n">randomized_svd</span><span class="p">(</span><span class="n">Y</span><span class="p">,</span><span class="n">r</span><span class="p">,</span><span class="n">q</span><span class="p">,</span><span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span>
-	<span class="n">cr_stop</span><span class="p">(</span><span class="s1">&#39;POD.SVD&#39;</span><span class="p">,</span><span class="mi">0</span><span class="p">)</span>
+	<span class="k">with</span> <span class="n">cr_nvtx_block</span><span class="p">(</span><span class="s1">&#39;POD.SVD&#39;</span><span class="p">):</span>
+		<span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">&#39;randomized&#39;</span><span class="p">:</span>
+			<span class="n">U</span><span class="p">,</span><span class="n">S</span><span class="p">,</span><span class="n">V</span> <span class="o">=</span> <span class="n">randomized_svd</span><span class="p">(</span><span class="n">Y</span><span class="p">,</span><span class="n">r</span><span class="p">,</span><span class="n">q</span><span class="p">,</span><span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span>
+		<span class="k">elif</span> <span class="n">method</span> <span class="o">==</span> <span class="s1">&#39;svd&#39;</span><span class="p">:</span>
+			<span class="n">U</span><span class="p">,</span><span class="n">S</span><span class="p">,</span><span class="n">V</span> <span class="o">=</span> <span class="n">svd</span><span class="p">(</span><span class="n">Y</span><span class="p">)</span>
+		<span class="k">else</span><span class="p">:</span>
+			<span class="n">U</span><span class="p">,</span><span class="n">S</span><span class="p">,</span><span class="n">V</span> <span class="o">=</span> <span class="n">tsqr_svd</span><span class="p">(</span><span class="n">Y</span><span class="p">)</span>
 	<span class="c1"># Return</span>
 	<span class="k">return</span> <span class="n">U</span><span class="p">,</span><span class="n">S</span><span class="p">,</span><span class="n">V</span></div>
 
@@ -418,27 +440,23 @@
 <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;POD.truncate&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">truncate</span><span class="p">(</span><span class="n">U</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">S</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">V</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">r</span><span class="p">:</span><span class="nb">float</span><span class="o">=</span><span class="mf">1e-8</span><span class="p">):</span>
 <span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Truncate POD matrices (U, S, V) given a residual, number of modes or cumulative energy r.</span>
+<span class="sd">	Truncate the POD matrices.</span>
 
 <span class="sd">	Args:</span>
-<span class="sd">		U (np.ndarray): of size (m,n), are the POD modes.</span>
-<span class="sd">		S (np.ndarray): of size (n), are the singular values.</span>
-<span class="sd">		V (np.ndarray): of size (n,n), are the right singular vectors.</span>
-<span class="sd">		r (float, optional) target residual, number of modes, or cumulative energy threshold (default: ``1e-8``).</span>
-<span class="sd">			* If r &gt;= 1, it is treated as the number of modes.</span>
-<span class="sd">			* If r &lt; 1 and r &gt; 0 it is treated as the residual target.</span>
-<span class="sd">			* If r &lt; 1 and r &lt; 0 it is treated as the fraction of cumulative energy to retain.</span>
-<span class="sd">			Note:  must be in (0,-1] and r = -1 is valid</span>
+<span class="sd">		U (np.ndarray): Spatial modes (M,K).</span>
+<span class="sd">		S (np.ndarray): Singular values (K,).</span>
+<span class="sd">		V (np.ndarray): Temporal coefficients (K,N).</span>
+<span class="sd">		r (float, optional): Truncation: the number of modes if r &gt;= 1, the target residual if 0 &lt; r &lt; 1, and the fraction of the cumulative sum of the singular values to retain, abs(r), if -1 &lt;= r &lt; 0 (default: ``1e-8``).</span>
 
 <span class="sd">	Returns:</span>
-<span class="sd">		[(np.array), (np.array), (np.array)]: Truncated POD spatial modes (left singular vectors), singular values and temporal coefficients (right singular vectors).</span>
-
+<span class="sd">		tuple[np.ndarray, np.ndarray, np.ndarray]: Truncated U (M,Nr), S (Nr,) and V (Nr,N).</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="c1"># Compute N using S</span>
 	<span class="n">N</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">if</span> <span class="n">r</span> <span class="o">&gt;=</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">compute_truncation_residual</span><span class="p">(</span><span class="n">S</span><span class="p">,</span> <span class="n">r</span><span class="p">)</span>
 	
  	<span class="c1"># Truncate</span>
-	<span class="n">Ur</span> <span class="o">=</span> <span class="n">U</span><span class="p">[:,:</span><span class="n">N</span><span class="p">]</span>
+	<span class="c1"># A column slice is not contiguous: return a copy, as the compiled version does</span>
+	<span class="n">Ur</span> <span class="o">=</span> <span class="n">U</span><span class="p">[:,:</span><span class="n">N</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
 	<span class="n">Sr</span> <span class="o">=</span> <span class="n">S</span><span class="p">[:</span><span class="n">N</span><span class="p">]</span>
 	<span class="n">Vr</span> <span class="o">=</span> <span class="n">V</span><span class="p">[:</span><span class="n">N</span><span class="p">,:]</span>
 	<span class="c1"># Return</span>
@@ -452,18 +470,15 @@
 <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;POD.reconstruct&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">reconstruct</span><span class="p">(</span><span class="n">U</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">S</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">V</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
 <span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Reconstruct the flow given the POD decomposition matrices</span>
-<span class="sd">	that can be possibly truncated.</span>
-<span class="sd">	N is the truncated size</span>
-<span class="sd">	n is the number of snapshots</span>
+<span class="sd">	Reconstruct the snapshots from the POD matrices, possibly truncated.</span>
 
 <span class="sd">	Args:</span>
-<span class="sd">		U (np.ndarray): of size (m,n), are the POD modes.</span>
-<span class="sd">		S (np.ndarray): of size (n), are the singular values.</span>
-<span class="sd">		V (np.ndarray): of size (n,n), are the right singular vectors.</span>
+<span class="sd">		U (np.ndarray): Spatial modes (M,K).</span>
+<span class="sd">		S (np.ndarray): Singular values (K,).</span>
+<span class="sd">		V (np.ndarray): Temporal coefficients (K,N).</span>
 
 <span class="sd">	Returns:</span>
-<span class="sd">		(np.array): Reconstructed flow.</span>
+<span class="sd">		np.ndarray: Reconstructed snapshots U diag(S) V (M,N).</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="c1"># Compute X = U x S x VT</span>
 	<span class="k">return</span> <span class="n">matmul</span><span class="p">(</span><span class="n">U</span><span class="p">,</span><span class="n">vecmat</span><span class="p">(</span><span class="n">S</span><span class="p">,</span><span class="n">V</span><span class="p">))</span></div>
@@ -509,7 +524,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>

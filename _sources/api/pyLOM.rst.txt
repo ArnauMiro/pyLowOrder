@@ -10,6 +10,7 @@ Subpackages
    pyLOM.DMD
    pyLOM.GPOD
    pyLOM.GPR
+   pyLOM.LAMINE
    pyLOM.MANIFOLD
    pyLOM.NN
    pyLOM.PCA

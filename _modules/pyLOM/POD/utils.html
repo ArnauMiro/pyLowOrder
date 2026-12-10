@@ -53,7 +53,7 @@
     <link rel="search" title="Search" href="../../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="3.2.8" />
+  <meta name="docsearch:version" content="3.3.0" />
   </head>
   
   
@@ -152,6 +152,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -259,6 +266,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../install.html">
     Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../NN/GNS/index.html">
+    GNS Guide
   </a>
 </li>
 
@@ -378,17 +392,20 @@
 <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;POD.extract_modes&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">extract_modes</span><span class="p">(</span><span class="n">U</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">ivar</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">npoints</span><span class="p">:</span><span class="nb">int</span><span class="p">,</span><span class="n">modes</span><span class="p">:</span><span class="nb">list</span><span class="o">=</span><span class="p">[],</span><span class="n">reshape</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
 <span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	When performing POD of several variables simultaneously, this function separates the spatial modes from each of the variables.</span>
+<span class="sd">	Spatial modes of one variable from a decomposition of several stacked variables.</span>
+
+<span class="sd">	The variables are interleaved point by point: the rows of point p are</span>
+<span class="sd">	nvars*p, ..., nvars*p + nvars - 1.</span>
 
 <span class="sd">	Args:</span>
-<span class="sd">		U (np.ndarray): POD spatial modes</span>
-<span class="sd">		ivar (int): ID of the variable (i. e.) position in which it was concatenated to the rest of data (min=1, max=number of concatenated variables)</span>
-<span class="sd">		npoints (int): number of points in the domain per variable</span>
-<span class="sd">		modes (list, optional): list containing the id of the modes to separate (default ``[]``).</span>
-<span class="sd">		reshape (bool, optional): if true the output will be given as (len(modes)*npoints,) if not it the result will be (npoints, len(modes)) (default `` True ``)</span>
+<span class="sd">		U (np.ndarray): Spatial modes (nvars*npoints,K).</span>
+<span class="sd">		ivar (int): Position of the variable among the stacked ones, from 1.</span>
+<span class="sd">		npoints (int): Number of points of each variable.</span>
+<span class="sd">		modes (list, optional): Modes to extract, from 1; all of them when empty (default: ``[]``).</span>
+<span class="sd">		reshape (bool, optional): Return the modes interleaved in one vector (len(modes)*npoints,) instead of a matrix (npoints,len(modes)) (default: ``True``).</span>
 
 <span class="sd">	Returns:</span>
-<span class="sd">		np.ndarray: modes of the variable ivar</span>
+<span class="sd">		np.ndarray: Modes of the variable.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">p</span> <span class="o">=</span> <span class="n">cp</span> <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">U</span><span class="p">)</span> <span class="ow">is</span> <span class="n">cp</span><span class="o">.</span><span class="n">ndarray</span> <span class="k">else</span> <span class="n">np</span>
 	<span class="n">nvars</span> <span class="o">=</span> <span class="n">U</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">//</span><span class="n">npoints</span>
@@ -408,18 +425,17 @@
 <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;POD.save&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">save</span><span class="p">(</span><span class="n">fname</span><span class="p">:</span><span class="nb">str</span><span class="p">,</span><span class="n">U</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">S</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">V</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span><span class="n">ptable</span><span class="p">:</span><span class="n">PartitionTable</span><span class="p">,</span><span class="n">nvars</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span><span class="n">pointData</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span><span class="n">mode</span><span class="p">:</span><span class="nb">str</span><span class="o">=</span><span class="s1">&#39;w&#39;</span><span class="p">):</span>
 <span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Store POD results in serial or parallel according to the partition used to compute the POD. It will be saved on a h5 file.</span>
+<span class="sd">	Save POD results to an HDF5 file, in serial or in parallel.</span>
 
 <span class="sd">	Args:</span>
-<span class="sd">		fname (str): path to the .h5 file in which the POD will be saved</span>
-<span class="sd">		U (np.ndarray): spatial modes to save. To avoid saving the spatial modes, just give None as input</span>
-<span class="sd">		S (np.ndarray): singular values to save. To avoid saving the singular values, just give None as input</span>
-<span class="sd">		V (np.ndarray): temporal coefficients to save. To avoid saving the temporal coefficients, just give None as input</span>
-<span class="sd">		ptable (PartitionTable): partition table used to compute the POD</span>
-<span class="sd">		nvars (int, optional): number of concatenated variables when computing the POD (default ``1``)</span>
-<span class="sd">		pointData (bool, optional): bool to specify if the POD was performed either on point data or cell data (default ``True``)</span>
-<span class="sd">		mode (str, optional): mode in which the HDF5 file is opened, &#39;w&#39; stands for write mode and &#39;a&#39; stands for append mode. Write mode will overwrite the file and append mode will add the informaiton at the end of the current file, choose with great care what to do in your case (default ``w``).</span>
-
+<span class="sd">		fname (str): Path of the .h5 file.</span>
+<span class="sd">		U (np.ndarray): Local rows of the spatial modes, or None to skip them.</span>
+<span class="sd">		S (np.ndarray): Singular values, or None to skip them.</span>
+<span class="sd">		V (np.ndarray): Temporal coefficients, or None to skip them.</span>
+<span class="sd">		ptable (PartitionTable): Partition table used to compute the decomposition.</span>
+<span class="sd">		nvars (int, optional): Number of variables stacked in the data (default: ``1``).</span>
+<span class="sd">		pointData (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).</span>
+<span class="sd">		mode (str, optional): Mode to open the file, ``&#39;w&#39;`` to overwrite it or ``&#39;a&#39;`` to add to it; in append mode the partition table is not saved again (default: ``&#39;w&#39;``).</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="n">io</span><span class="o">.</span><span class="n">h5_save_POD</span><span class="p">(</span><span class="n">fname</span><span class="p">,</span><span class="n">gpu_to_cpu</span><span class="p">(</span><span class="n">U</span><span class="p">),</span><span class="n">gpu_to_cpu</span><span class="p">(</span><span class="n">S</span><span class="p">),</span><span class="n">gpu_to_cpu</span><span class="p">(</span><span class="n">V</span><span class="p">),</span><span class="n">ptable</span><span class="p">,</span><span class="n">nvars</span><span class="o">=</span><span class="n">nvars</span><span class="p">,</span><span class="n">pointData</span><span class="o">=</span><span class="n">pointData</span><span class="p">,</span><span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">)</span></div>
 
@@ -430,17 +446,16 @@
 <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;POD.load&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">load</span><span class="p">(</span><span class="n">fname</span><span class="p">:</span><span class="nb">str</span><span class="p">,</span><span class="nb">vars</span><span class="p">:</span><span class="nb">list</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;U&#39;</span><span class="p">,</span><span class="s1">&#39;S&#39;</span><span class="p">,</span><span class="s1">&#39;V&#39;</span><span class="p">],</span><span class="n">nmod</span><span class="p">:</span><span class="nb">int</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span><span class="n">ptable</span><span class="p">:</span><span class="n">PartitionTable</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
 <span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Load POD results from a .h5 file in serial or parallel according to the partition used to compute the POD.</span>
+<span class="sd">	Load POD results from an HDF5 file, in serial or in parallel.</span>
 
 <span class="sd">	Args:</span>
-<span class="sd">		fname (str): path to the .h5 file in which the POD was saved</span>
-<span class="sd">		vars (list): list of variables to load. The following notation, consistent with the save function, is used,</span>
-<span class="sd">			&#39;U&#39;: spatial modes</span>
-<span class="sd">			&#39;S&#39;: singular values</span>
-<span class="sd">			&#39;V&#39;: temporal coefficients</span>
-<span class="sd">		the default option is to load them all, but it is not recommended to load the spatial modes if they are not going to be used during the rest of the script.</span>
-<span class="sd">		nmod (int, optional): number of modes to load. By default it will load all the saved modes (default, ``-1``)</span>
-<span class="sd">		ptable (PartitionTable, optional): partition table to use when loading the data (default ``None``).</span>
+<span class="sd">		fname (str): Path of the .h5 file.</span>
+<span class="sd">		vars (list, optional): Variables to load, in this order: ``&#39;U&#39;`` spatial modes, ``&#39;S&#39;`` singular values, ``&#39;V&#39;`` temporal coefficients (default: ``[&#39;U&#39;,&#39;S&#39;,&#39;V&#39;]``).</span>
+<span class="sd">		nmod (int, optional): Number of modes to load; -1 loads them all (default: ``-1``).</span>
+<span class="sd">		ptable (PartitionTable, optional): Partition table to read the spatial modes with; the one in the file when None (default: ``None``).</span>
+
+<span class="sd">	Returns:</span>
+<span class="sd">		list: The requested arrays, in the order of vars.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 	<span class="k">return</span> <span class="n">io</span><span class="o">.</span><span class="n">h5_load_POD</span><span class="p">(</span><span class="n">fname</span><span class="p">,</span><span class="nb">vars</span><span class="p">,</span><span class="n">nmod</span><span class="p">,</span><span class="n">ptable</span><span class="p">)</span></div>
 
@@ -450,31 +465,33 @@
 <span class="nd">@cr</span><span class="p">(</span><span class="s1">&#39;POD.cluster&#39;</span><span class="p">)</span>
 <span class="k">def</span> <span class="nf">coherent_modes</span><span class="p">(</span><span class="n">V</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">time</span><span class="p">:</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">divide_variance</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">ncomp</span><span class="p">:</span><span class="nb">int</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">confidence</span><span class="p">:</span><span class="nb">bool</span><span class="o">=</span><span class="mf">0.8</span><span class="p">):</span>
 <span class="w">	</span><span class="sa">r</span><span class="sd">&#39;&#39;&#39;</span>
-<span class="sd">	Cluster the modes according to the coherence of their temporal coefficient. Methodology fully described in:</span>
+<span class="sd">	Split the POD modes into coherent and non coherent ones.</span>
 
-<span class="sd">	Eiximeno, B., Sanchís-Agudo, M., Miró, A., Rodríguez, I., Vinuesa, R., &amp; Lehmkuhl, O. (2024). </span>
-<span class="sd">	On Deep-Learning-Based Closures for Algebraic Surrogate Models of Turbulent Flows. arXiv preprint arXiv:2412.04239.  	</span>
-<span class="sd">	https://doi.org/10.48550/arXiv.2412.04239</span>
+<span class="sd">	A PCA of the power spectral densities of the temporal coefficients gives a</span>
+<span class="sd">	Hotelling T2 score per mode; the modes above the limit are coherent. The method</span>
+<span class="sd">	is described in Eiximeno, B., Sanchis-Agudo, M., Miro, A., Rodriguez, I.,</span>
+<span class="sd">	Vinuesa, R. and Lehmkuhl, O. (2025), On deep-learning-based closures for</span>
+<span class="sd">	algebraic surrogate models of turbulent flows, J. Fluid Mech., 1020, A36,</span>
+<span class="sd">	doi: 10.1017/jfm.2025.10610.</span>
 
 <span class="sd">	Args:</span>
-<span class="sd">		V (np.ndarray): temporal coefficients of the POD modes</span>
-<span class="sd">		time (np.ndarray): instants where the coefficients are computed</span>
-<span class="sd">		divide_variance (bool, optional): whether to normalize the power spectral density with its variance when doing PCA (default ```False```)</span>
-<span class="sd">		ncomp (int, optional): number of components to summarize the scores from PCA analysis when computing T2 (default: ``1``)</span>
-<span class="sd">		confidence (float, optional): threshold confidence interval for clustering according to the T2 statistic. It is computed as in a F probability distribution (default: ``0.8``).</span>
+<span class="sd">		V (np.ndarray): Temporal coefficients (K,N).</span>
+<span class="sd">		time (np.ndarray): Instants of the snapshots (N,).</span>
+<span class="sd">		divide_variance (bool, optional): Divide the spectra by their variance in the PCA (default: ``False``).</span>
+<span class="sd">		ncomp (int, optional): Number of PCA components in the T2 score (default: ``1``).</span>
+<span class="sd">		confidence (float, optional): Confidence level of the T2 limit (default: ``0.8``).</span>
 
 <span class="sd">	Returns:</span>
-<span class="sd">		[np.ndarray, float, np.ndarray, np.ndarray]: T2 scores, limit between the coherent and non-coherent modes and the arrays containing the coherent and non-coherent modes, respectively.</span>
-<span class="sd">	</span>
+<span class="sd">		tuple[np.ndarray, float, np.ndarray, np.ndarray]: T2 score of each mode, T2 limit, indices of the coherent modes and indices of the non coherent modes.</span>
 <span class="sd">	&#39;&#39;&#39;</span>
 
 	<span class="k">for</span> <span class="n">ii</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">V</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
 		<span class="n">Vnmean</span>  <span class="o">=</span> <span class="n">V</span><span class="p">[</span><span class="n">ii</span><span class="p">,:]</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">V</span><span class="p">[</span><span class="n">ii</span><span class="p">,:])</span>
 		<span class="n">f1</span><span class="p">,</span> <span class="n">ps1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">fft</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">double</span><span class="p">),</span> <span class="n">Vnmean</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">double</span><span class="p">),</span> <span class="n">equispaced</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
 		<span class="k">if</span> <span class="n">ii</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-			<span class="n">power</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">V</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="n">f1</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
-		<span class="n">power</span><span class="p">[</span><span class="n">ii</span><span class="p">,:]</span> <span class="o">=</span> <span class="n">ps1</span>
-	<span class="n">T</span><span class="p">,</span><span class="n">P</span> <span class="o">=</span> <span class="n">pcarun</span><span class="p">(</span><span class="n">power</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">divide_variance</span><span class="o">=</span><span class="n">divide_variance</span><span class="p">)</span>
+			<span class="n">power</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">f1</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="n">V</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+		<span class="n">power</span><span class="p">[:,</span><span class="n">ii</span><span class="p">]</span> <span class="o">=</span> <span class="n">ps1</span>
+	<span class="n">T</span><span class="p">,</span><span class="n">P</span> <span class="o">=</span> <span class="n">pcarun</span><span class="p">(</span><span class="n">power</span><span class="p">,</span> <span class="n">divide_variance</span><span class="o">=</span><span class="n">divide_variance</span><span class="p">)</span>
 	<span class="n">T2</span><span class="p">,</span> <span class="n">T2_limit</span> <span class="o">=</span> <span class="n">T2score</span><span class="p">(</span><span class="n">P</span><span class="p">,</span> <span class="n">ncomp</span><span class="o">=</span><span class="n">ncomp</span><span class="p">,</span> <span class="n">confidence</span><span class="o">=</span><span class="n">confidence</span><span class="p">)</span>	
 	<span class="n">imodes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">T2</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
 
@@ -521,7 +538,7 @@
 
   <p class="copyright">
     
-      © Copyright 2023-2025.
+      © Copyright 2023-2026.
       <br/>
     
   </p>
