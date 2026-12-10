@@ -14,8 +14,12 @@ from ..utils.cr     import cr
 
 @cr('pklIO.save')
 def pkl_save(fname,obj):
-	'''
-	Save an object in pkl format
+	r'''
+	Save an object with pickle.
+
+	Args:
+		fname (str): Path of the file.
+		obj (object): Object to save.
 	'''
 	f = open(fname,'wb')
 	pkl.dump(obj,f)
@@ -24,8 +28,14 @@ def pkl_save(fname,obj):
 
 @cr('pklIO.load')
 def pkl_load(fname):
-	'''
-	Load an object in pkl format
+	r'''
+	Load an object saved with pickle.
+
+	Args:
+		fname (str): Path of the file.
+
+	Returns:
+		object: The loaded object.
 	'''
 	f = open(fname,'rb')
 	out = pkl.load(f)

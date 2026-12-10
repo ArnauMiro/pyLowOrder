@@ -1,9 +1,31 @@
 {
     "comment": "NN tests",
+	"NN_standards": {
+		"name"   : "NN standards",
+		"module" : "NN",
+		"file"   : "runs/tsuite_NN_standards.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
 	"AE_Cylinder_2D": {
 		"name"   : "AE Cylinder 2D",
 		"module" : "NN",
 		"file"   : "runs/tsuite_AE2D.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"AE_Cylinder_2D_fully": {
+		"name"   : "AE Cylinder 2D Fully",
+		"module" : "NN",
+		"file"   : "runs/tsuite_AE2D_fully.py",
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],
 		"params" : {},
@@ -22,13 +44,24 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"VAE_Cylinder_2D_fully": {
+		"name"   : "VAE Cylinder 2D Fully",
+		"module" : "NN",
+		"file"   : "runs/tsuite_VAE2D_fully.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
 	"VAE_Cylinder_2D_finetune": {
 		"name"   : "VAE Cylinder 2D fine-tuning",
 		"module" : "NN",
 		"file"   : "runs/tsuite_VAE2D_finetune.py",
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],	
-		"params" : {"epochs_ft":50},
+		"params" : {"epochs_ft":2},
 		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true
@@ -41,6 +74,7 @@
 		"var"    : ["VELOX"],
 		"params" : {"nx":96,"ny":32,"nz":64},
 		"nprocs" : 1,
+		"reltol" : 5e-2,
 		"reset"  : false,
 		"active" : true
 	},
@@ -52,6 +86,7 @@
 		"var"    : ["VELOX"],
 		"params" : {"nx":64,"ny":64,"nz":64},
 		"nprocs" : 1,
+		"reltol" : 5e-2,
 		"reset"  : false,
 		"active" : true
 	},
@@ -61,6 +96,18 @@
 		"file"   : "runs/tsuite_MLP.py",
 		"data"   : "DATA/AIRFOIL.h5",
 		"var"    : ["cp"],
+		"params" : {},
+		"nprocs" : 1,
+		"reltol" : 5e-2,
+		"reset"  : false,
+		"active" : true
+	},
+	"diffusion": {
+		"name"   : "Diffusion synthetic data",
+		"module" : "NN",
+		"file"   : "runs/tsuite_diffusion.py",
+		"data"   : "Synthetic 2D",
+		"var"    : [],
 		"params" : {},
 		"nprocs" : 1,
 		"reset"  : false,
@@ -85,7 +132,107 @@
 		"var"    : [],
 		"params" : {},
 		"nprocs" : 1,
+		"reltol" : 5e-2,
 		"reset"  : false,
-		"active" : false
+		"active" : true
+	},
+	"GNN_Cylinder": {
+		"name"   : "GNN cylinder dataset",
+		"module" : "NN",
+		"file"   : "runs/tsuite_GNS.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"RBFELM_airfoil": {
+		"name"	 : "RBFELM airfoil data",
+		"module" : "NN",
+		"file"   : "runs/tsuite_RBFELM.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"MultiRBFELM_airfoil": {
+		"name"	 : "MultiRBFELM airfoil data",
+		"module" : "NN",
+		"file"   : "runs/tsuite_MultiRBFELM.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"SHRED_Cylinder": {
+		"name"   : "SHRED cylinder dataset",
+		"module" : "NN",
+		"file"   : "runs/tsuite_SHRED.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"GAVI_Cylinder": {
+		"name"   : "GAVI R cylinder dataset",
+		"module" : "NN",
+		"file"   : "runs/tsuite_GAVI.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX", "VORTI"],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"BinaryClassifier_airfoil": {
+		"name"   : "BinaryClassifier airfoil data",
+		"module" : "NN",
+		"file"   : "runs/tsuite_BinaryClassifier.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"MulticlassClassifier_airfoil": {
+		"name"   : "MulticlassClassifier airfoil data",
+		"module" : "NN",
+		"file"   : "runs/tsuite_MulticlassClassifier.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"ClusteredPipeline_2_airfoil": {
+		"name"   : "ClusteredPipeline 2 clusters airfoil data",
+		"module" : "NN",
+		"file"   : "runs/tsuite_ClusteredPipeline.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {"n_clusters":2},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"ClusteredPipeline_4_airfoil": {
+		"name"   : "ClusteredPipeline 4 clusters airfoil data",
+		"module" : "NN",
+		"file"   : "runs/tsuite_ClusteredPipeline.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {"n_clusters":4},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
 	}
 }

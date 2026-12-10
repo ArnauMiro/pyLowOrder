@@ -20,10 +20,10 @@ ctypedef fused real:
 	double
 
 ctypedef fused realM:
-	float[:]
-	double[:]
-	float[:,:]
-	double[:,:]
+	float[::1]
+	double[::1]
+	float[:,::1]
+	double[:,::1]
 
 
 @cr('math.RMSE')
@@ -34,22 +34,22 @@ ctypedef fused realM:
 @cython.cdivision(True)    # turn off zero division check
 def RMSE(realM A, realM B, int relative=True):
 	r'''
-	Compute the root mean square error between A and B
+	Root mean square error between two arrays distributed over the MPI ranks.
 
 	Args:
-		A (np.ndarray).
-		B (np.ndarray).
-		relative (bool, optional): default(``True``).
+		A (np.ndarray): Local part of the reference array.
+		B (np.ndarray): Local part of the approximation, with the shape of A.
+		relative (bool, optional): Divide by the norm of A instead of the number of entries (default: ``True``).
 
 	Returns:
-		(float): Root mean square error.
+		float: sqrt(sum((A-B)^2)/sum(A^2)) if relative, else the root mean square of A-B; the same on every rank.
 	'''
 	cdef int m = A.shape[0], n = A.shape[1] if A.ndim > 1 else 1
-	if realM is double[:]:
+	if realM is double[::1]:
 		return c_dRMSE_relative(&A[0],&B[0],m,n) if relative else c_dRMSE(&A[0],&B[0],m,n)
-	elif realM is double[:,:]:
+	elif realM is double[:,::1]:
 		return c_dRMSE_relative(&A[0,0],&B[0,0],m,n) if relative else c_dRMSE(&A[0,0],&B[0,0],m,n)
-	elif realM is float[:]:
+	elif realM is float[::1]:
 		return c_sRMSE_relative(&A[0],&B[0],m,n) if relative else c_sRMSE(&A[0],&B[0],m,n)
 	else:
 		return c_sRMSE_relative(&A[0,0],&B[0,0],m,n) if relative else c_sRMSE(&A[0,0],&B[0,0],m,n)
@@ -62,21 +62,21 @@ def RMSE(realM A, realM B, int relative=True):
 @cython.cdivision(True)    # turn off zero division check
 def MAE(realM A, realM B):
 	r'''
-	Compute mean absolute error between A and B
+	Mean absolute error between two arrays distributed over the MPI ranks.
 
 	Args:
-		A (np.ndarray).
-		B (np.ndarray).
+		A (np.ndarray): Local part of the reference array.
+		B (np.ndarray): Local part of the approximation, with the shape of A.
 
 	Returns:
-		(float): Mean absolute error.
+		float: Mean of abs(A-B), the same on every rank.
 	'''
 	cdef int m = A.shape[0], n = A.shape[1] if A.ndim > 1 else 1
-	if realM is double[:]:
+	if realM is double[::1]:
 		return c_dMAE(&A[0],&B[0],m,n)
-	elif realM is double[:,:]:
+	elif realM is double[:,::1]:
 		return c_dMAE(&A[0,0],&B[0,0],m,n) 
-	elif realM is float[:]:
+	elif realM is float[::1]:
 		return c_sMAE(&A[0],&B[0],m,n)
 	else:
 		return c_sMAE(&A[0,0],&B[0,0],m,n)
@@ -89,21 +89,21 @@ def MAE(realM A, realM B):
 @cython.cdivision(True)    # turn off zero division check
 def r2(realM A, realM B):
 	r'''
-	Compute r2 score between A and B
+	Coefficient of determination between two arrays distributed over the MPI ranks.
 
 	Args:
-		A (np.ndarray).
-		B (np.ndarray).
+		A (np.ndarray): Local part of the reference array.
+		B (np.ndarray): Local part of the approximation, with the shape of A.
 
 	Returns:
-		(float): r2 score .
+		float: 1 - sum((A-B)^2)/sum((A-mean(A))^2), the same on every rank.
 	'''
 	cdef int m = A.shape[0], n = A.shape[1] if A.ndim > 1 else 1
-	if realM is double[:]:
+	if realM is double[::1]:
 		return c_dr2(&A[0],&B[0],m,n)
-	elif realM is double[:,:]:
+	elif realM is double[:,::1]:
 		return c_dr2(&A[0,0],&B[0,0],m,n)
-	elif realM is float[:]:
+	elif realM is float[::1]:
 		return c_sr2(&A[0],&B[0],m,n)
 	else:
 		return c_sr2(&A[0,0],&B[0,0],m,n)
@@ -113,11 +113,11 @@ def r2(realM A, realM B):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _sMRE_array(float[:,:] A, float[:,:] B, int axis=1):
+def _sMRE_array(float[:,::1] A, float[:,::1] B, int axis=1):
 	'''
 	Mean relative error computed along a certain axis of the array.
 	'''
-	cdef int m = A.shape[0], n = A.shape[1], ldim = m if axis == 0 else n
+	cdef int m = A.shape[0], n = A.shape[1], ldim = n if axis == 0 else m
 	cdef np.ndarray[np.float32_t,ndim=1] out = np.zeros((ldim,),dtype=np.float32)
 	c_sMRE_array(&out[0],&A[0,0],&B[0,0],m,n,axis)
 	return out
@@ -127,11 +127,11 @@ def _sMRE_array(float[:,:] A, float[:,:] B, int axis=1):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _dMRE_array(double[:,:] A, double[:,:] B, int axis=1):
+def _dMRE_array(double[:,::1] A, double[:,::1] B, int axis=1):
 	'''
 	Mean relative error computed along a certain axis of the array.
 	'''
-	cdef int m = A.shape[0], n = A.shape[1], ldim = m if axis == 0 else n
+	cdef int m = A.shape[0], n = A.shape[1], ldim = n if axis == 0 else m
 	cdef np.ndarray[np.double_t,ndim=1] out = np.zeros((ldim,),dtype=np.double)
 	c_dMRE_array(&out[0],&A[0,0],&B[0,0],m,n,axis)
 	return out
@@ -142,17 +142,17 @@ def _dMRE_array(double[:,:] A, double[:,:] B, int axis=1):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def MRE_array(real[:,:] A, real[:,:] B, int axis=1):
+def MRE_array(real[:,::1] A, real[:,::1] B, int axis=1):
 	r'''
 	Mean relative error computed along a certain axis of the array.
 
 	Args:
 		A (np.ndarray): original field.
 		B (np.ndarray): field which we want to compute the MRE of.
-		axis (int, optional): along which axis the MRE will be computed (default ``1``).
+		axis (int, optional): along which axis the MRE will be computed (default: ``1``).
 
 	Returns:
-		(np.ndarray): Mean relative error.
+		np.ndarray: Mean relative error.
 	'''
 	if real is double:
 		return _dMRE_array(A,B,axis)

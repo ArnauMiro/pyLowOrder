@@ -1,14 +1,28 @@
-import os
-import torch
-import numpy as np
-import torch.nn as nn
+#!/usr/bin/env python
+#
+# pyLOM - Python Low Order Modeling.
+#
+# MLP (Multilayer Perceptron) class.
+#
+# Last rev: 08/12/2026
+#
+# Precision: a Dataset keeps the precision it was given, and the data is converted to
+# the model's own dtype when it enters the model. The model's dtype is the dtype of its
+# weights, next(self.parameters()).dtype: float32 by default, float64 if the model is
+# converted after building (.double() or .to(torch.float64)) or built after
+# torch.set_default_dtype(torch.float64).
 
-from torch.utils.data import DataLoader
-from typing import Dict, List, Tuple, Callable
-from ..optimizer import OptunaOptimizer, TrialPruned
-from .. import DEVICE, set_seed  # pyLOM/NN/__init__.py
-from ... import pprint, cr  # pyLOM/__init__.py
-from ...utils.errors import raiseWarning
+import os, numpy as np, torch, torch.nn as nn
+
+from typing             import Dict, List, Tuple, Callable
+from torch.utils.data   import DataLoader
+
+from ..                 import DEVICE, PIN_MEMORY, set_seed
+from ..optimizer        import OptunaOptimizer, TrialPruned
+from ..loss             import BaseLossFunction, TorchLossAdapter
+from ...                import pprint, cr
+from ...utils.errors    import raiseWarning, raiseError
+from ..utils.deploy     import export, _random_input
 
 
 class MLP(nn.Module):
@@ -22,11 +36,14 @@ class MLP(nn.Module):
         n_layers (int): Number of hidden layers.
         hidden_size (int): Number of neurons in each hidden layer.
         p_dropouts (float, optional): Dropout probability for the hidden layers (default: ``0.0``).
-        checkpoint_file (str, optional): Path to a checkpoint file to load the model from (default: ``None``).
         activation (torch.nn.Module, optional): Activation function to use (default: ``torch.nn.functional.relu``).
-        device (torch.device, optional): Device to use (default: ``torch.device("cpu")``).
+        device (torch.device, optional): Device to use (default: ``DEVICE``, CUDA if available).
+        initialization (Callable, optional): Initialization function for the weights (default: ``torch.nn.init.xavier_uniform_``).
+        initialization_kwargs (Dict, optional): Additional keyword arguments for the initialization function (default: ``{}``).
         seed (int, optional): Seed for reproducibility (default: ``None``).
-        kwargs: Additional keyword arguments.
+        model_name (str, optional): Name of the model used as a base for the model name (default: ``"mlp"``).
+        verbose (bool, optional): If ``True``, prints the model parameters and total size (default: ``True``).
+        **kwargs: Not used.
     """
     def __init__(
         self,
@@ -40,8 +57,14 @@ class MLP(nn.Module):
         initialization: Callable = torch.nn.init.xavier_uniform_,
         initialization_kwargs: Dict = {},
         seed: int = None,
+        model_name: str = "mlp",
+        verbose: bool = True,
         **kwargs: Dict,
     ):
+        super().__init__()
+        if seed is not None:
+            set_seed(seed)
+        
         self.input_size = input_size
         self.output_size = output_size
         self.n_layers = n_layers
@@ -51,19 +74,17 @@ class MLP(nn.Module):
         self.device = device
         self.initialization = initialization
         self.initialization_kwargs = initialization_kwargs
+        self.seed = seed
+        self.model_name = model_name
 
-        super().__init__()
-        if seed is not None:
-            set_seed(seed)
-        
         self.layers = nn.ModuleList()
-        for i in range(n_layers):
-            in_size = input_size if i == 0 else hidden_size
-            out_size = hidden_size
+        for i in range(self.n_layers + 1):
+            in_size = self.input_size if i == 0 else self.hidden_size
+            out_size = self.hidden_size
             self.layers.append(nn.Linear(in_size, out_size))
-            if p_dropouts > 0:
-                self.layers.append(nn.Dropout(p_dropouts))
-        self.oupt = nn.Linear(hidden_size, output_size)
+            if self.p_dropouts > 0:
+                self.layers.append(nn.Dropout(self.p_dropouts))
+        self.oupt = nn.Linear(self.hidden_size, self.output_size)
 
         for layer in self.layers:
             if isinstance(layer, nn.Linear):
@@ -73,13 +94,85 @@ class MLP(nn.Module):
         nn.init.zeros_(self.oupt.bias)
 
         self.to(self.device)
+        if verbose:
+            pprint(0, f"Creating model: {self._model_name}")
+            keys_print = [
+                "input_size",
+                "output_size",
+                "n_layers",
+                "hidden_size",
+                "p_dropouts",
+                "activation",
+                "device",
+                "initialization",
+                "initialization_kwargs",
+                "seed",
+                "model_name",
+            ]
+            for key in keys_print:
+                value = getattr(self, key)
+                if callable(value):
+                    value = value.__name__
+                pprint(0, f"\t{key}: {value}")
+            pprint(
+                0,
+                f"\ttotal_size (trainable parameters): {self._count_n_parameters()}\n"
+            )
     
     def forward(self, x):
+        r"""
+        Do a forward evaluation of the data.
+
+        Args:
+            x (torch.Tensor): Input data to the neural network.
+
+        Returns:
+            torch.Tensor: Prediction of the neural network.
+        """
         for layer in self.layers:
             z = self.activation(layer(x))
             x = z
         z = self.oupt(x)
         return z
+    
+    @property
+    def model_name(self) -> str:
+        r"""str: Name of the model, a non empty string."""
+        return self._model_name
+    
+    @model_name.setter
+    def model_name(self, value: str) -> None:
+        if not isinstance(value, str):
+            raiseError("model_name must be a string")
+        value = value.strip()
+        if not value:
+            raiseError("model_name cannot be empty")
+        self._model_name = value
+
+    def _count_n_parameters(self) -> int:
+        r"""
+        Number of trainable parameters.
+        """
+        return sum(p.numel() for p in self.parameters() if p.requires_grad)
+
+    def unpack_batch(self, batch):
+        r"""
+        Split a batch into its inputs and targets.
+
+        Args:
+            batch (tuple): Batch with two (x, y) or four (x, x_neighbors, y, y_neighbors) tensors.
+
+        Returns:
+            dict: Dictionary with the keys ``"x"``, ``"x_neighbors"``, ``"y"`` and ``"y_neighbors"``. The neighbors are ``None`` for a batch of two tensors.
+        """
+        if len(batch) == 2:
+            x, y = batch
+            return {"x": x,"x_neighbors": None, "y": y, "y_neighbors": None}
+        elif len(batch) == 4:
+            x, x_neighbors, y, y_neighbors = batch
+            return {"x": x, "x_neighbors": x_neighbors, "y": y, "y_neighbors": y_neighbors}
+        else:
+            raiseError("Unexpected batch format")
     
     @cr('MLP.fit')
     def fit(
@@ -87,14 +180,19 @@ class MLP(nn.Module):
         train_dataset: torch.utils.data.Dataset,
         eval_dataset: torch.utils.data.Dataset = None,
         epochs: int = 100,
+        batch_size: int = 32,
         lr: float = 0.001,
-        lr_gamma: float = 1,
-        lr_scheduler_step: int = 1,
-        loss_fn: torch.nn.Module = torch.nn.MSELoss(),
+        loss_fn: BaseLossFunction | torch.nn.Module = torch.nn.MSELoss(),
+        loss_fn_kwargs: dict = {},
         optimizer_class: torch.optim.Optimizer = torch.optim.Adam,
-        scheduler_class: torch.optim.lr_scheduler.LRScheduler = torch.optim.lr_scheduler.StepLR,
+        scheduler_class: torch.optim.lr_scheduler.LRScheduler = None,
+        optimizer_kwargs: dict = {},
+        scheduler_kwargs: dict = {},
+        dataloader_kwargs: dict = {},
+        save_logs_path: str = None,
         print_rate_batch: int = 0,
         print_rate_epoch: int = 1,
+        save_best: bool = False,
         **kwargs,
     )-> Dict[str, List[float]]:
         r"""
@@ -102,119 +200,210 @@ class MLP(nn.Module):
         
         Args:
             train_dataset (torch.utils.data.Dataset): Training dataset to fit the model.
-            eval_dataset (torch.utils.data.Dataset): Evaluation dataset to evaluate the model after each epoch (default: ``None``).
+            eval_dataset (torch.utils.data.Dataset, optional): Evaluation dataset to evaluate the model after each epoch (default: ``None``).
             epochs (int, optional): Number of epochs to train the model (default: ``100``).
+            batch_size (int, optional): Batch size for training (default: ``32``).
             lr (float, optional): Learning rate for the optimizer (default: ``0.001``).
-            lr_gamma (float, optional): Multiplicative factor of learning rate decay (default: ``1``).
-            lr_scheduler_step (int, optional): Number of epochs to decay the learning rate (default: ``1``).
-            loss_fn (torch.nn.Module, optional): Loss function to optimize (default: ``torch.nn.MSELoss()``).
+            loss_fn (torch.nn.Module, optional): Loss function class to train with (default: ``torch.nn.MSELoss()``).
+            loss_fn_kwargs (dict, optional): Additional keyword arguments to pass to the loss function (default: ``{}``).
             optimizer_class (torch.optim.Optimizer, optional): Optimizer class to use (default: ``torch.optim.Adam``).
-            scheduler_class (torch.optim.lr_scheduler._LRScheduler, optional): Learning rate scheduler class to use. If ``None``, no scheduler will be used (default: ``torch.optim.lr_scheduler.StepLR``).
-            print_rate_batch (int, optional): Print loss every ``print_rate_batch`` batches (default: ``1``). If set to ``0``, no print will be done.
+            scheduler_class (torch.optim.lr_scheduler._LRScheduler, optional): Learning rate scheduler class to use. If ``None``, no scheduler will be used (default: ``None``).
+            optimizer_kwargs (dict, optional): Additional keyword arguments to pass to the optimizer (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/optim.html#torch.optim.Optimizer.
+            scheduler_kwargs (dict, optional): Additional keyword arguments to pass to the scheduler (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/optim.html#torch.optim.lr_scheduler._LRScheduler.
+            dataloader_kwargs (dict, optional): Additional keyword arguments to pass to the dataloader (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader. Overrides the following defaults: ``batch_size`` (taken from the ``batch_size`` argument),``shuffle=True``, ``num_workers=0``, ``pin_memory=PIN_MEMORY`` (``True`` if CUDA is available).
+            save_logs_path (str, optional): Path to save the training results. If ``None``, no results will be saved (default: ``None``).
+            print_rate_batch (int, optional): Print loss every ``print_rate_batch`` batches (default: ``0``). If set to ``0``, no print will be done.
             print_rate_epoch (int, optional): Print loss every ``print_rate_epoch`` epochs (default: ``1``). If set to ``0``, no print will be done.
-            kwargs (dict, optional): Additional keyword arguments to pass to the DataLoader. Can be used to set the parameters of the DataLoader (see PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader):
-                
-                - batch_size (int, optional): Batch size (default: ``32``).
-                - shuffle (bool, optional): Shuffle the data (default: ``True``).
-                - num_workers (int, optional): Number of workers to use (default: ``0``).
-                - pin_memory (bool, optional): Pin memory (default: ``True``).
+            save_best (bool, optional): Whether to save the best model during training (default: ``False``). If ``True``, the model will be saved in the `save_logs_path` directory with the name `best_model_{model_name}.pth`.
+            **kwargs: Not used.
 
         Returns:
-            Dict[str, List[float]]: Dictionary containing the training and evaluation losses.
+            Dict[str, List[float]]: Dictionary containing the training and evaluation results:
+
+                - "train_loss": List of training losses for each epoch.
+                - "test_loss": List of evaluation losses for each epoch (if eval_dataset is provided).
+                - "lr": List of learning rates for each epoch.
+                - "loss_iterations_train": List of training losses for each iteration.
+                - "loss_iterations_test": List of evaluation losses for each iteration (if eval_dataset is provided).
+                - "grad_norms": List of gradient norms for each iteration.
+                - "check": List with a single boolean indicating successful training.
         """
-        dataloader_params = {
-            "batch_size": 32,
+        _dataloader_kwargs = {
+            "batch_size": batch_size,
             "shuffle": True,
             "num_workers": 0,
-            "pin_memory": True,
+            "pin_memory": PIN_MEMORY,
+            **dataloader_kwargs,
         }
 
         if not hasattr(self, "train_dataloader"):
-            for key in dataloader_params.keys():
-                if key in kwargs:
-                    dataloader_params[key] = kwargs[key]
-            self.train_dataloader = DataLoader(train_dataset, **dataloader_params)
+            self.train_dataloader = DataLoader(train_dataset, **_dataloader_kwargs)
         
         if not hasattr(self, "eval_dataloader") and eval_dataset is not None:
-            for key in dataloader_params.keys():
-                if key in kwargs:
-                    dataloader_params[key] = kwargs[key]
-            self.eval_dataloader = DataLoader(eval_dataset, **dataloader_params)
+            self.eval_dataloader = DataLoader(eval_dataset, **_dataloader_kwargs)
 
         if not hasattr(self, "optimizer"):
-            self.optimizer = optimizer_class(self.parameters(), lr=lr)
+            self.optimizer = optimizer_class(
+                self.parameters(),
+                lr=lr,
+                **optimizer_kwargs
+            )
         if not hasattr(self, "scheduler"):
-            self.scheduler = scheduler_class(self.optimizer, step_size=lr_scheduler_step, gamma=lr_gamma) if scheduler_class is not None else None
+            if scheduler_class is not None:
+                self.scheduler = scheduler_class(
+                    self.optimizer,
+                    **scheduler_kwargs
+                )
+            else:
+                self.scheduler = None
         
         if hasattr(self, "checkpoint"):
-            self.optimizer.load_state_dict(self.checkpoint["state"][0])
-            if self.scheduler is not None and len(self.checkpoint["state"][1]) > 0:
-                self.scheduler.load_state_dict(self.checkpoint["state"][1])
-                self.scheduler.gamma = lr_gamma
-                self.scheduler.step_size = lr_scheduler_step
-            epoch_list = self.checkpoint["state"][2]
-            train_loss_list = self.checkpoint["state"][3]
-            test_loss_list = self.checkpoint["state"][4]
+            results_fn = os.path.join(save_logs_path,f"training_results_{self._model_name}.npy")
+            if "optimizer" in self.checkpoint:
+                self.optimizer.load_state_dict(self.checkpoint["optimizer"])
+            if "scheduler" in self.checkpoint and self.scheduler is not None: 
+                self.scheduler.load_state_dict(self.checkpoint["scheduler"])
+            if os.path.isfile(results_fn):
+                results = np.load(results_fn, allow_pickle=True).item()
+                train_losses = results["train_loss"].tolist()
+                test_losses = results["test_loss"].tolist()
+                loss_iterations_train = results["loss_iterations_train"].tolist()
+                loss_iterations_test = results["loss_iterations_test"].tolist()
+                current_lr_vec = results["lr"].tolist()
+                grad_norms = results["grad_norms"].tolist()
         else:
-            epoch_list = []
-            train_loss_list = []
-            test_loss_list = []
+            train_losses = []
+            test_losses = []
+            loss_iterations_train = []
+            loss_iterations_test = []
+            current_lr_vec = []
+            grad_norms = []
 
-        total_epochs = len(epoch_list)+epochs
-        for epoch in range(1+len(epoch_list), 1+total_epochs):
+        total_epochs = len(train_losses) + epochs
+        self.mname = f"{self._model_name}_{total_epochs:05d}"
+
+        if isinstance(loss_fn, BaseLossFunction):
+            pass
+        elif isinstance(loss_fn, torch.nn.Module):
+            loss_fn = TorchLossAdapter(loss_fn)
+        elif callable(loss_fn) and issubclass(loss_fn, BaseLossFunction):
+            loss_fn = loss_fn(**loss_fn_kwargs)
+        else:
+            raiseError("loss_fn must be either a BaseLossFunction, a torch.nn.Module, or a BaseLossFunction callable class")
+
+        def compute_loss(batch, mode="train"):
+            batch = self.unpack_batch(batch)
+            if mode == "train":
+                return loss_fn(self, batch)
+            elif mode == "eval":
+                preds = self(batch["x"])
+                return torch.nn.functional.mse_loss(preds, batch["y"])
+            else:
+                raiseError(f"Unknown mode: {mode}")
+
+        # Batches keep the dataset precision, the model works in its own dtype
+        dtype = next(self.parameters()).dtype
+        for epoch in range(1+len(train_losses), 1+total_epochs):
             train_loss = 0.0
             self.train()
-            for b_idx, batch in enumerate(self.train_dataloader):
-                x_train, y_train = batch[0].to(self.device), batch[1].to(self.device)
+            if hasattr(self.train_dataloader.dataset, "train"):
+                self.train_dataloader.dataset.train()
+
+            def closure():
                 self.optimizer.zero_grad()
-                oupt = self(x_train)
-                loss_val = loss_fn(oupt, y_train)
+                loss_val = compute_loss(batch, mode="train")
                 loss_val.backward()
-                self.optimizer.step()
-                loss_val_item = loss_val.item()
-                train_loss_list.append(loss_val_item)
-                train_loss += loss_val_item
+                loss_iterations_train.append(loss_val.item())
+                return loss_val
+
+            for b_idx, batch in enumerate(self.train_dataloader):
+                batch = tuple(b.to(self.device, dtype=dtype) for b in batch)
+                batch_loss = self.optimizer.step(closure).item()
+                train_loss += batch_loss
+                total_norm = torch.norm(torch.stack([p.grad.norm() for p in self.parameters() if p.grad is not None]))
+                grad_norms.append(total_norm.item())
+        
                 if print_rate_batch != 0 and (b_idx % print_rate_batch) == 0:
-                    pprint(0, "Batch %4d/%4d | Train loss (x1e5) %0.4f" % (b_idx, len(self.train_dataloader), loss_val_item * 1e5), flush=True)
-                   
+                    pprint(
+                        0,
+                        f"\tBatch {b_idx+1}/{len(self.train_dataloader)}, Train Loss: {batch_loss:.4e}",
+                        flush=True
+                    )
+                    
             train_loss = train_loss / (b_idx + 1)
-            
+            train_losses.append(train_loss)
+
             if self.scheduler is not None:
                 self.scheduler.step()
             
             test_loss = 0.0
             if eval_dataset is not None:
                 self.eval()
+                if hasattr(self.eval_dataloader.dataset, "eval"):
+                    self.eval_dataloader.dataset.eval()
                 with torch.no_grad():
                     for n_idx, sample in enumerate(self.eval_dataloader):
-                        x_test, y_test = sample[0].to(self.device), sample[1].to(self.device)
-                        test_output = self(x_test)
-                        loss_val = loss_fn(test_output, y_test)
+                        sample = tuple(s.to(self.device, dtype=dtype) for s in sample)
+                        loss_val = compute_loss(sample, mode="eval")
+                        loss_iterations_test.append(loss_val.item())
                         test_loss += loss_val.item()
 
                 test_loss = test_loss / (n_idx + 1)
-                test_loss_list.append(test_loss)
+                test_losses.append(test_loss)
+
+                if save_best and (len(test_losses) == 1 or test_loss < min(test_losses[:-1])):
+                    if save_logs_path is not None:
+                        best_model_file = os.path.join(save_logs_path, f"best_model_{self._model_name}.pth")
+                        self.save(best_model_file)
+                    elif save_best:
+                        raiseWarning("The argument save_best is set to True but no save_logs_path is provided. The best model will not be saved.")
+            
+            current_lr = self.optimizer.param_groups[0]["lr"]
+            current_lr_vec.append(current_lr)
             
             if print_rate_epoch != 0 and (epoch % print_rate_epoch) == 0:
-                test_log = f" | Test loss (x1e5) {test_loss * 1e5:.4f}" if eval_dataset is not None else ""
-                pprint(0, f"Epoch {epoch}/{total_epochs} | Train loss (x1e5) {train_loss * 1e5:.4f} {test_log}", flush=True)
-
-            epoch_list.append(epoch)
-            self.state = (
-                self.optimizer.state_dict(),
-                self.scheduler.state_dict() if self.scheduler is not None else {},
-                epoch_list,
-                train_loss_list,
-                test_loss_list,
+                if torch.cuda.is_available():
+                    mem_used = torch.cuda.memory_allocated() / (1024**2)  # Memory usage in MB
+                    memory_usage_str = f", MEM: {mem_used:.2f} MB"
+                else:
+                    memory_usage_str = ""
+                test_log = f", Test Loss: {test_loss:.4e}" if eval_dataset is not None else ""
+                pprint(
+                    0,
+                    f"\tEpoch {epoch}/{total_epochs}, Train Loss: {train_loss:.4e}{test_log}, "
+                    f"LR: {current_lr:.2e}{memory_usage_str}",
+                    flush=True
                 )
-            
-        return {"train_loss": train_loss_list, "test_loss": test_loss_list}
-    
+
+        if hasattr(self.train_dataloader.dataset, "eval"):
+                self.train_dataloader.dataset.eval()
+
+        results = {
+            "train_loss": np.array(train_losses),
+            "test_loss": np.array(test_losses),
+            "lr": np.array(current_lr_vec),
+            "loss_iterations_train": np.array(loss_iterations_train),
+            "loss_iterations_test": np.array(loss_iterations_test),
+            "grad_norms": np.array(grad_norms),
+            "check": [True],
+        }
+
+        if save_logs_path is not None:
+            pprint(0, f"\nPrinting losses on path: {save_logs_path}")
+            if save_logs_path.endswith(".npy"):
+                fn = save_logs_path
+            else:
+                fn = os.path.join(save_logs_path,f"training_results_{self.mname}.npy")
+            np.save(fn, results)
+
+        return results
+
     @cr('MLP.predict')
     def predict(
         self, 
         X: torch.utils.data.Dataset, 
         return_targets: bool = False,
+        dataloader_kwargs: dict = {},
         **kwargs,
     ):
         r"""
@@ -225,28 +414,24 @@ class MLP(nn.Module):
         Args:
             X (torch.utils.data.Dataset): The dataset whose target values are to be predicted using the input data.
             return_targets (bool, optional): If ``True``, the true target values will be returned along with the predictions (default: ``False``).
-            kwargs (dict, optional): Additional keyword arguments to pass to the DataLoader. Can be used to set the parameters of the DataLoader (see PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader):
-                
-                - batch_size (int, optional): Batch size (default: ``256``).
-                - shuffle (bool, optional): Shuffle the data (default: ``False``).
-                - num_workers (int, optional): Number of workers to use (default: ``0``).
-                - pin_memory (bool, optional): Pin memory (default: ``True``).
+            dataloader_kwargs (dict, optional): Additional keyword arguments to pass to the dataloader (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader. Overrides the following defaults: ``batch_size=256`` ,``shuffle=False``, ``num_workers=0``, ``pin_memory=PIN_MEMORY`` (``True`` if CUDA is available).
+            **kwargs: Only ``batch_size`` is used, as the default batch size of the dataloader.
  
         Returns:
-            Tuple [np.ndarray, np.ndarray]: The predictions and the true target values.
+            np.ndarray or tuple[np.ndarray, np.ndarray]: The predictions, and the true target values if ``return_targets`` is ``True``.
         """
-        dataloader_params = {
-            "batch_size": 256,
+
+        _dataloader_kwargs = {
+            "batch_size": kwargs.get("batch_size", 256),
             "shuffle": False,
             "num_workers": 0,
-            "pin_memory": True,
+            "pin_memory": PIN_MEMORY,
+            **dataloader_kwargs,
         }
-        
-        for key in dataloader_params.keys():
-            if key in kwargs:
-                dataloader_params[key] = kwargs[key]
 
-        predict_dataloader = DataLoader(X, **dataloader_params)
+        predict_dataloader = DataLoader(X, **_dataloader_kwargs)
+        if hasattr(predict_dataloader.dataset, "eval"):
+            predict_dataloader.dataset.eval()
 
         total_rows = len(predict_dataloader.dataset)
         num_columns = self.output_size
@@ -257,7 +442,7 @@ class MLP(nn.Module):
         start_idx = 0
         with torch.no_grad():
             for x, y in predict_dataloader:
-                output = self(x.to(self.device))
+                output = self(x.to(self.device, dtype=next(self.parameters()).dtype))
                 batch_size = x.size(0)
                 end_idx = start_idx + batch_size
                 all_predictions[start_idx:end_idx, :] = output.cpu().numpy()
@@ -270,18 +455,11 @@ class MLP(nn.Module):
         else:
             return all_predictions
 
-    def save(
-        self, 
-        path: str,
-    ):
+    def _define_checkpoint(self):
         r"""
-        Save the model to a checkpoint file.
-
-        Args:
-            path (str): Path to save the model. It can be either a path to a directory or a file name. 
-            If it is a directory, the model will be saved with a filename that includes the number of epochs trained.
+        Dictionary with the constructor arguments and the weights, saved by :meth:`save`.
         """
-        checkpoint = {
+        return {
             "input_size": self.input_size,
             "output_size": self.output_size,
             "n_layers": self.n_layers,
@@ -289,30 +467,72 @@ class MLP(nn.Module):
             "p_dropouts": self.p_dropouts,
             "activation": self.activation,
             "device": self.device,
+            "initialization": self.initialization,
+            "initialization_kwargs": self.initialization_kwargs,
+            "seed": self.seed,
+            "model_name": self._model_name,
             "state_dict": self.state_dict(),
-            "state": self.state,
         }
+
+    def export(self,path:str,example_input:torch.Tensor=None,dynamic_batch:bool=True,aot:bool=True) -> str:
+        r'''
+        Export the model with ``torch.export`` for inference outside Python (e.g. C++), see :func:`pyLOM.NN.export`.
+
+        Args:
+            path (str): Path of the exported file, usually with the ``.pt2`` extension.
+            example_input (torch.Tensor, optional): Example input; if ``None``, a random batch of 2 samples with ``input_size`` features (default: ``None``).
+            dynamic_batch (bool, optional): If ``True``, the batch size may change at inference (default: ``True``).
+            aot (bool, optional): If ``True``, compile an AOTInductor package for C++; otherwise save the ExportedProgram (default: ``True``).
+
+        Returns:
+            str: The path of the exported file.
+        '''
+        if example_input is None:
+            example_input = _random_input(self,(2,self.input_size))
+        return export(self,path,example_input,dynamic_batch,aot)
+
+    def save(
+        self, 
+        path: str,
+        save_only_model: bool = False
+    ):
+        r"""
+        Save the model to a checkpoint file.
+
+        Args:
+            path (str): Path to save the model. It can be either a path to a directory or a file name. If it is a directory, the model is saved in it as ``<model_name>_<epochs>.pth`` after fit and as ``<model_name>.pth`` before.
+            save_only_model (bool, optional): If ``True``, only the model state will be saved. If ``False``, the optimizer and scheduler states will also be saved once the model has been fitted (default: ``False``).
+        """
+        self.checkpoint = self._define_checkpoint()
+
+        # The optimizer and scheduler only exist once fit has run
+        if not save_only_model and hasattr(self, "optimizer"):
+            self.checkpoint["optimizer"] = self.optimizer.state_dict()
+            if self.scheduler is not None:
+                self.checkpoint["scheduler"] = self.scheduler.state_dict()
         
         if os.path.isdir(path):
-            filename = "/trained_model_{:06d}".format(len(self.state[2])) + ".pth"
-            path = path + filename
-        torch.save(checkpoint, path)
-    
+            # mname (with the number of epochs) is only set by fit
+            path = os.path.join(path, f"{getattr(self, 'mname', self._model_name)}.pth")
+        torch.save(self.checkpoint, path)
+
     @classmethod
     def load(
         cls, 
         path: str,
         device: torch.device = DEVICE,
+        verbose: bool = True,
     ):
         r"""
         Load the model from a checkpoint file. Does not require the model to be instantiated.
 
         Args:
             path (str): Path to the file to load the model from.
-            device (torch.device, optional): Device to use (default: ``torch.device("cpu")``).
+            device (torch.device, optional): Device to use (default: ``DEVICE``, CUDA if available).
+            verbose (bool, optional): If ``True``, prints the model parameters and total size after loading (default: ``True``).
 
         Returns:
-            Model (MLP): The loaded model.
+            MLP: The loaded model with the trained weights.
         """
         checkpoint = torch.load(path, map_location=device, weights_only=False)
         raiseWarning("The model has been loaded with weights_only set to False. According with torch documentation, this is not recommended if you do not trust the source of your saved model, as it could lead to arbitrary code execution.")
@@ -325,6 +545,11 @@ class MLP(nn.Module):
             checkpoint["p_dropouts"],
             checkpoint["activation"],
             checkpoint["device"],
+            checkpoint["initialization"],
+            checkpoint["initialization_kwargs"],
+            checkpoint["seed"],
+            checkpoint["model_name"],
+            verbose=verbose,
         )
         
         model.load_state_dict(checkpoint["state_dict"])
@@ -347,7 +572,7 @@ class MLP(nn.Module):
             train_dataset (torch.utils.data.Dataset): The training dataset.
             eval_dataset (torch.utils.data.Dataset): The evaluation dataset.
             optuna_optimizer (OptunaOptimizer): The optimizer to use for optimization.
-            kwargs: Additional keyword arguments.
+            **kwargs: Additional keyword arguments.
 
         Returns:
             Tuple [MLP, Dict]: The optimized model and the optimization parameters.
@@ -386,43 +611,113 @@ class MLP(nn.Module):
         """
         optimization_params = optuna_optimizer.optimization_params
         input_dim, output_dim = train_dataset[0][0].shape[0], train_dataset[0][1].shape[0]
-        def optimization_function(trial) -> float:
-            training_params = {}       
-            for key, params in optimization_params.items():
-                training_params[key] = cls._get_optimizing_value(key, params, trial)
-            model = cls(input_dim, output_dim, **training_params)
-            if optuna_optimizer.pruner is not None:
-                epochs = training_params["epochs"]
-                training_params["epochs"] = 1
-                for epoch in range(epochs):
-                    model.fit(train_dataset, **training_params)
-                    y_pred, y_true = model.predict(eval_dataset, return_targets=True)
-                    loss_val = ((y_pred - y_true)**2).mean()
-                    trial.report(loss_val, epoch)
-                    if trial.should_prune(): 
-                        raise TrialPruned()
-            else:
-                model.fit(train_dataset, **training_params)
-                y_pred, y_true = model.predict(eval_dataset, return_targets=True)
-                loss_val = ((y_pred - y_true)**2).mean()
+        
+        def suggest_value(name, space, trial):
+            if isinstance(space, dict):
+                suggested_dict = {}
+                for key, subspace in space.items():
+                    full_name = f"{name}.{key}"
+                    suggested_dict[key] = suggest_value(full_name, subspace, trial)
+                return suggested_dict
             
-            return loss_val
+            if isinstance(space, (tuple, list)):
+                low, high = space
+                if isinstance(low, int) and isinstance(high, int):
+                    
+                    def is_power_of_2(n):
+                        return n > 0 and (n & (n - 1)) == 0
+                    
+                    if is_power_of_2(low) and is_power_of_2(high):
+                        power_low = int(np.log2(low))
+                        power_high = int(np.log2(high))
+                        power_diff = power_high - power_low
+                        
+                        if power_diff > 1:
+                            choices = [2**p for p in range(power_low, power_high + 1)]
+                            return trial.suggest_categorical(name, choices)
+                    
+                    use_log = (high / max(1, low)) >= 1000
+                    return trial.suggest_int(name, low, high, log=use_log)
+
+                if isinstance(low, float) and isinstance(high, float):
+                    
+                    def generate_geometric_grid_towards_one(low, high, tol=1e-4, decimals=4):
+                        ratio = 1 - low / high
+                        values = [round(low, decimals)]
+                        current = low
+
+                        max_points = 1000
+
+                        for _ in range(max_points):
+                            step = (high - current) * ratio
+                            current = current + step
+                            current = min(current, high)
+                            current = round(current, decimals)
+                            if current == values[-1]:
+                                break
+
+                            values.append(current)
+
+                            if (high - current) <= tol:
+                                break
+
+                        return values
+                    
+                    if high == 1.0 and (1.0 - low) < 0.2:
+                        choices = generate_geometric_grid_towards_one(low, high)
+                        return trial.suggest_categorical(name, choices)
+
+                    use_log = (high / max(1e-12, low)) >= 1000
+                    return trial.suggest_float(name, low, high, log=use_log)
+
+            return space
+        
+        def optimization_function(trial) -> float:
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
+            model = None
+
+            try: 
+                training_params = {}       
+                for key, params in optimization_params.items():
+                    training_params[key] = suggest_value(key, params, trial)
+                training_params["save_logs_path"] = None
+                
+                model = cls(input_dim, output_dim, verbose=False, **training_params)
+                if optuna_optimizer.pruner is not None:
+                    epochs = training_params["epochs"]
+                    training_params["epochs"] = 1
+                    for epoch in range(epochs):
+                        results = model.fit(train_dataset, eval_dataset, **training_params)
+                        loss_val = results["test_loss"][-1]
+                        trial.report(loss_val, epoch)
+                        if trial.should_prune(): 
+                            raise TrialPruned()
+                else:
+                    results = model.fit(train_dataset, eval_dataset, **training_params)
+                    loss_val = results["test_loss"][-1]
+                
+                return loss_val
+            
+            except RuntimeError as e:
+                if "out of memory" in str(e) or "MEMORY" in str(e).upper():
+                    pprint(0, f"Trial {trial.number} failed due to out of memory error. Pruning the trial.")
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                    raise TrialPruned()
+                raise
+
+            finally:
+                if model is not None:
+                    del model
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
         
         best_params = optuna_optimizer.optimize(objective_function=optimization_function)
 
         # Update params with best ones
-        for param in best_params.keys():
-            if param in optimization_params:
-                optimization_params[param] = best_params[param]
+        OptunaOptimizer.apply_to(optimization_params, optimized_params=best_params)
         
         return cls(input_dim, output_dim, **optimization_params), optimization_params
 
-    def _get_optimizing_value(name, value, trial):
-        if isinstance(value, tuple) or isinstance(value, list):
-            use_log = value[1] / value[0] >= 1000
-            if isinstance(value[0], int):
-                return trial.suggest_int(name, value[0], value[1], log=use_log)
-            elif isinstance(value[0], float):
-                return trial.suggest_float(name, value[0], value[1], log=use_log)
-        else:
-            return value
