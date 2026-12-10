@@ -27,3 +27,4 @@ Module contents
    :members:
    :undoc-members:
    :show-inheritance:
+   :exclude-members: __weakref__, cr_block, cr_nvtx_block

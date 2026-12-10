@@ -12,6 +12,7 @@
 # default, float64 if the model is converted after building (.double() or
 # .to(torch.float64)) or built after torch.set_default_dtype(torch.float64).
 
+import os
 import torch
 import torch.nn            as nn
 import torch.nn.functional as F
@@ -72,6 +73,14 @@ class Autoencoder(nn.Module):
             pprint(0, 'Total parameters: %d' % sum(p.numel() for p in self.parameters()), flush=True)
       
     def _lossfunc(self, x, recon_x, reduction):
+        r"""
+        Mean squared error between the input and its reconstruction.
+
+        Args:
+            x (torch.Tensor): Input batch.
+            recon_x (torch.Tensor): Reconstructed batch.
+            reduction (str): Reduction of the MSE, ``'mean'`` or ``'sum'``.
+        """
         return  F.mse_loss(recon_x.reshape(-1, self.N), x.reshape(-1, self.N),reduction=reduction)
     
     def forward(self, x):
@@ -191,7 +200,7 @@ class Autoencoder(nn.Module):
             writer.flush()
             writer.close()
         if self._save:
-            torch.save(self.state_dict(), f'{BASEDIR}/model_state.pth')
+            torch.save(self.state_dict(), os.path.join(BASEDIR, 'model_state.pth'))
 
     def reconstruct(self, dataset: torch.utils.data.Dataset):
         r"""
@@ -335,6 +344,14 @@ class FullyConnectedAutoencoder(nn.Module):
         return None
 
     def _lossfunc(self, x, recon_x, reduction):
+        r"""
+        Mean squared error between the input and its reconstruction.
+
+        Args:
+            x (torch.Tensor): Input batch.
+            recon_x (torch.Tensor): Reconstructed batch.
+            reduction (str): Reduction of the MSE, ``'mean'`` or ``'sum'``.
+        """
         return  F.mse_loss(recon_x, x, reduction=reduction)
     
     def forward(self, x):
@@ -445,7 +462,7 @@ class FullyConnectedAutoencoder(nn.Module):
         # Cleanup
         writer.flush()
         writer.close()
-        torch.save(self.state_dict(), f'{BASEDIR}/model_state.pth')
+        torch.save(self.state_dict(), os.path.join(BASEDIR, 'model_state.pth'))
 
     def reconstruct(self, dataset: torch.utils.data.Dataset):
         r"""
@@ -572,7 +589,14 @@ class VariationalAutoencoder(Autoencoder):
         super(VariationalAutoencoder, self).__init__(in_shape, input_channels, encoder, decoder, device)
         self.lat_dim = latent_dim
 
-    def _reparamatrizate(self, mu, logvar):
+    def _reparameterize(self, mu, logvar):
+        r"""
+        Sample the latent vector with the reparameterization trick, z = mu + exp(logvar/2)*epsilon.
+
+        Args:
+            mu (torch.Tensor): Mean of the latent distribution.
+            logvar (torch.Tensor): Log variance of the latent distribution.
+        """
         std = torch.exp(0.5*logvar)
         epsilon = torch.randn_like(std)  #we create a normal distribution (0 ,1 ) with the dimensions of std        
         sample = mu + std*epsilon
@@ -603,7 +627,7 @@ class VariationalAutoencoder(Autoencoder):
             tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]: Reconstruction, mean and log variance of the latent distribution, and the sampled latent vector.
         """
         mu, logvar = self.encoder(x)
-        z = self._reparamatrizate(mu, logvar)
+        z = self._reparameterize(mu, logvar)
         recon = self.decoder(z)
         return recon, mu, logvar, z
     
@@ -714,7 +738,7 @@ class VariationalAutoencoder(Autoencoder):
 
         writer.flush()
         writer.close()
-        torch.save(self.state_dict(), '%s/%s.pth' % (BASEDIR, MODELSTR))
+        torch.save(self.state_dict(), os.path.join(BASEDIR, '%s.pth' % MODELSTR))
 
     @cr('VAE.reconstruct')
     def reconstruct(self, dataset):
@@ -821,7 +845,7 @@ class VariationalAutoencoder(Autoencoder):
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to compute the latent space.
-            sample (bool, optional): If ``True`` return a reparameterised
+            sample (bool, optional): If ``True`` return a reparameterized
                 draw ``mu + sigma*eps``; if ``False`` return the posterior mean ``mu``,
                 which is deterministic and is what downstream surrogates should be
                 trained against (default: ``True``).
@@ -835,7 +859,7 @@ class VariationalAutoencoder(Autoencoder):
         with torch.no_grad():
             batch      = next(iter(loader)).to(self._device, dtype=self._dtype)
             mu, logvar = self.encoder(batch)
-            z          = self._reparamatrizate(mu, logvar) if sample else mu
+            z          = self._reparameterize(mu, logvar) if sample else mu
         if was_training:
             self.train()
         return z
@@ -916,9 +940,9 @@ class VariationalAutoencoder(Autoencoder):
 
         writer.flush()
         writer.close()
-        torch.save(decoder_model.state_dict(), '%s/decoder_state.pth' % BASEDIR)
+        torch.save(decoder_model.state_dict(), os.path.join(BASEDIR, 'decoder_state.pth'))
         
-        self.decoder.load_state_dict(torch.load('%s/decoder_state.pth' % BASEDIR, weights_only=True))
+        self.decoder.load_state_dict(torch.load(os.path.join(BASEDIR, 'decoder_state.pth'), weights_only=True))
 
         return 0
 
@@ -938,7 +962,14 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         super(FullyConnectedVariationalAutoencoder, self).__init__(in_size, encoder, decoder, device)
         self.lat_dim = latent_dim
 
-    def _reparamatrizate(self, mu, logvar):
+    def _reparameterize(self, mu, logvar):
+        r"""
+        Sample the latent vector with the reparameterization trick, z = mu + exp(logvar/2)*epsilon.
+
+        Args:
+            mu (torch.Tensor): Mean of the latent distribution.
+            logvar (torch.Tensor): Log variance of the latent distribution.
+        """
         std = torch.exp(0.5*logvar)
         epsilon = torch.randn_like(std)  #we create a normal distribution (0 ,1 ) with the dimensions of std        
         sample = mu + std*epsilon
@@ -969,7 +1000,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
             tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]: Reconstruction, mean and log variance of the latent distribution, and the sampled latent vector.
         """
         mu, logvar = self.encoder(x)
-        z = self._reparamatrizate(mu, logvar)
+        z = self._reparameterize(mu, logvar)
         recon = self.decoder(z)
         return recon, mu, logvar, z
     
@@ -1078,7 +1109,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
 
         writer.flush()
         writer.close()
-        torch.save(self.state_dict(), '%s/model_state.pth' % BASEDIR)
+        torch.save(self.state_dict(), os.path.join(BASEDIR, 'model_state.pth'))
 
     @cr('VAEfc.reconstruct')
     def reconstruct(self, dataset):
@@ -1128,7 +1159,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to compute the latent space.
-            sample (bool, optional): If ``True`` return a reparameterised
+            sample (bool, optional): If ``True`` return a reparameterized
                 draw ``mu + sigma*eps``; if ``False`` return the posterior mean ``mu``,
                 which is deterministic and is what downstream surrogates should be
                 trained against (default: ``True``).
@@ -1142,7 +1173,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         with torch.no_grad():
             batch      = next(iter(loader)).to(self._device, dtype=self._dtype)
             mu, logvar = self.encoder(batch)
-            z          = self._reparamatrizate(mu, logvar) if sample else mu
+            z          = self._reparameterize(mu, logvar) if sample else mu
         if was_training:
             self.train()
         return z
@@ -1223,8 +1254,8 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
 
         writer.flush()
         writer.close()
-        torch.save(decoder_model.state_dict(), '%s/decoder_state.pth' % BASEDIR)
+        torch.save(decoder_model.state_dict(), os.path.join(BASEDIR, 'decoder_state.pth'))
         
-        self.decoder.load_state_dict(torch.load('%s/decoder_state.pth' % BASEDIR, weights_only=True))
+        self.decoder.load_state_dict(torch.load(os.path.join(BASEDIR, 'decoder_state.pth'), weights_only=True))
 
         return 0

@@ -59,12 +59,24 @@ class _ShapeValidator:
             raiseError(f"Invalid dataset of type {type(X)} for {self.__class__.__name__}")
 
     def _validate_tensor(self, x: Tensor) -> None:
+        r"""
+        Check that an input tensor has shape (B,input_dim).
+
+        Args:
+            x (torch.Tensor): Inputs.
+        """
         if x.ndim != 2:
             raiseError(f"Expected input Tensor of shape [B, D], got {x.shape}")
         if x.shape[1] != self.input_dim:
             raiseError(f"Input feature dimension mismatch: expected {self.input_dim}, got {x.shape[1]}")
 
     def _validate_dataset(self, dataset: TorchDataset) -> None:
+        r"""
+        Check the shapes of the first sample of a dataset: inputs (input_dim,) and targets (num_nodes,output_dim).
+
+        Args:
+            dataset (torch.utils.data.Dataset): Dataset.
+        """
         try:
             sample = dataset[0]
         except Exception:
@@ -101,14 +113,12 @@ class InputsInjector:
     Args:
         device (Union[str, torch.device]): Target device where the batched graph will reside.
 
-    Notes
-    -----
-
-    - Node features are repeated B times and concatenated with the B input conditions.
-    - Edge indices are offset by N per replica; edge attributes are repeated.
-    - When later constructing subgraphs with ``k_hop_subgraph``, PyG may return a boolean
-      ``edge_mask``; prefer boolean indexing for ``edge_attr`` on CUDA to avoid
-      ``index_select_out_cuda_impl not implemented for 'Bool'``.
+    Note:
+        - Node features are repeated B times and concatenated with the B input conditions.
+        - Edge indices are offset by N per replica; edge attributes are repeated.
+        - When later constructing subgraphs with ``k_hop_subgraph``, PyG may return a boolean
+          ``edge_mask``; prefer boolean indexing for ``edge_attr`` on CUDA to avoid
+          ``index_select_out_cuda_impl not implemented for 'Bool'``.
     """
 
     def __init__(self, device: torch.device) -> None:
@@ -500,6 +510,12 @@ class _GNSHelpers:
         return data.to(self.device)
 
     def _resolve_input_nodes(self, input_nodes: Optional[Union[Tensor, Sequence[int]]]) -> Tensor:
+        r"""
+        Indices of the seed nodes, from a list of indices or a boolean mask; all the nodes when None.
+
+        Args:
+            input_nodes (torch.Tensor or list): Node indices, boolean mask (N,), or None.
+        """
         if input_nodes is None:
             return torch.arange(self.graph.num_nodes, device="cpu", dtype=torch.long)
 
@@ -520,6 +536,13 @@ class _GNSHelpers:
         *,
         generator: Optional[torch.Generator] = None,
     ) -> Optional[Tensor]:
+        r"""
+        Seed nodes given by the ``seed_selector`` of the configuration (``'all'``, ``'auto_frac'`` or ``'explicit_list'``); None for all the nodes.
+
+        Args:
+            config (SubgraphDataloaderConfig): Subgraph loader configuration.
+            generator (torch.Generator, optional): Random generator for ``'auto_frac'``; the first nodes are taken when None (default: ``None``).
+        """
         seed_selector = getattr(config, "seed_selector", None)
         if seed_selector is None:
             return None

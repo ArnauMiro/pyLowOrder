@@ -16,8 +16,18 @@ from ..utils     import cr_nvtx as cr, cr_nvtx_block, check_svd_method
 
 
 def _order_modes(muReal, muImag, Phi, bJov):
-	'''
-    Order the modes according to its amplitude, forcing that in case of a conjugate eigenvalue, the positive part always is the first one
+	r'''
+	Sort the modes by decreasing amplitude, with the positive frequency of each
+	conjugate pair first. The arrays are reordered and modified in place.
+
+	Args:
+		muReal (np.ndarray): Real part of the eigenvalues (K,).
+		muImag (np.ndarray): Imaginary part of the eigenvalues (K,).
+		Phi (np.ndarray): Local rows of the modes (M,K).
+		bJov (np.ndarray): Amplitudes of the modes (K,).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: muReal, muImag, Phi and bJov, sorted.
 	'''
 	cnp    = cp if type(muReal) is cp.ndarray else np
 	idx    = cnp.abs(bJov).argsort()[::-1]

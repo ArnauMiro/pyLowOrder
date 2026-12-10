@@ -159,13 +159,10 @@ NN = [
 # The CUDA versions of torch and cupy must match: torch>=2.11 wheels on PyPI use CUDA 13, hence cupy-cuda13x.
 # Keep both CUDA versions matched in future upgrades.
 # cupy-cuda13x needs a local CUDA 13 toolkit; cupy-cuda13x[ctk] would install the CUDA libraries from PyPI instead.
+# It extends the NN group; pip joins both torch specifiers (>=2.11.0,<2.16).
 NN_cupy = [
-  "torch>=2.11.0,<2.16",
-  "torch-geometric",
-  "torchvision",
-  "tensorboard",
-  "xgboost",
-  "scikit-learn",
+  "pyLowOrder[NN]",
+  "torch>=2.11.0",
   "cupy-cuda13x",
 ]
 # Dependencies to work with the GPR module
@@ -188,6 +185,10 @@ rl = [
   "gymnasium>=1.1.1",
   "stable_baselines3",
   "neuralFoil-torch",
+]
+# All the dependencies, as make requirements_full (GPR not included)
+full = [
+  "pyLowOrder[NN_cupy,optionals,rl]",
 ]
 
 # List URLs that are relevant to your project
