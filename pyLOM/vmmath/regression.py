@@ -52,7 +52,8 @@ def ridge_regresion(A,b,lam):
 		np.ndarray: Solution x (N,).
 	'''
 	p = cp if type(A) is cp.ndarray else np
-	I = p.sqrt(lam)*p.eye(A.shape[1])
+	# Keep the precision of the input, as the compiled version
+	I = A.dtype.type(np.sqrt(lam))*p.eye(A.shape[1],dtype=A.dtype)
 	augmented_A = p.vstack([A, I])
-	augmented_b = p.hstack([b,p.zeros((I.shape[0],))])
+	augmented_b = p.hstack([b,p.zeros((I.shape[0],),dtype=b.dtype)])
 	return least_squares(augmented_A,augmented_b)
