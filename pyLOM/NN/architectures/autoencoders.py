@@ -4,7 +4,7 @@
 #
 # Autoencoder architecture for NN Module
 #
-# Last rev: 08/12/2026
+# Last rev: 10/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -28,6 +28,63 @@ from   operator                import mul
 from   ..                      import DEVICE, PIN_MEMORY
 from   ...utils                import cr, pprint, raiseError
 from   ..utils.deploy          import export, _random_input
+from   ..utils.training        import make_loaders, make_adam, fit_loop
+
+
+## Steps, logs and messages of the training loops (see utils.training.fit_loop)
+def _ae_step(model, batch, reduction):
+    r'''
+    Reconstruction loss of an autoencoder on one batch.
+    '''
+    recon, _ = model(batch)
+    return {'loss': model._lossfunc(batch, recon, reduction)}
+
+def _vae_step(model, batch, beta):
+    r'''
+    Loss of a variational autoencoder on one batch, in mixed precision: summed MSE minus beta times the KL term.
+    '''
+    with autocast(device_type=model._device):
+        recon, mu, logvar, _ = model(batch)
+        mse  = model._lossfunc(batch, recon, reduction='sum')
+        kld  = model._kld(mu, logvar)
+        loss = mse - beta*kld
+    return {'loss': loss, 'mse': mse, 'kld': kld}
+
+def _ft_step(model, batch):
+    r'''
+    Decoder fine tuning loss of the convolutional VAE: rows hold a latent vector followed by the flattened target.
+    '''
+    with autocast(device_type=model._device):
+        recon = model.decoder(batch[:, :model.lat_dim])
+        loss  = model._lossfunc(torch.reshape(batch[:, model.lat_dim:], recon.shape), recon, reduction='mean')
+    return {'loss': loss}
+
+def _ft_step_fc(model, batch):
+    r'''
+    Decoder fine tuning loss of the fully connected VAE: the last axis holds a latent vector followed by the target.
+    '''
+    with autocast(device_type=model._device):
+        recon = model.decoder(batch[:, :, :model.lat_dim])
+        loss  = model._lossfunc(batch[:, :, model.lat_dim:], recon, reduction='sum')
+    return {'loss': loss}
+
+def _log_ae(train, va_loss):
+    return [("Loss/train", train['loss']), ("Loss/vali", va_loss)]
+
+def _log_vae(train, va_loss):
+    return [("Loss/train", train['loss']), ("Loss/vali", va_loss), ("Loss/mse", train['mse']), ("Loss/kld", train['kld'])]
+
+def _log_ft(train, va_loss):
+    return [("Ft/Loss/train", train['loss']), ("Ft/Loss/vali", va_loss)]
+
+def _message_ae(epoch, epochs, train, va_loss):
+    return f'Epoch [{epoch+1} / {epochs}] average training loss: {train["loss"]:.5e} | average validation loss: {va_loss:.5e}'
+
+def _message_vae(epoch, epochs, train, va_loss):
+    return 'Epoch [%d / %d] average training loss: %.5e (MSE = %.5e KLD = %.5e) | average validation loss: %.5e' % (epoch+1, epochs, train['loss'], train['mse'], train['kld'], va_loss)
+
+def _message_ft(epoch, epochs, train, va_loss):
+    return 'Epoch [%d / %d] average training loss: %.5e | average validation loss: %.5e' % (epoch+1, epochs, train['loss'], va_loss)
 
 
 ## Wrapper of a variational autoencoder
@@ -139,62 +196,13 @@ class Autoencoder(nn.Module):
             pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
             conv_loss (float, optional): Training loss at which the training is considered converged (default: ``1e-8``).
         """
-        dataloader_params = {
-            "batch_size": batch_size,
-            "shuffle": shuffle,
-            "num_workers": num_workers,
-            "pin_memory": pin_memory,
-        }
-        train_data = DataLoader(train_dataset, **dataloader_params)
-        eval_data  = DataLoader(eval_dataset, **dataloader_params) if eval_dataset is not None else None
-        # Initialization
-        prev_train_loss = 1e99
-        writer = SummaryWriter(BASEDIR) if self._verb else None
+        train_data, eval_data = make_loaders(train_dataset, eval_dataset, batch_size=batch_size, shuffle=shuffle, num_workers=num_workers, pin_memory=pin_memory)
+        writer    = SummaryWriter(BASEDIR) if self._verb else None
         optimizer = torch.optim.AdamW(self.parameters(), lr=lr)
         scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=lr_decay)
-        # Training loop
-        for epoch in range(epochs):
-            self.train()
-            num_batches = 0
-            tr_loss = 0
-            for batch0 in train_data:
-                batch = batch0.to(self._device, dtype=self._dtype)
-                recon, _ = self(batch)
-                loss = self._lossfunc(batch, recon, reduction)
-                optimizer.zero_grad()
-                loss.backward()
-                optimizer.step()
-                tr_loss += loss.item()
-                num_batches += 1
-            tr_loss /= num_batches
-            if tr_loss < conv_loss:
-                break
-            # Validation phase
-            va_loss = 0
-            if eval_dataset is not None:
-                with torch.no_grad():
-                    val_batches = 0
-                    for val_batch0 in eval_data:
-                        val_batch = val_batch0.to(self._device, dtype=self._dtype)
-                        val_recon, _ = self(val_batch)
-                        vali_loss = self._lossfunc(val_batch, val_recon, reduction)
-                        va_loss += vali_loss.item()
-                        val_batches += 1
-                    va_loss /= val_batches
-            # Logging
-            if self._verb:
-                writer.add_scalar("Loss/train", tr_loss, epoch + 1)
-                writer.add_scalar("Loss/vali", va_loss, epoch + 1)
-            # Early stopping
-            if callback and callback.early_stop(va_loss, prev_train_loss, tr_loss):
-                pprint(0, f'Early Stopper Activated at epoch {epoch}', flush=True)
-                break
-            prev_train_loss = tr_loss
-            if self._verb:
-                pprint(0, f'Epoch [{epoch+1} / {epochs}] average training loss: {tr_loss:.5e} | average validation loss: {va_loss:.5e}', flush=True)            
-            # Learning rate scheduling
-            scheduler.step()
-
+        # Validation runs in training mode, and the training stops when the loss falls below conv_loss
+        fit_loop(self, epochs, train_data, lambda batch, _: _ae_step(self, batch, reduction), optimizer, scheduler, self._device, self._dtype,
+                 eval_data=eval_data, writer=writer, log=_log_ae, message=_message_ae, callback=callback, eval_mode=False, conv_loss=conv_loss, verbose=self._verb)
         # Cleanup
         if self._verb:
             writer.flush()
@@ -407,58 +415,13 @@ class FullyConnectedAutoencoder(nn.Module):
             num_workers (int, optional): Number of workers for the Dataloader (default: ``0``).
             pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
         """
-        dataloader_params = {
-            "batch_size": batch_size,
-            "shuffle": shuffle,
-            "num_workers": num_workers,
-            "pin_memory": pin_memory,
-        }
-        train_data = DataLoader(train_dataset, **dataloader_params)
-        eval_data  = DataLoader(eval_dataset, **dataloader_params) if eval_dataset is not None else None
-        # Initialization
-        prev_train_loss = 1e99
+        train_data, eval_data = make_loaders(train_dataset, eval_dataset, batch_size=batch_size, shuffle=shuffle, num_workers=num_workers, pin_memory=pin_memory)
         writer    = SummaryWriter(BASEDIR)
         optimizer = torch.optim.AdamW(self.parameters(), lr=lr)
         scheduler = torch.optim.lr_scheduler.ExponentialLR(optimizer, gamma=lr_decay)
-        # Training loop
-        for epoch in range(epochs):
-            self.train()
-            num_batches = 0
-            tr_loss = 0
-            for batch0 in train_data:
-                batch = batch0.to(self._device, dtype=self._dtype)
-                recon, _ = self(batch)
-                loss = self._lossfunc(batch, recon, reduction)
-                optimizer.zero_grad()
-                loss.backward()
-                optimizer.step()
-                tr_loss += loss.item()
-                num_batches += 1
-            tr_loss /= num_batches
-            # Validation phase
-            va_loss = 0
-            if eval_dataset is not None:
-                with torch.no_grad():
-                    val_batches = 0
-                    for val_batch0 in eval_data:
-                        val_batch = val_batch0.to(self._device, dtype=self._dtype)
-                        val_recon, _ = self(val_batch)
-                        vali_loss = self._lossfunc(val_batch, val_recon, reduction)
-                        va_loss += vali_loss.item()
-                        val_batches += 1
-                    va_loss /= val_batches
-            # Logging
-            writer.add_scalar("Loss/train", tr_loss, epoch + 1)
-            writer.add_scalar("Loss/vali", va_loss, epoch + 1)
-            # Early stopping
-            if callback and callback.early_stop(va_loss, prev_train_loss, tr_loss):
-                pprint(0, f'Early Stopper Activated at epoch {epoch}', flush=True)
-                break
-            prev_train_loss = tr_loss
-            pprint(0, f'Epoch [{epoch+1} / {epochs}] average training loss: {tr_loss:.5e} | average validation loss: {va_loss:.5e}', flush=True)            
-            # Learning rate scheduling
-            scheduler.step()
-
+        # Validation runs in training mode
+        fit_loop(self, epochs, train_data, lambda batch, _: _ae_step(self, batch, reduction), optimizer, scheduler, self._device, self._dtype,
+                 eval_data=eval_data, writer=writer, log=_log_ae, message=_message_ae, callback=callback, eval_mode=False)
         # Cleanup
         writer.flush()
         writer.close()
@@ -667,75 +630,15 @@ class VariationalAutoencoder(Autoencoder):
             pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
         """
 
-        dataloader_params = {
-            "batch_size": batch_size,
-            "shuffle": shuffle,
-            "num_workers": num_workers,
-            "pin_memory": pin_memory,
-        }
-        train_data = DataLoader(train_dataset, **dataloader_params)
-        eval_data  = DataLoader(eval_dataset, **dataloader_params) if eval_dataset is not None else None
-        prev_train_loss = 1e99
+        train_data, eval_data = make_loaders(train_dataset, eval_dataset, batch_size=batch_size, shuffle=shuffle, num_workers=num_workers, pin_memory=pin_memory)
         writer    = SummaryWriter(BASEDIR)
-        optimizer = torch.optim.Adam(self.parameters(), lr=lr, weight_decay=0, amsgrad=False if self._device == "cpu" else True, fused=False if self._device == "cpu" else True)
+        optimizer = make_adam(self.parameters(), lr, self._device)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs, eta_min=lr*1e-3)
         scaler    = GradScaler()
-        for epoch in range(epochs):
-            ## Training
-            self.train()
-            tr_loss = 0
-            mse     = 0
-            kld     = 0
-            beta    = betasch.getBeta(epoch) if betasch is not None else 1
-            for batch0 in train_data:
-                batch = batch0.to(self._device, dtype=self._dtype)
-                optimizer.zero_grad()
-                with autocast(device_type=self._device):
-                    recon, mu, logvar, _ = self(batch)
-                    mse_i = self._lossfunc(batch, recon, reduction='sum')
-                    kld_i = self._kld(mu,logvar)
-                    loss  = mse_i - beta*kld_i
-                scaler.scale(loss).backward()
-                scaler.step(optimizer)
-                scaler.update()
-                tr_loss += loss.item()
-                mse     += mse_i.item()
-                kld     += kld_i.item()
-            num_batches = len(train_data)
-            tr_loss /= num_batches
-            mse /= num_batches
-            kld /= num_batches
-
-            ## Validation
-            self.eval()
-            va_loss     = 0
-            if eval_dataset is not None:
-                with torch.no_grad():
-                    for val_batch0 in eval_data:
-                        val_batch = val_batch0.to(self._device, dtype=self._dtype)
-                        with autocast(device_type=self._device):
-                            val_recon, val_mu, val_logvar, _ = self(val_batch)
-                            mse_i     = self._lossfunc(val_batch, val_recon, reduction='sum')
-                            kld_i     = self._kld(val_mu,val_logvar)
-                            vali_loss = mse_i - beta*kld_i
-                        va_loss  += vali_loss.item()
-
-                num_batches = len(eval_data)
-                va_loss    /=num_batches
-            writer.add_scalar("Loss/train",tr_loss,epoch+1)
-            writer.add_scalar("Loss/vali", va_loss,epoch+1)
-            writer.add_scalar("Loss/mse",  mse,    epoch+1)
-            writer.add_scalar("Loss/kld",  kld,    epoch+1)
-
-            if callback is not None:
-                if callback.early_stop(va_loss, prev_train_loss, tr_loss):
-                    pprint(0, 'Early Stopper Activated at epoch %i' %epoch, flush=True)
-                    break
-            prev_train_loss = tr_loss   
-            pprint(0, 'Epoch [%d / %d] average training loss: %.5e (MSE = %.5e KLD = %.5e) | average validation loss: %.5e' % (epoch+1, epochs, tr_loss, mse, kld, va_loss), flush=True)
-            # Learning rate scheduling
-            scheduler.step()
-
+        # beta is the same for every batch of an epoch
+        fit_loop(self, epochs, train_data, lambda batch, beta: _vae_step(self, batch, beta), optimizer, scheduler, self._device, self._dtype,
+                 eval_data=eval_data, scaler=scaler, on_epoch=lambda epoch: betasch.getBeta(epoch) if betasch is not None else 1,
+                 writer=writer, log=_log_vae, message=_message_vae, callback=callback)
         writer.flush()
         writer.close()
         torch.save(self.state_dict(), os.path.join(BASEDIR, '%s.pth' % MODELSTR))
@@ -881,63 +784,15 @@ class VariationalAutoencoder(Autoencoder):
         Returns:
             int: 0.
         """
-        train_data = DataLoader(torch.from_numpy(train_dataset), **dataloader_params)
-        eval_data  = DataLoader(torch.from_numpy(eval_dataset), **dataloader_params) if eval_dataset is not None else None
-        prev_train_loss = 1e99
+        train_data, eval_data = make_loaders(torch.from_numpy(train_dataset), torch.from_numpy(eval_dataset) if eval_dataset is not None else None, **dataloader_params)
         writer    = SummaryWriter(BASEDIR)
         decoder_model = self.decoder
-        optimizer = torch.optim.Adam(decoder_model.parameters(), lr=lr, weight_decay=0, amsgrad=False if self._device == "cpu" else True, fused=False if self._device == "cpu" else True)
+        optimizer = make_adam(decoder_model.parameters(), lr, self._device)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs, eta_min=lr*1e-3)
         scaler    = GradScaler()
-        
-        for epoch in range(epochs):
-            ## Training
-            decoder_model.train()
-            tr_loss = 0
-            for batch0 in train_data:
-                batch = batch0.to(self._device, dtype=self._dtype)
-                optimizer.zero_grad()
-                with autocast(device_type=self._device):
-                    in_data = batch[:, :self.lat_dim]
-                    recon   = decoder_model(in_data)
-                    loss    = self._lossfunc(torch.reshape(batch[:, self.lat_dim:], recon.shape), recon, reduction='mean')
-                    
-                scaler.scale(loss).backward()
-                scaler.step(optimizer)
-                scaler.update()
-                tr_loss += loss.item()
-            
-            num_batches = len(train_data)
-            tr_loss /= num_batches
-            
-            ## Validation
-            decoder_model.eval()
-            va_loss     = 0
-            if eval_data is not None:
-                with torch.no_grad():
-                    for val_batch0 in eval_data:
-                        val_batch = val_batch0.to(self._device, dtype=self._dtype)
-                        with autocast(device_type=self._device):
-                            val_in_data   = val_batch[:, :self.lat_dim]
-                            val_recon     = decoder_model(val_in_data)
-                            vali_loss     = self._lossfunc(torch.reshape(val_batch[:, self.lat_dim:], val_recon.shape), val_recon, reduction='mean')
-                        
-                        va_loss  += vali_loss.item()
-
-                num_batches = len(eval_data)
-                va_loss    /=num_batches
-            writer.add_scalar("Ft/Loss/train",tr_loss,epoch+1)
-            writer.add_scalar("Ft/Loss/vali", va_loss,epoch+1)
-            
-            if callback is not None:
-                if callback.early_stop(va_loss, prev_train_loss, tr_loss):
-                    pprint(0, 'Early Stopper Activated at epoch %i' %epoch, flush=True)
-                    break
-            prev_train_loss = tr_loss   
-            pprint(0, 'Epoch [%d / %d] average training loss: %.5e | average validation loss: %.5e' % (epoch+1, epochs, tr_loss, va_loss), flush=True)
-            # Learning rate scheduling
-            scheduler.step()
-
+        # Only the decoder is trained, on latent vectors followed by their targets
+        fit_loop(decoder_model, epochs, train_data, lambda batch, _: _ft_step(self, batch), optimizer, scheduler, self._device, self._dtype,
+                 eval_data=eval_data, scaler=scaler, writer=writer, log=_log_ft, message=_message_ft, callback=callback)
         writer.flush()
         writer.close()
         torch.save(decoder_model.state_dict(), os.path.join(BASEDIR, 'decoder_state.pth'))
@@ -1038,75 +893,15 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
             pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
         """
 
-        dataloader_params = {
-            "batch_size": batch_size,
-            "shuffle": shuffle,
-            "num_workers": num_workers,
-            "pin_memory": pin_memory,
-        }
-        train_data = DataLoader(train_dataset, **dataloader_params)
-        eval_data  = DataLoader(eval_dataset, **dataloader_params) if eval_dataset is not None else None
-        prev_train_loss = 1e99
+        train_data, eval_data = make_loaders(train_dataset, eval_dataset, batch_size=batch_size, shuffle=shuffle, num_workers=num_workers, pin_memory=pin_memory)
         writer    = SummaryWriter(BASEDIR)
-        optimizer = torch.optim.Adam(self.parameters(), lr=lr, weight_decay=0, amsgrad=False if self._device == "cpu" else True, fused=False if self._device == "cpu" else True)
+        optimizer = make_adam(self.parameters(), lr, self._device)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs, eta_min=lr*1e-3)
         scaler    = GradScaler()
-        for epoch in range(epochs):
-            ## Training
-            self.train()
-            tr_loss = 0
-            mse     = 0
-            kld     = 0
-            beta    = betasch.getBeta(epoch) if betasch is not None else 1
-            for batch0 in train_data:
-                batch = batch0.to(self._device, dtype=self._dtype)
-                optimizer.zero_grad()
-                with autocast(device_type=self._device):
-                    recon, mu, logvar, _ = self(batch)
-                    mse_i = self._lossfunc(batch, recon, reduction='sum')
-                    kld_i = self._kld(mu,logvar)
-                    loss  = mse_i - beta*kld_i
-                scaler.scale(loss).backward()
-                scaler.step(optimizer)
-                scaler.update()
-                tr_loss += loss.item()
-                mse     += mse_i.item()
-                kld     += kld_i.item()
-            num_batches = len(train_data)
-            tr_loss /= num_batches
-            mse /= num_batches
-            kld /= num_batches
-
-            ## Validation
-            self.eval()
-            va_loss     = 0
-            if eval_dataset is not None:
-                with torch.no_grad():
-                    for val_batch0 in eval_data:
-                        val_batch = val_batch0.to(self._device, dtype=self._dtype)
-                        with autocast(device_type=self._device):
-                            val_recon, val_mu, val_logvar, _ = self(val_batch)
-                            mse_i     = self._lossfunc(val_batch, val_recon, reduction='sum')
-                            kld_i     = self._kld(val_mu,val_logvar)
-                            vali_loss = mse_i - beta*kld_i
-                        va_loss  += vali_loss.item()
-
-                num_batches = len(eval_data)
-                va_loss    /=num_batches
-            writer.add_scalar("Loss/train",tr_loss,epoch+1)
-            writer.add_scalar("Loss/vali", va_loss,epoch+1)
-            writer.add_scalar("Loss/mse",  mse,    epoch+1)
-            writer.add_scalar("Loss/kld",  kld,    epoch+1)
-
-            if callback is not None:
-                if callback.early_stop(va_loss, prev_train_loss, tr_loss):
-                    pprint(0, 'Early Stopper Activated at epoch %i' %epoch, flush=True)
-                    break
-            prev_train_loss = tr_loss   
-            pprint(0, 'Epoch [%d / %d] average training loss: %.5e (MSE = %.5e KLD = %.5e) | average validation loss: %.5e' % (epoch+1, epochs, tr_loss, mse, kld, va_loss), flush=True)
-            # Learning rate scheduling
-            scheduler.step()
-
+        # beta is the same for every batch of an epoch
+        fit_loop(self, epochs, train_data, lambda batch, beta: _vae_step(self, batch, beta), optimizer, scheduler, self._device, self._dtype,
+                 eval_data=eval_data, scaler=scaler, on_epoch=lambda epoch: betasch.getBeta(epoch) if betasch is not None else 1,
+                 writer=writer, log=_log_vae, message=_message_vae, callback=callback)
         writer.flush()
         writer.close()
         torch.save(self.state_dict(), os.path.join(BASEDIR, 'model_state.pth'))
@@ -1195,63 +990,15 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         Returns:
             int: 0.
         """
-        train_data = DataLoader(torch.from_numpy(train_dataset), **dataloader_params)
-        eval_data  = DataLoader(torch.from_numpy(eval_dataset), **dataloader_params) if eval_dataset is not None else None
-        prev_train_loss = 1e99
+        train_data, eval_data = make_loaders(torch.from_numpy(train_dataset), torch.from_numpy(eval_dataset) if eval_dataset is not None else None, **dataloader_params)
         writer    = SummaryWriter(BASEDIR)
         decoder_model = self.decoder
-        optimizer = torch.optim.Adam(decoder_model.parameters(), lr=lr, weight_decay=0, amsgrad=False if self._device == "cpu" else True, fused=False if self._device == "cpu" else True)
+        optimizer = make_adam(decoder_model.parameters(), lr, self._device)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs, eta_min=lr*1e-3)
         scaler    = GradScaler()
-        
-        for epoch in range(epochs):
-            ## Training
-            decoder_model.train()
-            tr_loss = 0
-            for batch0 in train_data:
-                batch = batch0.to(self._device, dtype=self._dtype)
-                optimizer.zero_grad()
-                with autocast(device_type=self._device):
-                    in_data = batch[:, :, :self.lat_dim]
-                    recon   = decoder_model(in_data)
-                    loss    = self._lossfunc(batch[:, :, self.lat_dim:], recon, reduction='sum')
-                    
-                scaler.scale(loss).backward()
-                scaler.step(optimizer)
-                scaler.update()
-                tr_loss += loss.item()
-            
-            num_batches = len(train_data)
-            tr_loss /= num_batches
-            
-            ## Validation
-            decoder_model.eval()
-            va_loss     = 0
-            if eval_data is not None:
-                with torch.no_grad():
-                    for val_batch0 in eval_data:
-                        val_batch = val_batch0.to(self._device, dtype=self._dtype)
-                        with autocast(device_type=self._device):
-                            val_in_data   = val_batch[:, :, :self.lat_dim]
-                            val_recon     = decoder_model(val_in_data)
-                            vali_loss     = self._lossfunc(val_batch[:, :, self.lat_dim:], val_recon, reduction='sum')
-                        
-                        va_loss  += vali_loss.item()
-
-                num_batches = len(eval_data)
-                va_loss    /=num_batches
-            writer.add_scalar("Ft/Loss/train",tr_loss,epoch+1)
-            writer.add_scalar("Ft/Loss/vali", va_loss,epoch+1)
-            
-            if callback is not None:
-                if callback.early_stop(va_loss, prev_train_loss, tr_loss):
-                    pprint(0, 'Early Stopper Activated at epoch %i' %epoch, flush=True)
-                    break
-            prev_train_loss = tr_loss   
-            pprint(0, 'Epoch [%d / %d] average training loss: %.5e | average validation loss: %.5e' % (epoch+1, epochs, tr_loss, va_loss), flush=True)
-            # Learning rate scheduling
-            scheduler.step()
-
+        # Only the decoder is trained, on latent vectors followed by their targets
+        fit_loop(decoder_model, epochs, train_data, lambda batch, _: _ft_step_fc(self, batch), optimizer, scheduler, self._device, self._dtype,
+                 eval_data=eval_data, scaler=scaler, writer=writer, log=_log_ft, message=_message_ft, callback=callback)
         writer.flush()
         writer.close()
         torch.save(decoder_model.state_dict(), os.path.join(BASEDIR, 'decoder_state.pth'))
