@@ -4,7 +4,7 @@
 #
 # NN Module
 #
-# Last rev: 08/12/2026
+# Last rev: 10/12/2026
 
 # Suppress prints from tensorflow
 import os, torch
@@ -12,6 +12,28 @@ os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
 from ..utils import MPI_RANK
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+_SELECTED_DEVICE = [DEVICE]
+
+def get_device(device=None):
+	r"""
+	Device to use: the given one or, when ``None``, the one chosen with ``select_device``
+	(CUDA if available, otherwise CPU, until one is chosen).
+
+	Args:
+		device (str or torch.device, optional): Device asked for (default: ``None``).
+
+	Returns:
+		str or torch.device: The device.
+	"""
+	return _SELECTED_DEVICE[0] if device is None else device
+
+def _set_device(device):
+	r"""
+	Make ``device`` the default of every pyLOM.NN routine, and of ``pyLOM.NN.DEVICE``.
+	"""
+	global DEVICE
+	_SELECTED_DEVICE[0] = device
+	DEVICE = device
 # Set the correct device number according to MPI_RANK, if not it is only the cuda:0 working
 if torch.cuda.is_available(): torch.cuda.set_device(int(MPI_RANK % torch.cuda.device_count())) 
 

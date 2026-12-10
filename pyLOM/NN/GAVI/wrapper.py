@@ -28,9 +28,11 @@ import torch
 
 # General pyLOM inputs
 from .utils                            import create_dataset, _same_precision
-from ..                                import DEVICE
+from ..                                import get_device
 from ..architectures.encoders_decoders import Encoder1D, Decoder1D, Encoder1DNoLatent, Decoder1DNoLatent
 from ..architectures.autoencoders      import Autoencoder, VariationalAutoencoder, KoopmanVariationalAutoencoder
+from ..loss                            import koopman_embed
+from ...DMD                            import run as dmd_run, runOpt as dmd_runOpt, runBOP as dmd_runBOP, forecast as dmd_forecast, forecastBOP as dmd_forecastBOP
 from ..utils                           import betaLinearScheduler
 from ..utils.activations 			   import silu
 from ..dataset						   import Dataset
@@ -38,7 +40,7 @@ from ...mesh                           import Mesh
 from ...vmmath                         import temporal_mean, subtract_mean, randomized_qr, matmul, local_energy
 from ...utils.cr                       import cr, cr_block
 from ...utils.parall                   import pprint
-from ...utils.mpi                      import mpi_reduce, mpi_barrier, MPI_RANK
+from ...utils.mpi                      import mpi_reduce, mpi_barrier, MPI_RANK, MPI_SIZE
 from ...utils.gpu                      import cpu_to_gpu, gpu_to_cpu, from_dlpack
 from ...utils.errors                   import raiseError, raiseWarning
 from ...inp_out.io_h5                  import h5_create_compressed, h5_flush_compressed
@@ -157,8 +159,8 @@ def vae_Q(fname:str,Q:tuple,mesh:Mesh,porder:int,r:int,nlayers:int=1,conv_chan:i
 	h5_create_compressed(fname, basedir, r, nmod, nvars, nlayers, conv_chan, kernel, nAEsG, nptxAE, dtype)
 	means   = np.zeros((nAEs,nvars), dtype=dtype)
 	stds    = np.zeros((nAEs,nvars), dtype=dtype)
-	weights = torch.zeros((nAEs,conv_chan,nvars,kernel), device=DEVICE)
-	biases  = torch.zeros((nAEs,nvars), device=DEVICE)
+	weights = torch.zeros((nAEs,conv_chan,nvars,kernel), device=vae._device)
+	biases  = torch.zeros((nAEs,nvars), device=vae._device)
 	Qs      = cpu_to_gpu(np.zeros((nAEs,int(nmod/2**nlayers)*conv_chan,r), dtype=dtype))
 	Bs      = cpu_to_gpu(np.zeros((nAEs,r,nptxAE), dtype=dtype))
 	Qtrain  = np.zeros((nmod,nvars,nptxAE), dtype=Q[0].dtype)
@@ -177,7 +179,7 @@ def vae_Q(fname:str,Q:tuple,mesh:Mesh,porder:int,r:int,nlayers:int=1,conv_chan:i
 		latent  = vae.latent_space(datatra)
 		# Compiled routines need C-contiguous arrays of one dtype: latent.T is a transposed view, Q2[:,:r] a column slice
 		Q2, B2  = randomized_qr(from_dlpack(latent.T.contiguous()), r+10, 1, seed=-1 if seed is None else seed, local=True)
-		latr    = torch.as_tensor(matmul(*_same_precision(Q2[:,:r].copy(),B2[:r,:])), dtype=vae._dtype, device=DEVICE).T
+		latr    = torch.as_tensor(matmul(*_same_precision(Q2[:,:r].copy(),B2[:r,:])), dtype=vae._dtype, device=vae._device).T
 		rectrL  = vae.decoder(latr)
 		for ivar in range(nvars):
 			rec         = rectrL[:,ivar,:].T.cpu().detach().numpy()*scaler[ivar,1]+scaler[ivar,0]
@@ -226,7 +228,7 @@ def reconstruct_Q(mesh:Mesh,nelxAE:int,nmod:int,Qmeans:np.ndarray,Qstds:np.ndarr
 	nlayers   = int(np.log2(Qs.shape[1]/nmod))
 	activ     = [func for _ in range(nlayers)]
 	decoder = Decoder1DNoLatent(nlayers, nmod, nvars, conv_chan, kernel, padding, activ)
-	decoder.to(DEVICE)
+	decoder.to(get_device())
 	# The reconstructed Q keeps the precision the Q stage was stored in
 	Q = np.zeros((mesh.xyz.shape[0],nmod), dtype=Qmeans.dtype)
 	for iel in range(nAEs):
@@ -235,7 +237,7 @@ def reconstruct_Q(mesh:Mesh,nelxAE:int,nmod:int,Qmeans:np.ndarray,Qstds:np.ndarr
 		_,idx  = np.unique(conecE.flatten(), return_index=True)
 		nodes  = conecE.flatten()[np.sort(idx)]
 		lat = matmul(*_same_precision(Qs[iel,:,:], Bs[iel,:,:]))
-		lat = torch.as_tensor(lat, dtype=next(decoder.parameters()).dtype, device=DEVICE).T
+		lat = torch.as_tensor(lat, dtype=next(decoder.parameters()).dtype, device=next(decoder.parameters()).device).T
 		with cr_block('GAVI.decode'), torch.no_grad():
 			decoder.deconv_layers[0].weight.copy_(weights[iel])
 			decoder.deconv_layers[0].bias.copy_(biases[iel])
@@ -249,7 +251,7 @@ def reconstruct_Q(mesh:Mesh,nelxAE:int,nmod:int,Qmeans:np.ndarray,Qstds:np.ndarr
 @cr('GAVI.vae_R')
 def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,nlayers:int=3,conv_chan:int=64,hid_dim:int=32,kernel:int=4,padding:int=1,func:object=silu(),
 		batch_size:int=64,lr:float=5e-4,beta_start:float=0.,beta_end:float=1.25e-2,beta_first:int=500,beta_last:int=1000,seed:int=None,BASEDIR:str='./',modelstr='gavi_R_latent',
-		koopman:dict=None):
+		koopman:dict=None,device:str=None):
 	r"""
 	Get a disentangled latent representation of the B matrix of the randomized QR factorization.
 
@@ -288,6 +290,7 @@ def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,
 		BASEDIR (str, optional): Folder where the checkpoint (``.pth``) and the configuration (``.json``) are written (default: ``'./'``).
 		modelstr (str, optional): File stem of the checkpoint and the configuration, ``latent_dim`` is appended to it (default: ``'gavi_R_latent'``).
 		koopman (dict, optional): Koopman settings (see :class:`KoopmanVariationalAutoencoder`); an empty dict takes all the defaults (default: ``None``, plain VAE).
+		device (str, optional): Device of the model (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
 
 	Returns:
 		VariationalAutoencoder: The trained model (a KoopmanVariationalAutoencoder with ``koopman``).
@@ -302,9 +305,9 @@ def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,
 	encoder    = Encoder1D(nlayers, latent_dim, nmod, input_chan, conv_chan, kernel, padding, activation, hid_dim, batch_norm=False)
 	decoder    = Decoder1D(nlayers, latent_dim, nmod, input_chan, conv_chan, kernel, padding, activation, hid_dim, batch_norm=False)
 	if koopman is None:
-		vae    = VariationalAutoencoder(latent_dim, (nmod,), input_chan, encoder, decoder)
+		vae    = VariationalAutoencoder(latent_dim, (nmod,), input_chan, encoder, decoder, device=device)
 	else:
-		vae    = KoopmanVariationalAutoencoder(latent_dim, (nmod,), input_chan, encoder, decoder, koopman={'seed': seed, **koopman})
+		vae    = KoopmanVariationalAutoencoder(latent_dim, (nmod,), input_chan, encoder, decoder, koopman={'seed': seed, **koopman}, device=device)
 	vae.gavi_config = dict(
 		latent_dim = latent_dim,
 		nmod       = nmod,
@@ -369,7 +372,7 @@ def save_vae_R(vae,BASEDIR:str='./',modelstr:str='gavi_R_latent',save_weights:bo
 
 @cr('GAVI.load_vae_R')
 def load_vae_R(latent_dim:int,*,nlayers:int=None,conv_chan:int=None,hid_dim:int=None,kernel:int=None,padding:int=None,func:object=None,
-               BASEDIR:str='./',modelstr:str='gavi_R_latent',strict:bool=True):
+               BASEDIR:str='./',modelstr:str='gavi_R_latent',strict:bool=True,device:str=None):
 	r"""
 	Load a trained GAVI R-VAE (no training).
 
@@ -391,6 +394,7 @@ def load_vae_R(latent_dim:int,*,nlayers:int=None,conv_chan:int=None,hid_dim:int=
 		BASEDIR (str, optional): Folder holding the ``.pth`` and ``.json`` (default: ``'./'``).
 		modelstr (str, optional): File stem (default: ``'gavi_R_latent'``).
 		strict (bool, optional): Passed to ``load_state_dict`` (default: ``True``).
+		device (str, optional): Device of the model (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
 
 	Returns:
 		VariationalAutoencoder: Model with the weights loaded, in eval mode, with ``vae.gavi_config`` reattached; a KoopmanVariationalAutoencoder when the configuration holds Koopman settings.
@@ -423,13 +427,113 @@ def load_vae_R(latent_dim:int,*,nlayers:int=None,conv_chan:int=None,hid_dim:int=
 	                       arch['conv_chan'], arch['kernel'], arch['padding'], activation,
 	                       arch['hid_dim'], batch_norm=arch['batch_norm'])
 	if cfg.get('koopman') is None:
-		vae    = VariationalAutoencoder(arch['latent_dim'], (arch['nmod'],), arch['input_chan'], encoder, decoder)
+		vae    = VariationalAutoencoder(arch['latent_dim'], (arch['nmod'],), arch['input_chan'], encoder, decoder, device=device)
 	else:
-		vae    = KoopmanVariationalAutoencoder(arch['latent_dim'], (arch['nmod'],), arch['input_chan'], encoder, decoder, koopman=cfg['koopman'])
-	state      = torch.load(pthfile, map_location=DEVICE, weights_only=True)
+		vae    = KoopmanVariationalAutoencoder(arch['latent_dim'], (arch['nmod'],), arch['input_chan'], encoder, decoder, koopman=cfg['koopman'], device=device)
+	state      = torch.load(pthfile, map_location=vae._device, weights_only=True)
 	# Use the precision the weights were saved with, so a float64 model does not come back as float32
 	vae.to(next(iter(state.values())).dtype)
 	vae.load_state_dict(state, strict=strict)
 	vae.eval()
 	vae.gavi_config = {**cfg, **arch}
 	return vae
+
+
+def _latent_snapshots(z:np.ndarray,delays:int,center:str):
+	r'''
+	Snapshot matrix of a latent sequence (n, latent_dim) for DMD: the delay embedding,
+	with the layout of DMD.hankel, plus a row of ones for the affine centering.
+	'''
+	X = koopman_embed(torch.as_tensor(z), delays).T.numpy()
+	if center == 'affine': X = np.vstack([X, np.ones((1,X.shape[1]), dtype=X.dtype)])
+	return np.ascontiguousarray(X)
+
+
+@cr('GAVI.dmd_R')
+def dmd_R(vae,data:Dataset,t:np.ndarray,*,method:str='dmd',r:int=None,delays:int=None,center:str=None,svd_method:str='svd',dmd_kw:dict=None,forecast_kw:dict=None):
+	r"""
+	GAVI-DMD: forecast the latent space of a GAVI R autoencoder with DMD.
+
+	DMD runs on the latent means of the ordered snapshots of ``data``
+	(``latent_space(sample=False)``) and returns the latent vectors it predicts at
+	the instants ``t``, to decode with ``vae.decode``::
+
+		vae       = pyLOM.NN.GAVI.vae_R(train, latent_dim, koopman={})
+		lat, res  = pyLOM.NN.GAVI.dmd_R(vae, train, np.arange(ntrain, ntrain+nforecast))
+		R_forecast = vae.decode(lat)
+
+	The time counts steps from the first snapshot of ``data``: ``data`` covers
+	t = 0, ..., N-1 and a forecast of Nf steps uses t = N, ..., N+Nf-1.
+
+	The latent sequence is embedded as the model was trained: for a
+	:class:`KoopmanVariationalAutoencoder`, with its ``delays`` and ``center``
+	(a row of ones for ``'affine'``, the temporal mean removed for ``'mean'``).
+	For a plain VAE, ``delays`` and ``center`` choose it.
+
+	Methods:
+
+	* ``'dmd'``: exact DMD, ``pyLOM.DMD.run``.
+	* ``'opt'``: optDMD, ``pyLOM.DMD.runOpt`` (``proj=False`` unless ``dmd_kw`` says otherwise).
+	* ``'bop'``: BOP-DMD, ``pyLOM.DMD.runBOP`` and ``pyLOM.DMD.forecastBOP``; the mean is returned and the variance goes in the results.
+	* ``'koopman'``: the operator learned by a KoopmanVariationalAutoencoder (fitted on ``data`` for ``operator='lstsq'``), rolled out from the last snapshot of ``data``; only forecasts (integer t of N or more).
+
+	The latent space is small and the same on every rank, so this runs on a single rank.
+
+	Args:
+		vae (VariationalAutoencoder): Trained GAVI R autoencoder, plain or KoopmanVariationalAutoencoder.
+		data (Dataset): Ordered snapshots the DMD is fitted on (usually the training data of ``vae_R``).
+		t (np.ndarray): Instants to predict, in time steps from the first snapshot of ``data`` (Nt,).
+		method (str, optional): ``'dmd'``, ``'opt'``, ``'bop'`` or ``'koopman'`` (default: ``'dmd'``).
+		r (int, optional): DMD rank; ``None`` keeps every row of the embedded latent matrix (default: ``None``).
+		delays (int, optional): Delays of a plain VAE (default: ``None``, ``1``; for a KoopmanVariationalAutoencoder, its own).
+		center (str, optional): Centering of a plain VAE, ``'mean'``, ``'affine'`` or ``'none'`` (default: ``None``, ``'mean'``; for a KoopmanVariationalAutoencoder, its own).
+		svd_method (str, optional): SVD algorithm of the DMD, as in ``pyLOM.DMD.run`` (default: ``'svd'``).
+		dmd_kw (dict, optional): More arguments of ``DMD.run``, ``DMD.runOpt`` or ``DMD.runBOP``, e.g. ``eig_constraints`` or ``ntrials`` (default: ``None``).
+		forecast_kw (dict, optional): More arguments of ``DMD.forecastBOP``, e.g. ``ndraws`` or ``seed`` (default: ``None``).
+
+	Returns:
+		tuple[np.ndarray, dict]: Predicted latent vectors (Nt, latent_dim), and the results: ``method``, ``delays``, ``center``, ``X`` (embedded latent matrix), and ``muReal``, ``muImag``, ``Phi``, ``bJov`` and ``X_mean`` for the DMD methods, ``stats`` and ``variance`` (Nt, latent_dim) for ``'bop'``, ``A`` and ``c`` for ``'koopman'``.
+	"""
+	if MPI_SIZE > 1: raiseError('GAVI.dmd_R: the latent space is the same on every rank and the DMD of it is serial; run on a single rank')
+	if method not in ('dmd','opt','bop','koopman'): raiseError(f'GAVI.dmd_R: unknown method <{method}>, use dmd, opt, bop or koopman')
+	koop = getattr(vae, 'koopman', None)
+	if koop is not None:
+		for name, value in (('delays',delays),('center',center)):
+			if value is not None and value != koop[name]: raiseError(f'GAVI.dmd_R: {name}={value!r} differs from the {name}={koop[name]!r} the Koopman autoencoder was trained with')
+		delays, center = koop['delays'], koop['center']
+	else:
+		if method == 'koopman': raiseError('GAVI.dmd_R: method koopman needs a KoopmanVariationalAutoencoder')
+		delays = 1 if delays is None else int(delays)
+		center = 'mean' if center is None else center
+		if center not in ('mean','affine','none'): raiseError(f'GAVI.dmd_R: unknown center <{center}>, use mean, affine or none')
+	t      = np.atleast_1d(np.asarray(t))
+	ldim   = vae.lat_dim
+	z      = vae.latent_space(data, sample=False).cpu().numpy()
+	X      = _latent_snapshots(z, delays, center)
+	res    = dict(method=method, delays=delays, center=center, X=X)
+	if method == 'koopman':
+		n = z.shape[0]
+		if np.any(t != np.round(t)) or t.min() < n: raiseError(f'GAVI.dmd_R: method koopman only forecasts, at integer t of {n} or more')
+		res['A'], res['c'] = vae.koopman_operator(data)
+		fc  = vae.koopman_forecast(data, int(t.max()) - n + 1)
+		return fc[t.astype(int) - n], res
+	rank   = X.shape[0] if r is None else r
+	remove = center == 'mean'
+	X_mean = X.mean(axis=1) if remove else None
+	kw     = dict(dmd_kw or {})
+	if method == 'dmd':
+		muReal, muImag, Phi, bJov = dmd_run(X, rank, remove_mean=remove, method=svd_method, **kw)
+	elif method == 'opt':
+		kw.setdefault('proj', False)
+		muReal, muImag, Phi, bJov = dmd_runOpt(X, rank, remove_mean=remove, method=svd_method, **kw)
+	else:
+		kw.setdefault('proj', False)
+		muReal, muImag, Phi, bJov, res['stats'] = dmd_runBOP(X, rank, remove_mean=remove, method=svd_method, **kw)
+	res.update(muReal=muReal, muImag=muImag, Phi=Phi, bJov=bJov, X_mean=X_mean)
+	# The first block of the embedded state at column k is z_k, so the first latent_dim rows are the latent vectors
+	if method == 'bop':
+		mean, var = dmd_forecastBOP(Phi, bJov, res['stats'], t, X_mean=X_mean, **(forecast_kw or {}))
+		res['variance'] = np.ascontiguousarray(var[:ldim].real.T)
+		return np.ascontiguousarray(mean[:ldim].real.T), res
+	Z = dmd_forecast(Phi, muReal, muImag, bJov, t, X_mean=X_mean)
+	return np.ascontiguousarray(Z[:ldim].real.T), res

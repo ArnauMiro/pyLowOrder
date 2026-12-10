@@ -6,7 +6,7 @@
 #
 # Williams, J. P., Zahn, O., & Kutz, J. N. (2023). Sensing with shallow recurrent decoder networks. arXiv preprint arXiv:2301.12011.
 #
-# Last rev: 08/12/2026
+# Last rev: 10/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -24,7 +24,7 @@ from torch.utils.data    import DataLoader, TensorDataset
 from ...utils.cr         import cr
 from .encoders_decoders  import ShallowDecoder
 from ..dataset           import Dataset
-from ..                  import DEVICE
+from ..                  import get_device
 from ...utils.errors     import raiseError
 from ...utils.parall     import pprint
 from ..utils.deploy      import export
@@ -94,8 +94,8 @@ class SHRED(nn.Module):
 		for kk in range(self.nconfigs):
 			self.configs[kk,:] = rng.choice(total_sensors, size=self.sensxconfig, replace=False)
 		
-		self.device = device
-		self.to(device)
+		self.device = get_device(device)
+		self.to(self.device)
 
 	def forward(self, x:torch.Tensor):
 		r'''
@@ -292,19 +292,20 @@ class SHRED(nn.Module):
 			'sensors'         : sensors,}, "%s.pth" % path)
 
 	@classmethod
-	def load(cls, path:str, device:torch.device=DEVICE):
+	def load(cls, path:str, device:torch.device=None):
 		r'''
 		Load a SHRED saved with :meth:`save`, rebuilding the network from the stored
 		constructor arguments and restoring its weights and sensor configurations.
 
 		Args:
 			path (str): path given to :meth:`save`, without the ``.pth`` extension.
-			device (torch.device, optional): device where the model is loaded (default: ``DEVICE``).
+			device (torch.device, optional): device where the model is loaded (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
 
 		Returns:
 			tuple: the SHRED model, in eval mode, and a dict with the ``sensors``,
 			``scaler_path`` and ``podscale_path`` given to :meth:`save`.
 		'''
+		device = get_device(device)
 		# The file holds numpy arrays (sensors and configurations), which weights_only does not allow
 		saved = torch.load("%s.pth" % path, map_location=device, weights_only=False)
 		# Files saved without the constructor arguments cannot rebuild the network

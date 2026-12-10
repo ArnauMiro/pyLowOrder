@@ -192,7 +192,7 @@
 		"active" : true
 	},
 	"KVAE_Rotation": {
-		"name"   : "Koopman VAE synthetic rotation",
+		"name"   : "Koopman VAE and GAVI-DMD synthetic rotation",
 		"module" : "NN",
 		"file"   : "runs/tsuite_KVAE.py",
 		"data"   : "Synthetic",

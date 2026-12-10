@@ -4,7 +4,7 @@
 #
 # PINN (Physics-Informed Neural Network) classes.
 #
-# Last rev: 08/12/2026
+# Last rev: 10/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of the
@@ -24,6 +24,7 @@ from ... import pprint, cr # pyLOM/__init__.py
 from ...utils.errors import raiseWarning
 from ..utils.deploy import export
 from ..dataset import Dataset
+from .. import get_device
 
 
 class PINN(ABC):
@@ -358,17 +359,18 @@ class PINN(ABC):
         torch.save(checkpoint,path)
 
     @classmethod
-    def load(cls,path:str,device:str='cpu') -> 'PINN':
+    def load(cls,path:str,device:str=None) -> 'PINN':
         '''
         Load a model saved with save. The loaded model can be trained further.
 
         Args:
             path (str): The path to load the model.
-            device (str, optional): The device to run the model on (default: ``'cpu'``).
+            device (str, optional): The device to run the model on (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
 
         Returns:
             PINN: The loaded PINN model.
         '''
+        device     = get_device(device)
         checkpoint = torch.load(path,map_location=device,weights_only=False)
         raiseWarning("The model has been loaded with weights_only set to False. According with torch documentation, this is not recommended if you do not trust the source of your saved model, as it could lead to arbitrary code execution.")
 

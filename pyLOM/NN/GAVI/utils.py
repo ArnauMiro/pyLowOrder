@@ -8,7 +8,7 @@
 # On the integration of geometry agnostic variational-autoencoders into large-scale SVD based models. 
 # Computers & Fluids, 302, 106797. https://doi.org/10.1016/j.compfluid.2025.106797
 #
-# Last rev: 25/11/2026
+# Last rev: 10/12/2026
 #
 # Precision: the data keeps the precision it was given (create_dataset computes the
 # scaling statistics in it) and is converted to the network's own dtype when it enters a
@@ -20,7 +20,7 @@
 import numpy as np
 import torch
 
-from ..                   import DEVICE
+from ..                   import get_device
 from ..dataset            import Dataset
 from ...partition_table   import PartitionTable
 from ...utils.cr          import cr
@@ -97,22 +97,23 @@ def load_compressed(fname:str, ptable:PartitionTable, nelxAE:int=1, basedir:str=
 		tuple: Mean and standard deviation arrays on the CPU (np.ndarray), weights and biases of the decoder on the GPU (torch.Tensor), and Q and B of the latent spaces on the GPU, if available (cp.ndarray).
 	'''
 	Qmeans, Qstds, weights, biases, Q, B = h5_load_compressed(fname, basedir, ptable, nelxAE)
-	return Qmeans, Qstds, torch.tensor(weights, device=DEVICE), torch.tensor(biases, device=DEVICE), cpu_to_gpu(Q), cpu_to_gpu(B)
+	return Qmeans, Qstds, torch.tensor(weights, device=get_device()), torch.tensor(biases, device=get_device()), cpu_to_gpu(Q), cpu_to_gpu(B)
 
 @cr('GAVI.create_dataset')
-def create_dataset(data:tuple,scale:str='max',device:torch.device=DEVICE,scaler=None):
+def create_dataset(data:tuple,scale:str='max',device:torch.device=None,scaler=None):
 	r'''
 	Create the pyLOM.NN dataset for neural network training of the GAVI autoencoders.
 
 	Args:
 		data (tuple): Data matrices (number of modes, number of samples), one per variable.
 		scale (str, optional): ``'max'`` (single global maximum, recommended for the R autoencoder), ``'maxchan'`` (one maximum per variable), ``'meanstd'`` (recommended for the Q autoencoder), or ``None`` for no scaling (default: ``'max'``).
-		device (torch.device, optional): Device on which the data is loaded (default: ``DEVICE``).
+		device (torch.device, optional): Device on which the data is loaded (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
 		scaler (object, optional): A scaler previously returned by this function. When given, it is applied rather than refitted: use this for validation and test splits so that no statistic is estimated on held out data (default: ``None``).
 
 	Returns:
 		tuple[Dataset, object]: pyLOM.NN.Dataset with the scaled data, and the scaler used.
 	'''
+	device   = get_device(device)
 	# Generate a matrix from tupled data
 	nchannel = len(data)
 	# matrix (torch.Tensor): data matrix that will be added to the dataset with shape (number of modes, number of variables, number of samples).

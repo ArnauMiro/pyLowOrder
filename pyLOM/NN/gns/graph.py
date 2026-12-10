@@ -4,7 +4,7 @@
 #
 # NN utility routines.
 #
-# Last rev: 25/11/2026
+# Last rev: 10/12/2026
 #
 # Precision: a Graph keeps the precision of the mesh it is built from (the dtype of
 # mesh.xyz), is saved in that precision and is loaded back without any conversion. The
@@ -23,7 +23,7 @@ import torch
 from torch_geometric.data import Data
 
 # Local modules
-from .. import DEVICE
+from .. import get_device
 from ... import io, cr
 from ...mesh import Mesh
 from ...vmmath.geometric import mesh_wall_normals
@@ -79,7 +79,7 @@ class Graph(Data):
             edge_index (torch.Tensor): Edge connectivity in COO format [2, num_edges].
             node_features_dict (Dict[str, torch.Tensor], optional): Preferred name for the node-feature dictionary. Shape per entry [num_nodes, feature_dim] (default: ``None``).
             edge_features_dict (Dict[str, torch.Tensor], optional): Preferred name for the edge-feature dictionary. Shape per entry [num_edges, feature_dim] (default: ``None``).
-            device (Union[str, torch.device], optional): Computation device, the global ``DEVICE`` if ``None`` (default: ``None``).
+            device (Union[str, torch.device], optional): Computation device, the device of ``select_device`` if ``None`` (default: ``None``).
         '''
         if node_features_dict is None:
             raiseError("Missing node feature dictionary. Expected 'node_features_dict'.")
@@ -87,7 +87,7 @@ class Graph(Data):
             raiseError("Missing edge feature dictionary. Expected 'edge_features_dict'.")
 
         if device is None:
-            device = torch.device(DEVICE)  # Default to global DEVICE constant
+            device = torch.device(get_device())  # Default to the device of select_device
         elif isinstance(device, str):
             device = torch.device(device)
         if device.type == 'cuda' and not torch.cuda.is_available():
@@ -280,7 +280,7 @@ class Graph(Data):
 
         Args:
             fname (str): Path to the HDF5/PKL/PT file.
-            **kwargs: Only ``device`` is used: the target device of a graph loaded from HDF5 (default: ``DEVICE``).
+            **kwargs: Only ``device`` is used: the target device of a graph loaded from HDF5 (default: the device of ``select_device``).
 
         Returns:
             Graph: The loaded graph.
@@ -293,7 +293,7 @@ class Graph(Data):
             node_features_dict = _to_tensor_dict_strict(node_features_np)
             edge_features_dict = _to_tensor_dict_strict(edge_features_np)
 
-            device = kwargs.get('device', DEVICE)
+            device = kwargs.get('device', None) or get_device()
             graph = cls(
                 edge_index=torch.as_tensor(edge_index, dtype=torch.long, device='cpu'),
                 node_features_dict=node_features_dict,

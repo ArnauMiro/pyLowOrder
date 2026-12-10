@@ -4,7 +4,7 @@
 #
 # KAN (Kolmogorov-Arnold Network) class.
 #
-# Last rev: 08/12/2026
+# Last rev: 10/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -17,7 +17,7 @@ import os, numpy as np, torch, torch.nn as nn, torch.optim as optim
 from typing             import Dict, Tuple
 from torch.utils.data   import DataLoader
 
-from ..                 import DEVICE, PIN_MEMORY, set_seed
+from ..                 import get_device, PIN_MEMORY, set_seed
 from ..optimizer        import OptunaOptimizer, TrialPruned
 from ...                import pprint, cr
 from ...utils.errors    import raiseWarning, raiseError
@@ -36,7 +36,7 @@ class KAN(nn.Module):
         layer_type (nn.Module): The type of layer to use in the model. It can be one of the following: ``JacobiLayer``, ``ChebyshevLayer``.
         degree (int, optional): The degree of the polynomial for the layers. It is only used if the layer type is ``JacobiLayer`` or ``ChebyshevLayer`` (default: ``5``).
         p_dropouts (float, optional): The dropout probability (default: ``0.0``).
-        device (torch.device, optional): The device where the model is loaded (default: ``DEVICE``, CUDA if available).
+        device (torch.device, optional): The device where the model is loaded (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
         seed (int, optional): The random seed for reproducibility (default: ``None``).
         model_name (str, optional): The name of the model (default: ``"kan"``).
         verbose (bool, optional): Whether to print the model information (default: ``True``).
@@ -52,7 +52,7 @@ class KAN(nn.Module):
         layer_type,
         degree = 5,
         p_dropouts: float = 0.0,
-        device: torch.device = DEVICE,
+        device: torch.device = None,
         seed: int = None, 
         model_name: str = "kan",
         verbose: bool = True,
@@ -69,7 +69,7 @@ class KAN(nn.Module):
         self.layer_type = layer_type
         self.degree = degree
         self.p_dropouts = p_dropouts
-        self.device = device
+        self.device = get_device(device)
         self.seed = seed
         self.model_name = model_name
 
@@ -478,17 +478,18 @@ class KAN(nn.Module):
         torch.save(checkpoint, path)
 
     @classmethod
-    def load(cls, path: str, device: torch.device = torch.device("cpu")):
+    def load(cls, path: str, device: torch.device = None):
         r"""
         Loads a model from a checkpoint file.
 
         Args:
             path (str): Path to the checkpoint file.
-            device (torch.device, optional): Device where the model is loaded (default: ``torch.device('cpu')``).
+            device (torch.device, optional): Device where the model is loaded (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
 
         Returns:
             KAN: The loaded KAN model with the trained weights.
         """
+        device = get_device(device)
 
         pprint(0, "Loading model...")
         checkpoint = torch.load(path, map_location=device, weights_only=False)

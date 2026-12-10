@@ -4,7 +4,7 @@
 #
 # RBF-ELM (Radial Basis Function-augmented Extreme Learning Machine) class.
 #
-# Last rev: 08/12/2026
+# Last rev: 10/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -22,7 +22,7 @@ from sklearn.neighbors      import NearestNeighbors
 from torch.utils.data       import DataLoader
 from sklearn.cluster        import MiniBatchKMeans
 
-from ..                     import DEVICE, PIN_MEMORY, set_seed
+from ..                     import get_device, PIN_MEMORY, set_seed
 from ..                     import Dataset as NNDataset, RobustScaler
 from ..optimizer            import OptunaOptimizer
 from ...utils.errors        import raiseError
@@ -124,7 +124,7 @@ class RBFELM(nn.Module):
             - ``"local"``: Each center has its own gamma value estimated from the local spacing of centers.  The ``gamma_k`` and ``gamma_alpha`` parameters control the estimation.
         gamma_k (int, optional): Number of nearest neighbors used to estimate local spacing for the ``"local"`` gamma mode (default: ``10``).
         gamma_alpha (float, optional): Scaling factor for local gamma estimation (default: ``1.0``).  Values < 1 produce narrower kernels; > 1 produce wider kernels.
-        device (torch.device, optional): Computation device (default: ``DEVICE``, CUDA if available).
+        device (torch.device, optional): Computation device (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
         seed (int, optional): Seed for reproducible center sampling (default: ``None``).
         model_name (str, optional): Base name for checkpoints (default: ``"rbfelm"``).
         verbose (bool, optional): Print hyperparameters on construction (default: ``True``).
@@ -141,7 +141,7 @@ class RBFELM(nn.Module):
         gamma:              float = 1.0,
         gamma_k:            int = 10,
         gamma_alpha:        float = 1.0,
-        device:             torch.device = DEVICE,
+        device:             torch.device = None,
         seed:               Optional[int] = None,
         model_name:         str = "rbfelm",
         verbose:            bool = True,
@@ -158,7 +158,7 @@ class RBFELM(nn.Module):
         self.gamma_mode         = gamma_mode
         self.gamma_k            = gamma_k
         self.gamma_alpha        = gamma_alpha
-        self.device             = device
+        self.device             = get_device(device)
         self.seed               = seed
         self.model_name         = model_name
 
@@ -648,18 +648,19 @@ class RBFELM(nn.Module):
         return model
 
     @classmethod
-    def load(cls, path, device=DEVICE, verbose=True) -> "RBFELM":
+    def load(cls, path, device=None, verbose=True) -> "RBFELM":
         r"""
         Load the model from a checkpoint file. Does not require the model to be instantiated.
 
         Args:
             path (str): Path to the file to load the model from.
-            device (torch.device, optional): Device to use (default: ``DEVICE``, CUDA if available).
+            device (torch.device, optional): Device to use (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
             verbose (bool, optional): If ``True``, prints detailed information about the loaded model (default: ``True``).
 
         Returns:
             RBFELM: The loaded model instance.
         """
+        device = get_device(device)
         checkpoint = torch.load(path, map_location=device, weights_only=False)
         return cls._from_checkpoint(checkpoint, device, verbose)
 
@@ -809,7 +810,7 @@ class MultiRBFELM:
         blend_eps (float, optional): Small constant added to squared distances when computing blending weights to avoid division by zero (default: ``1e-12``).
         kmeans_batch_size (int, optional): ``batch_size`` for :class:`~sklearn.cluster.MiniBatchKMeans` (default: ``100_000``).
         kmeans_n_init (int, optional): ``n_init`` for :class:`~sklearn.cluster.MiniBatchKMeans` (default: ``5``).
-        device (torch.device, optional): Computation device (default: ``DEVICE``, CUDA if available).
+        device (torch.device, optional): Computation device (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
         seed (int, optional): Master seed for reproducibility (default: ``None``).
         model_name (str, optional): Base name used when printing and saving (default: ``"multirbfelm"``).
         verbose (bool, optional): Print progress logs (default: ``True``).
@@ -830,7 +831,7 @@ class MultiRBFELM:
         blend_eps:          float = 1e-12,
         kmeans_batch_size:  int = 100_000,
         kmeans_n_init:      int = 5,
-        device:             torch.device = DEVICE,
+        device:             torch.device = None,
         seed:               Optional[int] = None,
         model_name:         str = "multirbfelm",
         verbose:            bool= True,
@@ -848,7 +849,7 @@ class MultiRBFELM:
         self.blend_eps         = blend_eps
         self.kmeans_batch_size = kmeans_batch_size
         self.kmeans_n_init     = kmeans_n_init
-        self.device            = device
+        self.device            = get_device(device)
         self.seed              = seed
         self.model_name        = model_name
         self.verbose           = verbose
@@ -1259,18 +1260,19 @@ class MultiRBFELM:
             pprint(0, f"[MultiRBFELM] Saved to {path}")
 
     @classmethod
-    def load(cls, path: str, device: torch.device = DEVICE, verbose: bool = True) -> "MultiRBFELM":
+    def load(cls, path: str, device: torch.device = None, verbose: bool = True) -> "MultiRBFELM":
         r"""
         Load the model from a checkpoint file. Does not require the model to be instantiated.
         
         Args:
             path (str): Path to the file to load the model from.
-            device (torch.device, optional): Device to use (default: ``DEVICE``, CUDA if available).
+            device (torch.device, optional): Device to use (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
             verbose (bool, optional): If ``True``, prints detailed information about the loaded model (default: ``True``).
 
         Returns:
             MultiRBFELM: The loaded model instance.
         """
+        device = get_device(device)
         data = torch.load(path, map_location=device, weights_only=False)
         meta = data["meta"]
 

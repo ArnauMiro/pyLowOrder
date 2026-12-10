@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Optional, Union, Sequence
 from torch import Tensor
 
-from .. import DEVICE
+from .. import get_device
 
 
 # ----------------------------------------------------------------------
@@ -25,7 +25,7 @@ class ModelConfigBase:
     activation: str = "torch.nn.ReLU"
     p_dropout: float = 0.0
     seed: Optional[int] = None
-    device: str = DEVICE
+    device: str = field(default_factory=get_device)
 
 
 @dataclass(frozen=True, kw_only=True)

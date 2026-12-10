@@ -4,7 +4,7 @@
 #
 # Multiclass classifier based on XGBoost.
 #
-# Last rev: 03/12/2026
+# Last rev: 10/12/2026
 #
 # Precision: XGBoost stores its data in float32 whatever the input precision, so the
 # float32 conversions in this file are on purpose: they match what XGBoost uses anyway.
@@ -16,7 +16,7 @@ from torch.utils.data   import DataLoader
 from sklearn.metrics    import log_loss
 from sklearn.utils      import compute_class_weight
 
-from ..                 import DEVICE, PIN_MEMORY, set_seed
+from ..                 import get_device, PIN_MEMORY, set_seed
 from ..optimizer        import OptunaOptimizer, TrialPruned
 from ...                import pprint, cr
 from ...utils.errors    import raiseWarning, raiseError
@@ -44,7 +44,7 @@ class MulticlassClassifier:
         class_weight (str, optional): Class weighting strategy, ``"balanced"`` to weight the samples inversely to the class frequencies or ``None`` for no weighting (default: ``None``).
         seed (int, optional): Random seed for reproducibility (default: ``42``).
         model_name (str, optional): Name of the model (default: ``"xgb_multi"``).
-        device (torch.device, optional): Device to use (default: ``DEVICE``).
+        device (torch.device, optional): Device to use (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
         verbose (bool, optional): Whether to print model parameters (default: ``True``).
         **kwargs: Not used.
     """
@@ -67,7 +67,7 @@ class MulticlassClassifier:
         class_weight:           str = None,             # "balanced" or None
         seed:                   int = 42,
         model_name:             str = "xgb_multi",
-        device:                 torch.device = DEVICE,
+        device:                 torch.device = None,
         verbose:                bool = True,
         **kwargs:               Dict,
     ):
@@ -97,7 +97,7 @@ class MulticlassClassifier:
         self.seed                   = seed
         self.model_name             = model_name
         self.mname                  = f"{self._model_name}_{self.n_estimators:05d}"
-        self.device                 = device
+        self.device                 = get_device(device)
 
         self.random_state = seed
         if seed is not None:
@@ -391,18 +391,19 @@ class MulticlassClassifier:
         torch.save(self.checkpoint, path)
 
     @classmethod
-    def load(cls, path: str, device: torch.device = DEVICE, verbose: bool = True):
+    def load(cls, path: str, device: torch.device = None, verbose: bool = True):
         r"""
         Load a model from a checkpoint file.
 
         Args:
             path (str): Path of the checkpoint file.
-            device (torch.device, optional): Device to use (default: ``DEVICE``).
+            device (torch.device, optional): Device to use (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
             verbose (bool, optional): Whether to print the model parameters (default: ``True``).
 
         Returns:
             MulticlassClassifier: The loaded model.
         """
+        device = get_device(device)
         checkpoint = torch.load(path, map_location="cpu", weights_only=False)
         raiseWarning("The model has been loaded with weights_only set to False. According with torch documentation, this is not recommended if you do not trust the source of your saved model, as it could lead to arbitrary code execution.")
         checkpoint["device"] = device

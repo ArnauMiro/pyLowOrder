@@ -25,7 +25,7 @@ from   torch.utils.tensorboard import SummaryWriter
 from   functools               import reduce
 from   operator                import mul
 
-from   ..                      import DEVICE, PIN_MEMORY
+from   ..                      import get_device, PIN_MEMORY
 from   ...utils                import cr, pprint, raiseError
 from   ..utils.deploy          import export, _random_input
 from   ..utils.training        import make_loaders, make_adam, fit_loop
@@ -98,7 +98,7 @@ class Autoencoder(nn.Module):
         input_channels (int): Number of input channels.
         encoder (torch.nn.Module): Encoder model.
         decoder (torch.nn.Module): Decoder model.
-        device (torch.device, optional): Device to run the model (default: ``DEVICE``, CUDA if available, otherwise CPU).
+        device (torch.device, optional): Device to run the model (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
         verbose (bool, optional): print outputs and save torch events for the losses (default: ``True``)
         save (bool, optional): save the model weights when finishing the training (default: ``True``)
     """
@@ -109,7 +109,7 @@ class Autoencoder(nn.Module):
         input_channels: int,
         encoder: nn.Module,
         decoder: nn.Module,
-        device: torch.device = DEVICE,
+        device: torch.device = None,
         verbose: bool = True,
         save: bool = True
     ):
@@ -119,7 +119,7 @@ class Autoencoder(nn.Module):
         self.N        = reduce(mul, in_shape)
         self.encoder  = encoder
         self.decoder  = decoder
-        self._device  = device
+        self._device  = get_device(device)
         self._verb    = verbose
         self._save    = save
         encoder.to(self._device)
@@ -329,7 +329,7 @@ class FullyConnectedAutoencoder(nn.Module):
         in_size (int): Size of the input data.
         encoder (torch.nn.Module): Encoder model.
         decoder (torch.nn.Module): Decoder model.
-        device (torch.device, optional): Device to run the model (default: ``DEVICE``, CUDA if available, otherwise CPU).
+        device (torch.device, optional): Device to run the model (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
     """
 
     def __init__(
@@ -337,13 +337,13 @@ class FullyConnectedAutoencoder(nn.Module):
         in_size: int,
         encoder: nn.Module,
         decoder: nn.Module,
-        device: torch.device = DEVICE,
+        device: torch.device = None,
     ):
         super(FullyConnectedAutoencoder, self).__init__()
         self.in_size  = in_size
         self.encoder  = encoder
         self.decoder  = decoder
-        self._device  = device
+        self._device  = get_device(device)
         encoder.to(self._device)
         decoder.to(self._device)
         self.to(self._device)
@@ -546,10 +546,10 @@ class VariationalAutoencoder(Autoencoder):
         input_channels (int): Number of input channels.
         encoder (torch.nn.Module): Encoder model.
         decoder (torch.nn.Module): Decoder model.
-        device (torch.device, optional): Device to run the model (default: ``DEVICE``, CUDA if available, otherwise CPU).
+        device (torch.device, optional): Device to run the model (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
 
     """
-    def __init__(self, latent_dim, in_shape, input_channels, encoder, decoder, device=DEVICE):
+    def __init__(self, latent_dim, in_shape, input_channels, encoder, decoder, device=None):
         super(VariationalAutoencoder, self).__init__(in_shape, input_channels, encoder, decoder, device)
         self.lat_dim = latent_dim
 
@@ -956,9 +956,9 @@ class KoopmanVariationalAutoencoder(VariationalAutoencoder):
         encoder (torch.nn.Module): Encoder model.
         decoder (torch.nn.Module): Decoder model.
         koopman (dict, optional): Koopman settings, see above (default: ``None``, all defaults).
-        device (torch.device, optional): Device to run the model (default: ``DEVICE``, CUDA if available, otherwise CPU).
+        device (torch.device, optional): Device to run the model (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
     """
-    def __init__(self, latent_dim, in_shape, input_channels, encoder, decoder, koopman=None, device=DEVICE):
+    def __init__(self, latent_dim, in_shape, input_channels, encoder, decoder, koopman=None, device=None):
         super(KoopmanVariationalAutoencoder, self).__init__(latent_dim, in_shape, input_channels, encoder, decoder, device)
         self.koopman = _koopman_settings(koopman)
         s, m, dtype  = self.koopman, latent_dim*self.koopman['delays'], self._dtype
@@ -1290,9 +1290,9 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         in_size (int): Size of the input data.
         encoder (torch.nn.Module): Encoder model.
         decoder (torch.nn.Module): Decoder model.
-        device (torch.device, optional): Device to run the model (default: ``DEVICE``, CUDA if available, otherwise CPU).
+        device (torch.device, optional): Device to run the model (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
     """
-    def __init__(self, latent_dim, in_size, encoder, decoder, device=DEVICE):
+    def __init__(self, latent_dim, in_size, encoder, decoder, device=None):
         super(FullyConnectedVariationalAutoencoder, self).__init__(in_size, encoder, decoder, device)
         self.lat_dim = latent_dim
 

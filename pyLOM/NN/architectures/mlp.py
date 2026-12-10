@@ -4,7 +4,7 @@
 #
 # MLP (Multilayer Perceptron) class.
 #
-# Last rev: 08/12/2026
+# Last rev: 10/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -17,7 +17,7 @@ import os, numpy as np, torch, torch.nn as nn
 from typing             import Dict, List, Tuple, Callable
 from torch.utils.data   import DataLoader
 
-from ..                 import DEVICE, PIN_MEMORY, set_seed
+from ..                 import get_device, PIN_MEMORY, set_seed
 from ..optimizer        import OptunaOptimizer, TrialPruned
 from ..loss             import BaseLossFunction, TorchLossAdapter
 from ...                import pprint, cr
@@ -37,7 +37,7 @@ class MLP(nn.Module):
         hidden_size (int): Number of neurons in each hidden layer.
         p_dropouts (float, optional): Dropout probability for the hidden layers (default: ``0.0``).
         activation (torch.nn.Module, optional): Activation function to use (default: ``torch.nn.functional.relu``).
-        device (torch.device, optional): Device to use (default: ``DEVICE``, CUDA if available).
+        device (torch.device, optional): Device to use (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
         initialization (Callable, optional): Initialization function for the weights (default: ``torch.nn.init.xavier_uniform_``).
         initialization_kwargs (Dict, optional): Additional keyword arguments for the initialization function (default: ``{}``).
         seed (int, optional): Seed for reproducibility (default: ``None``).
@@ -53,7 +53,7 @@ class MLP(nn.Module):
         hidden_size: int,
         p_dropouts: float = 0.0,
         activation: torch.nn.Module = torch.nn.functional.relu,
-        device: torch.device = DEVICE,
+        device: torch.device = None,
         initialization: Callable = torch.nn.init.xavier_uniform_,
         initialization_kwargs: Dict = {},
         seed: int = None,
@@ -71,7 +71,7 @@ class MLP(nn.Module):
         self.hidden_size = hidden_size
         self.p_dropouts = p_dropouts
         self.activation = activation
-        self.device = device
+        self.device = get_device(device)
         self.initialization = initialization
         self.initialization_kwargs = initialization_kwargs
         self.seed = seed
@@ -520,7 +520,7 @@ class MLP(nn.Module):
     def load(
         cls, 
         path: str,
-        device: torch.device = DEVICE,
+        device: torch.device = None,
         verbose: bool = True,
     ):
         r"""
@@ -528,7 +528,7 @@ class MLP(nn.Module):
 
         Args:
             path (str): Path to the file to load the model from.
-            device (torch.device, optional): Device to use (default: ``DEVICE``, CUDA if available).
+            device (torch.device, optional): Device to use (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
             verbose (bool, optional): If ``True``, prints the model parameters and total size after loading (default: ``True``).
 
         Returns:
