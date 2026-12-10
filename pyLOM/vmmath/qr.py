@@ -93,7 +93,7 @@ def tsqr(Ai):
 	for ilevel in range(nlevels):
 		# Store R in the upper part of the C matrix
 		C[:n, :] = R
-		# Decide who sends and who recieves, use R as buffer
+		# Decide who sends and who receives, use R as buffer
 		prank = MPI_RANK ^ blevel
 		if MPI_RANK & blevel:
 			if prank < MPI_SIZE:
@@ -164,6 +164,8 @@ def qr_streaming(Ai, r, q, seed, local):
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r), projection B = Q^T A (r,N) and local rows of the sketch Y (Mi,r).
 	'''
 	qrfun = qr if local else tsqr
+	# A local QR uses only the rows of this rank: no sum of the products over the ranks
+	mmp   = matmul if local else matmulp
 	p = cp if type(Ai) is cp.ndarray else np
 	_, n  = Ai.shape
 	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
@@ -177,11 +179,11 @@ def qr_streaming(Ai, r, q, seed, local):
 	# QR factorization on A
 	for j in range(q):
 		Qi,_ = qrfun(Yi)
-		Q2i  = matmulp(transpose(Ai),Qi)
+		Q2i  = mmp(transpose(Ai),Qi)
 		Yi   = matmul(Ai,Q2i)
 
 	Qi,_ = qrfun(Yi)
-	B    = matmulp(transpose(Qi),Ai)
+	B    = mmp(transpose(Qi),Ai)
 
 	return Qi, B, Yi
 
@@ -202,6 +204,8 @@ def qr_streaming2(Ai, r, q, seed, local):
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r), projection B = Q^T A (r,N) and local rows of the sketch Y (Mi,r).
 	'''
 	qrfun = qr if local else tsqr
+	# A local QR uses only the rows of this rank: no sum of the products over the ranks
+	mmp   = matmul if local else matmulp
 	Ai = gpu_to_cpu(Ai) # Ensure Ai is on CPU
 	_, n = Ai.shape
 	# Random seed and Omega as in qr_streaming
@@ -212,11 +216,11 @@ def qr_streaming2(Ai, r, q, seed, local):
 	# QR factorization on A
 	for j in range(q):
 		Qi,_ = qrfun(Yi) # on GPU
-		Q2i  = matmulp(transpose(Ai),gpu_to_cpu(Qi)) # on CPU
+		Q2i  = mmp(transpose(Ai),gpu_to_cpu(Qi)) # on CPU
 		Yi   = cpu_to_gpu(matmul(Ai,Q2i)) # on CPU to GPU
 
 	Qi,_ = qrfun(Yi) # on GPU
-	B    = cpu_to_gpu(matmulp(transpose(gpu_to_cpu(Qi)),Ai))
+	B    = cpu_to_gpu(mmp(transpose(gpu_to_cpu(Qi)),Ai))
 
 	return Qi, B, Yi
 
@@ -239,6 +243,22 @@ def randomized_qr(Ai, r, q, seed=-1, local=False, hybrid=False):
 	if 0 < Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
 	Qi,B,_ = qr_streaming2(Ai,r,q,seed,local) if hybrid else qr_streaming(Ai,r,q,seed,local)
 	return Qi, B
+
+@cr('math.local_randomized_qr')
+def local_randomized_qr(A, r, q, seed=-1):
+	r'''
+	Randomized QR factorization A ~ Q B of the rows of each rank on their own, without the parallel TSQR.
+
+	Args:
+		A (np.ndarray): Local rows of the data matrix A (Mi,N), with Mi >= r or Mi = 0 on every rank.
+		r (int): Target number of modes.
+		q (int): Number of power iterations.
+		seed (int, optional): Seed of the random sketch; a negative value picks a random seed on each rank, without a broadcast (default: ``-1``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local basis Q (Mi,r) and projection B = Q^T A (r,N).
+	'''
+	return randomized_qr(A,r,q,seed,local=True)
 
 @cr('math.init_qr_streaming')
 def init_qr_streaming(Ai, r, q, seed=-1, local=False, hybrid=False):

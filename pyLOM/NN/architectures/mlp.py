@@ -153,6 +153,9 @@ class MLP(nn.Module):
         self._model_name = value
 
     def _count_n_parameters(self) -> int:
+        r"""
+        Number of trainable parameters.
+        """
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
 
     def unpack_batch(self, batch):
@@ -501,6 +504,9 @@ class MLP(nn.Module):
             return all_predictions
 
     def _define_checkpoint(self):
+        r"""
+        Dictionary with the constructor arguments and the weights, saved by :meth:`save`.
+        """
         return {
             "input_size": self.input_size,
             "output_size": self.output_size,
@@ -542,12 +548,13 @@ class MLP(nn.Module):
         Save the model to a checkpoint file.
 
         Args:
-            path (str): Path to save the model. It can be either a path to a directory or a file name. 
-            save_only_model (bool, optional): If ``True``, only the model state will be saved. If ``False``, the optimizer and scheduler states will also be saved (default: ``False``).
+            path (str): Path to save the model. It can be either a path to a directory or a file name. If it is a directory, the model is saved in it as ``<model_name>_<epochs>.pth`` after fit and as ``<model_name>.pth`` before.
+            save_only_model (bool, optional): If ``True``, only the model state will be saved. If ``False``, the optimizer and scheduler states will also be saved, if the model has them (after ``fit``, or loaded from a checkpoint) (default: ``False``).
         """
         checkpoint = self._define_checkpoint()
 
         if not save_only_model:
+            # The optimizer and scheduler only exist once fit has run
             if hasattr(self, "optimizer"):
                 checkpoint["optimizer"] = self.optimizer.state_dict()
                 if self.scheduler is not None:
@@ -560,8 +567,8 @@ class MLP(nn.Module):
                     checkpoint["scheduler"] = self.scheduler_state_dict
         
         if os.path.isdir(path):
-            filename = "/" + str(self.mname) + ".pth"
-            path = path + filename
+            # mname (with the number of epochs) is only set by fit
+            path = os.path.join(path, f"{getattr(self, 'mname', self._model_name)}.pth")
         torch.save(checkpoint, path)
 
     @classmethod

@@ -199,7 +199,7 @@ class SHRED(nn.Module):
 				``optim=lambda p, lr: torch.optim.AdamW(p, lr=lr, weight_decay=1e-4)``.
 			lr (float, optional): learning rate (default: ``0.001``).
 			reduction (str, optional): type of reduction applied when doing the MSE (default: ``'mean'``).
-			verbose (bool, optional): define level of explicity on the output (default: ``False``).
+			verbose (bool, optional): print the training and validation loss of every epoch (default: ``False``).
 			patience (int, optional): epochs without improvements on the validation loss before stopping the training (default: ``5``).
 			mod_scale (torch.Tensor, optional): scaling of each POD coefficient according to its energy, shape (noutputs,). ``None`` gives the same weight to all of them (default: ``None``).
 		'''

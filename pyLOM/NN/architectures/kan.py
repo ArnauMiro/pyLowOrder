@@ -612,6 +612,9 @@ class KAN(nn.Module):
             return all_predictions
         
     def _define_checkpoint(self):
+        r"""
+        Dictionary with the constructor arguments and the weights, saved by :meth:`save`.
+        """
         checkpoint = {
             "input_size": self.input_size,
             "output_size": self.output_size,
@@ -653,13 +656,13 @@ class KAN(nn.Module):
         Save the model to a checkpoint file.
 
         Args:
-            path (str): Path to save the model. It can be either a path to a directory or a file name.
-            If it is a directory, the model will be saved inside it as ``<model_name>.pth``.
-            save_only_model (bool, optional): Whether to only save the model, or also the optimizer and scheduler. Note that when this is true, you won't be able to resume training from checkpoint.(default: ``False``).
+            path (str): Path to save the model. It can be either a path to a directory or a file name. If it is a directory, the model is saved as ``<model_name>.pth`` in it.
+            save_only_model (bool, optional): Whether to only save the model, or also the optimizer and scheduler, if the model has them (after ``fit``, or loaded from a checkpoint). When ``True``, training cannot be resumed from the checkpoint (default: ``False``).
         """
         checkpoint = self._define_checkpoint()
 
         if not save_only_model:
+            # The optimizer and scheduler only exist once fit has run
             if hasattr(self, "optimizer"):
                 checkpoint["optimizer"] = self.optimizer.state_dict()
                 checkpoint["scheduler"] = self.scheduler.state_dict() if self.scheduler is not None else None
@@ -695,6 +698,7 @@ class KAN(nn.Module):
             checkpoint = torch.load(path, map_location=device, weights_only=False, pickle_module=_checkpoint_pickle)
             raiseWarning("The model has been loaded with weights_only set to False. According with torch documentation, this is not recommended if you do not trust the source of your saved model, as it could lead to arbitrary code execution.")
         state_dict = checkpoint.pop("state_dict")
+        # The optimizer and scheduler are missing when saved with save_only_model or before fit
         optimizer_state = checkpoint.pop("optimizer", None)
         scheduler_state = checkpoint.pop("scheduler", None)
         # Passing the seed to the constructor would reseed the global random generators
@@ -839,22 +843,21 @@ class KAN(nn.Module):
 
 
 class KAN_SIN(KAN):
-    """
+    r"""
     KAN model with a sine layer at the beginning: the input layer of the KAN is replaced by ``SineLayer(input_size, nneuron_sin, sigma)``, whose outputs feed the next KAN layer.
-    
+
     Args:
-        nneuron_sin (int): The number of neurons in the sine layer.
-        sigma (float, optional): The sigma (standard deviation of the weights) parameter for the sine layer (default: ``1.0``).
-        *args: Additional positional arguments to pass to the KAN class.
-        **kwargs: Additional keyword arguments to pass to the KAN class. ``input_domain`` does not apply, since the inputs go through the sine layer.
-    
+        *args: Positional arguments of :class:`KAN`.
+        nneuron_sin (int): Number of neurons of the sine layer.
+        sigma (float, optional): Standard deviation of the initial weights of the sine layer (default: ``1.0``).
+        **kwargs: Keyword arguments of :class:`KAN`. ``input_domain`` does not apply, since the inputs go through the sine layer.
     """
-    
+
     def __init__(
         self,
-        nneuron_sin:int,
-        sigma:float = 1.0,
         *args,
+        nneuron_sin: int,
+        sigma: float = 1.0,
         **kwargs
     ):
         super().__init__(*args, **kwargs)
@@ -874,14 +877,16 @@ class KAN_SIN(KAN):
 
         if kwargs.get("verbose", True):
             pprint(0, "Adding sin layer at the beginning:")
-            keys_print = ['nneuron_sin', 'sigma']
-            for key in keys_print:
+            for key in ["nneuron_sin", "sigma"]:
                 pprint(0, f"\t{key}: {getattr(self, key)}")
             pprint(0,
                 f"\ttotal_size (trained params):\t{sum(p.numel() for p in self.parameters() if p.requires_grad)}"
             )
-                
+
     def _define_checkpoint(self):
+        r"""
+        Checkpoint of :class:`KAN` plus the arguments of the sine layer.
+        """
         checkpoint = super()._define_checkpoint()
         checkpoint["sigma"] = self.sigma
         checkpoint["nneuron_sin"] = self.nneuron_sin

@@ -15,8 +15,10 @@ from .errors import raiseError
 
 PLATFORM = sys.platform
 
+#: Memory channels by name.
 CHANNEL_DICT = {}
 
+#: Factor to convert kB to each unit of the output.
 CONVERSION = {
 	'kB' : 1.,    # Output is in kB
 	'mB' : 0.001,
@@ -25,7 +27,17 @@ CONVERSION = {
 
 
 class channel(object):
-	r'''Memory channel: number of calls and minimum, maximum and total change of free memory.'''
+	r'''
+	Memory channel: number of calls and minimum, maximum and total change of free memory.
+
+	Attributes:
+		_name (str): Name of the channel.
+		_mmax (float): Maximum change of one call.
+		_mmin (float): Minimum change of one call.
+		_msum (float): Total change.
+		_nop (int): Number of calls.
+		_mini (float): Free memory when the running call started; 0 when the channel is stopped.
+	'''
 	def __init__(self, name, mmax, mmin, msum, nop, mini):
 		r'''
 		Build a channel.
@@ -43,12 +55,26 @@ class channel(object):
 		self._mmin = mmin # Minimum of the channel
 		self._msum = msum # Total of the channel
 		self._nop  = nop  # Number of operations
-		self._mini = mini # Initial instant (if == 0 channel is not being take into account)
+		self._mini = mini # Initial instant (if == 0 channel is not being taken into account)
 
 	def __str__(self):
+		r'''
+		Returns:
+			str: Name, number of calls and minimum, maximum, average and total change, in kB.
+		'''
 		return 'name %-20s n %9d min %e max %e avg %e sum %e' % (self.name,self.nop,self.mmin,self.mmax,self.mavg,self.msum)
 
 	def __add__(self, other):
+		r'''
+		Combine two channels: the number of calls and total changes add up, and
+		the minimum and maximum are those of both.
+
+		Args:
+			other (channel): Channel to add.
+
+		Returns:
+			channel: New combined channel.
+		'''
 		new = copy.deepcopy(self)
 		new._mmax  = max(new._mmax,other._mmax)
 		new._mmin  = min(new._mmin,other._mmin)
@@ -57,6 +83,15 @@ class channel(object):
 		return new
 
 	def __iadd__(self, other):
+		r'''
+		Add another channel to this one, as :meth:`__add__` but in place.
+
+		Args:
+			other (channel): Channel to add.
+
+		Returns:
+			channel: This channel.
+		'''
 		self._mmax  = max(self._mmax,other._mmax)
 		self._mmin  = min(self._mmin,other._mmin)
 		self._msum += other._msum
@@ -176,32 +211,66 @@ class channel(object):
 
 
 def _newch(ch_name):
-	'''
-	Add a new channel to the list
+	r'''
+	Create a memory channel and store it.
+
+	Args:
+		ch_name (str): Name of the channel.
+
+	Returns:
+		channel: The new channel.
 	'''
 	CHANNEL_DICT[ch_name] = channel.new(ch_name)
 	return CHANNEL_DICT[ch_name]
 
 def _findch(ch_name):
-	'''
-	Look for the channel
+	r'''
+	Find a channel by its name.
+
+	Args:
+		ch_name (str): Name of the channel.
+
+	Returns:
+		channel: The channel, or None if it does not exist.
 	'''
 	return CHANNEL_DICT[ch_name] if ch_name in CHANNEL_DICT.keys() else None
 
 def _addsuff(ch_name,suff=-1):
+	r'''
+	Append a two digit suffix to a channel name.
+
+	Args:
+		ch_name (str): Name of the channel.
+		suff (int, optional): Suffix; none is added when it is not positive (default: ``-1``).
+
+	Returns:
+		str: Name of the channel with the suffix.
+	'''
 	return ch_name if suff <= 0 else '%s%02d' % (ch_name,suff)
 
 def _findch_crash(ch_name):
-	'''
-	Look for the channel and crash if it does not exist
+	r'''
+	Find a channel by its name and raise an error if it does not exist.
+
+	Args:
+		ch_name (str): Name of the channel.
+
+	Returns:
+		channel: The channel.
 	'''
 	if not ch_name in CHANNEL_DICT.keys():
 		raiseError('Channel %s does not exist!' % ch_name)
 	return CHANNEL_DICT[ch_name]
 
 def _findch_create(ch_name):
-	'''
-	Find the channel and if not found create it
+	r'''
+	Find a channel by its name, creating it if it does not exist.
+
+	Args:
+		ch_name (str): Name of the channel.
+
+	Returns:
+		channel: The channel.
 	'''
 	return CHANNEL_DICT[ch_name] if ch_name in CHANNEL_DICT.keys() else _newch(ch_name)
 
@@ -213,6 +282,18 @@ def _getvalue(units=''):
 	return int( subprocess.check_output(cmd,shell=True) ) if PLATFORM.lower() == 'linux' else 0
 
 def _reduce_mem(m1,m2,dtype):
+	r'''
+	Merge two dictionaries of channels, adding the channels with the same
+	name; used as the MPI reduction operation of the channels.
+
+	Args:
+		m1 (dict): Channels by name; it is updated and returned.
+		m2 (dict): Channels by name to add.
+		dtype (MPI.Datatype): MPI datatype, required by the MPI reduction interface.
+
+	Returns:
+		dict: m1 with the channels of m2 added.
+	'''
 	for key in m2.keys():
 		if key in m1.keys():
 			# Key exists in m1, then simply accumulate
@@ -225,10 +306,26 @@ def _reduce_mem(m1,m2,dtype):
 mem_reduce = MPI.Op.Create(_reduce_mem, commute=True)
 
 def _print_units(c,units):
+	r'''
+	Line of a channel with the values in the given units.
+
+	Args:
+		c (channel): Memory channel.
+		units (str): Units, ``'kB'``, ``'mB'`` or ``'gB'``.
+
+	Returns:
+		str: Name, number of calls and minimum, maximum, average and total change.
+	'''
 	f = CONVERSION[units]
 	return 'name %-30s n %9d min %e max %e avg %e sum %e' % (c.name,c.nop,f*c.mmin,f*c.mmax,f*c.mavg,f*c.msum)
 
 def _info_serial(units):
+	r'''
+	Print the channels of this rank, sorted by total change.
+
+	Args:
+		units (str): Units, ``'kB'``, ``'mB'`` or ``'gB'``.
+	'''
 	msum_array = np.array([CHANNEL_DICT[key].msum for key in CHANNEL_DICT.keys()])
 	name_array = np.array([CHANNEL_DICT[key].name for key in CHANNEL_DICT.keys()])
 
@@ -240,6 +337,12 @@ def _info_serial(units):
 	print('',flush=True)
 
 def _info_parallel(units):
+	r'''
+	Combine the channels of all the ranks and print them on rank 0, sorted by total change.
+
+	Args:
+		units (str): Units, ``'kB'``, ``'mB'`` or ``'gB'``.
+	'''
 	CHANNEL_DICT_G = mpi_reduce(CHANNEL_DICT,op=mem_reduce,root=0)
 
 	if MPI_RANK == 0:

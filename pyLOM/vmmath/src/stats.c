@@ -258,7 +258,7 @@ void sMRE_array(float *MRE, float *A, float *B, const int m, const int n, const 
 		A(m,n), B(m,n) -> MRE(m or n depending on axis)
 	*/
 	int ii, jj, ldim = (axis==0) ? n : m;
-	// Auxiliar array
+	// Auxiliary array
 	float *aux;
 	aux = (float*)malloc(ldim*sizeof(float));
 	// Compute the numerator and denominator
@@ -314,7 +314,7 @@ void dMRE_array(double *MRE, double *A, double *B, const int m, const int n, con
 		A(m,n), B(m,n) -> MRE(m or n depending on axis)
 	*/
 	int ii, jj, ldim = (axis==0) ? n : m;
-	// Auxiliar array
+	// Auxiliary array
 	double *aux;
 	aux = (double*)malloc(ldim*sizeof(double));
 	// Compute the numerator and denominator

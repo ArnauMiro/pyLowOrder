@@ -7,7 +7,7 @@
 #   u(t, -1) = u(t, 1) = 0, t in [0, 1]
 
 
-import numpy as np
+import os, numpy as np
 import matplotlib.pyplot as plt
 import torch
 import pyLOM, pyLOM.NN
@@ -104,7 +104,7 @@ pipeline_adam = pyLOM.NN.Pipeline(
 )
 model_logs = pipeline_adam.run()
 burgers_pinn.plot_training_logs(model_logs)
-plt.savefig(RESUDIR + '/adam_train_test_loss.png')
+plt.savefig(os.path.join(RESUDIR, 'adam_train_test_loss.png'))
 
 # Train the model with L-BFGS to improve the results
 lbfgs_params = {
@@ -133,13 +133,13 @@ pipeline_lbfgs = pyLOM.NN.Pipeline(
 )
 model_logs = pipeline_lbfgs.run()
 burgers_pinn.plot_training_logs(model_logs)
-plt.savefig(RESUDIR + '/lbfgs_train_test_loss.png')
+plt.savefig(os.path.join(RESUDIR, 'lbfgs_train_test_loss.png'))
 pyLOM.pprint(0, f"Residual: {model_logs['test_loss'][-1]}")
 
 print("Saving model")
-burgers_pinn.save(RESUDIR + '/burgers_pinn.pt')
+burgers_pinn.save(os.path.join(RESUDIR, 'burgers_pinn.pt'))
 print("Model saved")
-burgers_pinn_loaded = pyLOM.NN.BurgersPINN.load(RESUDIR + '/burgers_pinn.pt', device=device)
+burgers_pinn_loaded = pyLOM.NN.BurgersPINN.load(os.path.join(RESUDIR, 'burgers_pinn.pt'), device=device)
 
 print("Model loaded")
 
@@ -152,7 +152,7 @@ plt.title('Predicted')
 plt.xlabel('t')
 plt.ylabel('x')
 plt.colorbar()
-plt.savefig(RESUDIR + '/predicted.png')
+plt.savefig(os.path.join(RESUDIR, 'predicted.png'))
 plt.show()
 
 num_time_snapshots = 3
@@ -167,7 +167,7 @@ for i in range(num_time_snapshots):
     axs[i].plot(x, u_instant_t, '.', label='Predicted')
     axs[i].legend()
 
-plt.savefig(RESUDIR + '/time_snapshots.png')
+plt.savefig(os.path.join(RESUDIR, 'time_snapshots.png'))
 plt.show()
 
 pyLOM.cr_info()

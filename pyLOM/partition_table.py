@@ -13,10 +13,18 @@ from .utils import cr, mem, MPI_SIZE, worksplit, mpi_gather
 
 
 class PartitionTable(object):
-	'''
-	The partition table class contains information on the 
-	partition used for the given dataset or  it can generate
-	a new partition
+	r'''
+	Partition of a mesh or dataset over the MPI ranks: the number of cells and
+	points of each partition. It can be read with the data or built as a new
+	partition.
+
+	Attributes:
+		_nparts (int): Number of partitions.
+		_ids (np.ndarray): Identifier of each partition, from 1 (nparts,).
+		_elements (np.ndarray): Number of cells of each partition (nparts,).
+		_points (np.ndarray): Number of points of each partition (nparts,).
+		_master (bool): Rank 0 is a master without data; always False in serial.
+		_inods (np.ndarray): Points of this partition, set by :meth:`create_partition_points`; None until then.
 	'''
 	def __init__(self,nparts,ids,elements,points,has_master=False):
 		r'''
@@ -37,6 +45,10 @@ class PartitionTable(object):
 		self._inods    = None
 
 	def __str__(self):
+		r'''
+		Returns:
+			str: Table with the identifier and the number of cells and points of each partition.
+		'''
 		out  = 'Partition Table:\nnumber of partitions: %d\n' % self.n_partitions
 		out += '\tIds  |  Elements  |  Points  \n'
 		for ipart in range(self.n_partitions):
@@ -93,7 +105,7 @@ class PartitionTable(object):
 		return (ndim*self._inods[:,None] + np.arange(ndim,dtype=self._inods.dtype)).ravel()
 
 	@cr('PartTable.reorder')
-	def reorder_points(self,xyz,conectivity):
+	def reorder_points(self,xyz,connectivity):
 		r'''
 		Reorder the points to follow the partition table, in serial.
 
@@ -103,7 +115,7 @@ class PartitionTable(object):
 
 		Args:
 			xyz (np.ndarray): Point coordinates (npoints,ndim).
-			conectivity (np.ndarray): Connectivity of all the cells, partition after partition; -1 pads cells with fewer nodes.
+			connectivity (np.ndarray): Connectivity of all the cells, partition after partition; -1 pads cells with fewer nodes.
 
 		Returns:
 			np.ndarray: Reordered coordinates.
@@ -113,7 +125,7 @@ class PartitionTable(object):
 		for ipart in range(self.n_partitions):
 			istart = int(np.sum(self.Elements[:ipart]))
 			iend   = istart + int(self.Elements[ipart])
-			conec  = conectivity[istart:iend].flatten()
+			conec  = connectivity[istart:iend].flatten()
 			# Negative entries pad the elements with fewer nodes
 			mynods.append(np.unique(conec[conec >= 0]))
 		# Return

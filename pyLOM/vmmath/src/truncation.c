@@ -16,7 +16,7 @@ int scompute_truncation_residual(float *S, float res, const int n){
 	Function which computes the accumulative residual of the vector S (of size n) and it
 	returns truncation instant according to the desired residual, res, imposed by the user.
 
-	If res < 0  it computes the cummulative energy threshold.
+	If res < 0  it computes the cumulative energy threshold.
 	*/
 	float accumulative;
 	float normS;

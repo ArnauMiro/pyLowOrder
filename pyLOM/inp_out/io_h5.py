@@ -7,7 +7,7 @@
 # Last rev: 31/07/2021
 from __future__ import print_function, division
 
-import numpy as np, h5py
+import os, numpy as np, h5py
 
 from collections import OrderedDict
 
@@ -28,14 +28,13 @@ H5_APPEND_CHUNK_BYTES  = 1024**2
 
 def h5_resizable_append_cursor(file):
 	r'''
-	Return the committed length of a resizable append dataset.
+	Committed length of a resizable append dataset.
 
 	Args:
-		file (h5py.Group): ``DATASET`` group in the HDF5 file.
+		file (h5py.Group): ``DATASET`` group of the file.
 
 	Returns:
-		int or None: number of written entries, or ``None`` for a regular HDF5
-			dataset.
+		int: Number of entries written, or None for a dataset that is not a resizable append.
 	'''
 	stored_append_type = file.attrs.get(H5_APPEND_MODE,None)
 	if isinstance(stored_append_type,bytes): stored_append_type = stored_append_type.decode()
@@ -49,18 +48,18 @@ def h5_resizable_append_cursor(file):
 
 def h5_resizable_append_block_size(varDict,fieldDict):
 	r'''
-	Validate a resizable append block and return its common length.
+	Check a resizable append block and return its common length.
 
-	Resizable append currently supports one appended dimension. Every variable
-	therefore has ``idim=0`` and every field is a two-dimensional array whose
-	second dimension has the same length as all variables.
+	Resizable append supports one appended dimension, so every variable has
+	``idim=0`` and every field is a 2D array whose second dimension has the
+	length of the variables.
 
 	Args:
-		varDict (dict): dataset variables for the block.
-		fieldDict (dict): dataset fields for the block.
+		varDict (dict): Variables of the block, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		fieldDict (dict): Fields of the block, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
 
 	Returns:
-		int: number of entries in the append block.
+		int: Number of entries of the block.
 	'''
 	if varDict is None or len(varDict) == 0:
 		raiseError('Resizable append requires at least one variable!')
@@ -90,17 +89,17 @@ def h5_resizable_append_block_size(varDict,fieldDict):
 
 def h5_resizable_append_capacity(block_size,append_total_size):
 	r'''
-	Return the initial or requested physical capacity of an append dataset.
+	Initial or requested physical capacity of a resizable append dataset.
 
-	``append_total_size`` reserves space but does not set a hard maximum. The
-	underlying HDF5 arrays always retain an unlimited append dimension.
+	``append_total_size`` reserves space but is not a hard maximum: the HDF5
+	arrays keep an unlimited append dimension.
 
 	Args:
-		block_size (int): size of one append block.
-		append_total_size (int or None): requested total capacity.
+		block_size (int): Number of entries of one block.
+		append_total_size (int): Requested total capacity, or None for one block.
 
 	Returns:
-		int: capacity large enough to contain the current block.
+		int: Capacity, at least one block.
 	'''
 	if append_total_size is None: return block_size
 	if isinstance(append_total_size,(bool,np.bool_)) or not isinstance(append_total_size,(int,np.integer)):
@@ -314,7 +313,7 @@ def h5_load_meshes(file,ptable,repart):
 	# Read point related variables
 	if repart:
 		# Warning! Repartition will only work if the input file is serial
-		# i.e., it does not have any repeated nodes, otherwise it wont work
+		# i.e., it does not have any repeated nodes, otherwise it won't work
 		ptable.create_partition_points(conec)
 		inods  = h5_rows(ptable.partition_points())
 		if not nopartition: raiseWarning(f'Repartition of mesh will only work if the input file is serial!')
@@ -448,7 +447,7 @@ def h5_load_dset_size(file):
 	'''
 	# Crash if mesh is not present
 	if not 'xyz' in file.keys():
-		raiseError('Repartition is not possible without a the points!')
+		raiseError('Repartition is not possible without the points!')
 	# If the mesh is present read the size
 	npoints = int(file['npoints'][0])
 	point   = int(file['pointData'][0])
@@ -484,7 +483,7 @@ def h5_load_points(file,ptable,point):
 	parts       = file.attrs.get('PARTS',1)
 	if ptable.nodes is None or not point:
 		# Warning! Repartition will only work if the input file is serial
-		# i.e., it does not have any repeated nodes, otherwise it wont work
+		# i.e., it does not have any repeated nodes, otherwise it won't work
 		istart, iend = ptable.partition_bounds(MPI_RANK,points=point)
 		ptable.nodes = np.arange(istart,iend,dtype=np.int32)
 		if not nopartition and parts != ptable.n_partitions: raiseWarning(f'Repartition of dataset will only work if the input file is serial!')
@@ -639,13 +638,13 @@ def h5_fill_field_datasets(dsetDict,fieldDict,ptable,point,plan=None):
 
 def h5_create_resizable_variable_datasets(file,varDict,capacity,block_size):
 	r'''
-	Create the regular ``VARIABLES`` group with resizable value arrays.
+	Create the ``VARIABLES`` group with resizable value arrays.
 
 	Args:
-		file (h5py.Group): ``DATASET`` group in the HDF5 file.
-		varDict (dict): variables in the first append block.
-		capacity (int): initial physical length of each value array.
-		block_size (int): expected length of every append block.
+		file (h5py.Group): ``DATASET`` group of the file.
+		varDict (dict): Variables of the first block, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		capacity (int): Initial physical length of each value array.
+		block_size (int): Number of entries of every block.
 	'''
 	group = file.create_group('VARIABLES')
 	for var in sorted(varDict.keys()):
@@ -659,17 +658,17 @@ def h5_create_resizable_variable_datasets(file,varDict,capacity,block_size):
 
 def h5_create_resizable_field_datasets(file,fieldDict,capacity,block_size):
 	r'''
-	Create the regular ``FIELDS`` group with resizable value arrays.
+	Create the ``FIELDS`` group with resizable value arrays.
 
-	Only the final, appended dimension is unlimited. The spatial dimension is
-	fixed from the first block, and ``vars`` records the logical written length
-	rather than the possibly larger reserved capacity.
+	Only the last (appended) dimension is unlimited. The spatial dimension is
+	fixed by the first block, and ``vars`` keeps the number of entries written,
+	not the reserved capacity.
 
 	Args:
-		file (h5py.Group): ``DATASET`` group in the HDF5 file.
-		fieldDict (dict): fields in the first append block.
-		capacity (int): initial physical length of each value array.
-		block_size (int): expected length of every append block.
+		file (h5py.Group): ``DATASET`` group of the file.
+		fieldDict (dict): Fields of the first block, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		capacity (int): Initial physical length of each value array.
+		block_size (int): Number of entries of every block.
 	'''
 	group   = file.create_group('FIELDS')
 	npoints = int(file['npoints'][0])
@@ -689,19 +688,19 @@ def h5_create_resizable_field_datasets(file,fieldDict,capacity,block_size):
 
 def h5_validate_resizable_append_input(xyz,varDict,fieldDict,ordering,point,ptable,nopartition):
 	r'''
-	Validate the local input of a resizable append (cheap shape checks only).
+	Check the local input of a resizable append (cheap shape checks only).
 
 	Args:
-		xyz (np.ndarray): local point coordinates.
-		varDict (dict): variables in the append block.
-		fieldDict (dict): fields in the append block.
-		ordering (np.ndarray): global ordering of local points.
-		point (bool): whether the fields contain point data.
-		ptable (PartitionTable): active partition table.
-		nopartition (bool): whether global point ordering is stored directly.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		varDict (dict): Variables of the block, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		fieldDict (dict): Fields of the block, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		ordering (np.ndarray): Global index of each local point (npoints,).
+		point (bool): Whether the data is on points (True) or cells (False).
+		ptable (PartitionTable): Partition table of the data.
+		nopartition (bool): Whether the rows are stored by their global index.
 
 	Returns:
-		int: common append block size.
+		int: Number of entries of the block.
 	'''
 	if ptable is None:
 		raiseError('Resizable append requires a partition table!')
@@ -727,18 +726,22 @@ def h5_validate_resizable_append_input(xyz,varDict,fieldDict,ordering,point,ptab
 
 def h5_validate_resizable_append_group(file,xyz,varDict,fieldDict,point,nopartition,block_size):
 	r'''
-	Validate an existing resizable append group and return cursor and capacity.
+	Check an existing resizable append group and return its cursor and capacity.
 
-	Only the file metadata is checked (names, dtypes, dimensions and block size);
-	keeping the same mesh and partition as the first block is up to the caller.
+	Only the metadata of the file is checked (names, dtypes, dimensions and block
+	size); keeping the mesh and partition of the first block is up to the caller.
 
 	Args:
-		file (h5py.Group): ``DATASET`` group in the HDF5 file.
-		xyz, varDict, fieldDict, point, nopartition: append input.
-		block_size (int): validated input block size.
+		file (h5py.Group): ``DATASET`` group of the file.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		varDict (dict): Variables of the block, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		fieldDict (dict): Fields of the block, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		point (bool): Whether the data is on points (True) or cells (False).
+		nopartition (bool): Whether the rows are stored by their global index.
+		block_size (int): Number of entries of the block.
 
 	Returns:
-		(int, int): committed cursor and current physical capacity.
+		tuple[int, int]: Number of entries written and current physical capacity.
 	'''
 	cursor = h5_resizable_append_cursor(file)
 	if cursor is None:
@@ -791,16 +794,16 @@ def h5_validate_resizable_append_group(file,xyz,varDict,fieldDict,point,nopartit
 
 def h5_resize_resizable_append_datasets(file,varDict,fieldDict,capacity):
 	r'''
-	Resize every append value array to a common physical capacity.
+	Resize every append value array to the same physical capacity.
 
-	This function must be called by every MPI rank because extending an HDF5
-	dataset is a collective metadata operation.
+	Every MPI rank must call it, as extending an HDF5 dataset is a collective
+	metadata operation.
 
 	Args:
-		file (h5py.Group): ``DATASET`` group in the HDF5 file.
-		varDict (dict): variables in the append block.
-		fieldDict (dict): fields in the append block.
-		capacity (int): new physical capacity.
+		file (h5py.Group): ``DATASET`` group of the file.
+		varDict (dict): Variables of the block, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		fieldDict (dict): Fields of the block, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		capacity (int): New physical capacity.
 	'''
 	for var in sorted(varDict.keys()):
 		file['VARIABLES'][var]['value'].resize((capacity,))
@@ -811,23 +814,23 @@ def h5_resize_resizable_append_datasets(file,varDict,fieldDict,capacity):
 
 def h5_fill_resizable_append_datasets(file,varDict,fieldDict,ordering,point,ptable,nopartition,cursor,end):
 	r'''
-	Write one block into already sized resizable HDF5 arrays.
+	Write one block into resizable arrays that already have the needed size.
 
-	Variables are replicated and written by rank zero. Field rows are written by
-	the owning rank in partition mode. In ``nopartition`` mode they are first sent
-	to the rank that writes their range of global points (h5_nopartition_plan),
-	so every rank writes one slice.
+	The variables are replicated and rank 0 writes them. The rows of the fields
+	are written by their owner rank, or, with ``nopartition``, first sent to the
+	rank that writes their range of global points (see :func:`h5_nopartition_plan`),
+	so that every rank writes one slice.
 
 	Args:
-		file (h5py.Group): ``DATASET`` group in the HDF5 file.
-		varDict (dict): variables in the append block.
-		fieldDict (dict): fields in the append block.
-		ordering (np.ndarray): global ordering of local points.
-		point (bool): whether fields contain point data.
-		ptable (PartitionTable): active partition table.
-		nopartition (bool): whether rows use their global ordering.
-		cursor (int): first position to write.
-		end (int): position immediately after the block.
+		file (h5py.Group): ``DATASET`` group of the file.
+		varDict (dict): Variables of the block, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		fieldDict (dict): Fields of the block, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		ordering (np.ndarray): Global index of each local point (npoints,).
+		point (bool): Whether the data is on points (True) or cells (False).
+		ptable (PartitionTable): Partition table of the data.
+		nopartition (bool): Whether the rows are stored by their global index.
+		cursor (int): First entry to write.
+		end (int): Entry right after the block.
 	'''
 	if MPI_RANK == 0:
 		for var in sorted(varDict.keys()):
@@ -1120,37 +1123,33 @@ def h5_append_dset_mpio(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable,n
 @cr('h5IO.append_dset_resizable')
 def h5_append_dset_resizable(fname,xyz,varDict,fieldDict,ordering,point,ptable,append_total_size=None,mode='a',mpio=True,nopartition=False):
 	r'''
-	Append a fixed-size block to consolidated, resizable HDF5 arrays.
+	Append a block of fixed size to resizable HDF5 arrays.
 
-	This opt-in variant retains the same ``VARIABLES`` and ``FIELDS`` hierarchy
-	as a regular save. A persistent cursor separates the logical written length
-	from optional preallocated capacity, so reopening the file continues at the
-	last committed position.
+	The file keeps the ``VARIABLES`` and ``FIELDS`` layout of a regular save. A
+	cursor stored in the file separates the number of entries written from the
+	reserved capacity, so reopening the file continues after the last committed
+	block.
 
 	Args:
-		fname (str): HDF5 file name.
-		xyz (np.ndarray): local point coordinates.
-		varDict (dict): variables in this append block.
-		fieldDict (dict): fields in this append block.
-		ordering (np.ndarray): global ordering of local points.
-		point (bool): whether fields contain point data.
-		ptable (PartitionTable): active partition table.
-		append_total_size (int, optional): initial or enlarged physical capacity.
-			The append dimension remains unlimited.
-		mode (str, optional): HDF5 opening mode (default ``'a'``).
-		mpio (bool, optional): use parallel HDF5 for multi-rank execution.
-		nopartition (bool, optional): store rows using their global ordering.
+		fname (str): Path of the file.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		varDict (dict): Variables of the block, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		fieldDict (dict): Fields of the block, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		ordering (np.ndarray): Global index of each local point (npoints,).
+		point (bool): Whether the data is on points (True) or cells (False).
+		ptable (PartitionTable): Partition table of the data.
+		append_total_size (int, optional): Initial, or enlarged, physical capacity; the append dimension stays unlimited (default: ``None``, one block).
+		mode (str, optional): Mode to open the file (default: ``'a'``).
+		mpio (bool, optional): Use parallel IO; required when running on several ranks (default: ``True``).
+		nopartition (bool, optional): Store the rows by their global index, so any number of ranks can read the file (default: ``False``).
 
-	Notes:
-		Every block must have the same length, names, dtypes, and dimensions as
-		the first. Serial HDF5 cannot safely be used by multiple MPI ranks and
-		is therefore rejected for this append mode. With MPI ``nopartition``,
-		repeated global point IDs must contain identical coordinates and field
-		values on every rank that owns them. Every rank must pass the same names,
-		dtypes, block size and ``append_total_size``, and every block the same
-		mesh and partition as the first; this is not checked. Files with reserved
-		capacity must be loaded by a pyLOM version that understands the
-		persistent append cursor.
+	Note:
+		Every block must have the length, names, dtypes and dimensions of the
+		first. With ``nopartition``, points repeated on several ranks must have the
+		same coordinates and field values on all of them. Every rank must pass the
+		same names, dtypes, block size and ``append_total_size``, and every block
+		the mesh and partition of the first; this is not checked. Files with
+		reserved capacity need a pyLOM version that reads the append cursor.
 	'''
 	if not mpio and MPI_SIZE > 1:
 		raiseError('Resizable append requires mpio=True when using multiple MPI ranks!')
@@ -1164,16 +1163,22 @@ def h5_append_dset_resizable(fname,xyz,varDict,fieldDict,ordering,point,ptable,a
 
 def h5_append_dset_resizable_serial(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable,nopartition,block_size,requested_capacity):
 	r'''
-	Open a file with the serial HDF5 driver and append one resizable block.
+	Append one block to resizable arrays, opening the file in serial.
 
-	This is the serial backend of :func:`h5_append_dset_resizable`; callers
-	should normally use that dispatch function instead.
+	Called by :func:`h5_append_dset_resizable`.
 
 	Args:
-		fname, mode, xyz, varDict, fieldDict, ordering, point, ptable,
-			nopartition: see :func:`h5_append_dset_resizable`.
-		block_size (int): validated append block length.
-		requested_capacity (int): requested physical capacity.
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		varDict (dict): Variables of the block, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		fieldDict (dict): Fields of the block, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		ordering (np.ndarray): Global index of each local point (npoints,).
+		point (bool): Whether the data is on points (True) or cells (False).
+		ptable (PartitionTable): Partition table of the data.
+		nopartition (bool): Whether the rows are stored by their global index.
+		block_size (int): Number of entries of the block.
+		requested_capacity (int): Requested physical capacity.
 	'''
 	file = h5py.File(fname,mode)
 	h5_append_dset_resizable_file(file,xyz,varDict,fieldDict,ordering,point,ptable,nopartition,block_size,requested_capacity)
@@ -1184,16 +1189,23 @@ def h5_append_dset_resizable_serial(fname,mode,xyz,varDict,fieldDict,ordering,po
 
 def h5_append_dset_resizable_mpio(fname,mode,xyz,varDict,fieldDict,ordering,point,ptable,nopartition,block_size,requested_capacity):
 	r'''
-	Collectively open a file with parallel HDF5 and append one block.
+	Append one block to resizable arrays, opening the file in parallel.
 
-	All ranks enter the same metadata operations while raw field data is written
-	to each rank's spatial rows.
+	Called by :func:`h5_append_dset_resizable`. All the ranks take part in the
+	metadata operations, and each one writes the field rows it holds.
 
 	Args:
-		fname, mode, xyz, varDict, fieldDict, ordering, point, ptable,
-			nopartition: see :func:`h5_append_dset_resizable`.
-		block_size (int): validated append block length.
-		requested_capacity (int): requested physical capacity.
+		fname (str): Path of the file.
+		mode (str): Mode to open the file.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		varDict (dict): Variables of the block, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		fieldDict (dict): Fields of the block, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		ordering (np.ndarray): Global index of each local point (npoints,).
+		point (bool): Whether the data is on points (True) or cells (False).
+		ptable (PartitionTable): Partition table of the data.
+		nopartition (bool): Whether the rows are stored by their global index.
+		block_size (int): Number of entries of the block.
+		requested_capacity (int): Requested physical capacity.
 	'''
 	file = h5py.File(fname,mode,driver='mpio',comm=MPI_COMM)
 	h5_append_dset_resizable_file(file,xyz,varDict,fieldDict,ordering,point,ptable,nopartition,block_size,requested_capacity)
@@ -1202,19 +1214,23 @@ def h5_append_dset_resizable_mpio(fname,mode,xyz,varDict,fieldDict,ordering,poin
 
 def h5_append_dset_resizable_file(file,xyz,varDict,fieldDict,ordering,point,ptable,nopartition,block_size,requested_capacity):
 	r'''
-	Create or extend resizable append arrays in an open HDF5 file.
+	Create or extend the resizable append arrays of an open file and write one block.
 
-	The cursor attribute is committed only after the data and logical ``vars``
-	lengths have been flushed (a parallel flush syncs every rank). If a write is
-	interrupted earlier, a subsequent append overwrites the uncommitted region
-	rather than skipping it.
+	The cursor is committed only after the data and the ``vars`` lengths have
+	been flushed (a parallel flush syncs every rank), so if a write is
+	interrupted, the next append overwrites the uncommitted entries.
 
 	Args:
-		file (h5py.File): open serial or parallel HDF5 file.
-		xyz, varDict, fieldDict, ordering, point, ptable, nopartition: see
-			:func:`h5_append_dset_resizable`.
-		block_size (int): validated append block length.
-		requested_capacity (int): requested physical capacity.
+		file (h5py.File): Open file, serial or parallel.
+		xyz (np.ndarray): Local point coordinates (npoints,ndim).
+		varDict (dict): Variables of the block, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		fieldDict (dict): Fields of the block, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		ordering (np.ndarray): Global index of each local point (npoints,).
+		point (bool): Whether the data is on points (True) or cells (False).
+		ptable (PartitionTable): Partition table of the data.
+		nopartition (bool): Whether the rows are stored by their global index.
+		block_size (int): Number of entries of the block.
+		requested_capacity (int): Requested physical capacity.
 	'''
 	new_dataset = not 'DATASET' in file
 	if not 'Version' in file.attrs:
@@ -1798,7 +1814,7 @@ def h5_create_compressed(fname:str,basedir:str,r:int,nmod:int,nvars:int,nlayers:
 		nptxAE (int): Number of points of each autoencoder.
 		dtype (np.dtype): Precision of the stored arrays.
 	'''
-	file  = h5py.File('%s/%s.h5' % (basedir, fname), mode="w", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File('%s/%s.h5' % (basedir, fname), mode="w")
+	file  = h5py.File(os.path.join(basedir, '%s.h5' % fname), mode="w", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(os.path.join(basedir, '%s.h5' % fname), mode="w")
 	stats = file.create_group("STATS")
 	stats.create_dataset("mean", shape=(nAEsG,nvars), dtype=dtype)
 	stats.create_dataset("std",  shape=(nAEsG,nvars), dtype=dtype)
@@ -1833,7 +1849,7 @@ def h5_flush_compressed(fname:str,basedir:str,ist:int,ien:int,means:np.ndarray,s
 		Q (np.ndarray): Q matrices of the factorized latent vectors.
 		B (np.ndarray): B matrices of the factorized latent vectors.
 	'''
-	file  = h5py.File('%s/%s.h5' % (basedir, fname), mode="a", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File('%s/%s.h5' % (basedir, fname), mode="a")
+	file  = h5py.File(os.path.join(basedir, '%s.h5' % fname), mode="a", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(os.path.join(basedir, '%s.h5' % fname), mode="a")
 	file['STATS/mean'][ist:ien,:] = means
 	file['STATS/std'][ist:ien,:]  = stds
 	file['DECODER/weights'][ist:ien,:,:,:] = weights
@@ -1865,7 +1881,7 @@ def h5_load_compressed(fname:str, basedir:str, ptable:PartitionTable, nelxAE:int
 	'''
 	ist,ien = ptable.partition_bounds(MPI_RANK,points=False)
 	ist,ien = int(ist/nelxAE), int(ien/nelxAE)
-	file    = h5py.File('%s/%s' % (basedir,fname), mode="r", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File('%s/%s' % (basedir,fname), mode="r")
+	file    = h5py.File(os.path.join(basedir,fname), mode="r", driver='mpio', comm=MPI_COMM) if not MPI_SIZE == 1 else h5py.File(os.path.join(basedir,fname), mode="r")
 	Qmeans  = file['/STATS/mean'][ist:ien,:]
 	Qstds   = file['/STATS/std'][ist:ien,:]
 	weights = file['/DECODER/weights'][ist:ien,:,:,:]
@@ -1878,9 +1894,15 @@ def h5_load_compressed(fname:str, basedir:str, ptable:PartitionTable, nelxAE:int
 
 
 def _h5_prep_numeric_features(features_dict):
-	"""
-	Validate graph feature dictionary, numeric arrays keep their own precision.
-	"""
+	r'''
+	Check that the features of a graph are numeric, as arrays in their own precision.
+
+	Args:
+		features_dict (dict): Features by name.
+
+	Returns:
+		dict: The same features, as np.ndarray.
+	'''
 	out = {}
 	for name, arr in features_dict.items():
 		a = np.asarray(arr)

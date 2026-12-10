@@ -106,7 +106,7 @@ training_logs = pipeline.run()
 
 ## check saving and loading the model
 pipeline.model.save(os.path.join(RESUDIR,"model.pth"), verbose=False)
-model = pyLOM.NN.RBFELM.load(RESUDIR + "/model.pth")
+model = pyLOM.NN.RBFELM.load(os.path.join(RESUDIR, "model.pth"))
 preds, trues = model.predict(td_test, return_targets=True)
 
 

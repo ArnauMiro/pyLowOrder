@@ -178,6 +178,14 @@ class GNS(torch.nn.Module):
 
 
     def _debug_print(self, *args, rank: int = -1, **kwargs) -> None:
+        r"""
+        Print only in debug mode.
+
+        Args:
+            *args: Arguments passed to :func:`pprint`.
+            rank (int, optional): Rank that prints; -1 for all the ranks (default: ``-1``).
+            **kwargs: Keyword arguments passed to :func:`pprint`.
+        """
         if self.debug:
             pprint(rank, *args, **kwargs, flush=True)
 
@@ -219,6 +227,9 @@ class GNS(torch.nn.Module):
 
 
     def _build_encoder(self):
+        r"""
+        Build the MLP that encodes the node features into the latent space.
+        """
         self.encoder = GNSMLP(
             input_size=self._encoder_input_dim,
             output_size=self.model_config.latent_dim,
@@ -229,6 +240,9 @@ class GNS(torch.nn.Module):
         ).to(self.device)
 
     def _build_decoder(self):
+        r"""
+        Build the MLP that decodes the latent node features into the outputs.
+        """
         self.decoder = GNSMLP(
             input_size=self.model_config.latent_dim,
             output_size=self.model_config.output_dim,
@@ -239,6 +253,9 @@ class GNS(torch.nn.Module):
         ).to(self.device)
 
     def _build_message_passing_layers(self):
+        r"""
+        Build the message passing layers.
+        """
         self.conv_layers_list = torch.nn.ModuleList([
             MessagePassingLayer(
                 in_channels=2 * self.model_config.latent_dim + self._edge_dim,
@@ -785,7 +802,7 @@ class GNS(torch.nn.Module):
                 raiseError("Training returned no validation losses; cannot score the trial.")
             val_loss = float(losses["test_loss"][-1])
 
-            # 8) Cleanup memoria
+            # 8) Clean up memory
             with torch.no_grad():
                 del model
                 if torch.cuda.is_available():

@@ -139,9 +139,9 @@ pipeline_lbfgs = pyLOM.NN.Pipeline(
 model_logs = pipeline_lbfgs.run()
 pyLOM.pprint(0, f"Residual: {model_logs['test_loss'][-1]}")
 
-burgers_pinn.save(RESUDIR + '/burgers_pinn.pt')
+burgers_pinn.save(os.path.join(RESUDIR, 'burgers_pinn.pt'))
 pyLOM.pprint(0, "Model saved")
-burgers_pinn_loaded = pyLOM.NN.BurgersPINN.load(RESUDIR + '/burgers_pinn.pt', device=device)
+burgers_pinn_loaded = pyLOM.NN.BurgersPINN.load(os.path.join(RESUDIR, 'burgers_pinn.pt'), device=device)
 
 pyLOM.pprint(0, "Model loaded")
 

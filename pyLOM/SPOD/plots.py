@@ -29,7 +29,7 @@ def plotMode(L:np.ndarray, P:np.ndarray, freqs:np.ndarray, mesh:Mesh, dset:Datas
 		P (np.ndarray): Modes (nvars*npoints*nBlks,nf).
 		freqs (np.ndarray): Frequencies of the modes (nf,).
 		mesh (Mesh): Mesh of the data.
-		dset (Dataset): Dataset of the case; a temporary field is added and removed.
+		dset (pyLOM.Dataset): Dataset of the case; a temporary field is added and removed.
 		ivar (int): Position of the variable among the stacked ones, from 1.
 		pointData (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
 		modes (np.ndarray, optional): Modes (frequencies) to plot, from 1 (default: ``[1]``).
@@ -119,10 +119,10 @@ def plotConvergence(PRef:np.ndarray, fRef:np.ndarray, PRed:list, fRed:list, W=No
 	its modes.
 
 	.. note::
-	As the spatial modes are distributed over the processors, the per-mode sums are
-	computed on the local slice and reduced over the whole domain before the plot is
-	drawn. The reduction is collective, so every rank must call this function; only
-	the root rank produces the figure.
+		As the spatial modes are distributed over the processors, the per-mode sums are
+		computed on the local slice and reduced over the whole domain before the plot is
+		drawn. The reduction is collective, so every rank must call this function; only
+		the root rank produces the figure.
 
 	Args:
 		PRef (np.ndarray): Reference modes (npoints,nmodes), as returned by extract_modes with reshape=False.

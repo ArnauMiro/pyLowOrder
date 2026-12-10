@@ -31,6 +31,14 @@ from ...vmmath.truncation import energy as math_energy
 
 
 def _as(x,dtype,device):
+	r'''
+	Convert data to a torch tensor.
+
+	Args:
+		x (np.ndarray or torch.Tensor): Data.
+		dtype (torch.dtype): Data type of the tensor.
+		device (torch.device): Device of the tensor.
+	'''
 	return torch.as_tensor(x, dtype=dtype, device=device)
 
 
