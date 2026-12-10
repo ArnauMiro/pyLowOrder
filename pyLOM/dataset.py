@@ -17,10 +17,20 @@ from .vmmath          import data_splitting, find_random_sensors
 
 
 class Dataset(object):
-	'''
-	The Dataset class wraps the position of the nodes and the time instants
-	with the number of variables and relates them so that the operations 
-	in parallel are easier.
+	r'''
+	Data on the points (or cells) of a mesh, split over the MPI ranks.
+
+	A dataset holds the local coordinates, the fields, with one or more
+	components per point, and the variables that the fields depend on (for
+	example the time instants), so that the parallel operations are easier.
+
+	Attributes:
+		_xyz (np.ndarray): Local point (or cell center) coordinates (npoints,ndim).
+		_vardict (dict): Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``.
+		_fieldict (dict): Fields, ``{'name': {'ndim': int, 'value': np.ndarray}}``.
+		_ptable (PartitionTable): Partition table of the data.
+		_order (np.ndarray): Global index of each local point (npoints,).
+		_point (bool): Whether the data is on points (True) or cells (False).
 	'''
 	def __init__(self, xyz=None, ptable=None, vars=None, order=None, point=True, **kwargs):
 		r'''
@@ -42,11 +52,16 @@ class Dataset(object):
 		self._point    = point
 
 	def __len__(self):
+		r'''
+		Returns:
+			int: Number of local points.
+		'''
 		return self._xyz.shape[0]
 
 	def __str__(self):
-		'''
-		String representation
+		r'''
+		Returns:
+			str: Summary of the variables and fields, with their maximum, minimum and whether they have NaNs.
 		'''
 		s  = 'Dataset of %d variables:\n' % len(self.varnames)
 		for key in self.varnames:
@@ -66,18 +81,24 @@ class Dataset(object):
 		
 	# Set and get functions
 	def __getitem__(self,key):
-		'''
-		Dataset[key]
+		r'''
+		Values of a field, as ``Dataset[key]``.
 
-		Recover the value of a field given its key
+		Args:
+			key (str): Name of the field.
+
+		Returns:
+			np.ndarray: Values of the field.
 		'''
 		return self._fieldict[key]['value']
 
 	def __setitem__(self,key,value):
-		'''
-		Dataset[key] = value
+		r'''
+		Replace the values of a field, as ``Dataset[key] = value``.
 
-		Set the field of a variable given its key
+		Args:
+			key (str): Name of the field.
+			value (np.ndarray): New values.
 		'''
 		self._fieldict[key]['value'] = value
 

@@ -22,18 +22,50 @@ from ...utils import raiseError
 
 
 def _score_f1(y_true: np.ndarray, y_pred: np.ndarray, pos_label: int) -> float:
+    r"""
+    F1 score.
+
+    Args:
+        y_true (np.ndarray): True labels.
+        y_pred (np.ndarray): Predicted labels.
+        pos_label (int): Positive class label.
+    """
     return f1_score(y_true, y_pred, pos_label=pos_label)
 
 
 def _score_accuracy(y_true: np.ndarray, y_pred: np.ndarray, pos_label: int) -> float:
+    r"""
+    Accuracy; pos_label is not used.
+
+    Args:
+        y_true (np.ndarray): True labels.
+        y_pred (np.ndarray): Predicted labels.
+        pos_label (int): Positive class label.
+    """
     return accuracy_score(y_true, y_pred)
 
 
 def _score_balanced_accuracy(y_true: np.ndarray, y_pred: np.ndarray, pos_label: int) -> float:
+    r"""
+    Balanced accuracy; pos_label is not used.
+
+    Args:
+        y_true (np.ndarray): True labels.
+        y_pred (np.ndarray): Predicted labels.
+        pos_label (int): Positive class label.
+    """
     return balanced_accuracy_score(y_true, y_pred)
 
 
 def _score_youden(y_true: np.ndarray, y_pred: np.ndarray, pos_label: int) -> float:
+    r"""
+    Youden index, sensitivity plus specificity minus 1; pos_label is not used.
+
+    Args:
+        y_true (np.ndarray): True labels.
+        y_pred (np.ndarray): Predicted labels.
+        pos_label (int): Positive class label.
+    """
     tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
     sens = tp / max(1, tp + fn)
     spec = tn / max(1, tn + fp)
@@ -363,11 +395,24 @@ class ClassificationEvaluator:
 
     @staticmethod
     def _confmat_counts(y_true: np.ndarray, y_pred: np.ndarray):
+        r"""
+        True negatives, false positives, false negatives and true positives.
+
+        Args:
+            y_true (np.ndarray): True labels, 0 or 1.
+            y_pred (np.ndarray): Predicted labels, 0 or 1.
+        """
         tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
         return tn, fp, fn, tp
 
     @staticmethod
     def _to_1d(a: np.ndarray) -> np.ndarray:
+        r"""
+        Flatten labels or probabilities; from 2 columns, keep the probability of class 1.
+
+        Args:
+            a (np.ndarray): Labels or probabilities.
+        """
         a = np.asarray(a)
         if a.ndim == 2:
             if a.shape[1] == 2:

@@ -139,7 +139,7 @@ cdef np.ndarray[np.float32_t,ndim=2] _ssubtract_mean(float[:,::1] X, float[::1] 
 	'''
 	cdef int m = X.shape[0], n = X.shape[1]
 	cdef np.ndarray[np.float32_t,ndim=2] out = np.zeros((m,n),dtype=np.float32)
-	# Compute substract temporal mean
+	# Compute and subtract the temporal mean
 	c_ssubtract_mean(&out[0,0],&X[0,0],&X_mean[0],m,n)
 	# Return
 	return out
@@ -156,7 +156,7 @@ cdef np.ndarray[np.double_t,ndim=2] _dsubtract_mean(double[:,::1] X, double[::1]
 	'''
 	cdef int m = X.shape[0], n = X.shape[1]
 	cdef np.ndarray[np.double_t,ndim=2] out = np.zeros((m,n),dtype=np.double)
-	# Compute substract temporal mean
+	# Compute and subtract the temporal mean
 	c_dsubtract_mean(&out[0,0],&X[0,0],&X_mean[0],m,n)
 	# Return
 	return out
@@ -204,7 +204,7 @@ cdef np.ndarray[np.double_t,ndim=2] _snorm_variance(float[:,::1] X, float[::1] X
 	cdef int m = X.shape[0], n = X.shape[1]
 	cdef np.ndarray[np.float32_t,ndim=2] out2 = np.zeros((m,n),dtype=np.float32)
 	out = <float*>malloc(m*n*sizeof(float))
-	# Compute substract temporal mean
+	# Compute and subtract the temporal mean
 	c_ssubtract_mean(out,&X[0,0],&X_mean[0],m,n)
 	# Normalize variance
 	c_snorm_variance(&out2[0,0],out,&X_var[0],m,n)
@@ -233,7 +233,7 @@ cdef np.ndarray[np.double_t,ndim=2] _dnorm_variance(double[:,::1] X, double[::1]
 	cdef int m = X.shape[0], n = X.shape[1]
 	cdef np.ndarray[np.double_t,ndim=2] out2 = np.zeros((m,n),dtype=np.double)
 	out = <double*>malloc(m*n*sizeof(double))
-	# Compute substract temporal mean
+	# Compute and subtract the temporal mean
 	c_dsubtract_mean(out,&X[0,0],&X_mean[0],m,n)
 	# Normalize variance
 	c_dnorm_variance(&out2[0,0],out,&X_var[0],m,n)

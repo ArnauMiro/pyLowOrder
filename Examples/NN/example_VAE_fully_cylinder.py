@@ -76,7 +76,7 @@ rec = model.reconstruct(td)
 
 
 ## Fine-tuning process
-RESUDIR_FT = f"{RESUDIR}/ft_vae_beta_{beta}_{lat_dim}"
+RESUDIR_FT = os.path.join(RESUDIR, f"ft_vae_beta_{beta}_{lat_dim}")
 pyLOM.NN.create_results_folder(RESUDIR_FT)
 
 td_ft   = pyLOM.NN.Dataset((u_xm,), (in_size,), squeeze_last_dim=False)
