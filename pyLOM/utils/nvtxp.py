@@ -13,8 +13,15 @@ try:
 	import nvtx
 
 	def nvtxp(ch_name,color="blue"):
-		'''
-		CR NVTX decorator
+		r'''
+		Decorator that marks every call of a function as an NVTX range; does nothing without nvtx.
+
+		Args:
+			ch_name (str): Name of the NVTX range.
+			color (str, optional): Color of the range (default: ``'blue'``).
+
+		Returns:
+			callable: The decorator.
 		'''
 		def decorator(func):
 			@functools.wraps(func)
@@ -27,8 +34,15 @@ try:
 
 except:
 	def nvtxp(ch_name,color="blue"):
-		'''
-		CR NVTX decorator
+		r'''
+		Decorator that marks every call of a function as an NVTX range; does nothing without nvtx.
+
+		Args:
+			ch_name (str): Name of the NVTX range.
+			color (str, optional): Color of the range (default: ``'blue'``).
+
+		Returns:
+			callable: The decorator.
 		'''
 		def decorator(func):
 			@functools.wraps(func)
