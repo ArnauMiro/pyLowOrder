@@ -14,7 +14,7 @@ from ..          import DEVICE
 
 
 # ----------------------------------------------------------------------
-# Base Configs (pure DTOs: strings and primitive types only, no live objects)
+# Base Configs (pure DTOs: strings and primitives; nothing "live")
 # ----------------------------------------------------------------------
 
 @dataclass(frozen=True, kw_only=True)
@@ -58,6 +58,7 @@ class GraphSpec:
 
     Notes
     -----
+
     - `path` is optional because graphs may be constructed in-memory.
     - `id` can be any stable identifier (e.g., dataset version, commit hash).
     """
@@ -73,7 +74,7 @@ class GNSModelConfig(ModelConfigBase):
     decoder_hidden_layers: int
     message_hidden_layers: int
     update_hidden_layers: int
-    groupnorm_groups: int = 2  # latent_dim must be divisible by it (checked by the model)
+    groupnorm_groups: int = 2  # must divide latent_dim: torch.nn.GroupNorm raises otherwise
     debug: bool = False
 
 

@@ -16,7 +16,7 @@ int scompute_truncation_residual(float *S, float res, const int n){
 	Function which computes the accumulative residual of the vector S (of size n) and it
 	returns truncation instant according to the desired residual, res, imposed by the user.
 
-	If res < 0  it computes the cummulative energy threshold.
+	If res < 0  it computes the cumulative energy threshold.
 	*/
 	float accumulative;
 	float normS;
@@ -36,7 +36,7 @@ int scompute_truncation_residual(float *S, float res, const int n){
 		res = -res;
 		for(ii = 0; ii < n; ++ii){
 			accumulative += S[ii]/normS;
-			if(accumulative > res) return ii;
+			if(accumulative > res) return ii+1;
 		}
   	}
 
@@ -137,7 +137,7 @@ float senergy(float *A, float *B, const int m, const int n) {
 	float sum1 = 0., norm1 = 0., sum1g = 0.;
 	float sum2 = 0., norm2 = 0., sum2g = 0.;
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj,norm1,norm2) shared(A,B) firstprivate(m,n) reduction(+:sum1,sum2)
 	#endif
 	for(ii = 0; ii < m; ++ii) {
 		norm1 = 0.;
@@ -167,7 +167,7 @@ double denergy(double *A, double *B, const int m, const int n) {
 	double sum1 = 0., norm1 = 0., sum1g = 0.;
 	double sum2 = 0., norm2 = 0., sum2g = 0.;
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj,norm1,norm2) shared(A,B) firstprivate(m,n) reduction(+:sum1,sum2)
 	#endif
 	for(ii = 0; ii < m; ++ii) {
 		norm1 = 0.;
@@ -198,7 +198,7 @@ float slocal_energy(float *A, float *B, const int m, const int n) {
 	float sum1 = 0., norm1 = 0., sum1g = 0.;
 	float sum2 = 0., norm2 = 0., sum2g = 0.;
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj,norm1,norm2) shared(A,B) firstprivate(m,n) reduction(+:sum1,sum2)
 	#endif
 	for(ii = 0; ii < m; ++ii) {
 		norm1 = 0.;
@@ -226,7 +226,7 @@ double dlocal_energy(double *A, double *B, const int m, const int n) {
 	double sum1 = 0., norm1 = 0., sum1g = 0.;
 	double sum2 = 0., norm2 = 0., sum2g = 0.;
 	#ifdef USE_OMP
-	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
+	#pragma omp parallel for private(ii,jj,norm1,norm2) shared(A,B) firstprivate(m,n) reduction(+:sum1,sum2)
 	#endif
 	for(ii = 0; ii < m; ++ii) {
 		norm1 = 0.;

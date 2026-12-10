@@ -1,0 +1,8 @@
+# NN with a full GPU pipeline: torch and cupy both on CUDA.
+# The CUDA versions of torch and cupy must match: torch>=2.11 wheels on PyPI use CUDA 13, hence cupy-cuda13x.
+# Keep both CUDA versions matched in future upgrades.
+# cupy-cuda13x needs a local CUDA 13 toolkit; cupy-cuda13x[ctk] would install the CUDA libraries from PyPI instead.
+# It extends requirements_NN.txt; pip joins both torch specifiers (>=2.11.0,<2.16).
+-r requirements_NN.txt
+torch>=2.11.0
+cupy-cuda13x

@@ -14,6 +14,8 @@ import pyLOM, pyLOM.NN
 DATAFILE  = sys.argv[1]
 VARIABLES = eval(sys.argv[2])
 OUTDIR    = sys.argv[3]
+SEED      = 42
+pyLOM.NN.set_seed(SEED) # deterministic training, so the testsuite can check the outputs
 
 
 ## Set device
@@ -24,8 +26,9 @@ device = pyLOM.NN.select_device('cpu')
 beta        = 0.008
 beta_start  = 0.008
 beta_wmup   = 0
-hidden_layer_sizes_enc = [1024, 512, 256, 128, 64]
-hidden_layer_sizes_dec = [64, 128, 256, 512, 1024]
+# Small layers: the first one has in_size*hidden_layer_sizes_enc[0] weights and the output only checks the data
+hidden_layer_sizes_enc = [128, 64, 32, 16, 8]
+hidden_layer_sizes_dec = [8, 16, 32, 64, 128]
 lat_dim                = 2
 activations            = [pyLOM.NN.elu()]*len(hidden_layer_sizes_enc)
 
@@ -70,7 +73,7 @@ pipeline = pyLOM.NN.Pipeline(
     model=model,
     training_params={
         "batch_size": 4,
-        "epochs": 10,
+        "epochs": 2,
         "lr": 1e-4,
         "betasch": betasch,
         "BASEDIR":RESUDIR
@@ -89,7 +92,7 @@ pyLOM.io.pv_writer(m,d,'reco',basedir=RESUDIR,instants=[0],times=[0.],vars=VARIA
 
 ## Testsuite output
 pyLOM.pprint(0,'TSUITE u_x  =',u_x.min(),u_x.max(),u_x.mean())
-#pyLOM.pprint(0,'TSUITE urec =',d['urec'].min(),d['urec'].max(),d['urec'].mean())
+pyLOM.pprint(0,'TSUITE urec =',d['urec'].min(),d['urec'].max(),d['urec'].mean())
 pyLOM.pprint(0,'TSUITE utra =',d['utra'].min(),d['utra'].max(),d['utra'].mean())
 
 
