@@ -83,7 +83,7 @@ def QR(X:np.ndarray,k:int,q:int=1,osampl:int=10,seed:int=-1):
 		k (int): Number of modes to retain.
 		q (int, optional): Number of power iterations (default: ``1``).
 		osampl (int, optional): Number of oversampled modes (default: ``10``).
-		seed (int, optional): Seed of the random sketch, -1 for a random seed and 0 or above for a fixed one (default: ``-1``). A fixed seed gives the same factorization on every run of the same build, but the Python and the compiled builds draw different random matrices, so their Q and B differ.
+		seed (int, optional): Seed of the random sketch, -1 for a random seed and 0 or above for a fixed one (default: ``-1``). A fixed seed gives the same factorization on every run and in both the Python and the compiled builds.
 
 	Returns:
 		tuple[np.ndarray, np.ndarray]: The Q and B matrices with k modes each.

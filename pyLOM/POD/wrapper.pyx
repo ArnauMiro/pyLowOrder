@@ -67,6 +67,7 @@ def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, int method, in
 	cdef np.ndarray[np.float32_t,ndim=2] U = np.zeros((m,r),dtype=np.float32) 
 	cdef np.ndarray[np.float32_t,ndim=1] S = np.zeros((r,) ,dtype=np.float32) 
 	cdef np.ndarray[np.float32_t,ndim=2] V = np.zeros((r,n),dtype=np.float32) 
+	cdef float[:,::1] omega
 	# Allocate memory
 	Y = <float*>malloc(m*n*sizeof(float))
 	if remove_mean:
@@ -91,7 +92,9 @@ def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, int method, in
 	# Compute SVD
 	with cr_block('POD.SVD'):
 		if method == METHOD_RANDOMIZED:
-			retval = c_srandomized_svd(&U[0,0],&S[0],&V[0,0],Y,m,n,r,q,seed)
+			# Random matrix of the sketch, drawn as in the Python build so both builds give the same result
+			omega  = np.random.default_rng(seed).random((n,r)).astype(np.float32)
+			retval = c_srandomized_svd(&U[0,0],&S[0],&V[0,0],Y,m,n,r,q,&omega[0,0])
 		elif method == METHOD_SVD:
 			retval = c_ssvd(&U[0,0],&S[0],&V[0,0],Y,m,n)
 		else:
@@ -131,6 +134,7 @@ def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, int method, c
 	cdef np.ndarray[np.double_t,ndim=2] U = np.zeros((m,r),dtype=np.double) 
 	cdef np.ndarray[np.double_t,ndim=1] S = np.zeros((r,) ,dtype=np.double) 
 	cdef np.ndarray[np.double_t,ndim=2] V = np.zeros((r,n),dtype=np.double) 
+	cdef double[:,::1] omega
 	# Allocate memory
 	Y = <double*>malloc(m*n*sizeof(double))
 	if remove_mean:
@@ -155,7 +159,9 @@ def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, int method, c
 	# Compute SVD
 	with cr_block('POD.SVD'):
 		if method == METHOD_RANDOMIZED:
-			retval = c_drandomized_svd(&U[0,0],&S[0],&V[0,0],Y,m,n,r,q,seed)
+			# Random matrix of the sketch, drawn as in the Python build so both builds give the same result
+			omega  = np.random.default_rng(seed).random((n,r))
+			retval = c_drandomized_svd(&U[0,0],&S[0],&V[0,0],Y,m,n,r,q,&omega[0,0])
 		elif method == METHOD_SVD:
 			retval = c_dsvd(&U[0,0],&S[0],&V[0,0],Y,m,n)
 		else:

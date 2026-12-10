@@ -1355,34 +1355,6 @@ void zflip(dcomplex_t *out, dcomplex_t *A, const int m, const int n) {
 		out[ii] = A[mn-1-ii];
 }
 
-void srandom_matrix(float *A, int m, int n, unsigned int seed){
-	/*
-		Generate a single precision random matrix
-	*/
-	// Seed the random number generator
-	srand(seed);
-
-	for (int i = 0; i < m; i++) {
-		for (int j = 0; j < n; j++) {
-			AC_MAT(A,n,i,j) = (float)(rand()) / (float)(RAND_MAX);
-		}
-	}
-}
-
-void drandom_matrix(double *A, int m, int n, unsigned int seed){
-	/*
-		Generate a double precision random matrix
-	*/
-	// Seed the random number generator
-	srand(seed);
-
-	for (int i = 0; i < m; i++) {
-		for (int j = 0; j < n; j++) {
-			AC_MAT(A,n,i,j) = (double)(rand()) / (double)(RAND_MAX);
-		}
-	}
-}
-
 void cconj(scomplex_t *A, scomplex_t *B, const int m, const int n){
 	/*
 		Returns the conjugated version of a matrix

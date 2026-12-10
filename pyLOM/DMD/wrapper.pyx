@@ -71,6 +71,7 @@ def _srun(float[:,::1] X, float r, int remove_mean, int method, int qpow, int se
 	'''
 	# Variables
 	cdef int m = X.shape[0], n = X.shape[1], retval
+	cdef float[:,::1] omega
 	cdef float *X_mean
 	cdef float *Y
 	cdef int iaux, icol, irow
@@ -117,7 +118,9 @@ def _srun(float[:,::1] X, float r, int remove_mean, int method, int qpow, int se
 			Ur = <float*>malloc(m*nr*sizeof(float))
 			Sr = <float*>malloc(nr*sizeof(float))
 			Vr = <float*>malloc(nr*(n-1)*sizeof(float))
-			retval = c_srandomized_svd(Ur, Sr, Vr, Y1, m, n-1, nr, qpow, seed)
+			# Random matrix of the sketch, drawn as in the Python build so both builds give the same result
+			omega  = np.random.default_rng(seed).random((n-1,nr)).astype(np.float32)
+			retval = c_srandomized_svd(Ur, Sr, Vr, Y1, m, n-1, nr, qpow, &omega[0,0])
 		if not retval == 0: raiseError('Problems computing SVD!')
 		free(Y1)
 	else:
@@ -353,6 +356,7 @@ def _drun(double[:,::1] X, double r, int remove_mean, int method, int qpow, int 
 	'''
 	# Variables
 	cdef int m = X.shape[0], n = X.shape[1], retval
+	cdef double[:,::1] omega
 	cdef double *X_mean
 	cdef double *Y
 	cdef int iaux, icol, irow
@@ -399,7 +403,9 @@ def _drun(double[:,::1] X, double r, int remove_mean, int method, int qpow, int 
 			Ur = <double*>malloc(m*nr*sizeof(double))
 			Sr = <double*>malloc(nr*sizeof(double))
 			Vr = <double*>malloc(nr*(n-1)*sizeof(double))
-			retval = c_drandomized_svd(Ur, Sr, Vr, Y1, m, n-1, nr, qpow, seed)
+			# Random matrix of the sketch, drawn as in the Python build so both builds give the same result
+			omega  = np.random.default_rng(seed).random((n-1,nr))
+			retval = c_drandomized_svd(Ur, Sr, Vr, Y1, m, n-1, nr, qpow, &omega[0,0])
 		if not retval == 0: raiseError('Problems computing SVD!')
 		free(Y1)
 	else:

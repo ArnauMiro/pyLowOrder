@@ -302,8 +302,10 @@ def _srandomized_svd(float[:,::1] A, int r, int q, int seed):
 	cdef np.ndarray[np.float32_t,ndim=2] U = np.zeros((m,r),dtype=np.float32)
 	cdef np.ndarray[np.float32_t,ndim=1] S = np.zeros((r,) ,dtype=np.float32)
 	cdef np.ndarray[np.float32_t,ndim=2] V = np.zeros((r,n),dtype=np.float32)
+	# Random matrix of the sketch, drawn as in the Python build so both builds give the same result
+	cdef np.ndarray[np.float32_t,ndim=2] omega = np.random.default_rng(seed).random((n,r)).astype(np.float32)
 	# Compute SVD using randomized algorithm
-	retval = c_srandomized_svd(&U[0,0],&S[0],&V[0,0],&A[0,0],m,n,r,q,seed)
+	retval = c_srandomized_svd(&U[0,0],&S[0],&V[0,0],&A[0,0],m,n,r,q,&omega[0,0])
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
 	return U,S,V
 
@@ -324,8 +326,10 @@ def _drandomized_svd(double[:,::1] A, int r, int q, int seed):
 	cdef np.ndarray[np.double_t,ndim=2] U = np.zeros((m,r),dtype=np.double)
 	cdef np.ndarray[np.double_t,ndim=1] S = np.zeros((r,) ,dtype=np.double)
 	cdef np.ndarray[np.double_t,ndim=2] V = np.zeros((r,n),dtype=np.double)
+	# Random matrix of the sketch, drawn as in the Python build so both builds give the same result
+	cdef np.ndarray[np.double_t,ndim=2] omega = np.random.default_rng(seed).random((n,r))
 	# Compute SVD using randomized algorithm
-	retval = c_drandomized_svd(&U[0,0],&S[0],&V[0,0],&A[0,0],m,n,r,q,seed)
+	retval = c_drandomized_svd(&U[0,0],&S[0],&V[0,0],&A[0,0],m,n,r,q,&omega[0,0])
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
 	return U,S,V
 

@@ -12,11 +12,11 @@ typedef double _Complex dcomplex_t;
 // Single precision version
 int ssvd(float *U, float *S, float *VT, float *Y, const int m, const int n);
 int stsqr_svd(float *Ui, float *S, float *VT, float *Ai, const int m, const int n);
-int srandomized_svd(float *Ui, float *S, float *VT, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
+int srandomized_svd(float *Ui, float *S, float *VT, float *Ai, const int m, const int n, const int r, const int q, float *omega);
 // Double precision version
 int dsvd(double *U, double *S, double *VT, double *Y, const int m, const int n);
 int dtsqr_svd(double *Ui, double *S, double *VT, double *Ai, const int m, const int n);
-int drandomized_svd(double *Ui, double *S, double *VT, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
+int drandomized_svd(double *Ui, double *S, double *VT, double *Ai, const int m, const int n, const int r, const int q, double *omega);
 // Single complex version
 int csvd(scomplex_t *U, float *S, scomplex_t *VT, scomplex_t *Y, const int m, const int n);
 int ctsqr_svd(scomplex_t *Ui, float *S, scomplex_t *VT, scomplex_t *Ai, const int m, const int n);
