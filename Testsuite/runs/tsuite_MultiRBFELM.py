@@ -82,7 +82,7 @@ training_logs = pipeline.run()
 
 ## check saving and loading the model
 pipeline.model.save(os.path.join(RESUDIR,"model.pth"), verbose=False)
-model = pyLOM.NN.MultiRBFELM.load(RESUDIR + "/model.pth", verbose=False)
+model = pyLOM.NN.MultiRBFELM.load(os.path.join(RESUDIR, "model.pth"), verbose=False)
 preds, trues = model.predict(td_test, return_targets=True)
 
 

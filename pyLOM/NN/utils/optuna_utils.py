@@ -2,7 +2,7 @@
 #
 # pyLOM - Python Low Order Modeling.
 #
-# Utilities for seeding, devices and Optuna hyperparameter optimisation.
+# Utilities for seeding, devices and Optuna hyperparameter optimization.
 #
 # Last rev: 25/11/2026
 
@@ -213,6 +213,12 @@ def sample_params(space: dict, trial, prefix="") -> dict:
     return result
 
 def _is_dist_spec(x: object) -> bool:
+    r"""
+    Whether a value is a search space specification, a dictionary with a ``'type'`` key.
+
+    Args:
+        x (object): Value.
+    """
     return isinstance(x, dict) and "type" in x
 
 

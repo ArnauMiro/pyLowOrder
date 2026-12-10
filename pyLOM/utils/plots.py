@@ -172,9 +172,14 @@ try:
 	import pyvista as pv
 
 	def _cells_and_offsets(conec):
-		'''
-		Build the offsets and cells array to create am
-		UnstructuredGrid
+		r'''
+		Build the cells and offsets arrays of a pyVista UnstructuredGrid.
+
+		Args:
+			conec (np.ndarray): Connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
+
+		Returns:
+			tuple[np.ndarray, np.ndarray]: Cells, the number of nodes of each cell followed by its nodes, without the padding, and offsets (ncells+1,), the cumulative number of nodes.
 		'''
 		# Compute points per cell
 		ppcell = np.sum(conec >= 0,axis=1)
@@ -195,7 +200,7 @@ try:
 
 		Args:
 			mesh (Mesh): Mesh of the data.
-			dset (Dataset): Dataset with the fields.
+			dset (pyLOM.Dataset): Dataset with the fields.
 			vars (list, optional): Names of the fields to plot (default: ``[]``).
 			idim (int, optional): Axis of the fields, after the points, that the instants index (default: ``0``).
 			instant (int, optional): Instant to plot (default: ``0``).
@@ -226,7 +231,7 @@ try:
 
 		Args:
 			mesh (Mesh): Mesh of the data.
-			dset (Dataset): Dataset with the fields.
+			dset (pyLOM.Dataset): Dataset with the fields.
 			nrows (int): Number of rows of subplots.
 			ncols (int): Number of columns of subplots.
 			imode (int): Component of the fields to plot.
@@ -272,7 +277,7 @@ except:
 
 		Args:
 			mesh (Mesh): Mesh of the data.
-			dset (Dataset): Dataset with the fields.
+			dset (pyLOM.Dataset): Dataset with the fields.
 			vars (list, optional): Names of the fields to plot (default: ``[]``).
 			idim (int, optional): Axis of the fields, after the points, that the instants index (default: ``0``).
 			instant (int, optional): Instant to plot (default: ``0``).
@@ -289,7 +294,7 @@ except:
 
 		Args:
 			mesh (Mesh): Mesh of the data.
-			dset (Dataset): Dataset with the fields.
+			dset (pyLOM.Dataset): Dataset with the fields.
 			nrows (int): Number of rows of subplots.
 			ncols (int): Number of columns of subplots.
 			imode (int): Component of the fields to plot.

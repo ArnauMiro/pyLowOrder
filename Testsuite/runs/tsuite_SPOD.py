@@ -50,8 +50,8 @@ L, P, f, A = pyLOM.SPOD.run(X,t,nDFT=npwin,nolap=nolap,remove_mean=True,W=W,comp
 if pyLOM.utils.is_rank_or_serial(root=0): 
     fig,_ = pyLOM.SPOD.plotSpectra(f, L)
     os.makedirs(OUTDIR,exist_ok=True)
-    fig.savefig(f'{OUTDIR}/spectra.png',dpi=300)
-pyLOM.SPOD.save(f'{OUTDIR}/results.h5',L,P,f,d.partition_table,nvars=len(VARIABLES),pointData=d.point,A=A if RECON else None)
+    fig.savefig(os.path.join(OUTDIR, 'spectra.png'),dpi=300)
+pyLOM.SPOD.save(os.path.join(OUTDIR, 'results.h5'),L,P,f,d.partition_table,nvars=len(VARIABLES),pointData=d.point,A=A if RECON else None)
 
 
 ## Testsuite output
@@ -78,14 +78,14 @@ if RECON:
 	pyLOM.pprint(0,'TSUITE band  =',*gstats(pyLOM.SPOD.reconstruct(P,A,f,nDFT=npwin,nolap=nolap,freqs=[1])))
 	# IO round trip: the two most energetic frequencies loaded from the file;
 	# nDFT is inferred from f for an even window
-	Ll, Pl, fl, Al = pyLOM.SPOD.load(f'{OUTDIR}/results.h5',vars=['L','P','f','A'],nmod=2,ptable=d.partition_table)
+	Ll, Pl, fl, Al = pyLOM.SPOD.load(os.path.join(OUTDIR, 'results.h5'),vars=['L','P','f','A'],nmod=2,ptable=d.partition_table)
 	pyLOM.pprint(0,'TSUITE load  =',*gstats(pyLOM.SPOD.reconstruct(Pl,Al,fl,nDFT=0 if npwin % 2 == 0 else npwin,nolap=nolap)))
 
 
 ## Dump to ParaView
 # Spatial modes
 d.add_field('spatial_modes',3,pyLOM.SPOD.extract_modes(L,P,1,len(d),modes=[1,2,3]))
-pyLOM.io.pv_writer(m,d,'modes',basedir=f'{OUTDIR}/modes',instants=[0],times=[0.],vars=['spatial_modes'],fmt='vtkh5')
+pyLOM.io.pv_writer(m,d,'modes',basedir=os.path.join(OUTDIR, 'modes'),instants=[0],times=[0.],vars=['spatial_modes'],fmt='vtkh5')
 
 
 ## Show and print timings

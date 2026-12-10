@@ -26,6 +26,14 @@ from ..               import pprint
 
 
 def _filter_outputs_by_spatial_mask(target, mask_flat: torch.Tensor, size_to_match: int) -> None:
+    r'''
+    Keep in place only the outputs of the points selected by a mask.
+
+    Args:
+        target (Dataset): Dataset to filter.
+        mask_flat (torch.Tensor): Boolean mask of the points, flattened.
+        size_to_match (int): Number of points of the mesh.
+    '''
     mask_for_out = mask_flat.to(target.variables_out.device)
     rest_shape = target.variables_out.shape[1 + len(target.mesh_shape) :]
     reshaped = target.variables_out.reshape(
@@ -52,7 +60,7 @@ class Dataset(torch.utils.data.Dataset):
         >>> dataset = pyLOM.NN.Dataset(
         ...     variables_out=(original_dataset["CP"],),
         ...     variables_in=original_dataset.xyz,
-        ...     parameters=[[*zip(original_dataset.get_variable('AoA'), original_dataset.get_variable('Mach'))]], # to have each Mach and AoA pair just once. To have all possibnle combinations, use [original_dataset.get_variable('AoA'), original_dataset.get_variable("Mach")]
+        ...     parameters=[[*zip(original_dataset.get_variable('AoA'), original_dataset.get_variable('Mach'))]], # to have each Mach and AoA pair just once. To have all possible combinations, use [original_dataset.get_variable('AoA'), original_dataset.get_variable("Mach")]
         ...     inputs_scaler=input_scaler,
         ...     outputs_scaler=output_scaler,
         ... )
@@ -60,9 +68,9 @@ class Dataset(torch.utils.data.Dataset):
 
     Args:
         variables_out (Tuple): Tuple of variables to be used as output. Each variable should be a 2d numpy array or torch tensor. If only one variable wants to be provided, it should be passed as a tuple with one element. E.g. ``(variable,)``.
-        mesh_shape (Tuple, optional): Shape of the mesh. If not mesh is used and the data is considered as points, leave this as default (default: ``(1,)``).
+        mesh_shape (Tuple, optional): Shape of the mesh. If no mesh is used and the data is considered as points, leave this as default (default: ``(1,)``).
         variables_in (np.ndarray, optional): Input variables (default: ``None``).
-        parameters (List[List[float]], optional): List of parameters to be used as input. All possible combinations of these parameters, i.e. its cartesian product, will appear along with variables_in. If there is only one inner list and its elements are tuples, they will be treated as a single element for the cartesiand produt, which is useful when the combination of the parameters was predefined (default: ``None``).
+        parameters (List[List[float]], optional): List of parameters to be used as input. All possible combinations of these parameters, i.e. its cartesian product, will appear along with variables_in. If there is only one inner list and its elements are tuples, they will be treated as a single element for the cartesian product, which is useful when the combination of the parameters was predefined (default: ``None``).
         inputs_scaler (MinMaxScaler, optional): Scaler to scale the input variables. If the scaler is not fitted, it will be fitted (default: ``None``).
         outputs_scaler (MinMaxScaler, optional): Scaler to scale the output variables. If the scaler is not fitted, it will be fitted (default: ``None``).
         snapshots_by_column (bool, optional): Whether the snapshots of ``variables_out`` are stored by column, as in ``pyLOM.Dataset`` (default: ``True``).
@@ -207,6 +215,13 @@ class Dataset(torch.utils.data.Dataset):
 
 
     def _process_parameters(self, parameters, combine_parameters_with_cartesian_prod):
+        r'''
+        Tensor with the parameters of every sample.
+
+        Args:
+            parameters (List[List[float]]): Parameter values, or None.
+            combine_parameters_with_cartesian_prod (bool): Combine the lists with a cartesian product instead of zipping them.
+        '''
         if parameters is None:
             return None
         if not combine_parameters_with_cartesian_prod:
@@ -342,10 +357,27 @@ class Dataset(torch.utils.data.Dataset):
         return self.__add__(other)
 
     def _crop2D(self, nh, nw, squeeze_last_dim):
+        r'''
+        Crop the 2D outputs in place.
+
+        Args:
+            nh (int): Height after cropping.
+            nw (int): Width after cropping.
+            squeeze_last_dim (bool): Whether the outputs have no channel dimension.
+        '''
         self.variables_out = self.variables_out[:, :, :nh, :nw] if not squeeze_last_dim else self.variables_out[:, :nh, :nw]
         self.mesh_shape    = (nh, nw)
 
     def _crop3D(self, nh, nw, nd, squeeze_last_dim):
+        r'''
+        Crop the 3D outputs in place.
+
+        Args:
+            nh (int): Height after cropping.
+            nw (int): Width after cropping.
+            nd (int): Depth after cropping.
+            squeeze_last_dim (bool): Whether the outputs have no channel dimension.
+        '''
         self.variables_out = self.variables_out[:, :, :nh, :nw, :nd] if not squeeze_last_dim else self.variables_out[:, :nh, :nw, :nd]
         self.mesh_shape    = (nh, nw, nd)
 
@@ -365,11 +397,26 @@ class Dataset(torch.utils.data.Dataset):
             raiseError(f'Invalid number of dimensions {len(args)} for mesh {self.mesh_shape}')
 
     def _pad2D(self, n0h, n0w):
+        r'''
+        Pad the 2D outputs with zeros in place.
+
+        Args:
+            n0h (int): Height after padding.
+            n0w (int): Width after padding.
+        '''
         nh, nw = self.mesh_shape
         self.variables_out = F.pad(self.variables_out, (0, n0w-nw, 0, n0h-nh), mode='constant', value=0)
         self.mesh_shape    = (n0h,n0w)
 
     def _pad3D(self, n0h, n0w, n0d):
+        r'''
+        Pad the 3D outputs with zeros in place.
+
+        Args:
+            n0h (int): Height after padding.
+            n0w (int): Width after padding.
+            n0d (int): Depth after padding.
+        '''
         nh, nw, nd = self.mesh_shape
         self.variables_out = F.pad(self.variables_out, (0, n0d-nd, 0, n0w-nw, 0, n0h-nh), mode='constant', value=0)
         self.mesh_shape    = (n0h, n0w, n0d)
@@ -389,6 +436,12 @@ class Dataset(torch.utils.data.Dataset):
             raiseError(f'Invalid number of dimensions {len(args)} for mesh {self.mesh_shape}')
 
     def _build_new(self, **kwargs):
+        r'''
+        Build a new dataset of the same class.
+
+        Args:
+            **kwargs: Arguments of the constructor.
+        '''
         return Dataset(**kwargs)
 
     def get_splits(
@@ -718,6 +771,13 @@ class Dataset(torch.utils.data.Dataset):
         return tuple(out[:, i] for i in range(self.num_channels))
 
     def _create_subset_from_indices(self, indices, return_views):
+        r'''
+        Dataset with the samples of the given indices.
+
+        Args:
+            indices (list): Indices of the samples.
+            return_views (bool): Return a ``torch.utils.data.Subset`` view instead of a copy.
+        '''
         if not return_views:
             data = self[indices]
             dataset = self._build_new(
@@ -961,10 +1021,10 @@ class Dataset(torch.utils.data.Dataset):
 
 class NeighborhoodDataset(Dataset):
     r'''
-    Dataset whose samples can include their geometric neighbours.
+    Dataset whose samples can include their geometric neighbors.
 
     In training mode (after train) each sample comes with the inputs and
-    outputs of its nearest neighbours in the mesh; in evaluation mode (after
+    outputs of its nearest neighbors in the mesh; in evaluation mode (after
     eval) it behaves as Dataset.
     '''
     def __init__(
@@ -976,13 +1036,13 @@ class NeighborhoodDataset(Dataset):
         **kwargs,
     ):
         r'''
-        Build the dataset and its neighbour lists.
+        Build the dataset and its neighbor lists.
 
         Args:
             *args: Passed to Dataset.
-            n_neighbors (int, optional): Number of neighbours of each point (default: ``6``).
+            n_neighbors (int, optional): Number of neighbors of each point (default: ``6``).
             geom_dim (int, optional): Number of input columns used as coordinates, 2 or 3; min(3, number of inputs) when None (default: ``None``).
-            neighbors (torch.Tensor, optional): Precomputed neighbour indices (npoints,n_neighbors); computed with a ball tree when None (default: ``None``).
+            neighbors (torch.Tensor, optional): Precomputed neighbor indices (npoints,n_neighbors); computed with a ball tree when None (default: ``None``).
             **kwargs: Passed to Dataset; variables_in is required.
         '''
         super().__init__(*args, **kwargs)
@@ -1028,6 +1088,12 @@ class NeighborhoodDataset(Dataset):
         return torch.tensor(indices[:, 1:], dtype=torch.long)
 
     def _build_new(self, **kwargs):
+        r'''
+        Build a new dataset of the same class, with the same neighbors.
+
+        Args:
+            **kwargs: Arguments of the constructor.
+        '''
         return NeighborhoodDataset(
             n_neighbors=self.n_neighbors,
             geom_dim=self.geom_dim,
@@ -1037,11 +1103,11 @@ class NeighborhoodDataset(Dataset):
 
     def compute_neighbors(self, coords: None, n_neighbors: int = None, geom_dim: int = None):
         r'''
-        Recompute the neighbour lists.
+        Recompute the neighbor lists.
 
         Args:
             coords (np.ndarray): New coordinates of the points, or None to keep the current ones.
-            n_neighbors (int, optional): New number of neighbours (default: ``None``, keep it).
+            n_neighbors (int, optional): New number of neighbors (default: ``None``, keep it).
             geom_dim (int, optional): New number of coordinates (default: ``None``, keep it).
         '''
         if coords is not None:
@@ -1056,7 +1122,7 @@ class NeighborhoodDataset(Dataset):
         self.neighbors = self._build_neighbors()
 
     def train(self):
-        r'''Return the neighbours with every sample.'''
+        r'''Return the neighbors with every sample.'''
         self.use_neighbors = True
 
     def eval(self):
@@ -1067,13 +1133,13 @@ class NeighborhoodDataset(Dataset):
 
         # Normalize idx
         r'''
-        Samples with the inputs and outputs of their neighbours.
+        Samples with the inputs and outputs of their neighbors.
 
         Args:
             idx (int, slice, list or torch.Tensor): Samples.
 
         Returns:
-            tuple: Inputs of the samples, inputs of their neighbours (..., n_neighbors, n_inputs), outputs of the samples and outputs of their neighbours.
+            tuple: Inputs of the samples, inputs of their neighbors (..., n_neighbors, n_inputs), outputs of the samples and outputs of their neighbors.
         '''
         if isinstance(idx, slice):
             idx = torch.arange(

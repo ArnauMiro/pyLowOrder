@@ -216,7 +216,7 @@ def _srun(float[:,::1] X, float[:] t, int nDFT, int nolap, int remove_mean, floa
 			X_mean = <float*>malloc(M*sizeof(float))
 			# Compute temporal mean
 			c_stemporal_mean(X_mean,&X[0,0],M,N)
-			# Compute substract temporal mean
+			# Compute and subtract the temporal mean
 			c_ssubtract_mean(Y,&X[0,0],X_mean,M,N)
 			free(X_mean)
 	else:
@@ -446,7 +446,7 @@ def _drun(double[:,::1] X, double[:] t, int nDFT, int nolap, int remove_mean, do
 			X_mean = <double*>malloc(M*sizeof(double))
 			# Compute temporal mean
 			c_dtemporal_mean(X_mean,&X[0,0],M,N)
-			# Compute substract temporal mean
+			# Compute and subtract the temporal mean
 			c_dsubtract_mean(Y,&X[0,0],X_mean,M,N)
 			free(X_mean)
 	else:
