@@ -62,7 +62,7 @@ import numpy as np, scipy.linalg
 from ..utils.gpu import cp
 from ..vmmath    import temporal_mean, subtract_mean, svd, tsqr_svd, randomized_svd
 from ..POD       import truncate
-from ..utils     import cr_nvtx as cr, cr_nvtx_block, check_svd_method, raiseError, raiseWarning, gpu_to_cpu, MPI_RANK, MPI_SIZE, mpi_bcast
+from ..utils     import cr_nvtx as cr, cr_nvtx_block, check_svd_method, raiseError, raiseWarning, gpu_to_cpu, MPI_COMM, MPI_RANK, MPI_SIZE, mpi_bcast
 
 
 EIG_CONSTRAINTS = ('conjugate_pairs','stable','imag','limited')
@@ -555,9 +555,11 @@ def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=True,proj=Tru
 	380, 20210199, doi: 10.1098/rsta.2021.0199. Ported from PyDMD (MIT license,
 	see the header of this file).
 
-	The trials run on rank 0 with a seed shared by all ranks, so the result
-	does not depend on the number of ranks. The arguments shared with runOpt
-	have the same meaning.
+	The trials are shared among the MPI ranks. Each trial draws its snapshots
+	with its own generator, seeded from the seed and the trial number, and the
+	statistics are accumulated in the order of the trials, so the result does
+	not depend on the number of ranks. The arguments shared with runOpt have
+	the same meaning.
 
 	Args:
 		X (np.ndarray): Local rows of the snapshot matrix (M,N).
@@ -600,16 +602,19 @@ def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=True,proj=Tru
 	if nsub < 3 or nsub > N: raiseError(f'{caller}: each trial would use {nsub} snapshots; it must be between 3 and the number of snapshots {N}.')
 
 	with cr_nvtx_block('DMD.runBOP.bagging'):
-		res = None
+		H = Z.T
+		# First fit on rank 0: its eigenvalues start every trial
+		e0 = None
 		if MPI_RANK == 0:
-			H      = Z.T
 			alpha0 = _initialize_alpha(Z,tt,nr) if init_alpha is None else np.asarray(gpu_to_cpu(init_alpha),dtype=np.complex128).ravel()
 			if alpha0.shape[0] != nr: raiseError(f'{caller}: init_alpha has {alpha0.shape[0]} eigenvalues and the rank is {nr}.')
-			w0, e0, b0, converged, status = _single_trial(H,tt,alpha0,cons,real_eig_limit,opts)
+			_, e0, _, _, status = _single_trial(H,tt,alpha0,cons,real_eig_limit,opts)
 			if status in _FAILED: raiseWarning(f'{caller}: first fit, {_FAILED[status]}')
-			trial_opts = dict(opts,verbose=False)
-			rng    = np.random.default_rng(seed)
-			K      = w0.shape[0]
+		if MPI_SIZE > 1: e0 = mpi_bcast(e0)
+		trial_opts = dict(opts,verbose=False)
+		# Statistics, accumulated on rank 0 in the order of the trial index
+		if MPI_RANK == 0:
+			K      = H.shape[1]
 			w_sum  = np.zeros((K,nr),dtype=np.complex128)
 			e_sum  = np.zeros(nr,dtype=np.complex128)
 			b_sum  = np.zeros(nr,dtype=np.float64)
@@ -617,27 +622,45 @@ def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=True,proj=Tru
 			# Second moments of the modes: outer products in the projected space, squares in the full one
 			w_sum2 = np.zeros((nr,K,K),dtype=np.complex128) if proj else np.zeros((K,nr))
 			nkept, nconv, nfail, warned, sort = 0, 0, 0, False, eig_sort
-			while nkept < ntrials:
-				sub = np.sort(rng.choice(N,size=nsub,replace=False))
+		# Trial k draws its snapshots with its own generator, seeded with (seed,k), and the
+		# ranks share the trials cyclically. The kept trials are the first ntrials in the
+		# order of k, so the result does not depend on the number of ranks. Without
+		# remove_bad_bags one round is enough; otherwise rounds go on until ntrials converge.
+		k0, need = 0, ntrials
+		while need > 0:
+			nround = max(MPI_SIZE,need)
+			local  = []
+			for k in range(k0+MPI_RANK,k0+nround,MPI_SIZE):
+				sub = np.sort(np.random.default_rng([seed,k]).choice(N,size=nsub,replace=False))
 				w_i, e_i, b_i, conv_i, _ = _single_trial(H[sub],tt[sub],e0,cons,real_eig_limit,trial_opts)
-				if conv_i or not remove_bad_bags:
-					if sort == 'auto': sort = _auto_sort(e_i)
-					idx = _argsort_eigenvalues(e_i,sort)
-					w_i, e_i, b_i = w_i[:,idx], e_i[idx], b_i[idx]
-					w_sum += w_i; e_sum += e_i; b_sum += b_i
-					e_sum2 += np.abs(e_i)**2; eR_sum2 += e_i.real**2; eI_sum2 += e_i.imag**2; b_sum2 += b_i**2
-					if proj: w_sum2 += np.einsum('kj,lj->jkl',w_i,w_i.conj())
-					else:    w_sum2 += np.abs(w_i)**2
-					nkept += 1
-					nconv += int(conv_i)
-					nfail  = 0
-				else:
-					nfail += 1
-				if nfail == bag_warning and not warned:
-					raiseWarning(f'{caller}: {nfail} trials in a row without convergence. Consider loosening the tolerance of the variable projection.')
-					warned = True
-				if nfail == bag_maxfail:
-					raiseError(f'{caller}: stopping the bagging after {nfail} trials in a row without convergence.')
+				local.append((k,w_i,e_i,b_i,conv_i))
+			trials = MPI_COMM.gather(local,root=0) if MPI_SIZE > 1 else [local]
+			if MPI_RANK == 0:
+				for k, w_i, e_i, b_i, conv_i in sorted((tr for part in trials for tr in part),key=lambda tr: tr[0]):
+					if nkept == ntrials: break
+					if conv_i or not remove_bad_bags:
+						if sort == 'auto': sort = _auto_sort(e_i)
+						idx = _argsort_eigenvalues(e_i,sort)
+						w_i, e_i, b_i = w_i[:,idx], e_i[idx], b_i[idx]
+						w_sum += w_i; e_sum += e_i; b_sum += b_i
+						e_sum2 += np.abs(e_i)**2; eR_sum2 += e_i.real**2; eI_sum2 += e_i.imag**2; b_sum2 += b_i**2
+						if proj: w_sum2 += np.einsum('kj,lj->jkl',w_i,w_i.conj())
+						else:    w_sum2 += np.abs(w_i)**2
+						nkept += 1
+						nconv += int(conv_i)
+						nfail  = 0
+					else:
+						nfail += 1
+					if nfail == bag_warning and not warned:
+						raiseWarning(f'{caller}: {nfail} trials in a row without convergence. Consider loosening the tolerance of the variable projection.')
+						warned = True
+					if nfail == bag_maxfail:
+						raiseError(f'{caller}: stopping the bagging after {nfail} trials in a row without convergence.')
+				need = ntrials - nkept
+			k0 += nround
+			if MPI_SIZE > 1: need = mpi_bcast(need)
+		res = None
+		if MPI_RANK == 0:
 			w_mu = w_sum/ntrials
 			e_mu = e_sum/ntrials
 			b_mu = b_sum/ntrials
