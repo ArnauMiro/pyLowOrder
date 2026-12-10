@@ -561,7 +561,7 @@ class PODRBFInterpolator(RBFInterpolator):
         else:
             # The default POD needs at least as many rows as snapshots, the randomized one does not
             r = self.n_modes if isinstance(self.n_modes, int) else n_rows
-            U, S, V = POD.run(X, remove_mean=True, randomized=True, r=min(r, n_rows), q=3, seed=0)
+            U, S, V = POD.run(X, remove_mean=True, method='randomized', r=min(r, n_rows), q=3, seed=0)
 
         if isinstance(self.n_modes, int):
             n_keep = self.n_modes
