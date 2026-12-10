@@ -34,6 +34,17 @@ class XGBPruningCallback(xgb.callback.TrainingCallback):
         self.metric = metric
 
     def after_iteration(self, model, epoch, evals_log) -> bool:
+        r"""
+        Report the last validation loss to the trial and prune it if the pruner says so.
+
+        Args:
+            model (xgboost.Booster): Model being trained.
+            epoch (int): Boosting round.
+            evals_log (dict): Evaluation history of XGBoost.
+
+        Returns:
+            bool: False, so that XGBoost goes on training.
+        """
         self.trial.report(evals_log["validation_0"][self.metric][-1], epoch)
         if self.trial.should_prune():
             raise TrialPruned()
@@ -149,6 +160,12 @@ class BinaryClassifier:
 
     @staticmethod
     def _compute_scale_pos_weight(y: np.ndarray) -> float:
+        r"""
+        Ratio of negative to positive samples, used as XGBoost ``scale_pos_weight``; 1 when there are no positives.
+
+        Args:
+            y (np.ndarray): Binary labels.
+        """
         pos = (y == 1).sum()
         neg = (y == 0).sum()
         return float(neg / max(1, pos)) if pos > 0 else 1.0
@@ -158,6 +175,13 @@ class BinaryClassifier:
         include_intercept: bool = False,
         only_used_trees: bool = True,
     ) -> int:
+        r"""
+        Number of leaves of the trained trees, read from the JSON dump of the booster.
+
+        Args:
+            include_intercept (bool, optional): Add one for the intercept (default: ``False``).
+            only_used_trees (bool, optional): Count only the boosting rounds up to the best iteration (default: ``True``).
+        """
         booster = self.model.get_booster()
 
         if only_used_trees:
@@ -337,6 +361,9 @@ class BinaryClassifier:
         return (all_prob, all_targets) if return_targets else all_prob
 
     def _define_checkpoint(self):
+        r"""
+        Dictionary with the constructor arguments and the pickled XGBoost model, saved by :meth:`save`.
+        """
         return {
             "input_size":            self.input_size,
             "learning_rate":         self.learning_rate,
@@ -364,8 +391,7 @@ class BinaryClassifier:
         """
         self.checkpoint = self._define_checkpoint()
         if os.path.isdir(path):
-            filename = "/" + str(self.mname) + ".pth"
-            path = path + filename
+            path = os.path.join(path, f"{self.mname}.pth")
         torch.save(self.checkpoint, path)
 
     @classmethod

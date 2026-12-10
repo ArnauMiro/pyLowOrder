@@ -33,7 +33,7 @@ muReal,muImag,Phi,bJov = pyLOM.DMD.run(Y,RTRUNC,remove_mean=False)
 # Compute frequency and damping ratio of the modes
 delta, omega = pyLOM.DMD.frequency_damping(muReal,muImag,dt)
 os.makedirs(OUTDIR,exist_ok=True)
-pyLOM.DMD.save(f'{OUTDIR}/results.h5',muReal,muImag,Phi,bJov,d.partition_table,nvars=len(VARIABLES),pointData=d.point)
+pyLOM.DMD.save(os.path.join(OUTDIR, 'results.h5'),muReal,muImag,Phi,bJov,d.partition_table,nvars=len(VARIABLES),pointData=d.point)
 # Reconstruction according to Jovanovic 2014
 # Last 50 snapshots are predicted
 # The eigenvalues are raised to the power of the time, so the time goes in steps
@@ -62,22 +62,22 @@ pyLOM.pprint(0,'TSUITE bits   =',*[np.finfo(a.dtype).bits for a in (muReal,Phi,b
 ## DMD plots
 if pyLOM.utils.is_rank_or_serial(0):
 	fig,_ = pyLOM.DMD.ritzSpectrum(muReal,muImag)               # Ritz Spectrum
-	fig.savefig(f'{OUTDIR}/ritzSpectrum.png',dpi=300)
+	fig.savefig(os.path.join(OUTDIR, 'ritzSpectrum.png'),dpi=300)
 	fig,_ = pyLOM.DMD.amplitudeFrequency(omega,bJov,norm=False) # Amplitude vs frequency
-	fig.savefig(f'{OUTDIR}/amplitudeFrequency.png',dpi=300)
+	fig.savefig(os.path.join(OUTDIR, 'amplitudeFrequency.png'),dpi=300)
 	fig,_ = pyLOM.DMD.dampingFrequency(omega,delta)             # Damping ratio vs frequency
-	fig.savefig(f'{OUTDIR}/dampingFrequency.png',dpi=300)
+	fig.savefig(os.path.join(OUTDIR, 'dampingFrequency.png'),dpi=300)
 
 
 ## Dump to ParaView
 # Spatial modes
 d.add_field('MODES_REAL',6,pyLOM.DMD.extract_modes(Phi,1,len(d),real=True,modes=[1,4,6,2,5,3]))
 d.add_field('MODES_IMAG',6,pyLOM.DMD.extract_modes(Phi,1,len(d),real=False,modes=[1,4,6,2,5,3]))
-pyLOM.io.pv_writer(m,d,'modes',basedir=f'{OUTDIR}/modes',instants=[0],times=[0.],vars=['MODES_REAL','MODES_IMAG'],fmt='vtkh5')
+pyLOM.io.pv_writer(m,d,'modes',basedir=os.path.join(OUTDIR, 'modes'),instants=[0],times=[0.],vars=['MODES_REAL','MODES_IMAG'],fmt='vtkh5')
 
 # Temporal evolution
 d.add_field('RECON',len(VARIABLES),X_DMD)
-pyLOM.io.pv_writer(m,d,'flow',basedir=f'{OUTDIR}/flow',instants=np.arange(t.shape[0],dtype=np.int32),times=t,vars=VARIABLES+['RECON'],fmt='vtkh5')
+pyLOM.io.pv_writer(m,d,'flow',basedir=os.path.join(OUTDIR, 'flow'),instants=np.arange(t.shape[0],dtype=np.int32),times=t,vars=VARIABLES+['RECON'],fmt='vtkh5')
 
 
 ## Show and print timings

@@ -39,7 +39,7 @@ def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, method:
 		with cr_nvtx_block('POD.temporal_mean'):
 			# Compute temporal mean
 			X_mean = temporal_mean(X)
-			# Compute substract temporal mean
+			# Compute and subtract the temporal mean
 			if divide_variance:
 				X_var = temporal_variance(X, X_mean)
 				Y     = norm_variance(X, X_mean, X_var)
