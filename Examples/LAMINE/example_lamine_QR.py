@@ -41,7 +41,7 @@ rerank, CPUlist, data_key = pyQvarsi.lamine.cpu_renumbering(nCPUpn, nGPUpn, nGPU
 ## Read from SOD2D json file
 CASESTR, ntime, nsend, isrest, iiload = pyQvarsi.lamine.read_json(CASJSON, basedir=BASEDIR)
 nmodes = int(ntime/nsend)
-iisave  = 1 if iiload == 2 else 1
+iisave  = 1 if iiload == 2 else 2
 
 ## Read postprocessing mesh
 meshpost = pyQvarsi.MeshSOD2D.read(CASESTR, basedir=BASEDIR)
