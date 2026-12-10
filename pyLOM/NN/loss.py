@@ -4,7 +4,7 @@
 #
 # NN loss functions.
 #
-# Last rev: 12/03/2026
+# Last rev: 10/12/2026
 
 import torch 
 
@@ -343,3 +343,194 @@ class FocalMSELoss(BaseLossFunction):
         if self.reduction == 'sum':
             return loss.sum()
         return loss.mean()
+
+
+## Koopman losses of a latent sequence
+#
+# Plain functions rather than BaseLossFunction classes: they act on an ordered
+# latent window, not on a (model, batch) pair. Rows are time and the operator acts
+# on column vectors, y_{t+1} = A y_t + c, which is the layout of DMD.
+KOOPMAN_CENTER = ('affine', 'mean', 'none')
+KOOPMAN_NORM   = ('fluct', 'halder', 'mse')
+KOOPMAN_REG    = ('orth', 'consistency', 'eig')
+
+def koopman_embed(z, delays=1):
+    r"""
+    Time delay embedding of a latent sequence, with the layout of ``pyLOM.DMD.hankel``.
+
+    Args:
+        z (torch.Tensor): Latent sequence, one row per instant, shape (n, r).
+        delays (int, optional): Number of delays d (default: ``1``).
+
+    Returns:
+        torch.Tensor: Embedded sequence, shape (n-d+1, r*d), whose row k is [z_k, z_{k+1}, ..., z_{k+d-1}].
+    """
+    n = z.shape[0]
+    if delays == 1: return z
+    return torch.cat([z[j:n-delays+1+j] for j in range(delays)], dim=1)
+
+def koopman_lstsq(y0, y1, affine=False, ridge=1e-6):
+    r"""
+    Ridge least squares operator of a set of pairs, y1 = A y0 (+ c), solved in double precision.
+
+    The ridge weight is relative: ``ridge`` times the mean of the diagonal of the normal matrix.
+    Gradients flow through the solve back to the latent vectors.
+
+    Args:
+        y0 (torch.Tensor): States at the start of each pair, shape (p, m).
+        y1 (torch.Tensor): States one step later, shape (p, m).
+        affine (bool, optional): Also fit the constant c (default: ``False``).
+        ridge (float, optional): Relative ridge weight (default: ``1e-6``).
+
+    Returns:
+        tuple[torch.Tensor, torch.Tensor]: A, shape (m, m), and c, shape (m,), or ``None`` when not affine; both in the dtype of y0.
+    """
+    m = y0.shape[1]
+    X = y0.double()
+    if affine: X = torch.cat([X, torch.ones_like(X[:, :1])], dim=1)
+    G = X.T @ X
+    G = G + ridge*torch.trace(G)/G.shape[0]*torch.eye(G.shape[0], dtype=G.dtype, device=G.device)
+    W = torch.linalg.solve(G, X.T @ y1.double())
+    A = W[:m].T.to(y0.dtype)
+    c = W[m].to(y0.dtype) if affine else None
+    return A, c
+
+def koopman_stable(sigma, zeta):
+    r"""
+    Discrete operator that cannot grow: A = exp(K), where K is tridiagonal with
+    diagonal -sigma**2 and skew symmetric off diagonals (zeta above, -zeta below).
+
+    Every eigenvalue of K has a nonpositive real part, so every eigenvalue of A has
+    modulus 1 or below. Parameterization of Pan and Duraisamy (2020),
+    https://doi.org/10.1137/19M1267246, with the time step taken as 1.
+
+    Args:
+        sigma (torch.Tensor): Damping parameters, shape (m,).
+        zeta (torch.Tensor): Off diagonal parameters, shape (m-1,).
+
+    Returns:
+        torch.Tensor: A, shape (m, m).
+    """
+    K = torch.diag(-sigma**2)
+    if zeta.numel() > 0: K = K + torch.diag(zeta, 1) - torch.diag(zeta, -1)
+    return torch.linalg.matrix_exp(K)
+
+def _koopman_err(pred, target, norm, eps):
+    r"""
+    Mean over the dimensions of the squared error of each dimension, normalized by
+    the energy of the target fluctuations (``'fluct'``), of the target (``'halder'``)
+    or not normalized (``'mse'``).
+    """
+    d2 = (target - pred).pow(2).mean(dim=0)
+    if norm == 'mse':  return d2.mean()
+    den = target.pow(2).mean(dim=0) if norm == 'halder' else target.var(dim=0, unbiased=False)
+    return (d2/(den + eps)).mean()
+
+def _koopman_rollout(y, step, horizon, decay, norm, eps):
+    r"""
+    Weighted multistep error of ``step`` applied to the rows of y, and the predictions.
+    Prediction k starts from every row that has a target k steps later.
+    """
+    n, preds = y.shape[0], []
+    w   = decay**torch.arange(horizon, dtype=y.dtype, device=y.device)
+    w   = w/w.sum()
+    p   = y[:-1]
+    err = 0.
+    for k in range(1, horizon+1):
+        p   = step(p)
+        err = err + w[k-1]*_koopman_err(p, y[k:k+p.shape[0]], norm, eps)
+        preds.append(p)
+        p   = p[:n-k-1]
+    return err, preds
+
+def koopman_loss(z, A=None, c=None, *, delays=1, center='affine', horizon=1, decay=1., norm='fluct',
+                 ridge=1e-6, fit_fraction=1., eps=1e-6, B=None):
+    r"""
+    Koopman loss of an ordered latent window: how well a linear operator advances it.
+
+    The window is embedded with ``delays`` (layout of ``pyLOM.DMD.hankel``) and centered:
+    ``'affine'`` fits y_{t+1} = A y_t + c, ``'mean'`` removes the mean of the window
+    (of its first ``fit_fraction`` part) and ``'none'`` fits y_{t+1} = A y_t. Without an
+    operator, A (and c) come from a ridge least squares fit, in double precision, on the
+    pairs of the first ``fit_fraction`` of the window; the whole window then judges it.
+
+    The operator is rolled out ``horizon`` steps from every instant. The error of step k
+    is the mean over dimensions of the squared error of each dimension, divided by the
+    energy of the target fluctuations (``norm='fluct'``), of the target (``'halder'``, as
+    Halder et al. 2026 do) or not divided (``'mse'``); step k weighs ``decay**(k-1)`` and
+    the weights add up to 1.
+
+    Args:
+        z (torch.Tensor): Latent window, one row per instant, shape (n, r).
+        A (torch.Tensor, optional): Operator, shape (r*d, r*d); ``None`` fits it by least squares (default: ``None``).
+        c (torch.Tensor, optional): Constant of the affine operator, shape (r*d,) (default: ``None``).
+        delays (int, optional): Number of delays (default: ``1``).
+        center (str, optional): ``'affine'``, ``'mean'`` or ``'none'`` (default: ``'affine'``).
+        horizon (int, optional): Number of rollout steps (default: ``1``).
+        decay (float, optional): Weight ratio between consecutive steps (default: ``1.``).
+        norm (str, optional): ``'fluct'``, ``'halder'`` or ``'mse'`` (default: ``'fluct'``).
+        ridge (float, optional): Relative ridge weight of the least squares fit (default: ``1e-6``).
+        fit_fraction (float, optional): Share of the window used to fit A by least squares (default: ``1.``).
+        eps (float, optional): Floor of the normalizing energy (default: ``1e-6``).
+        B (torch.Tensor, optional): Backward operator; when given, the same rollout backward in time is also returned (default: ``None``).
+
+    Returns:
+        dict: ``'loss'`` (scalar), ``'A'`` and ``'c'`` (the operator used), ``'preds'`` (list of the predictions of each step, in the centered embedded space), ``'offset'`` (mean removed with ``'mean'``, else ``None``) and, with B, ``'backward'``.
+    """
+    y      = koopman_embed(z, delays)
+    n      = y.shape[0]
+    offset = None
+    if center == 'mean':
+        nfit   = max(2, int(fit_fraction*n))
+        offset = y[:nfit].mean(dim=0, keepdim=True)
+        y      = y - offset
+    if A is None:
+        nfit = max(2, int(fit_fraction*n))
+        A, c = koopman_lstsq(y[:nfit-1], y[1:nfit], affine=center=='affine', ridge=ridge)
+    if center != 'affine': c = None
+    fwd         = (lambda p: p @ A.T + c) if c is not None else (lambda p: p @ A.T)
+    loss, preds = _koopman_rollout(y, fwd, horizon, decay, norm, eps)
+    out = {'loss': loss, 'A': A, 'c': c, 'preds': preds, 'offset': offset}
+    if B is not None:
+        bwd = (lambda p: (p - c) @ B.T) if c is not None else (lambda p: p @ B.T)
+        out['backward'], _ = _koopman_rollout(torch.flip(y, dims=(0,)), bwd, horizon, decay, norm, eps)
+    return out
+
+def koopman_reg(kind, A, B=None, target=1., gap=1e-6):
+    r"""
+    Penalty on a Koopman operator.
+
+    * ``'orth'``: ||A^T A - I||_F^2, which keeps the powers of A from growing or decaying
+      (Li et al. 2026, https://doi.org/10.48550/arXiv.2609.06992).
+    * ``'consistency'``: ||B A - I||_F^2 + ||A B - I||_F^2 with a backward operator B
+      (Azencot et al. 2020, https://doi.org/10.48550/arXiv.2003.02236; only the full matrix
+      term of their sum over the leading blocks).
+    * ``'eig'``: sum over the eigenvalues of (|lambda| - target)^2 (Naiman et al. 2024,
+      https://doi.org/10.48550/arXiv.2310.02619, applied to every eigenvalue).
+
+    The gradient of the eigenvalues is undefined where two of them coincide, as for the
+    identity A starts from, so ``'eig'`` returns 0 without gradient while two eigenvalues
+    are closer than ``gap``.
+
+    Args:
+        kind (str): ``'orth'``, ``'consistency'`` or ``'eig'``.
+        A (torch.Tensor): Operator, shape (m, m).
+        B (torch.Tensor, optional): Backward operator, needed by ``'consistency'`` (default: ``None``).
+        target (float, optional): Modulus the eigenvalues are pulled to with ``'eig'`` (default: ``1.``).
+        gap (float, optional): Smallest distance between eigenvalues for ``'eig'`` (default: ``1e-6``).
+
+    Returns:
+        torch.Tensor: The penalty.
+    """
+    I = torch.eye(A.shape[0], dtype=A.dtype, device=A.device)
+    if kind == 'orth':
+        return (A.T @ A - I).pow(2).sum()
+    if kind == 'consistency':
+        return (B @ A - I).pow(2).sum() + (A @ B - I).pow(2).sum()
+    if kind == 'eig':
+        lam = torch.linalg.eigvals(A.double())
+        if lam.numel() > 1:
+            dist = (lam[:, None] - lam[None, :]).abs() + torch.eye(lam.numel(), dtype=torch.float64, device=A.device)
+            if dist.min() < gap: return torch.zeros((), dtype=A.dtype, device=A.device)
+        return (lam.abs() - target).pow(2).sum().to(A.dtype)
+    raise ValueError('koopman_reg: unknown penalty %s' % kind)

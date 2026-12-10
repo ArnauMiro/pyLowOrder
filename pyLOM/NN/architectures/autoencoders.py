@@ -29,6 +29,7 @@ from   ..                      import DEVICE, PIN_MEMORY
 from   ...utils                import cr, pprint, raiseError
 from   ..utils.deploy          import export, _random_input
 from   ..utils.training        import make_loaders, make_adam, fit_loop
+from   ..loss                  import KOOPMAN_CENTER, KOOPMAN_NORM, KOOPMAN_REG, koopman_embed, koopman_lstsq, koopman_stable, koopman_loss, koopman_reg
 
 
 ## Steps, logs and messages of the training loops (see utils.training.fit_loop)
@@ -800,6 +801,484 @@ class VariationalAutoencoder(Autoencoder):
         self.decoder.load_state_dict(torch.load(os.path.join(BASEDIR, 'decoder_state.pth'), weights_only=True))
 
         return 0
+
+
+## Settings of the Koopman variational autoencoder
+KOOPMAN_DEFAULTS = dict(
+    alpha         = 1.,
+    operator      = 'lstsq',
+    target        = 'mu',
+    horizon       = 4,
+    decay         = 1.,
+    delays        = 1,
+    center        = 'affine',
+    norm          = 'fluct',
+    ridge         = 1e-6,
+    eps           = 1e-6,
+    fit_fraction  = 1.,
+    decode        = 0.,
+    reg           = None,
+    reg_weight    = 1.,
+    reg_target    = 1.,
+    window        = 'separate',
+    window_length = None,
+    run_lengths   = None,
+    start         = 2/3,
+    ramp          = 0.2,
+    lr_schedule   = 'constant',
+    seed          = None,
+    eig_every     = 10,
+)
+
+def _koopman_settings(koopman):
+    r'''
+    Koopman settings: the defaults updated with the given ones, checked.
+    '''
+    s = dict(KOOPMAN_DEFAULTS)
+    if koopman is not None:
+        unknown = sorted(set(koopman) - set(s))
+        if unknown: raiseError('KoopmanVariationalAutoencoder: unknown settings %s, the valid ones are %s' % (unknown, sorted(s)))
+        s.update(koopman)
+    choices = dict(operator=('lstsq','trainable','stable'), target=('mu','z'), center=KOOPMAN_CENTER, norm=KOOPMAN_NORM,
+                   window=('separate','batch'), lr_schedule=('constant','cosine'), reg=(None,)+KOOPMAN_REG)
+    for k, v in choices.items():
+        if s[k] not in v: raiseError('KoopmanVariationalAutoencoder: %s=%r, it must be one of %s' % (k, s[k], v))
+    for k in ('delays','horizon','eig_every'):
+        if int(s[k]) != s[k] or s[k] < 1: raiseError('KoopmanVariationalAutoencoder: %s=%r must be an integer of 1 or more' % (k, s[k]))
+        s[k] = int(s[k])
+    for k in ('alpha','decode','reg_weight','ridge','eps'):
+        if s[k] < 0: raiseError('KoopmanVariationalAutoencoder: %s=%r must not be negative' % (k, s[k]))
+    if not 0 < s['fit_fraction'] <= 1: raiseError('KoopmanVariationalAutoencoder: fit_fraction=%r must be in (0, 1]' % s['fit_fraction'])
+    if s['fit_fraction'] < 1 and s['operator'] != 'lstsq': raiseError('KoopmanVariationalAutoencoder: fit_fraction only applies to operator=\'lstsq\'')
+    if not 0 < s['decay'] <= 1: raiseError('KoopmanVariationalAutoencoder: decay=%r must be in (0, 1]' % s['decay'])
+    if not 0 <= s['start'] < 1: raiseError('KoopmanVariationalAutoencoder: start=%r must be in [0, 1)' % s['start'])
+    if not 0 < s['ramp'] <= 1: raiseError('KoopmanVariationalAutoencoder: ramp=%r must be in (0, 1]' % s['ramp'])
+    if s['reg'] == 'consistency' and s['operator'] != 'trainable': raiseError('KoopmanVariationalAutoencoder: reg=\'consistency\' needs operator=\'trainable\'')
+    if s['window_length'] is not None:
+        if s['window'] != 'separate': raiseError('KoopmanVariationalAutoencoder: window_length only applies to window=\'separate\'')
+        s['window_length'] = int(s['window_length'])
+    if s['run_lengths'] is not None: s['run_lengths'] = [int(n) for n in s['run_lengths']]
+    if s['seed'] is not None: s['seed'] = int(s['seed'])
+    return s
+
+def _runs_of(n, run_lengths):
+    r'''
+    (first index, length) of each run of a dataset of n ordered snapshots.
+    '''
+    if run_lengths is None: return [(0, n)]
+    if sum(run_lengths) != n: raiseError('KoopmanVariationalAutoencoder: run_lengths add up to %d but the dataset has %d snapshots' % (sum(run_lengths), n))
+    first = np.cumsum([0] + list(run_lengths[:-1]))
+    return [(int(a), int(m)) for a, m in zip(first, run_lengths)]
+
+def _log_kvae(train, va_loss, va_koop):
+    return [("Loss/train", train['loss']), ("Loss/vali", va_loss), ("Loss/mse", train['mse']), ("Loss/kld", train['kld']),
+            ("Loss/koopman", train['koop']), ("Loss/koopman_vali", va_koop), ("Loss/koopman_reg", train['reg']),
+            ("Loss/koopman_decode", train['dec']), ("Koopman/weight", train['weight'])]
+
+def _message_kvae(epoch, epochs, train, va_loss):
+    return 'Epoch [%d / %d] average training loss: %.5e (MSE = %.5e KLD = %.5e KOOP = %.5e w = %.3f) | average validation loss: %.5e' % (
+        epoch+1, epochs, train['loss'], train['mse'], train['kld'], train['koop'], train['weight'], va_loss)
+
+
+class KoopmanVariationalAutoencoder(VariationalAutoencoder):
+    r"""
+    Variational autoencoder whose latent space is trained to evolve linearly in time,
+    so that DMD of the latent space can forecast it.
+
+    The loss adds to the VAE loss a Koopman term: how well a linear operator advances
+    the latent vectors of consecutive snapshots. Training has two stages. Up to the
+    fraction ``start`` of the epochs it is the VAE training (shuffled batches, no Koopman
+    term). Then the Koopman weight grows linearly over the fraction ``ramp`` of the
+    Koopman stage and stays at its value. The beta schedule must end before the Koopman
+    stage starts, so beta and the Koopman term are trained separately, as in Halder et al.
+    (2026), https://doi.org/10.1063/5.0293452.
+
+    The snapshots of the training dataset must be ordered in time and equispaced.
+
+    The Koopman term is computed with mixed precision off, in single precision (double
+    for a double precision model), and the least squares operator in double precision.
+    The weights are scaled so they read like Halder's, whose reconstruction error is a
+    mean while pyLOM sums it: ``alpha`` and ``reg_weight`` are multiplied by the number of
+    values summed in the reconstruction error of the batch, and ``decode`` by its number
+    of snapshots.
+
+    The ``koopman`` settings (any omitted one takes its default):
+
+    * ``alpha`` (float, ``1.``): weight of the Koopman loss.
+    * ``operator`` (str, ``'lstsq'``): ``'lstsq'`` fits A by ridge least squares on each
+      window (exact DMD inside the loss); ``'trainable'`` learns one A, starting from the
+      identity and frozen before the Koopman stage; ``'stable'`` learns one A = exp(K) that
+      cannot grow (Pan and Duraisamy 2020, https://doi.org/10.1137/19M1267246).
+    * ``target`` (str, ``'mu'``): latent vector the term acts on, the mean ``'mu'`` (what DMD
+      gets at inference with ``latent_space(sample=False)``) or the sample ``'z'``.
+    * ``horizon`` (int, ``4``): number of steps the operator is rolled out from each instant.
+    * ``decay`` (float, ``1.``): weight ratio between consecutive steps of the rollout.
+    * ``delays`` (int, ``1``): time delay embedding, with the layout of ``pyLOM.DMD.hankel``.
+    * ``center`` (str, ``'affine'``): ``'affine'`` fits z_{t+1} = A z_t + c (a row of ones before
+      DMD at inference); ``'mean'`` removes the mean of the window (``remove_mean=True`` in DMD);
+      ``'none'`` fits z_{t+1} = A z_t.
+    * ``norm`` (str, ``'fluct'``): the error of each latent dimension is divided by the energy of
+      its fluctuations (``'fluct'``), of the dimension itself (``'halder'``) or not divided (``'mse'``).
+    * ``ridge`` (float, ``1e-6``): relative ridge weight of the least squares fit.
+    * ``eps`` (float, ``1e-6``): floor of the energy that normalizes the error.
+    * ``fit_fraction`` (float, ``1.``): with ``'lstsq'``, share of the window that fits A; the whole
+      window judges it (Morton et al. 2018, https://doi.org/10.48550/arXiv.1805.07472).
+    * ``decode`` (float, ``0.``): weight of the decoded prediction loss, the error between each
+      snapshot and the decoded rollout that predicts it.
+    * ``reg`` (str, ``None``): penalty on the operator, ``'orth'``, ``'consistency'`` (with a learned
+      backward operator, also rolled out backward; ``'trainable'`` only) or ``'eig'``; see
+      ``pyLOM.NN.loss.koopman_reg``.
+    * ``reg_weight`` (float, ``1.``) and ``reg_target`` (float, ``1.``): weight of the penalty and
+      the modulus ``'eig'`` pulls the eigenvalues to.
+    * ``window`` (str, ``'separate'``): ``'separate'`` keeps the shuffled batches for the VAE loss and
+      computes the Koopman term on an extra ordered window; ``'batch'`` uses ordered batches in the
+      Koopman stage, in shuffled order, and computes the term on each (Halder et al.).
+    * ``window_length`` (int, ``None``): length of the ``'separate'`` window, drawn at random in
+      each step; ``None`` uses each whole run.
+    * ``run_lengths`` (list, ``None``): lengths of the consecutive runs of the training dataset, so no
+      window crosses two runs; ``None`` is one run.
+    * ``start`` (float, ``2/3``) and ``ramp`` (float, ``0.2``): start of the Koopman stage, as a
+      fraction of the epochs, and length of the weight ramp, as a fraction of the Koopman stage.
+    * ``lr_schedule`` (str, ``'constant'``): learning rate held constant (Halder et al.) or ``'cosine'``
+      (``VariationalAutoencoder.fit``).
+    * ``seed`` (int, ``None``): seed of the batch order and the window draws.
+    * ``eig_every`` (int, ``10``): epochs between records of the eigenvalues of A in the Koopman stage.
+
+    Halder et al.'s setting is ``operator='trainable'``, ``target='z'``, ``horizon=1``,
+    ``center='none'``, ``norm='halder'``, ``window='batch'``, with the default ``start``,
+    ``ramp`` and ``lr_schedule``. The rest of the training follows pyLOM's VAE (summed
+    reconstruction error, its KL term and beta schedule, Adam without weight decay).
+
+    Args:
+        latent_dim (int): Dimension of the latent space.
+        in_shape (tuple): Shape of the input data.
+        input_channels (int): Number of input channels.
+        encoder (torch.nn.Module): Encoder model.
+        decoder (torch.nn.Module): Decoder model.
+        koopman (dict, optional): Koopman settings, see above (default: ``None``, all defaults).
+        device (torch.device, optional): Device to run the model (default: ``DEVICE``, CUDA if available, otherwise CPU).
+    """
+    def __init__(self, latent_dim, in_shape, input_channels, encoder, decoder, koopman=None, device=DEVICE):
+        super(KoopmanVariationalAutoencoder, self).__init__(latent_dim, in_shape, input_channels, encoder, decoder, device)
+        self.koopman = _koopman_settings(koopman)
+        s, m, dtype  = self.koopman, latent_dim*self.koopman['delays'], self._dtype
+        if s['operator'] == 'trainable':
+            self.koopman_A = nn.Parameter(torch.eye(m, dtype=dtype))
+        if s['operator'] == 'stable':
+            # A nonzero damping, since the gradient of -sigma**2 vanishes at 0
+            self.koopman_sigma = nn.Parameter(torch.full((m,), 1e-2, dtype=dtype))
+            self.koopman_zeta  = nn.Parameter(torch.zeros((m-1,), dtype=dtype))
+        if s['operator'] != 'lstsq' and s['center'] == 'affine':
+            self.koopman_c = nn.Parameter(torch.zeros((m,), dtype=dtype))
+        if s['reg'] == 'consistency':
+            self.koopman_B = nn.Parameter(torch.eye(m, dtype=dtype))
+        self.koopman_history = []
+        self.to(self._device)
+
+    @property
+    def _kdtype(self):
+        r'''
+        Precision of the Koopman term: double for a double precision model, single otherwise.
+        '''
+        return torch.float64 if self._dtype == torch.float64 else torch.float32
+
+    def operator(self):
+        r"""
+        Learned operator of ``'trainable'`` and ``'stable'``.
+
+        Returns:
+            tuple[torch.Tensor, torch.Tensor]: A and c (``None`` unless ``center='affine'``); both ``None`` for ``'lstsq'``, whose operator depends on the data (see ``koopman_operator``).
+        """
+        op = self.koopman['operator']
+        if op == 'lstsq': return None, None
+        A  = self.koopman_A if op == 'trainable' else koopman_stable(self.koopman_sigma, self.koopman_zeta)
+        return A, getattr(self, 'koopman_c', None)
+
+    def _window_ok(self, n):
+        r'''
+        Whether a window of n snapshots can give a Koopman term: a target for every rollout
+        step and, with least squares, more pairs than unknowns (otherwise the fit is exact
+        and the term gives no gradient).
+        '''
+        s  = self.koopman
+        ne = n - s['delays'] + 1
+        if ne - s['horizon'] < 1: return False
+        if s['operator'] == 'lstsq':
+            unknowns = self.lat_dim*s['delays'] + (s['center'] == 'affine')
+            return max(2, int(s['fit_fraction']*ne)) - 1 > unknowns
+        return True
+
+    def _koopman_terms(self, z, x=None):
+        r'''
+        Koopman loss, penalty and decoded loss of one ordered window, with mixed precision off.
+
+        Args:
+            z (torch.Tensor): Latent vectors of the window, shape (n, latent_dim).
+            x (torch.Tensor, optional): Snapshots of the window, needed by the decoded loss (default: ``None``).
+        '''
+        s, kd = self.koopman, self._kdtype
+        with autocast(device_type=self._device, enabled=False):
+            A, c = self.operator()
+            B    = getattr(self, 'koopman_B', None)
+            out  = koopman_loss(z.to(kd), A.to(kd) if A is not None else None, c.to(kd) if c is not None else None,
+                                delays=s['delays'], center=s['center'], horizon=s['horizon'], decay=s['decay'], norm=s['norm'],
+                                ridge=s['ridge'], fit_fraction=s['fit_fraction'], eps=s['eps'], B=B.to(kd) if B is not None else None)
+            reg  = torch.zeros((), dtype=kd, device=z.device)
+            if s['reg'] == 'consistency':
+                reg = out['backward'] + koopman_reg('consistency', out['A'], B.to(kd))
+            elif s['reg'] is not None:
+                reg = koopman_reg(s['reg'], out['A'], target=s['reg_target'])
+            dec  = torch.zeros((), dtype=kd, device=z.device)
+            if s['decode'] > 0 and x is not None:
+                # Row i of the rollout of step k predicts the embedded state i+k, whose first block is z_{i+k}
+                r = self.lat_dim
+                w = s['decay']**np.arange(s['horizon'])
+                w = w/w.sum()
+                for k, p in enumerate(out['preds'], start=1):
+                    zk  = p[:, :r] + (out['offset'][:, :r] if out['offset'] is not None else 0)
+                    rec = self.decoder(zk.to(self._dtype))
+                    dec = dec + float(w[k-1])*self._lossfunc(x[k:k+p.shape[0]], rec, reduction='sum')/p.shape[0]
+        return out['loss'], reg, dec
+
+    def _encode_target(self, x):
+        r'''
+        Latent vectors of an ordered window, with mixed precision off.
+        '''
+        with autocast(device_type=self._device, enabled=False):
+            mu, logvar = self.encoder(x)
+            return mu if self.koopman['target'] == 'mu' else self._reparameterize(mu, logvar)
+
+    def _draw_windows(self):
+        r'''
+        Ordered windows of the training dataset for ``window='separate'``: each whole run,
+        or one window of ``window_length`` drawn at random.
+        '''
+        L, runs = self.koopman['window_length'], self._runs
+        if L is None:
+            return [self._train_ref[a:a+n] for a, n in runs]
+        cand = [(a, n) for a, n in runs if n >= L]
+        i    = int(torch.multinomial(torch.tensor([n-L+1 for _, n in cand], dtype=torch.float64), 1, generator=self._gen))
+        a, n = cand[i]
+        st   = a + int(torch.randint(n-L+1, (1,), generator=self._gen))
+        return [self._train_ref[st:st+L]]
+
+    def _koopman_step(self, batch, values, evaluate=False):
+        r'''
+        Loss of one batch: the VAE loss, in mixed precision, and in the Koopman stage the
+        weighted Koopman terms. ``values`` is (beta, weight), where weight is ``None`` before
+        the Koopman stage and the ramp factor in [0, 1] after. A validation batch is ordered
+        and is its own window, on the latent mean.
+        '''
+        beta, wk = values
+        s = self.koopman
+        with autocast(device_type=self._device):
+            recon, mu, logvar, z = self(batch)
+            mse  = self._lossfunc(batch, recon, reduction='sum')
+            kld  = self._kld(mu, logvar)
+            loss = mse - beta*kld
+        zero = torch.zeros((), dtype=self._kdtype, device=batch.device)
+        koop, reg, dec = zero, zero, zero
+        if wk is not None:
+            wa = s['alpha']*batch.numel()*wk
+            wr = s['reg_weight']*batch.numel()*wk if s['reg'] is not None else 0.
+            wd = s['decode']*batch.shape[0]*wk
+            # With every weight at zero (alpha = 0) the terms are only monitored and the operator gets no gradient
+            with torch.set_grad_enabled(torch.is_grad_enabled() and wa + wr + wd > 0):
+                if evaluate or s['window'] == 'batch':
+                    if self._window_ok(batch.shape[0]):
+                        zt = mu if (evaluate or s['target'] == 'mu') else z
+                        koop, reg, dec = self._koopman_terms(zt, batch)
+                else:
+                    windows = self._draw_windows()
+                    for xw in windows:
+                        xw   = xw.to(self._device, dtype=self._dtype)
+                        k, r, d = self._koopman_terms(self._encode_target(xw), xw)
+                        koop, reg, dec = koop + k/len(windows), reg + r/len(windows), dec + d/len(windows)
+            loss = loss + wa*koop + wr*reg + wd*dec
+        weight = torch.tensor(wk if wk is not None else 0.)
+        return {'loss': loss, 'mse': mse, 'kld': kld, 'koop': koop, 'reg': reg, 'dec': dec, 'weight': weight}
+
+    @torch.no_grad()
+    def koopman_operator(self, dataset=None, run_lengths=None):
+        r"""
+        Koopman operator, as numpy arrays.
+
+        For ``'trainable'`` and ``'stable'`` it is the learned one. For ``'lstsq'`` it is fitted
+        on the latent means of ``dataset`` (each run on its own) with the delays, centering and
+        ridge of the training: the exact DMD operator of the latent space.
+
+        Args:
+            dataset (torch.utils.data.Dataset, optional): Ordered snapshots, needed by ``'lstsq'`` (default: ``None``).
+            run_lengths (list, optional): Lengths of the runs of ``dataset`` (default: ``None``, one run).
+
+        Returns:
+            tuple[np.ndarray, np.ndarray]: A, shape (m, m) with m = latent_dim*delays, and c, shape (m,), or ``None`` unless ``center='affine'``.
+        """
+        s = self.koopman
+        if s['operator'] != 'lstsq':
+            A, c = self.operator()
+            return A.cpu().numpy(), (c.cpu().numpy() if c is not None else None)
+        if dataset is None: raiseError('KoopmanVariationalAutoencoder.koopman_operator: operator=\'lstsq\' needs a dataset')
+        z = self.latent_space(dataset, sample=False).to(self._kdtype)
+        Y0, Y1 = [], []
+        for a, n in _runs_of(len(dataset), run_lengths):
+            y = koopman_embed(z[a:a+n], s['delays'])
+            if s['center'] == 'mean': y = y - y.mean(dim=0, keepdim=True)
+            Y0.append(y[:-1])
+            Y1.append(y[1:])
+        A, c = koopman_lstsq(torch.cat(Y0), torch.cat(Y1), affine=s['center'] == 'affine', ridge=s['ridge'])
+        return A.cpu().numpy(), (c.cpu().numpy() if c is not None else None)
+
+    @torch.no_grad()
+    def koopman_forecast(self, dataset, steps, run_lengths=None):
+        r"""
+        Forecast the latent means past the end of a dataset with the Koopman operator.
+
+        The rollout starts from the last embedded state of the dataset (of its last run).
+        For ``'lstsq'`` the operator is fitted on the dataset (``koopman_operator``).
+
+        Args:
+            dataset (torch.utils.data.Dataset): Ordered snapshots.
+            steps (int): Number of steps to forecast.
+            run_lengths (list, optional): Lengths of the runs of ``dataset`` (default: ``None``, one run).
+
+        Returns:
+            np.ndarray: Forecast latent means, shape (steps, latent_dim).
+        """
+        s, r   = self.koopman, self.lat_dim
+        A, c   = self.koopman_operator(dataset, run_lengths)
+        a, n   = _runs_of(len(dataset), run_lengths)[-1]
+        y      = koopman_embed(self.latent_space(dataset, sample=False)[a:a+n], s['delays']).cpu().numpy().astype(A.dtype)
+        offset = y.mean(axis=0) if s['center'] == 'mean' else np.zeros(y.shape[1], dtype=A.dtype)
+        p, out = y[-1] - offset, []
+        for _ in range(steps):
+            p = A @ p + (c if c is not None else 0)
+            out.append((p + offset)[(s['delays']-1)*r:])
+        return np.array(out)
+
+    def koopman_snapshots(self, latent):
+        r"""
+        Snapshot matrix of a latent sequence for ``pyLOM.DMD.run``, embedded as in the training.
+
+        The rows are the embedded state (layout of ``pyLOM.DMD.hankel``) plus, with
+        ``center='affine'``, a row of ones, which DMD carries as a mode of eigenvalue 1.
+        Run DMD with ``remove_mean=True`` for ``center='mean'`` and ``remove_mean=False``
+        otherwise; the first latent_dim rows of a DMD reconstruction are the latent vectors.
+
+        Args:
+            latent (torch.Tensor or np.ndarray): Latent means, one row per instant, shape (n, latent_dim).
+
+        Returns:
+            np.ndarray: Snapshot matrix, shape (latent_dim*delays (+1), n-delays+1).
+        """
+        z = torch.as_tensor(np.asarray(latent.cpu() if torch.is_tensor(latent) else latent))
+        X = koopman_embed(z, self.koopman['delays']).T.numpy()
+        if self.koopman['center'] == 'affine': X = np.vstack([X, np.ones((1, X.shape[1]), dtype=X.dtype)])
+        return np.ascontiguousarray(X)
+
+    def _record_eigs(self, epoch, writer=None):
+        r'''
+        Store the eigenvalues of the operator in ``koopman_history`` and write the largest modulus.
+        '''
+        A, _ = self.koopman_operator(self._train_ref, self.koopman['run_lengths'])
+        lam  = np.linalg.eigvals(A)
+        self.koopman_history.append({'epoch': int(epoch), 'eigenvalues': lam})
+        if writer is not None: writer.add_scalar("Koopman/max_abs_eig", float(np.abs(lam).max()), epoch)
+
+    @cr('KVAE.fit')
+    def fit(
+        self,
+        train_dataset,
+        eval_dataset=None,
+        betasch=None,
+        epochs=1000,
+        callback=None,
+        lr=1e-4,
+        BASEDIR="./",
+        MODELSTR="model_state",
+        batch_size=32,
+        shuffle=True,
+        num_workers=0,
+        pin_memory=PIN_MEMORY,
+    ):
+        r"""
+        Train the Koopman variational autoencoder. The logs are stored in BASEDIR with tensorboard format.
+
+        The training dataset must be ordered in time (by runs, see ``run_lengths``). The
+        validation dataset is read in order, each batch is a window for the Koopman term
+        and the validation loss holds the same terms as the training loss. The eigenvalues
+        of the operator are kept in ``koopman_history``: every ``eig_every`` epochs of the
+        Koopman stage and at the end (with ``'lstsq'``, of the operator fitted on the whole
+        training dataset).
+
+        Args:
+            train_dataset (torch.utils.data.Dataset): Training dataset, ordered in time.
+            eval_dataset (torch.utils.data.Dataset, optional): Evaluation dataset, ordered in time (default: ``None``).
+            betasch (object, optional): Scheduler of beta, the weight of the KL term (e.g. ``betaLinearScheduler``); it must reach its last value before the Koopman stage. When ``None`` beta is ``1`` (default: ``None``).
+            epochs (int, optional): Number of epochs to train the model (default: ``1000``).
+            callback (object, optional): Early stopping object, its ``early_stop`` method decides when to stop training (default: ``None``).
+            lr (float, optional): Learning rate (default: ``1e-4``).
+            BASEDIR (str, optional): Directory to save the model (default: ``"./"``).
+            MODELSTR (str, optional): File name, without extension, of the saved model state (default: ``"model_state"``).
+            batch_size (int, optional): Batch size (default: ``32``).
+            shuffle (bool, optional): Whether to shuffle the batches of the VAE loss or not (default: ``True``).
+            num_workers (int, optional): Number of workers for the Dataloader (default: ``0``).
+            pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
+        """
+        s        = self.koopman
+        start    = int(s['start']*epochs)
+        ramp_len = max(1, int(s['ramp']*(epochs - start)))
+        if betasch is not None and betasch.end_value != betasch.start_value and betasch.warmup > start:
+            raiseError('KoopmanVariationalAutoencoder: the beta schedule ends at epoch %d, after the Koopman stage starts at epoch %d; train beta and the Koopman term separately' % (betasch.warmup, start))
+        self._runs      = _runs_of(len(train_dataset), s['run_lengths'])
+        self._train_ref = train_dataset
+        self._gen       = torch.Generator().manual_seed(s['seed']) if s['seed'] is not None else None
+        # Windows long enough for the Koopman term
+        if s['window'] == 'separate':
+            lens = [n for _, n in self._runs] if s['window_length'] is None else [s['window_length']]
+            if s['window_length'] is not None and s['window_length'] > max(n for _, n in self._runs):
+                raiseError('KoopmanVariationalAutoencoder: window_length=%d is longer than every run' % s['window_length'])
+        else:
+            lens = [min(batch_size, n) for _, n in self._runs]
+        if not all(self._window_ok(n) for n in lens):
+            raiseError('KoopmanVariationalAutoencoder: a Koopman window of %d snapshots is too short for horizon=%d, delays=%d and the operator \'%s\'' % (min(lens), s['horizon'], s['delays'], s['operator']))
+        # Stage 1 (and the VAE loss of window='separate'): shuffled batches. Stage 2 of window='batch':
+        # ordered batches inside each run, in an order shuffled every epoch
+        stage1, _ = make_loaders(train_dataset, None, batch_size=batch_size, shuffle=shuffle, num_workers=num_workers, pin_memory=pin_memory, generator=self._gen)
+        eval_data = DataLoader(eval_dataset, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=pin_memory) if eval_dataset is not None else None
+        chunks    = [(a+i, min(a+i+batch_size, a+n)) for a, n in self._runs for i in range(0, n, batch_size)]
+        def train_data(epoch):
+            if epoch < start or s['window'] == 'separate': return stage1
+            return [train_dataset[chunks[j][0]:chunks[j][1]] for j in torch.randperm(len(chunks), generator=self._gen).tolist()]
+        writer    = SummaryWriter(BASEDIR)
+        optimizer = make_adam(self.parameters(), lr, self._device)
+        if s['lr_schedule'] == 'cosine':
+            scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs, eta_min=lr*1e-3)
+        else:
+            scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda epoch: 1.)
+        scaler    = GradScaler()
+        def on_epoch(epoch):
+            beta = betasch.getBeta(epoch) if betasch is not None else 1
+            if epoch < start: return beta, None
+            if (epoch - start) % s['eig_every'] == 0: self._record_eigs(epoch, writer)
+            return beta, min(1., (epoch - start + 1)/ramp_len)
+        # The validation Koopman loss is gathered here for the log
+        va_koop = []
+        def eval_step(batch, values):
+            out = self._koopman_step(batch, values, evaluate=True)
+            va_koop.append(out['koop'].item())
+            return out
+        def log(train, va_loss):
+            vk = float(np.mean(va_koop)) if va_koop else 0.
+            va_koop.clear()
+            return _log_kvae(train, va_loss, vk)
+        fit_loop(self, epochs, train_data, lambda batch, values: self._koopman_step(batch, values), optimizer, scheduler, self._device, self._dtype,
+                 eval_data=eval_data, eval_step=eval_step, scaler=scaler, on_epoch=on_epoch, writer=writer, log=log, message=_message_kvae, callback=callback)
+        if epochs > start: self._record_eigs(epochs, writer)
+        writer.flush()
+        writer.close()
+        self._train_ref, self._gen = None, None
+        torch.save(self.state_dict(), os.path.join(BASEDIR, '%s.pth' % MODELSTR))
 
 
 class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):

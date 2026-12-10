@@ -191,6 +191,17 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"KVAE_Rotation": {
+		"name"   : "Koopman VAE synthetic rotation",
+		"module" : "NN",
+		"file"   : "runs/tsuite_KVAE.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
 	"BinaryClassifier_airfoil": {
 		"name"   : "BinaryClassifier airfoil data",
 		"module" : "NN",

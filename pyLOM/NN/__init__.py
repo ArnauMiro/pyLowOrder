@@ -28,6 +28,7 @@ from .                                import GAVI
 
 from .pipeline                        import Pipeline, ClusteredPipeline
 from .loss                            import BaseLossFunction, TorchLossAdapter, GradientWeightedMSE, NeighborDifferenceMSELoss, HybridGradientNeighborMSELoss, FocalMSELoss
+from .loss                            import koopman_embed, koopman_lstsq, koopman_stable, koopman_loss, koopman_reg
 from .dataset                         import Dataset, NeighborhoodDataset
 from .gns                             import Graph
 from .utils.scalers                   import MinMaxScaler, StandardScaler, RobustScaler, load_scaler
@@ -45,7 +46,7 @@ from .aerodynamics                    import global_coeff, jacobians_pressure
 from .architectures.mlp               import MLP
 from .architectures.kan               import KAN, KAN_SIN, ChebyshevLayer, JacobiLayer, SineLayer
 from .architectures.gns               import GNS
-from .architectures.autoencoders      import Autoencoder, FullyConnectedAutoencoder, VariationalAutoencoder, FullyConnectedVariationalAutoencoder
+from .architectures.autoencoders      import Autoencoder, FullyConnectedAutoencoder, VariationalAutoencoder, FullyConnectedVariationalAutoencoder, KoopmanVariationalAutoencoder
 from .architectures.encoders_decoders import Encoder1D, Decoder1D, Encoder2D, FullyConnectedEncoder2D, Decoder2D, FullyConnectedDecoder2D, Encoder3D, Decoder3D, ShallowDecoder, Encoder1DNoLatent, Decoder1DNoLatent
 from .architectures.pinn              import PINN, BurgersPINN, Euler2DPINN, NavierStokesIncompressible2DPINN, BoundaryCondition
 from .architectures.shred             import SHRED

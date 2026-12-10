@@ -13,7 +13,7 @@
 # agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
 # https://doi.org/10.1088/1742-6596/3230/1/012016
 #
-# Last rev: 25/11/2026
+# Last rev: 10/12/2026
 #
 # Precision: the data keeps the precision it was given (create_dataset computes the
 # scaling statistics in it) and is converted to the network's own dtype when it enters a
@@ -30,7 +30,7 @@ import torch
 from .utils                            import create_dataset, _same_precision
 from ..                                import DEVICE
 from ..architectures.encoders_decoders import Encoder1D, Decoder1D, Encoder1DNoLatent, Decoder1DNoLatent
-from ..architectures.autoencoders      import Autoencoder, VariationalAutoencoder
+from ..architectures.autoencoders      import Autoencoder, VariationalAutoencoder, KoopmanVariationalAutoencoder
 from ..utils                           import betaLinearScheduler
 from ..utils.activations 			   import silu
 from ..dataset						   import Dataset
@@ -248,7 +248,8 @@ def reconstruct_Q(mesh:Mesh,nelxAE:int,nmod:int,Qmeans:np.ndarray,Qstds:np.ndarr
 ## Autoencoder on the R
 @cr('GAVI.vae_R')
 def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,nlayers:int=3,conv_chan:int=64,hid_dim:int=32,kernel:int=4,padding:int=1,func:object=silu(),
-		batch_size:int=64,lr:float=5e-4,beta_start:float=0.,beta_end:float=1.25e-2,beta_first:int=500,beta_last:int=1000,seed:int=None,BASEDIR:str='./',modelstr='gavi_R_latent'):
+		batch_size:int=64,lr:float=5e-4,beta_start:float=0.,beta_end:float=1.25e-2,beta_first:int=500,beta_last:int=1000,seed:int=None,BASEDIR:str='./',modelstr='gavi_R_latent',
+		koopman:dict=None):
 	r"""
 	Get a disentangled latent representation of the B matrix of the randomized QR factorization.
 
@@ -258,6 +259,13 @@ def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,
 
 	The KL weight ``beta`` follows a linear schedule: it is ``beta_start`` until epoch ``beta_first``
 	and reaches ``beta_end`` at epoch ``beta_last``. A run shorter than ``beta_last`` never reaches ``beta_end``.
+
+	With ``koopman`` the model is a :class:`KoopmanVariationalAutoencoder`, whose latent space is also
+	trained to evolve linearly in time, and the snapshots of ``data`` (and ``eval_data``) must be ordered
+	in time. The beta schedule must end before the Koopman stage, at 2/3 of the epochs by default: with
+	the default epochs and beta schedule the Koopman stage starts at epoch 1666. The Koopman settings
+	are stored with the configuration, and ``seed`` also seeds the batch order and the window draws
+	unless the settings give their own ``seed``.
 
 	Args:
 		data (Dataset): R matrix to compress.
@@ -279,9 +287,10 @@ def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,
 		seed (int, optional): Seed for weight initialization and the reparameterization draw (default: ``None``, unseeded).
 		BASEDIR (str, optional): Folder where the checkpoint (``.pth``) and the configuration (``.json``) are written (default: ``'./'``).
 		modelstr (str, optional): File stem of the checkpoint and the configuration, ``latent_dim`` is appended to it (default: ``'gavi_R_latent'``).
+		koopman (dict, optional): Koopman settings (see :class:`KoopmanVariationalAutoencoder`); an empty dict takes all the defaults (default: ``None``, plain VAE).
 
 	Returns:
-		VariationalAutoencoder: The trained model.
+		VariationalAutoencoder: The trained model (a KoopmanVariationalAutoencoder with ``koopman``).
 	"""
 	if seed is not None:
 		torch.manual_seed(seed)
@@ -292,7 +301,10 @@ def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,
 	activation = [func for _ in range(nlayers + 2)]
 	encoder    = Encoder1D(nlayers, latent_dim, nmod, input_chan, conv_chan, kernel, padding, activation, hid_dim, batch_norm=False)
 	decoder    = Decoder1D(nlayers, latent_dim, nmod, input_chan, conv_chan, kernel, padding, activation, hid_dim, batch_norm=False)
-	vae        = VariationalAutoencoder(latent_dim, (nmod,), input_chan, encoder, decoder)
+	if koopman is None:
+		vae    = VariationalAutoencoder(latent_dim, (nmod,), input_chan, encoder, decoder)
+	else:
+		vae    = KoopmanVariationalAutoencoder(latent_dim, (nmod,), input_chan, encoder, decoder, koopman={'seed': seed, **koopman})
 	vae.gavi_config = dict(
 		latent_dim = latent_dim,
 		nmod       = nmod,
@@ -309,6 +321,7 @@ def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,
 		                  beta_first=beta_first, beta_last=beta_last,
 		                  seed=seed, validated=eval_data is not None),
 	)
+	if koopman is not None: vae.gavi_config['koopman'] = dict(vae.koopman)
 
 	betasch    = betaLinearScheduler(beta_start, beta_end, beta_first, beta_last)
 	vae.fit(data, eval_dataset=eval_data, betasch=betasch, batch_size=batch_size, epochs=nepochs, lr=lr, BASEDIR=BASEDIR, pin_memory=False, MODELSTR="%s_%i" % (modelstr, latent_dim))
@@ -380,7 +393,7 @@ def load_vae_R(latent_dim:int,*,nlayers:int=None,conv_chan:int=None,hid_dim:int=
 		strict (bool, optional): Passed to ``load_state_dict`` (default: ``True``).
 
 	Returns:
-		VariationalAutoencoder: Model with the weights loaded, in eval mode, with ``vae.gavi_config`` reattached.
+		VariationalAutoencoder: Model with the weights loaded, in eval mode, with ``vae.gavi_config`` reattached; a KoopmanVariationalAutoencoder when the configuration holds Koopman settings.
 	"""
 	pthfile, cfgfile = _gavi_paths(BASEDIR, modelstr, latent_dim)
 	# Both files written by vae_R are needed to rebuild the model
@@ -409,8 +422,10 @@ def load_vae_R(latent_dim:int,*,nlayers:int=None,conv_chan:int=None,hid_dim:int=
 	decoder    = Decoder1D(arch['nlayers'], arch['latent_dim'], arch['nmod'], arch['input_chan'],
 	                       arch['conv_chan'], arch['kernel'], arch['padding'], activation,
 	                       arch['hid_dim'], batch_norm=arch['batch_norm'])
-	vae        = VariationalAutoencoder(arch['latent_dim'], (arch['nmod'],), arch['input_chan'],
-	                                    encoder, decoder)
+	if cfg.get('koopman') is None:
+		vae    = VariationalAutoencoder(arch['latent_dim'], (arch['nmod'],), arch['input_chan'], encoder, decoder)
+	else:
+		vae    = KoopmanVariationalAutoencoder(arch['latent_dim'], (arch['nmod'],), arch['input_chan'], encoder, decoder, koopman=cfg['koopman'])
 	state      = torch.load(pthfile, map_location=DEVICE, weights_only=True)
 	# Use the precision the weights were saved with, so a float64 model does not come back as float32
 	vae.to(next(iter(state.values())).dtype)
