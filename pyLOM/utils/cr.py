@@ -13,11 +13,22 @@ from .mpi    import MPI, MPI_RANK, MPI_SIZE, mpi_reduce
 from .errors import raiseError, raiseWarning
 
 
+#: Timing channels by name.
 CHANNEL_DICT = {}
 
 
 class channel(object):
-	r'''Timing channel: number of calls and minimum, maximum and total time.'''
+	r'''
+	Timing channel: number of calls and minimum, maximum and total time.
+
+	Attributes:
+		_name (str): Name of the channel.
+		_tmax (float): Maximum time of one call.
+		_tmin (float): Minimum time of one call.
+		_tsum (float): Total time.
+		_nop (int): Number of calls.
+		_tini (float): Start time of the running call; 0 when the channel is stopped.
+	'''
 	def __init__(self, name, tmax, tmin, tsum, nop, tini):
 		r'''
 		Build a channel.
@@ -35,12 +46,26 @@ class channel(object):
 		self._tmin = tmin # Minimum time of the channel
 		self._tsum = tsum # Total time of the channel
 		self._nop  = nop  # Number of operations
-		self._tini = tini # Initial instant (if == 0 channel is not being take into account)
+		self._tini = tini # Initial instant (if == 0 channel is not being taken into account)
 
 	def __str__(self):
+		r'''
+		Returns:
+			str: Name, number of calls and minimum, maximum, average and total time.
+		'''
 		return 'name %-30s n %9d tmin %e tmax %e tavg %e tsum %e' % (self.name,self.nop,self.tmin,self.tmax,self.tavg,self.tsum)
 
 	def __add__(self, other):
+		r'''
+		Combine two channels: the number of calls and total times add up, and
+		the minimum and maximum are those of both.
+
+		Args:
+			other (channel): Channel to add.
+
+		Returns:
+			channel: New combined channel.
+		'''
 		new = copy.deepcopy(self)
 		new._tmax  = max(new._tmax,other._tmax)
 		new._tmin  = min(new._tmin,other._tmin)
@@ -49,6 +74,15 @@ class channel(object):
 		return new
 
 	def __iadd__(self, other):
+		r'''
+		Add another channel to this one, as :meth:`__add__` but in place.
+
+		Args:
+			other (channel): Channel to add.
+
+		Returns:
+			channel: This channel.
+		'''
 		self._tmax  = max(self._tmax,other._tmax)
 		self._tmin  = min(self._tmin,other._tmin)
 		self._tsum += other._tsum
@@ -168,32 +202,66 @@ class channel(object):
 
 
 def _newch(ch_name):
-	'''
-	Add a new channel to the list
+	r'''
+	Create a timing channel and store it.
+
+	Args:
+		ch_name (str): Name of the channel.
+
+	Returns:
+		channel: The new channel.
 	'''
 	CHANNEL_DICT[ch_name] = channel.new(ch_name)
 	return CHANNEL_DICT[ch_name]
 
 def _findch(ch_name):
-	'''
-	Look for the channel
+	r'''
+	Find a channel by its name.
+
+	Args:
+		ch_name (str): Name of the channel.
+
+	Returns:
+		channel: The channel, or None if it does not exist.
 	'''
 	return CHANNEL_DICT[ch_name] if ch_name in CHANNEL_DICT.keys() else None
 
 def _addsuff(ch_name,suff=-1):
+	r'''
+	Append a two digit suffix to a channel name.
+
+	Args:
+		ch_name (str): Name of the channel.
+		suff (int, optional): Suffix; none is added when it is not positive (default: ``-1``).
+
+	Returns:
+		str: Name of the channel with the suffix.
+	'''
 	return ch_name if suff <= 0 else '%s%02d' % (ch_name,suff)
 
 def _findch_crash(ch_name):
-	'''
-	Look for the channel and crash if it does not exist
+	r'''
+	Find a channel by its name and raise an error if it does not exist.
+
+	Args:
+		ch_name (str): Name of the channel.
+
+	Returns:
+		channel: The channel.
 	'''
 	if not ch_name in CHANNEL_DICT.keys():
 		raiseError('Channel %s does not exist!' % ch_name)
 	return CHANNEL_DICT[ch_name]
 
 def _findch_create(ch_name):
-	'''
-	Find the channel and if not found create it
+	r'''
+	Find a channel by its name, creating it if it does not exist.
+
+	Args:
+		ch_name (str): Name of the channel.
+
+	Returns:
+		channel: The channel.
 	'''
 	return CHANNEL_DICT[ch_name] if ch_name in CHANNEL_DICT.keys() else _newch(ch_name)
 
@@ -205,6 +273,18 @@ def _gettime():
 	return MPI.Wtime()
 
 def _reduce_cr(cr1,cr2,dtype):
+	r'''
+	Merge two dictionaries of channels, adding the channels with the same
+	name; used as the MPI reduction operation of the channels.
+
+	Args:
+		cr1 (dict): Channels by name; it is updated and returned.
+		cr2 (dict): Channels by name to add.
+		dtype (MPI.Datatype): MPI datatype, required by the MPI reduction interface.
+
+	Returns:
+		dict: cr1 with the channels of cr2 added.
+	'''
 	for key in cr2.keys():
 		if key in cr1.keys():
 			# Key exists in cr1, then simply accumulate
@@ -216,6 +296,9 @@ def _reduce_cr(cr1,cr2,dtype):
 cr_reduce = MPI.Op.Create(_reduce_cr, commute=True)
 
 def _info_serial():
+	r'''
+	Print the channels of this rank, sorted by total time.
+	'''
 	tsum_array = np.array([CHANNEL_DICT[key].tsum for key in CHANNEL_DICT.keys()])
 	name_array = np.array([CHANNEL_DICT[key].name for key in CHANNEL_DICT.keys()])
 
@@ -227,6 +310,9 @@ def _info_serial():
 	print('',flush=True)
 
 def _info_parallel():
+	r'''
+	Combine the channels of all the ranks and print them on rank 0, sorted by total time.
+	'''
 	CHANNEL_DICT_G = mpi_reduce(CHANNEL_DICT,root=0,op=cr_reduce,all=False)
 
 	if MPI_RANK == 0:

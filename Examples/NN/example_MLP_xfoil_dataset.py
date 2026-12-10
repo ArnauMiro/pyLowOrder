@@ -98,7 +98,7 @@ training_logs = pipeline.run()
 
 ## check saving and loading the model
 pipeline.model.save(os.path.join(RESUDIR,"model.pth"))
-model = pyLOM.NN.MLP.load(RESUDIR + "/model.pth")
+model = pyLOM.NN.MLP.load(os.path.join(RESUDIR, "model.pth"))
 preds = model.predict(td_test, batch_size=250)
 
 scaled_preds = output_scaler.inverse_transform([preds])[0]
@@ -109,8 +109,8 @@ evaluator = pyLOM.NN.RegressionEvaluator(tolerance=1e-10)
 evaluator(scaled_y, scaled_preds)
 evaluator.print_metrics()
 
-true_vs_pred_plot(scaled_y, scaled_preds, RESUDIR + '/true_vs_pred.png')
-plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], RESUDIR + '/train_test_loss.png')
+true_vs_pred_plot(scaled_y, scaled_preds, os.path.join(RESUDIR, 'true_vs_pred.png'))
+plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], os.path.join(RESUDIR, 'train_test_loss.png'))
 
 pyLOM.cr_info()
 plt.show()

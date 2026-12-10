@@ -84,7 +84,7 @@ def _srun(float[:,::1] X, float r, int remove_mean, int method, int qpow, int se
 			X_mean = <float*>malloc(m*sizeof(float))
 			# Compute temporal mean
 			c_stemporal_mean(X_mean,&X[0,0],m,n)
-			# Compute substract temporal mean
+			# Compute and subtract the temporal mean
 			c_ssubtract_mean(Y,&X[0,0],X_mean,m,n)
 			free(X_mean)
 	else:
@@ -244,7 +244,7 @@ def _srun(float[:,::1] X, float r, int remove_mean, int method, int qpow, int se
 		for iaux in range(nr):
 			for irow in range(nr):
 				aux1C[irow] = 0 + 0*I
-				for icol in range(n-1):# casting Vr to a complex, at the same time, it is multipilied per S and Vand
+				for icol in range(n-1):# casting Vr to a complex, at the same time, it is multiplied by S and Vand
 					aux1C[irow] += Sr[irow]*Vr[irow*(n-1) + icol]*(crealf(Vand[iaux*(n-1) + icol])+cimagf(Vand[iaux*(n-1) + icol])*I)
 				aux2C[irow] = w[irow*nr + iaux]
 			c_cmatmult(&q[iaux], aux1C, aux2C, 1, 1, nr, 'N', 'N')
@@ -366,7 +366,7 @@ def _drun(double[:,::1] X, double r, int remove_mean, int method, int qpow, int 
 			X_mean = <double*>malloc(m*sizeof(double))
 			# Compute temporal mean
 			c_dtemporal_mean(X_mean,&X[0,0],m,n)
-			# Compute substract temporal mean
+			# Compute and subtract the temporal mean
 			c_dsubtract_mean(Y,&X[0,0],X_mean,m,n)
 			free(X_mean)
 	else:
@@ -526,7 +526,7 @@ def _drun(double[:,::1] X, double r, int remove_mean, int method, int qpow, int 
 		for iaux in range(nr):
 			for irow in range(nr):
 				aux1C[irow] = 0 + 0*J
-				for icol in range(n-1):#casting Vr to a complex, at the same time, it is multipilied per S and Vand
+				for icol in range(n-1):#casting Vr to a complex, at the same time, it is multiplied by S and Vand
 					aux1C[irow] += Sr[irow]*Vr[irow*(n-1) + icol]*(creal(Vand[iaux*(n-1) + icol])+cimag(Vand[iaux*(n-1) + icol])*J)
 				aux2C[irow] = w[irow*nr + iaux]
 			c_zmatmult(&q[iaux], aux1C, aux2C, 1, 1, nr, 'N', 'N')

@@ -194,6 +194,20 @@ class _GNSTrainingLoop:
         train_loss_list: list,
         test_loss_list: list,
     ) -> None:
+        r"""
+        Record the losses before training as epoch 0, unless the run is resumed.
+
+        Args:
+            train_input_dl (DataLoader): Training inputs.
+            train_subgraph_dl (DataLoader): Training subgraphs.
+            eval_input_dl (DataLoader): Validation inputs, or None.
+            eval_subgraph_dl (DataLoader): Validation subgraphs.
+            loss_fn (torch.nn.Module): Loss function.
+            best_metric (str): Metric of the validation loss.
+            epoch_list (list): Epochs recorded so far.
+            train_loss_list (list): Training losses recorded so far.
+            test_loss_list (list): Validation losses recorded so far.
+        """
         # Keep backward compatibility for resumed runs: do not prepend again.
         if len(epoch_list) > 0 or len(train_loss_list) > 0 or len(test_loss_list) > 0:
             return
@@ -349,6 +363,12 @@ class _GNSTrainingLoop:
         return outputs_numpy
 
     def _to_metric_space(self, tensor: Tensor) -> Tensor:
+        r"""
+        Bring a tensor to the space of the best metric: unchanged when scaled, through ``model.inverse_output_fn`` when physical.
+
+        Args:
+            tensor (torch.Tensor): Scaled outputs.
+        """
         if self.best_metric_space == "scaled":
             return tensor
         model = self.model
@@ -438,6 +458,15 @@ class _GNSTrainingLoop:
         targets_batch: Tensor,
         loss_fn: torch.nn.Module,
     ) -> Tuple[float, Data, Tensor, Tensor, Tensor]:
+        r"""
+        Training step on one batch of inputs over one subgraph.
+
+        Args:
+            subgraph (Data): Subgraph.
+            inputs_batch (torch.Tensor): Inputs (B,D).
+            targets_batch (torch.Tensor): Targets (B,N,O).
+            loss_fn (torch.nn.Module): Loss function.
+        """
         model = self.model
         if not hasattr(model, "_counter"):
             model._counter = 0
@@ -523,6 +552,15 @@ class _GNSTrainingLoop:
         targets_batch: Optional[Tensor],
         loss_fn: Optional[torch.nn.Module],
     ) -> Union[Tuple[float, Data, Tensor, Tensor, Tensor], Tensor]:
+        r"""
+        Evaluate one batch of inputs over one subgraph.
+
+        Args:
+            subgraph (Data): Subgraph.
+            inputs_batch (torch.Tensor): Inputs (B,D).
+            targets_batch (torch.Tensor): Targets (B,N,O), or None to return only the outputs.
+            loss_fn (torch.nn.Module): Loss function, or None to return only the outputs.
+        """
         model = self.model
         model._debug_print("Evaluating on new batch...")
         G = model.injector.replicate_inject(subgraph, inputs_batch, targets_batch)

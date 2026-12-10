@@ -14,8 +14,14 @@ VTKVERS = np.array([1,0],np.int32)
 
 
 def _vtkh5_create_structure(file):
-	'''
-	Create the basic structure of a VTKH5 file
+	r'''
+	Create the groups of a VTKHDF file.
+
+	Args:
+		file (h5py.File): Open file.
+
+	Returns:
+		tuple[h5py.Group, h5py.Group, h5py.Group, h5py.Group]: Main group ``VTKHDF`` and its ``CellData``, ``PointData`` and ``FieldData`` groups.
 	'''
 	# Create main group
 	main = file.create_group('VTKHDF')
@@ -29,9 +35,14 @@ def _vtkh5_create_structure(file):
 	return main, cdata, pdata, fdata
 
 def _vtkh5_connectivity_and_offsets(lnods):
-	'''
-	Build the offsets array (starting point per each element)
+	r'''
+	Flatten the connectivity and build the offsets array (start of each cell).
 
+	Args:
+		lnods (np.ndarray): Connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Flattened connectivity, without the padding, and offsets (ncells+1,).
 	'''
 	# Compute the number of points per cell
 	ppcell = np.sum(lnods >= 0,axis=1)
@@ -45,8 +56,17 @@ def _vtkh5_connectivity_and_offsets(lnods):
 	return lnodsf, offset
 
 def _vtkh5_write_mesh_serial(file,xyz,lnods,ltype):
-	'''
-	Write the mesh and the connectivity to the VTKH5 file.
+	r'''
+	Write the points and the connectivity of a mesh in a VTKHDF group, in serial.
+
+	Args:
+		file (h5py.Group): Main group of the file.
+		xyz (np.ndarray): Point coordinates (npoints,ndim).
+		lnods (np.ndarray): Connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
+		ltype (np.ndarray): VTK cell type of each cell (ncells,).
+
+	Returns:
+		tuple[int, int]: Number of points and number of cells.
 	'''
 	# Create dataset for number of points
 	npoints, ndim = xyz.shape
@@ -65,8 +85,19 @@ def _vtkh5_write_mesh_serial(file,xyz,lnods,ltype):
 	return npoints, ncells 
 
 def _vtkh5_write_mesh_mpio(file,xyz,lnods,ltype, ptable):
-	'''
-	Write the mesh and the connectivity to the VTKH5 file.
+	r'''
+	Write the points and the connectivity of a mesh in a VTKHDF group, in
+	parallel, one VTK partition per rank.
+
+	Args:
+		file (h5py.Group): Main group of the file, opened with the mpio driver.
+		xyz (np.ndarray): Local point coordinates (npoints,3).
+		lnods (np.ndarray): Local connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
+		ltype (np.ndarray): VTK cell type of each local cell (ncells,).
+		ptable (PartitionTable): Partition table of the mesh.
+
+	Returns:
+		tuple[int, int]: Total number of points and total number of cells.
 	'''
 	myrank, nparts  = MPI_RANK, MPI_SIZE
 	# Create datasets for point data
@@ -104,8 +135,12 @@ def _vtkh5_write_mesh_mpio(file,xyz,lnods,ltype, ptable):
 	return npG, ncG
 
 def _vtkh5_link_mesh(file,lname):
-	'''
-	Create external link mesh to the VTKH5 file.
+	r'''
+	Link the mesh datasets of another VTKHDF file into a group, as external links.
+
+	Args:
+		file (h5py.Group): Main group of the file.
+		lname (str): Path of the file with the mesh.
 	'''
 	file['NumberOfPoints']          = h5py.ExternalLink(lname,'VTKHDF/NumberOfPoints')
 	file['NumberOfCells']           = h5py.ExternalLink(lname,'VTKHDF/NumberOfCells')

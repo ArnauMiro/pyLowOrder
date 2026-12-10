@@ -276,7 +276,7 @@ def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,
 		beta_end (float, optional): KL weight at the end of the schedule (default: ``1.25e-2``).
 		beta_first (int, optional): Epoch where the KL weight starts to grow (default: ``500``).
 		beta_last (int, optional): Epoch where the KL weight reaches ``beta_end`` (default: ``1000``).
-		seed (int, optional): Seed for weight initialisation and the reparameterisation draw (default: ``None``, unseeded).
+		seed (int, optional): Seed for weight initialization and the reparameterization draw (default: ``None``, unseeded).
 		BASEDIR (str, optional): Folder where the checkpoint (``.pth``) and the configuration (``.json``) are written (default: ``'./'``).
 		modelstr (str, optional): File stem of the checkpoint and the configuration, ``latent_dim`` is appended to it (default: ``'gavi_R_latent'``).
 
@@ -330,7 +330,7 @@ def save_vae_R(vae,BASEDIR:str='./',modelstr:str='gavi_R_latent',save_weights:bo
 		save_weights (bool, optional): also write the ``.pth``. ``fit`` already
 			writes it under the same stem, so this is only needed after
 			``fine_tune`` or manual surgery (default: ``False``).
-		**extra: extra JSON-serialisable provenance stored under ``"extra"``
+		**extra: extra JSON-serializable provenance stored under ``"extra"``
 			(fold index, split definition, scalar scalers, ...). Arrays do not
 			belong here; keep those in the companion ``.npz``.
 

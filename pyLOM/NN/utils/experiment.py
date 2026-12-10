@@ -7,7 +7,7 @@
 # Last rev: 25/11/2026
 
 """
-Utilites for running and saving experiments with NN modules in pyLOM.
+Utilities for running and saving experiments with NN modules in pyLOM.
 """
 
 from pathlib import Path
@@ -98,6 +98,12 @@ def to_numpy(value: ArrayLike | Sequence[Any], *, dtype: np.dtype | type | None 
 
 
 def _asdict_safe(obj: Any) -> Dict[str, Any]:
+    r"""
+    Dictionary from a dataclass or a mapping; empty for None or anything else.
+
+    Args:
+        obj (object): Dataclass, mapping or None.
+    """
     if obj is None:
         return {}
     try:
@@ -223,6 +229,12 @@ def _build_dataset(
 
 
 def _format_metadata_suffix(metadata: Mapping[str, ArrayLike] | None) -> str:
+    r"""
+    File name suffix from the first value of each metadata entry, as ``name_value`` joined by ``__``, with ``m`` for minus and ``p`` for the decimal point.
+
+    Args:
+        metadata (Mapping): Metadata values by name, or None.
+    """
     if not metadata:
         return ""
 
@@ -572,6 +584,14 @@ def save_experiment_artifacts(
 
 
 def _resolved_value(cfg: Mapping[str, Any], key: str, default: Any = None) -> Any:
+    r"""
+    Value of a configuration key, preferring its ``<key>_effective`` entry.
+
+    Args:
+        cfg (Mapping): Configuration.
+        key (str): Key.
+        default (object, optional): Value when the key is missing (default: ``None``).
+    """
     eff_key = f"{key}_effective"
     if eff_key in cfg:
         return cfg.get(eff_key)
@@ -579,6 +599,12 @@ def _resolved_value(cfg: Mapping[str, Any], key: str, default: Any = None) -> An
 
 
 def _resolve_dataset_config(dataset_cfg: Mapping[str, Any]) -> Dict[str, Any]:
+    r"""
+    Dataset configuration entries needed to rebuild and scale the dataset, without the None ones.
+
+    Args:
+        dataset_cfg (Mapping): Dataset configuration.
+    """
     # Minimal set required to reproduce dataset construction and scaling behavior.
     resolved: Dict[str, Any] = {
         "field_names": dataset_cfg.get("field_names"),
@@ -601,6 +627,15 @@ def _build_repro_config(
     training_cfg: Mapping[str, Any],
     provenance: Mapping[str, Any],
 ) -> Dict[str, Any]:
+    r"""
+    Configuration needed to reproduce a run.
+
+    Args:
+        full_run_config (Mapping): Full configuration of the run.
+        model_cfg (Mapping): Model configuration.
+        training_cfg (Mapping): Training configuration.
+        provenance (Mapping): Provenance information, with the graph specification.
+    """
     dataset_cfg_raw = full_run_config.get("dataset_config", {}) or {}
     graph_spec = provenance.get("graph_spec", {}) if isinstance(provenance, Mapping) else {}
     graph_path = None

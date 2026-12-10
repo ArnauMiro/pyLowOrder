@@ -106,7 +106,7 @@ dataloader_params = {
             "pin_memory": True,
         }
 
-RESUDIR_FT = f"{RESUDIR}/ft_vae_beta_{beta}_{lat_dim}"
+RESUDIR_FT = os.path.join(RESUDIR, f"ft_vae_beta_{beta}_{lat_dim}")
 pyLOM.NN.create_results_folder(RESUDIR_FT,verbose=False)
 model.fine_tune(train_dataset=dataset_train, eval_dataset=dataset_train, epochs=PARAMS["epochs_ft"], shape_=td_ft.shape, BASEDIR=RESUDIR_FT, **dataloader_params)
 rec_ft = model.reconstruct(td_ft)

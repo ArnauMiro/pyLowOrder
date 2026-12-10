@@ -13,13 +13,17 @@ from typing  import Any, Optional, Union
 
 
 def _resolve_start_path(repo_hint: Optional[Union[str, Path]], obj: Optional[Any]) -> Path:
-    """
-    Resolve a filesystem path to start Git lookups from.
-    Priority:
-      1) repo_hint if provided
-      2) the file where `obj` is defined (module/class/function)
-      3) this file's location (utils module)
-    """
+    r'''
+    Path to start the git lookups from: repo_hint if given, else the file
+    where obj is defined, else the location of this file.
+
+    Args:
+        repo_hint (str or Path, optional): Path inside the repository.
+        obj (object, optional): Module, class or function defined in a file inside the repository.
+
+    Returns:
+        Path: Resolved start path.
+    '''
     if repo_hint is not None:
         return Path(repo_hint).expanduser().resolve()
     if obj is not None:
