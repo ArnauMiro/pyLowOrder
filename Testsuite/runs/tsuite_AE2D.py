@@ -14,6 +14,8 @@ import pyLOM, pyLOM.NN
 DATAFILE  = sys.argv[1]
 VARIABLES = eval(sys.argv[2])
 OUTDIR    = sys.argv[3]
+SEED      = 42
+pyLOM.NN.set_seed(SEED) # deterministic training, so the testsuite can check the outputs
 
 
 ## Set device
@@ -22,7 +24,7 @@ device = pyLOM.NN.select_device('cpu')
 
 ## Specify autoencoder parameters
 nlayers     = 5
-channels    = 64
+channels    = 16
 lat_dim     = 5
 kernel_size = 4
 nlinear     = 512
@@ -51,14 +53,14 @@ nw  = 192
 u    = d.X(*VARIABLES)
 um   = pyLOM.math.temporal_mean(u)
 u_x  = pyLOM.math.subtract_mean(u, um)[:,0]
-td   = pyLOM.NN.Dataset((u_x,), (n0h, n0w))
-td.crop(nh, nw)
+td   = pyLOM.NN.Dataset((u_x,), (n0h, n0w), squeeze_last_dim=False)
+td.crop(nh, nw, squeeze_last_dim=False)
 
 
 ## Set and train the variational autoencoder
 encoder    = pyLOM.NN.Encoder2D(nlayers, lat_dim, nh, nw, td.num_channels, channels, kernel_size, padding, activations, nlinear)
 decoder    = pyLOM.NN.Decoder2D(nlayers, lat_dim, nh, nw, td.num_channels, channels, kernel_size, padding, activations, nlinear)
-model      = pyLOM.NN.Autoencoder(lat_dim, (nh, nw), td.num_channels, encoder, decoder, device=device)
+model      = pyLOM.NN.Autoencoder((nh, nw), td.num_channels, encoder, decoder, device=device)
 early_stop = pyLOM.NN.EarlyStopper(patience=5, min_delta=0.02)
 
 pipeline = pyLOM.NN.Pipeline(
@@ -67,7 +69,7 @@ pipeline = pyLOM.NN.Pipeline(
    model           = model,
    training_params = {
        "batch_size": 16,
-       "epochs": 10,
+       "epochs": 2, # short training: the testsuite checks that it runs and is deterministic, not its accuracy
        "lr": 1e-4,
        "callback":early_stop,
        'BASEDIR':RESUDIR,
@@ -79,7 +81,7 @@ pipeline.run()
 
 ## Reconstruct dataset and compute accuracy
 rec = model.reconstruct(td)
-rd  = pyLOM.NN.Dataset((rec), (nh, nw))
+rd  = pyLOM.NN.Dataset((rec), (nh, nw), squeeze_last_dim=False)
 rd.pad(n0h,n0w)
 td.pad(n0h,n0w)
 d.add_field('urec',1,rd[0,0,:,:].numpy().reshape((n0w*n0h,)))
@@ -89,7 +91,7 @@ pyLOM.io.pv_writer(m,d,'reco',basedir=RESUDIR,instants=[0],times=[0.],vars=VARIA
 
 ## Testsuite output
 pyLOM.pprint(0,'TSUITE u_x  =',u_x.min(),u_x.max(),u_x.mean())
-#pyLOM.pprint(0,'TSUITE urec =',d['urec'].min(),d['urec'].max(),d['urec'].mean())
+pyLOM.pprint(0,'TSUITE urec =',d['urec'].min(),d['urec'].max(),d['urec'].mean())
 pyLOM.pprint(0,'TSUITE utra =',d['utra'].min(),d['utra'].max(),d['utra'].mean())
 
 

@@ -14,6 +14,8 @@ import pyLOM, pyLOM.NN
 DATAFILE  = sys.argv[1]
 VARIABLES = eval(sys.argv[2])
 OUTDIR    = sys.argv[3]
+SEED      = 42
+pyLOM.NN.set_seed(SEED) # deterministic training, so the testsuite can check the outputs
 PARAMS    = json.loads(str(sys.argv[4]).replace("'",'"'))
 
 
@@ -23,7 +25,7 @@ device = pyLOM.NN.select_device('cpu')
 
 ## Specify autoencoder parameters
 nlayers     = 5
-channels    = 64
+channels    = 16 # small network: short deterministic training
 lat_dim     = 5
 beta        = 0
 beta_start  = 0
@@ -56,8 +58,8 @@ nw  = 192
 
 
 ## Create a torch dataset
-td   = pyLOM.NN.Dataset((u_x,), (n0h, n0w))
-td.crop(nh, nw)
+td   = pyLOM.NN.Dataset((u_x,), (n0h, n0w), squeeze_last_dim=False)
+td.crop(nh, nw, squeeze_last_dim=False)
 
 
 ## Set and train the variational autoencoder
@@ -73,7 +75,7 @@ pipeline = pyLOM.NN.Pipeline(
     model=model,
     training_params={
         "batch_size": 4,
-        "epochs": 10,
+        "epochs": 1,
         "lr": 1e-4,
         "betasch": betasch,
         "BASEDIR":RESUDIR
@@ -84,7 +86,7 @@ pipeline.run()
 
 ## Reconstruct dataset and compute accuracy
 rec = model.reconstruct(td)
-rd  = pyLOM.NN.Dataset((rec), (nh, nw))
+rd  = pyLOM.NN.Dataset((rec), (nh, nw), squeeze_last_dim=False)
 rd.pad(n0h, n0w)
 td.pad(n0h, n0w)
 d.add_field('urec',1,rd[:,0,:,:].numpy().reshape((len(time),n0w*n0h)).T)
@@ -93,8 +95,8 @@ pyLOM.io.pv_writer(m,d,'reco',basedir=RESUDIR,instants=np.arange(time.shape[0],d
 
 
 ## Fine tuning
-td_ft   = pyLOM.NN.Dataset((u_x,), (n0h, n0w))
-td_ft.crop(nh, nw)
+td_ft   = pyLOM.NN.Dataset((u_x,), (n0h, n0w), squeeze_last_dim=False)
+td_ft.crop(nh, nw, squeeze_last_dim=False)
 z = model.latent_space(td_ft).cpu().numpy()
 z = z + 100*np.random.rand(z.shape[0], z.shape[1])
 td_rs = np.reshape(td_ft, (td_ft.shape[0]*td_ft.shape[1], td_ft.shape[2]*td_ft.shape[3]))
@@ -106,11 +108,11 @@ dataloader_params = {
             "pin_memory": True,
         }
 
-RESUDIR_FT = f"{RESUDIR}/ft_vae_beta_{beta}_{lat_dim}"
+RESUDIR_FT = os.path.join(RESUDIR, f"ft_vae_beta_{beta}_{lat_dim}")
 pyLOM.NN.create_results_folder(RESUDIR_FT,verbose=False)
 model.fine_tune(train_dataset=dataset_train, eval_dataset=dataset_train, epochs=PARAMS["epochs_ft"], shape_=td_ft.shape, BASEDIR=RESUDIR_FT, **dataloader_params)
 rec_ft = model.reconstruct(td_ft)
-rd_ft  = pyLOM.NN.Dataset((rec_ft,), (nh, nw))
+rd_ft  = pyLOM.NN.Dataset((rec_ft,), (nh, nw), squeeze_last_dim=False)
 rd_ft.pad(n0h, n0w)
 td_ft.pad(n0h, n0w)
 d.add_field('urec_ft',1,rd_ft[:,0,:,:].numpy().reshape((len(time),n0w*n0h)).T)
@@ -120,9 +122,9 @@ pyLOM.io.pv_writer(m,d,'reco_ft',basedir=RESUDIR,instants=np.arange(time.shape[0
 
 ## Testsuite output
 pyLOM.pprint(0,'TSUITE u_x  =',u_x.min(),u_x.max(),u_x.mean())
-# pyLOM.pprint(0,'TSUITE urec =',d['urec'].min(),d['urec'].max(),d['urec'].mean())
+pyLOM.pprint(0,'TSUITE urec =',d['urec'].min(),d['urec'].max(),d['urec'].mean())
 pyLOM.pprint(0,'TSUITE utra =',d['utra'].min(),d['utra'].max(),d['utra'].mean())
-# pyLOM.pprint(0,'TSUITE urec_ft =',d['urec_ft'].min(),d['urec_ft'].max(),d['urec_ft'].mean())
+pyLOM.pprint(0,'TSUITE urec_ft =',d['urec_ft'].min(),d['urec_ft'].max(),d['urec_ft'].mean())
 pyLOM.pprint(0,'TSUITE utra_ft =',d['utra_ft'].min(),d['utra_ft'].max(),d['utra_ft'].mean())
 
 

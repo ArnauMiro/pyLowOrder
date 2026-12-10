@@ -4,24 +4,12 @@
 #
 # Setup and cythonize code.
 #
-# Last rev: 28/10/2021
+# Last rev: 24/11/2026
 from __future__ import print_function, division
 
 import os, sys, numpy as np, mpi4py
-from setuptools import setup, Extension, find_packages
+from setuptools import setup, Extension
 from Cython.Build import cythonize
-
-
-## Read INIT file
-with open('pyLOM/__init__.py') as f:
-	for l in f.readlines():
-		if '__version__' in l:
-			__version__ = eval(l.split('=')[1].strip())
-
-
-## Read README file
-with open('README.md') as f:
-	readme = f.read()
 
 
 ## Read compilation options
@@ -37,14 +25,20 @@ options['MODULES_COMPILED'] = options['MODULES_COMPILED'].lower().split(',')
 
 
 ## Set up compiler options and flags
-ICC = 'icx'    if 'ACC' in options['PLATFORM'] else 'icc'
-CC  = 'mpicc'  if not os.system('which %s > /dev/null'%ICC) == 0 else 'mpiicc'
-CXX = 'mpicxx' if not os.system('which %s > /dev/null'%ICC) == 0 else 'mpiicpc'
-FC  = 'mpif90' if not os.system('which %s > /dev/null'%ICC) == 0 else 'mpiifort'
+# Automatically detect the Intel compilers and use them, unless GCC or NVHPC
+# are forced: the LLVM based ones (icx, the only ones from oneAPI 2024.0 on)
+# through their Intel MPI wrappers, otherwise the classic ones (icc, older
+# oneAPI). Without them, default to the GNU compilers through the MPI wrappers.
+def which(cmd): return os.system('which %s > /dev/null 2>&1'%cmd) == 0
 if options['USE_GCC'] or options['USE_NVHPC']:
-	CC  = 'mpicc'
-	CXX = 'mpicxx'
-	FC  = 'mpif90'
+	CC, CXX, FC = 'mpicc',  'mpicxx',  'mpif90'
+elif which('mpiicx'):
+	CC, CXX, FC = 'mpiicx', 'mpiicpx', 'mpiifx'
+elif which('icc') and which('mpiicc'):
+	CC, CXX, FC = 'mpiicc', 'mpiicpc', 'mpiifort'
+else:
+	CC, CXX, FC = 'mpicc',  'mpicxx',  'mpif90'
+USE_INTEL = CC in ('mpiicx','mpiicc')
 
 CFLAGS   = ' -fPIC'
 CXXFLAGS = ' -fPIC -std=c++11'
@@ -54,8 +48,10 @@ if options['USE_MKL']:   DFLAGS += ' -DUSE_MKL'
 if options['USE_FFTW']:  DFLAGS += ' -DUSE_FFTW3'
 if options['USE_GESVD']: DFLAGS += ' -DUSE_LAPACK_DGESVD'
 if CC == 'mpicc':
-	# Using GCC as a compiler
-	if options['USE_GCC']:
+	# Using GCC as a compiler: forced with USE_GCC, or the default when the
+	# Intel compilers are not found (oneAPI 2024.0 and later have no icc);
+	# without this the extensions were built with no optimization flags
+	if not options['USE_NVHPC']:
 		if options['DEBUGGING']:
 			CFLAGS   += ' -O0 -g -rdynamic'
 			CXXFLAGS += ' -O0 -g -rdynamic'
@@ -96,9 +92,9 @@ if CC == 'mpicc':
 			DFLAGS   += ' -DUSE_OMP'
 else:
 	# Using INTEL as a compiler
-	CFLAGS   += ' -O0 -g -traceback -fPIC' if options['DEBUGGING'] else ' -O%s -fPIC' % options['OPTL']
-	CXXFLAGS += ' -O0 -g -traceback -fPIC' if options['DEBUGGING'] else ' -O%s -fPIC' % options['OPTL']
-	FFLAGS   += ' -O0 -g -traceback -fPIC' if options['DEBUGGING'] else ' -O%s -fPIC' % options['OPTL']
+	CFLAGS   += ' -O0 -g -traceback' if options['DEBUGGING'] else ' -O%s' % options['OPTL']
+	CXXFLAGS += ' -O0 -g -traceback' if options['DEBUGGING'] else ' -O%s' % options['OPTL']
+	FFLAGS   += ' -O0 -g -traceback' if options['DEBUGGING'] else ' -O%s' % options['OPTL']
 	# Vectorization flags
 	if options['VECTORIZATION']:
 		CFLAGS   += ' -x%s -mtune=%s' % (options['HOST'],options['TUNE'])
@@ -135,7 +131,6 @@ if options['USE_FFTW']:
 	include_dirs  += ['Deps/fftw/include']
 	extra_objects += ['Deps/fftw/lib/libfftw3.a','Deps/fftw/lib/libfftw3f.a']
 	if options['OPENMP_PARALL']: extra_objects += ['Deps/fftw/lib/libfftw3_omp.a','Deps/fftw/lib/libfftw3f_omp.a']
-	DFLAGS        += ' -DUSE_FFTW3'
 else:
 	# KISSFFT
 	include_dirs  += ['Deps/kissfft/include/kissfft']
@@ -148,9 +143,9 @@ if options['USE_MKL']:
 	mklroot        = 'Deps/oneAPI/mkl'
 	include_dirs  += [os.path.join(mklroot,'include')]
 	if options['OPENMP_PARALL']:
-		extra_objects += [os.path.join(mklroot,'libmkl_intel_thread.a' if CC == 'mpiicc' else 'libmkl_gcc_thread.a')]
+		extra_objects += [os.path.join(mklroot,'libmkl_intel_thread.a' if USE_INTEL else 'libmkl_gcc_thread.a')]
 	else:
-		extra_objects += [os.path.join(mklroot,'libmkl_intel.a' if CC == 'mpiicc' else 'libmkl_gcc.a')]
+		extra_objects += [os.path.join(mklroot,'libmkl_intel.a' if USE_INTEL else 'libmkl_gcc.a')]
 else:
 	# Link with OpenBLAS which has a decent performance but is not
 	# as fast as Intel MKL
@@ -170,6 +165,7 @@ Module_cfuncs     = Extension('pyLOM.vmmath.cfuncs',
 						sources       = ['pyLOM/vmmath/cfuncs.pyx',
 										 'pyLOM/vmmath/src/vector_matrix.c',
 										 'pyLOM/vmmath/src/averaging.c',
+										 'pyLOM/vmmath/src/qr.c',
 										 'pyLOM/vmmath/src/svd.c',
 										 'pyLOM/vmmath/src/fft.c',
 										 'pyLOM/vmmath/src/geometric.c',
@@ -200,9 +196,20 @@ Module_averaging = Extension('pyLOM.vmmath.averaging',
 						extra_objects = extra_objects,
 						libraries     = libraries,
 					   )
+Module_qr       = Extension('pyLOM.vmmath.qr',
+						sources       = ['pyLOM/vmmath/qr.pyx',
+										 'pyLOM/vmmath/src/vector_matrix.c',
+										 'pyLOM/vmmath/src/qr.c',
+									    ],
+						language      = 'c',
+						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
+						extra_objects = extra_objects,
+						libraries     = libraries,
+					   )
 Module_svd       = Extension('pyLOM.vmmath.svd',
 						sources       = ['pyLOM/vmmath/svd.pyx',
 										 'pyLOM/vmmath/src/vector_matrix.c',
+										 'pyLOM/vmmath/src/qr.c',
 										 'pyLOM/vmmath/src/svd.c',
 									    ],
 						language      = 'c',
@@ -262,6 +269,7 @@ Module_POD = Extension('pyLOM.POD.wrapper',
 						sources       = ['pyLOM/POD/wrapper.pyx',
 										 'pyLOM/vmmath/src/vector_matrix.c',
 										 'pyLOM/vmmath/src/averaging.c',
+										 'pyLOM/vmmath/src/qr.c',
 										 'pyLOM/vmmath/src/svd.c',
 										 'pyLOM/vmmath/src/truncation.c',
 									    ],
@@ -274,6 +282,7 @@ Module_DMD = Extension('pyLOM.DMD.wrapper',
 						sources       = ['pyLOM/DMD/wrapper.pyx',
 										 'pyLOM/vmmath/src/vector_matrix.c',
 										 'pyLOM/vmmath/src/averaging.c',
+										 'pyLOM/vmmath/src/qr.c',
 										 'pyLOM/vmmath/src/svd.c',
 										 'pyLOM/vmmath/src/truncation.c',
 									    ],
@@ -286,6 +295,7 @@ Module_SPOD = Extension('pyLOM.SPOD.wrapper',
 						sources       = ['pyLOM/SPOD/wrapper.pyx',
 										 'pyLOM/vmmath/src/vector_matrix.c',
 										 'pyLOM/vmmath/src/averaging.c',
+										 'pyLOM/vmmath/src/qr.c',
 										 'pyLOM/vmmath/src/svd.c',
 										 'pyLOM/vmmath/src/fft.c',
 									    ],
@@ -301,12 +311,14 @@ Module_SPOD = Extension('pyLOM.SPOD.wrapper',
 Module_Math  = [Module_cfuncs]
 Module_Math += [Module_maths]      if 'math.maths'      in options['MODULES_COMPILED'] else []
 Module_Math += [Module_averaging]  if 'math.averaging'  in options['MODULES_COMPILED'] else []
+Module_Math += [Module_qr]         if 'math.qr'         in options['MODULES_COMPILED'] else []
 Module_Math += [Module_svd]        if 'math.svd'        in options['MODULES_COMPILED'] else []
 Module_Math += [Module_fft]        if 'math.fft'        in options['MODULES_COMPILED'] else []
 Module_Math += [Module_geometric]  if 'math.geometric'  in options['MODULES_COMPILED'] else []
 Module_Math += [Module_truncation] if 'math.truncation' in options['MODULES_COMPILED'] else []
 Module_Math += [Module_stats]      if 'math.stats'      in options['MODULES_COMPILED'] else []
 Module_Math += [Module_regression] if 'math.regression' in options['MODULES_COMPILED'] else []
+
 # ROM module
 Module_ROM   = [Module_POD]  if 'rom.pod'  in options['MODULES_COMPILED'] else []
 Module_ROM  += [Module_DMD]  if 'rom.dmd'  in options['MODULES_COMPILED'] else []
@@ -319,18 +331,10 @@ modules_list = Module_Math + Module_ROM if options['USE_COMPILED'] else []
 
 ## Main setup
 setup(
-	name             = 'pyLowOrder',
-	version          = __version__,
-	author           = 'Benet Eiximeno, Beka Begiashvili, Fermín Gutierrez, David Ramos, Miguel Jaraiz, Pablo Yeste, Ángel Ladrón, Nicolás Becerra, Víctor Francés-Belda, Isaac Robledo, Javier Nieto-Centenero, Arnau Miro, Gonzalo Rubio, Lucas Lacasa, Rodrigo Castellanos, Carlos Sanmiguel, Esther Andrés, Eusebio Valero, Oriol Lehmkuhl',
-	author_email     = 'beiximeno@nvidia.com, beka.begiashvili@alumnos.upm.es, fermin.gutierrezm@upm.es, david.ramos.archilla@upm.es, miguel.jaraizga@upm.es, p.yesteb@upm.es, angel.lcordoba@upm.es, n.becerra@upm.es, vfrabel@inta.es, irobmar@inta.es, jniecen@inta.es, arnau.miro@upc.edu, g.rubio@upm.es, lucas@ifisc.uib-csic.es, rodrigo.castellanos@uc3m.es, csanvil@inta.es, eandper@inta.es, eusebio.valero@upm.es, oriol.lehmkuhl@bsc.es',
-	maintainer       = 'Benet Eiximeno, Arnau Miro',
-	maintainer_email = 'beiximeno@nvidia.com, arnau.mirojane@bsc.es',
+	# Metadata, packages and dependencies are declared in pyproject.toml, setup.py only builds the compiled extensions
+	url              = 'https://github.com/ArnauMiro/pyLowOrder',
 	ext_modules      = cythonize(modules_list,
 		language_level = str(sys.version_info[0]), # This is to specify python 3 synthax
 		annotate       = True                      # This is to generate a report on the conversion to C code
 	),
-    long_description = readme,
-    url              = 'https://github.com/ArnauMiro/pyLowOrder',
-    packages         = find_packages(exclude=('Converters','Examples','Deps','Testsuite','Tools')),
-	install_requires = ['numpy','matplotlib','cython>=3.0.0','h5py>=3.0.0','mpi4py>=4.0.0','nfft']
 )

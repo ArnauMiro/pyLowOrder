@@ -4,7 +4,7 @@
 #
 # Last revision: 09/10/2024
 
-import numpy as np
+import os, numpy as np
 import pyLOM, pyLOM.NN
 
 import matplotlib.pyplot as plt
@@ -27,7 +27,7 @@ activations = [pyLOM.NN.tanh(), pyLOM.NN.tanh(), pyLOM.NN.tanh(), pyLOM.NN.tanh(
 ## Load pyLOM dataset and set up results output
 BASEDIR  = './DATA'
 CASESTR = 'CYLINDER'
-DSETDIR = '%s/%s.h5' % (BASEDIR, CASESTR)
+DSETDIR = os.path.join(BASEDIR, '%s.h5' % CASESTR)
 RESUDIR = 'ae_ld_%i' % (lat_dim)
 pyLOM.NN.create_results_folder(RESUDIR)
 
@@ -45,14 +45,14 @@ d    = pyLOM.Dataset.load(DSETDIR,ptable=m.partition_table)
 u    = d['VELOX']
 um   = pyLOM.math.temporal_mean(u)
 u_x  = pyLOM.math.subtract_mean(u, um)[:,0]
-td   = pyLOM.NN.Dataset((u_x,), (n0h, n0w))
-td.crop(nh, nw)
+td   = pyLOM.NN.Dataset((u_x,), (n0h, n0w), squeeze_last_dim=False)
+td.crop(nh, nw, squeeze_last_dim=False)
 
 
 ## Set and train the variational autoencoder
 encoder    = pyLOM.NN.Encoder2D(nlayers, lat_dim, nh, nw, td.num_channels, channels, kernel_size, padding, activations, nlinear)
 decoder    = pyLOM.NN.Decoder2D(nlayers, lat_dim, nh, nw, td.num_channels, channels, kernel_size, padding, activations, nlinear)
-model      = pyLOM.NN.Autoencoder(lat_dim, (nh, nw), td.num_channels, encoder, decoder, device=device)
+model      = pyLOM.NN.Autoencoder((nh, nw), td.num_channels, encoder, decoder, device=device)
 early_stop = pyLOM.NN.EarlyStopper(patience=5, min_delta=0.02)
 
 pipeline = pyLOM.NN.Pipeline(
@@ -73,7 +73,7 @@ pipeline.run()
    
 ## Reconstruct dataset and compute accuracy
 rec = model.reconstruct(td)
-rd  = pyLOM.NN.Dataset((rec,), (nh, nw))
+rd  = pyLOM.NN.Dataset((rec,), (nh, nw), squeeze_last_dim=False)
 rd.pad(n0h,n0w)
 td.pad(n0h,n0w)
 d.add_field('urec',1,rd[0,0,:,:].numpy().reshape((n0w*n0h,)))

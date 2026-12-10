@@ -46,8 +46,9 @@ pyLOM.io.pv_writer(m,d,'modes',basedir='modes',instants=[0],times=[0.],vars=['U_
 
 
 ## Prediction
-t_new = time[-1] + dt*np.arange(0,100,1,np.double)
-X_DMD = pyLOM.DMD.reconstruction_jovanovic(Phi,muReal,muImag,t_new,bJov)
+t_new = t[-1] + dt*np.arange(0,100,1,np.double)
+# The eigenvalues are raised to the power of the time, so the time goes in steps
+X_DMD = pyLOM.DMD.reconstruction_jovanovic(Phi,muReal,muImag,(t_new-t[0])/dt,bJov)
 d.add_field('VELXP',1,X_DMD)
 pyLOM.io.pv_writer(m,d,'pred',basedir='flow',instants=np.arange(t_new.shape[0],dtype=np.int32),times=t_new,vars=['VELXP'],fmt='vtkh5')
 
