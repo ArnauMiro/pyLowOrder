@@ -30,7 +30,7 @@ def pv_writer(Mesh,Dataset,casestr,basedir='./',idim=0,instants=[0],times=[0.],v
 
 	Args:
 		Mesh (Mesh): Mesh of the data.
-		Dataset (Dataset): Dataset with the fields.
+		Dataset (pyLOM.Dataset): Dataset with the fields.
 		casestr (str): Name of the case, used in the file names.
 		basedir (str, optional): Output directory, created if needed (default: ``'./'``).
 		idim (int, optional): Axis of the fields, after the points, that the instants index (default: ``0``).
@@ -54,7 +54,7 @@ def VTKHDF5Writer(mesh,dset,casestr,basedir,instants,times,varnames,idim,mode,le
 
 	Args:
 		mesh (Mesh): Mesh of the data.
-		dset (Dataset): Dataset with the fields.
+		dset (pyLOM.Dataset): Dataset with the fields.
 		casestr (str): Name of the case.
 		basedir (str): Output directory.
 		instants (list): Instants to write.

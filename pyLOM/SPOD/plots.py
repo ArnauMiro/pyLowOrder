@@ -29,7 +29,7 @@ def plotMode(L:np.ndarray, P:np.ndarray, freqs:np.ndarray, mesh:Mesh, dset:Datas
 		P (np.ndarray): Modes (nvars*npoints*nBlks,nf).
 		freqs (np.ndarray): Frequencies of the modes (nf,).
 		mesh (Mesh): Mesh of the data.
-		dset (Dataset): Dataset of the case; a temporary field is added and removed.
+		dset (pyLOM.Dataset): Dataset of the case; a temporary field is added and removed.
 		ivar (int): Position of the variable among the stacked ones, from 1.
 		pointData (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
 		modes (np.ndarray, optional): Modes (frequencies) to plot, from 1 (default: ``[1]``).
