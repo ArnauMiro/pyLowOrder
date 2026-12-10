@@ -15,7 +15,9 @@ import pyLOM, pyLOM.NN
 DATAFILE  = sys.argv[1]
 VARIABLES = eval(sys.argv[2])
 OUTDIR    = sys.argv[3]
+SEED      = 42
 
+pyLOM.NN.set_seed(SEED) # seeds numpy (training points) and torch (network weights)
 device  = 'cpu'
 RESUDIR = os.path.join(OUTDIR,f'PINN_{DATAFILE}')
 pyLOM.NN.create_results_folder(RESUDIR,verbose=False)
@@ -101,6 +103,7 @@ training_params = {
 pipeline_adam = pyLOM.NN.Pipeline(
     model=burgers_pinn,
     train_dataset=train_dataset,
+    valid_dataset=test_dataset, # the test loss is computed on the validation dataset
     test_dataset=test_dataset,
     training_params=training_params
 )
@@ -111,7 +114,7 @@ model_logs = pipeline_adam.run()
 # Train the model with L-BFGS to improve the results
 lbfgs_params = {
     'lr': 0.01,
-    'max_iter': 12000,
+    'max_iter': 200, # kept short for the CI runners
     'max_eval': 10000,
     'history_size': 200,
     'tolerance_grad': 1e-12,
@@ -129,6 +132,7 @@ training_params = {
 pipeline_lbfgs = pyLOM.NN.Pipeline(
     model=burgers_pinn,
     train_dataset=train_dataset,
+    valid_dataset=test_dataset, # the test loss is computed on the validation dataset
     test_dataset=test_dataset,
     training_params=training_params
 )

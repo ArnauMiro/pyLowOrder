@@ -1,9 +1,14 @@
+import sys, os
 import numpy as np
 import torch
 from torch.utils.data import TensorDataset
 
 from pyLOM.NN import Diffusion, DiT, RegressionEvaluator
 import pyLOM
+
+OUTDIR = sys.argv[3]
+SEED   = 42
+pyLOM.NN.set_seed(SEED) # deterministic training and sampling, so the testsuite can check the outputs
 
 
 class AnalyticalFunctionDataset:
@@ -175,7 +180,8 @@ model = DiT(
     mlp_ratio=2.5,
 )
 
-results_folder = 'synthetic_data_experiment'
+results_folder = os.path.join(OUTDIR, 'synthetic_data_experiment')
+pyLOM.NN.create_results_folder(results_folder, verbose=False)
 
 diffusion = Diffusion(
     model,
@@ -200,7 +206,7 @@ diffusion.fit(
     save_and_sample_every=20000,
     eta_min_scheduler=1e-6,
     max_grad_norm=1.0,
-    compile_model=True,
+    compile_model=False, # compiling on CPU takes longer than the whole short training
 )
 
 diffusion.save(f"{results_folder}/final_model.pt")
@@ -213,4 +219,5 @@ evaluator = RegressionEvaluator()
 eval_metrics = evaluator(samples, solutions_test.numpy())
 # evaluator.print_metrics()
 pyLOM.pprint(0, 'TSUITE y            =',solutions_test.min().item(), solutions_test.max().item(), solutions_test.mean().item())
+pyLOM.pprint(0, 'TSUITE samples      =',samples.min().item(), samples.max().item(), samples.mean().item())
 pyLOM.pprint(0,'End of output')

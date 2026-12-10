@@ -4,7 +4,12 @@
 #
 # Message passing graph neural network architecture for NN Module
 #
-# Last rev: 30/03/2025
+# Last rev: 25/11/2026
+#
+# Precision: the Graph keeps the precision of its mesh and is converted to the model's own
+# dtype when it is set; input and target batches are converted when they enter the model
+# (see gns/trainer.py). The model's dtype is the dtype of its weights: float32 by default,
+# float64 if the model is built after torch.set_default_dtype(torch.float64).
 
 import json
 import getpass
@@ -24,6 +29,7 @@ from .. import set_seed
 from ... import pprint, cr
 from ...utils import (
     raiseError,
+    raiseWarning,
     get_git_commit,
 )
 from ..utils import (
@@ -77,21 +83,24 @@ class GNS(torch.nn.Module):
     """
 
     def __init__(self, *, config: GNSModelConfig, graph: Graph, graph_spec: Optional[GraphSpec] = None) -> None:
-        """
+        r"""
         Internal constructor for GNS. Do not use directly unless you know exactly what you're doing.
 
         This method resolves the pure DTO configuration into runtime PyTorch objects
         (device, activation function, RNG generators, etc.) and initializes all core
         model components.
 
-        Parameters
-        ----------
-        config : GNSModelConfig
-            Pure DTO with model hyperparameters.
-        graph : Graph
-            Fully loaded in-memory Graph object.
-        graph_spec : Optional[GraphSpec]
-            Optional provenance info (e.g., path/id). Not a hyperparameter.
+        Args:
+            config (GNSModelConfig): Pure DTO with model hyperparameters.
+            graph (Graph): Fully loaded in-memory Graph object. It is moved to the model's device and
+                converted to the model's dtype in place, so the object passed in changes too
+                (a warning is raised when its dtype changes). Later calls to ``.to()``,
+                ``.double()`` or ``.float()`` on the model convert the graph in the same way.
+                Converting back does not restore lost precision: a float64 graph used by a
+                float32 model is cut to float32. For a float64 model, call
+                ``torch.set_default_dtype(torch.float64)`` before building it, or load the
+                graph again.
+            graph_spec (GraphSpec, optional): Provenance info (e.g., path/id). Not a hyperparameter (default: ``None``).
         """
         super().__init__()
 
@@ -193,20 +202,15 @@ class GNS(torch.nn.Module):
 
     @classmethod
     def from_graph_path(cls, *, config: GNSModelConfig, graph_path: Union[str, Path]) -> "GNS":
-        """
+        r"""
         Construct a GNS model by loading the Graph from disk.
 
-        Parameters
-        ----------
-        config : GNSModelConfig
-            Fully resolved model configuration.
-        graph_path : str or Path
-            Path to the graph file. Must be a valid Graph file.
+        Args:
+            config (GNSModelConfig): Fully resolved model configuration.
+            graph_path (str or Path): Path to the graph file. Must be a valid Graph file.
 
-        Returns
-        -------
-        GNS
-            Fully constructed model with provenance info attached.
+        Returns:
+            GNS: Fully constructed model with provenance info attached.
         """
         path = Path(graph_path)
         graph = Graph.load(path)
@@ -249,18 +253,10 @@ class GNS(torch.nn.Module):
 
     @property
     def graph(self) -> Graph:
-        """
-        Loaded RANS graph (read‑only after first assignment).
+        r"""
+        Graph: Loaded RANS graph, already validated and moved to the model device.
 
-        Returns
-        -------
-        Graph
-            In‑memory graph already validated and moved to the model device.
-
-        Raises
-        ------
-        RuntimeError
-            If accessed before being set (should not happen in normal flow).
+        It is read only after the first assignment. Reading it before it is set raises an error (should not happen in normal flow).
         """
         if self._graph is None:
             raiseError("Graph has not been set yet.")
@@ -281,6 +277,11 @@ class GNS(torch.nn.Module):
             pprint(0, f"Moving graph to device {self.device}.")
             graph = graph.to(self.device)
 
+        # The graph keeps the mesh precision, convert its features to the model's dtype. The
+        # layers are built after the graph is set, with torch's default dtype. The conversion
+        # is in place (like the device move) so a graph can be shared between models.
+        graph = self._graph_to(graph, dtype=torch.get_default_dtype())
+
         # Update dependent dims (model_config must be set before assigning graph)
         self._encoder_input_dim = graph.x.shape[1] + self.model_config.input_dim
         self._edge_dim = graph.edge_attr.shape[1]
@@ -288,6 +289,32 @@ class GNS(torch.nn.Module):
         # Assign and fingerprint
         self._graph = graph
         self.graph_fingerprint = graph.fingerprint()
+
+    @staticmethod
+    def _graph_to(graph: Graph, dtype: torch.dtype) -> Graph:
+        """Convert the floating point tensors of the graph to ``dtype``, in place, with a warning."""
+        if graph.x.dtype != dtype or graph.edge_attr.dtype != dtype:
+            raiseWarning(f"GNS: converting the graph in place from {graph.x.dtype} to {dtype}; the Graph object passed in is changed too.")
+            graph = graph.apply(lambda t: t.to(dtype) if t.is_floating_point() else t)
+        return graph
+
+    def _apply(self, fn, recurse=True):
+        """
+        Keep the graph and the stored devices in step with the parameters after ``.to()``,
+        ``.double()``, ``.float()``, ``.cuda()`` or ``.cpu()``. The graph is not a parameter
+        or buffer, so torch alone would leave it behind.
+        """
+        super()._apply(fn, recurse)
+        p = next(self.parameters(), None)
+        if p is None or getattr(self, "_graph", None) is None:
+            return self
+        self.device = p.device
+        for helper in (getattr(self, "injector", None), getattr(self, "_helpers", None)):
+            if helper is not None: helper.device = p.device
+        if self._graph.x.device != p.device:
+            self._graph = self._graph.to(p.device)
+        self._graph = self._graph_to(self._graph, dtype=p.dtype)
+        return self
 
     @cr('GNS.forward')
     def forward(self, graph: Union[Data, Graph]) -> Tensor:
@@ -321,13 +348,13 @@ class GNS(torch.nn.Module):
         batch_size: int = 1,
         node_batch_size: int = 256,
     ) -> np.ndarray:
-        """
+        r"""
         Run inference on the model.
 
         Args:
-            X (Tensor or Dataset): Operational inputs. If Tensor, shape [B, D].
-            batch_size (int): Used only if X is a Dataset.
-            node_batch_size (int): Number of seed nodes per subgraph batch.
+            X (torch.Tensor or torch.utils.data.Dataset): Operational inputs. If a Tensor, shape [B, D].
+            batch_size (int, optional): Used only if X is a Dataset (default: ``1``).
+            node_batch_size (int, optional): Number of seed nodes per subgraph batch (default: ``256``).
 
         Returns:
             np.ndarray: Predictions of shape [B, N, F].
@@ -378,16 +405,25 @@ class GNS(torch.nn.Module):
         reset_state: bool = True,
         on_epoch_end: Optional[Callable[[int, float], None]] = None,
     ) -> Dict[str, list]:
-        """
+        r"""
         Train the model using subgraph batching over both the input parameter space and the node space.
 
-        Notes
-        -----
-        - Delegates the epoch loop to the internal runner `_GNSTrainingLoop` (separation of concerns).
-        - Keeps the external contract expected by `Pipeline` intact.
-        - Config DTOs are resolved to runtime objects here (loss, optimizer, scheduler).
-        - RNG generators are passed as runtime args to helpers; DTOs remain immutable.
-        - Tracks and restores the best validation checkpoint at the end of training.
+        Note:
+            - Delegates the epoch loop to the internal runner ``_GNSTrainingLoop`` (separation of concerns).
+            - Keeps the external contract expected by ``Pipeline`` intact.
+            - Config DTOs are resolved to runtime objects here (loss, optimizer, scheduler).
+            - RNG generators are passed as runtime args to helpers; DTOs remain immutable.
+            - Tracks and restores the best validation checkpoint at the end of training.
+
+        Args:
+            train_dataset (torch.utils.data.Dataset): Training dataset with the operational inputs and targets.
+            eval_dataset (torch.utils.data.Dataset, optional): Validation dataset (default: ``None``).
+            config (GNSTrainingConfig): Training configuration.
+            reset_state (bool, optional): Whether to build a new optimizer and scheduler, instead of continuing with the current ones (default: ``True``).
+            on_epoch_end (callable, optional): Function called at the end of each epoch as ``on_epoch_end(epoch, train_loss)`` (default: ``None``).
+
+        Returns:
+            Dict[str, list]: Training history, with the keys ``"train_loss"``, ``"test_loss"``, ``"best_val_loss"`` and ``"best_epoch"``.
         """
         # --- Validate dataset shapes ---
         try:
@@ -493,14 +529,16 @@ class GNS(torch.nn.Module):
             test_loss_list=test_loss_list,
         )
     def save(self, path: Union[str, Path]) -> None:
-        """
+        r"""
         Save the current model to a checkpoint file.
 
-        Notes
-        -----
-        - Stores pure DTOs for model/training configs.
-        - Stores graph provenance (GraphSpec) and graph fingerprint for mismatch detection.
-        - Stores training state (including optimizer/scheduler states if available).
+        Note:
+            - Stores pure DTOs for model/training configs.
+            - Stores graph provenance (GraphSpec) and graph fingerprint for mismatch detection.
+            - Stores training state (including optimizer/scheduler states if available).
+
+        Args:
+            path (str or Path): Path of the checkpoint file.
         """
         path = Path(path)
 
@@ -556,14 +594,15 @@ class GNS(torch.nn.Module):
         graph_spec: Optional[GraphSpec] = None,
         strict_fingerprint: bool = True,
     ) -> "GNS":
-        """Load a GNS checkpoint and optionally validate graph fingerprint consistency.
+        r"""
+        Load a GNS checkpoint and optionally validate graph fingerprint consistency.
 
         Args:
-            ckpt_path: Path to the ``.pth`` checkpoint file.
-            device: Target device for the loaded model. If ``None``, uses checkpoint config.
-            graph: Optional preloaded graph. If omitted, it is loaded from checkpoint provenance.
-            graph_spec: Optional provenance descriptor for an externally provided graph.
-            strict_fingerprint: If ``True``, fail when graph fingerprint differs from checkpoint.
+            ckpt_path (str or Path): Path to the ``.pth`` checkpoint file.
+            device (str or torch.device, optional): Target device for the loaded model. If ``None``, uses the checkpoint config (default: ``None``).
+            graph (Graph, optional): Preloaded graph. If omitted, it is loaded from the checkpoint provenance (default: ``None``).
+            graph_spec (GraphSpec, optional): Provenance descriptor for an externally provided graph (default: ``None``).
+            strict_fingerprint (bool, optional): If ``True``, fail when the graph fingerprint differs from the checkpoint (default: ``True``).
 
         Returns:
             GNS: Loaded model in eval mode.
@@ -622,6 +661,7 @@ class GNS(torch.nn.Module):
             Training DTO saved in the checkpoint.
         state : Dict[str, Any]
             State dict blob from the checkpoint, expected keys:
+
             - 'optimizer_state_dict'
             - 'scheduler_state_dict'
         """
@@ -658,16 +698,18 @@ class GNS(torch.nn.Module):
         eval_dataset: torch.utils.data.Dataset,
         optuna_optimizer: "OptunaOptimizer",  # quoted to avoid circular import issues
     ) -> Tuple["GNS", Dict[str, Dict]]:
-        """
-        Create and train an optimized GNS model using Optuna hyperparameter search.
+        r"""
+        Create an optimized GNS model using Optuna hyperparameter search.
 
-        The graph path must be specified in `optuna_optimizer.optimization_params['model']['graph_path']`.
+        The graph path must be specified in ``optuna_optimizer.optimization_params['model']['graph_path']``.
 
-        Returns
-        -------
-        (GNS, Dict[str, Any]):
-            - trained_model (GNS): instancia del modelo (no entrenado).
-            - fit_kwargs (dict): kwargs para GNS.fit, p.ej. {"config": GNSTrainingConfig}.
+        Args:
+            train_dataset (torch.utils.data.Dataset): Training dataset.
+            eval_dataset (torch.utils.data.Dataset): Evaluation dataset, used to score the trials.
+            optuna_optimizer (OptunaOptimizer): Optimizer with the search space and the study settings.
+
+        Returns:
+            tuple[GNS, Dict]: The model instance built with the best parameters (not trained), and the keyword arguments for :meth:`fit`, e.g. ``{"config": GNSTrainingConfig}``.
         """
         if eval_dataset is None:
             raiseError("Optuna optimization requires a validation dataset (eval_dataset).")
@@ -690,7 +732,7 @@ class GNS(torch.nn.Module):
             model_cfg = dataclass_from_dict(GNSModelConfig, model_dict, strict=True)
             training_cfg = dataclass_from_dict(GNSTrainingConfig, training_dict, strict=True)
 
-            # 3) Build model (no resolvers here; __init__ y fit se encargan internamente)
+            # 3) Build model (no resolvers here; __init__ and fit handle them internally)
             model = cls(config=model_cfg, graph=shared_graph, graph_spec=GraphSpec(path=str(graph_path)))
 
             # 4) Logging (DTOs -> dicts)
@@ -704,7 +746,7 @@ class GNS(torch.nn.Module):
                 if trial.should_prune():
                     raise TrialPruned()
 
-            # 6) Train (fit se encarga de resolver loss/optimizer/scheduler)
+            # 6) Train (fit resolves the loss, optimizer and scheduler)
             try:
                 if optuna_optimizer.pruner is not None:
                     losses = model.fit(
@@ -754,7 +796,7 @@ class GNS(torch.nn.Module):
         # ---- Run optimization ----
         best_params_flat = optuna_optimizer.optimize(objective_function=objective)
 
-        # ---- Reconstruct best dicts for model and training (solo claves buscadas) ----
+        # ---- Reconstruct best dicts for model and training (only the searched keys) ----
         best_model_cfg_dict    = _materialize_space(model_space,    best_params_flat)
         best_training_cfg_dict = _materialize_space(training_space, best_params_flat)
 
@@ -795,7 +837,7 @@ class GNS(torch.nn.Module):
         training_cfg = optimization_params.get("training")
 
         if graph_path is None:
-            raise ValueError("Missing required key 'graph_path' in optimization_params['model'].")
+            raiseError("Missing required key 'graph_path' in optimization_params['model'].")
 
         return graph_path, {
             "model": model_cfg,

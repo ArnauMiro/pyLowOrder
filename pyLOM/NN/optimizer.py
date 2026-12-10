@@ -64,15 +64,18 @@ try:
 
     class OptunaOptimizer():
         """
+        Hyperparameter optimizer based on Optuna. Models use it in their ``create_optimized_model`` method.
+
         Args:
             optimization_params (Dict): A dictionary containing the parameters to optimize.
-            n_trials (int): The number of trials to run. Default is ``100``.
-            direction (str): The direction to optimize. Can be 'minimize' or 'maximize'. Default is ``'minimize'``.
-            pruner (optuna.pruners.BasePruner): The pruner to use. Default is ``None``.
-            save_dir (str): The directory to save the best parameters. Default is ``None``.
-            storage (str): The storage URL to use for the study. Default is ``None``.
-            study_name (str): The name of the study. Default is ``None``.
-            load_if_exists (bool): Whether to load the study if it exists. Default is ``True``.
+            n_trials (int, optional): The number of trials to run (default: ``100``).
+            direction (str, optional): The direction to optimize. Can be 'minimize' or 'maximize' (default: ``'minimize'``).
+            sampler (optuna.samplers.BaseSampler, optional): The sampler to use, the optuna default if ``None`` (default: ``None``).
+            pruner (optuna.pruners.BasePruner, optional): The pruner to use (default: ``None``).
+            save_dir (str, optional): The directory to save the best parameters (default: ``None``).
+            storage (str, optional): The storage URL to use for the study (default: ``None``).
+            study_name (str, optional): The name of the study (default: ``None``).
+            load_if_exists (bool, optional): Whether to load the study if it exists (default: ``True``).
             seeds (Sequence[int], optional): Seeds of the models trained in each trial. If given, every trial trains one model per seed and its value is the mean over the seeds of the value of each model. The ``seed`` of ``optimization_params``, if any, is then ignored. If ``None``, each trial trains a single model with the ``seed`` of ``optimization_params`` (default: ``None``).
         """
         def __init__(
@@ -134,7 +137,7 @@ try:
 
             Args:
                 flat_dict (Dict): The flat dictionary to convert.
-                sep (str): The separator used in the keys to indicate nesting (default: ".").
+                sep (str, optional): The separator used in the keys to indicate nesting (default: ``"."``).
             
             Returns:
                 Dict: A nested dictionary constructed from the flat dictionary.
@@ -254,7 +257,7 @@ try:
             Args:
                 base_params (Dict): The base parameter dictionary to update.
                 optimized_params (Dict): The optimized parameters to apply, which can be a nested dictionary.
-                verbose (bool): Whether to print the updated parameters (default: ``False``).
+                verbose (bool, optional): Whether to print the updated parameters (default: ``False``).
 
             Returns:
                 Dict: The updated parameter dictionary with the optimized parameters applied.
@@ -263,9 +266,9 @@ try:
             OptunaOptimizer._deep_update(base_params, optimized_params)
 
             if verbose:
-                print("\nApplying optimized hyperparameters:")
+                pprint(0, "\nApplying optimized hyperparameters:")
                 for k, v in optimized_params.items():
-                    print(f"    {k}: {v}")
+                    pprint(0, f"    {k}: {v}")
 
             return base_params
 
@@ -281,7 +284,7 @@ try:
             Args:
                 base_params (Dict): The base parameter dictionary to update.
                 json_path (str): The path to the JSON file containing the best parameters in flat format.
-                verbose (bool): Whether to print the updated parameters (default: ``True``).
+                verbose (bool, optional): Whether to print the updated parameters (default: ``True``).
 
             Returns:
                 Dict: The updated parameter dictionary with the best parameters applied.
@@ -623,7 +626,7 @@ try:
             
             Args:
                 study_name (str): The name of the study to delete.
-                confirm (bool): Whether to ask for confirmation before deleting. Default is True.
+                confirm (bool, optional): Whether to ask for confirmation before deleting (default: ``True``).
             """
             try:
                 if not self.study_exists(study_name):
@@ -649,7 +652,7 @@ try:
             
             Args:
                 study_name (str): The name of the study.
-                output_file (str): Path to save the JSON file. If None, returns dict only.
+                output_file (str, optional): Path to save the JSON file. If None, returns dict only (default: ``None``).
                 
             Returns:
                 Dict: The best parameters.
@@ -764,9 +767,11 @@ try:
 
 except:
     def TrialState():
+        r"""Placeholder for optuna's TrialState, raises an error when called because optuna is not available."""
         raiseError("Package optuna should be installed")
     
     def TrialPruned():
+        r"""Placeholder for optuna's TrialPruned, raises an error when called because optuna is not available."""
         raiseError("Package optuna should be installed")
 
     def run_trial(*args, **kwargs):
@@ -774,22 +779,22 @@ except:
 
     class OptunaOptimizer():
         """
+        Placeholder for OptunaOptimizer, raises an error when created because optuna is not available.
+
         Args:
-            optimization_params (Dict): A dictionary containing the parameters to optimize.
-            n_trials (int): The number of trials to run. Default is ``100``.
-            direction (str): The direction to optimize. Can be 'minimize' or 'maximize'. Default is ``'minimize'``.
-            pruner (optuna.pruners.BasePruner): The pruner to use. Default is ``None``.
-            save_dir (str): The directory to save the best parameters. Default is ``None``.
+            *args: Not used.
+            **kwargs: Not used.
         """
         def __init__(self,*args,**kwargs):
             raiseError("Package optuna should be installed")
 
     class OptunaStudyManager():
         """
-        Manager class for Optuna studies stored in a database.
-        
+        Placeholder for OptunaStudyManager, raises an error when created because optuna is not available.
+
         Args:
-            storage (str): The storage URL to use for accessing studies. Example: 'sqlite:///path/to/optuna_studies.db'
+            *args: Not used.
+            **kwargs: Not used.
         """
         def __init__(self,*args,**kwargs):
             raiseError("Package optuna should be installed")
