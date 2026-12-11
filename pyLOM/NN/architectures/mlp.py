@@ -12,13 +12,13 @@
 # converted after building (.double() or .to(torch.float64)) or built after
 # torch.set_default_dtype(torch.float64).
 
-import os, math, inspect, numbers, numpy as np, torch, torch.nn as nn
+import os, math, inspect, numpy as np, torch, torch.nn as nn
 
 from typing                 import Dict, List, Tuple, Callable
 
 from ..                     import DEVICE, PIN_MEMORY, set_seed
 from ..optimizer            import OptunaOptimizer, run_trial
-from .kan                   import _create_dataloader, _EVAL_BATCH_SIZE
+from ..dataset              import _create_dataloader, _EVAL_BATCH_SIZE
 from ..utils                import suggest_params
 from ..utils.optuna_utils   import trial_params as _trial_params, _flatten_params
 from ..loss                 import BaseLossFunction, TorchLossAdapter
@@ -255,8 +255,7 @@ class MLP(nn.Module):
                 **{**_dataloader_kwargs, "batch_size": max(_dataloader_kwargs["batch_size"], _EVAL_BATCH_SIZE), "shuffle": False, "drop_last": False},
             )
 
-        if early_stopping_patience is not None and not (isinstance(early_stopping_patience, numbers.Integral) and early_stopping_patience > 0):
-            raiseError(f"early_stopping_patience must be a positive integer or None, got {early_stopping_patience}")
+        # save_best and early stopping compare evaluation losses: without an eval_dataset they are switched off
         if eval_dataset is None and (save_best or early_stopping_patience is not None):
             raiseWarning("save_best and early_stopping_patience need an eval_dataset: they are ignored")
             save_best, early_stopping_patience = False, None
