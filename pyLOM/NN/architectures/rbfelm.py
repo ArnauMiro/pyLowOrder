@@ -4,7 +4,7 @@
 #
 # RBF-ELM (Radial Basis Function-augmented Extreme Learning Machine) class.
 #
-# Last rev: 08/12/2026
+# Last rev: 11/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -26,7 +26,6 @@ from ..                     import DEVICE, PIN_MEMORY, set_seed
 from ..                     import Dataset as NNDataset, RobustScaler
 from ..optimizer            import OptunaOptimizer
 from ...utils.errors        import raiseError
-from ...utils.cr            import CHANNEL_DICT
 from ...                    import pprint, cr
 from ..utils.deploy          import export, _random_input
 
@@ -744,6 +743,12 @@ class RBFELM(nn.Module):
             return space
 
         def optimization_function(trial) -> float:
+            r"""
+            Objective of the study: trains the model of the trial and returns its evaluation loss.
+
+            Args:
+                trial (optuna.Trial): The trial.
+            """
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
 
@@ -771,9 +776,6 @@ class RBFELM(nn.Module):
                     pprint(0, f"Trial {trial.number} failed due to a singular matrix (ill-conditioned HtH). Pruning the trial.")
                     if torch.cuda.is_available():
                         torch.cuda.empty_cache()
-                    for ch in CHANNEL_DICT.values():
-                        if ch.is_running():
-                            ch.restart()
                     raise TrialPruned()
                 raise
 
@@ -1396,6 +1398,12 @@ class MultiRBFELM:
             return space
 
         def optimization_function(trial) -> float:
+            r"""
+            Objective of the study: trains the model of the trial and returns its evaluation loss.
+
+            Args:
+                trial (optuna.Trial): The trial.
+            """
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
 
@@ -1423,9 +1431,6 @@ class MultiRBFELM:
                     pprint(0, f"Trial {trial.number} failed due to a singular matrix (ill-conditioned HtH). Pruning the trial.")
                     if torch.cuda.is_available():
                         torch.cuda.empty_cache()
-                    for ch in CHANNEL_DICT.values():
-                        if ch.is_running():
-                            ch.restart()
                     raise TrialPruned()
                 raise
 
