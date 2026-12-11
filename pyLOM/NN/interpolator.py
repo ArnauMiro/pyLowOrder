@@ -387,9 +387,9 @@ class Interpolator():
                 raiseError(f"Unknown source type '{source_type}' for variable '{original_name}'")
 
             if func_arg_name in kwargs.get('target_names', []):
-                ref_values[func_arg_name] = torch.tensor(val)
+                ref_values[func_arg_name] = torch.as_tensor(val, dtype=torch.float64)
             else:
-                penalty_args[func_arg_name] = torch.tensor(val)
+                penalty_args[func_arg_name] = torch.as_tensor(val, dtype=torch.float64)
 
         return {
             'ref_values': ref_values,
