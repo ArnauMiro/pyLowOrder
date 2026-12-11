@@ -55,12 +55,10 @@ def cellCenters(xyz:np.ndarray,conec:np.ndarray) -> np.ndarray:
 		np.ndarray: Cell centers (ncells,ndim).
 	'''
 	p = cp if type(xyz) is cp.ndarray else np
-	xyz_cen = p.zeros((conec.shape[0],xyz.shape[1]),xyz.dtype)
-	for ielem in range(conec.shape[0]):
-		# Get the values of the field and the positions of the element
-		c = conec[ielem,conec[ielem,:]>=0]
-		xyz_cen[ielem,:] = p.mean(xyz[c,:],axis=0)
-	return xyz_cen
+	# Nodes of every cell at once; the padding (-1) points to node 0 and is masked out
+	mask = conec >= 0
+	xyzel = xyz[p.where(mask,conec,0)]*mask[:,:,None]
+	return p.sum(xyzel,axis=1)/p.sum(mask,axis=1)[:,None].astype(xyz.dtype)
 
 
 @cr('math.normals')
