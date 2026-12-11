@@ -4,7 +4,7 @@
 #
 # Regression and classification evaluators.
 #
-# Last rev: 25/11/2026
+# Last rev: 11/12/2026
 
 import numpy as np, torch
 
@@ -96,12 +96,13 @@ class RegressionEvaluator():
     
     @tolerance.setter
     def tolerance(self, value: float) -> None:
+        # The tolerance is a fraction of the largest absolute true value, in (0, 1]
         if value < 0:
-            raiseError("Tolerance must be a positive value.")
+            raiseError("<tolerance> must be a positive value.")
         if value == 0:
-            raiseError("Tolerance cannot be zero.")
+            raiseError("<tolerance> cannot be zero.")
         if value > 1:
-            raiseError("Tolerance should not be greater than 1, as it is a fraction of the largest absolute true value.")
+            raiseError("<tolerance> should not be greater than 1, as it is a fraction of the largest absolute true value.")
         self._tolerance = value
 
     def mean_squared_error(
@@ -221,6 +222,10 @@ class RegressionEvaluator():
     ) -> dict:
         r"""
         Compute all metrics for a single output column.
+
+        Args:
+            y_true (np.ndarray): True values of the column.
+            y_pred (np.ndarray): Predicted values of the column.
         """
         mse = self.mean_squared_error(y_true, y_pred)
         return {
@@ -242,6 +247,13 @@ class RegressionEvaluator():
             raiseError("No metrics have been calculated yet.")
 
         def _print_block(label, metrics):
+            r"""
+            Print a set of metrics under a label.
+
+            Args:
+                label (str): Label of the block.
+                metrics (dict): Metrics to print.
+            """
             pprint(0, f"\n{label}")
             for key, value in metrics.items():
                 if key == "mre":
@@ -370,6 +382,10 @@ class ClassificationEvaluator:
         """
         Pick threshold that maximizes the configured metric on validation.
         Uses precision_recall_curve thresholds (plus a couple of extras).
+
+        Args:
+            y_true (np.ndarray): True labels.
+            y_prob (np.ndarray): Predicted probabilities of the positive class.
         """
         # precision_recall_curve gives thresholds spanning (0,1) where decisions change
         p, r, th = precision_recall_curve(y_true, y_prob, pos_label=self.pos_label)
@@ -497,11 +513,11 @@ class ClassificationEvaluator:
 
         # Validate inputs
         if len(np.unique(y_true)) < 2:
-            raiseError("y_true must contain two classes to choose threshold.")
+            raiseError("<y_true> must contain two classes to choose threshold.")
         if np.any((y_true != 0) & (y_true != 1)):
             raiseError("y_true must contain only binary labels {0, 1}.")
         if len(y_in) != len(y_true):
-            raiseError("y_pred and y_true must have the same length.")
+            raiseError("<y_pred> and <y_true> must have the same length.")
         if np.any(y_in < 0) or np.any(y_in > 1):
             raiseError("y_pred must contain valid probabilities in [0, 1].")
 

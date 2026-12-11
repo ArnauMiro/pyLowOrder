@@ -4,12 +4,12 @@
 #
 # NN datasets.
 #
-# Last rev: 25/11/2026
+# Last rev: 11/12/2026
 
 import numpy as np
 import torch
 import torch.nn.functional as F
-from torch.utils.data import Subset
+from torch.utils.data import Subset, DataLoader, RandomSampler, SequentialSampler, BatchSampler
 from torch import Generator, randperm, default_generator
 # Built-in modules
 import copy
@@ -23,6 +23,41 @@ from ..utils.cr       import cr
 from ..utils.errors   import raiseWarning, raiseError
 from ..dataset        import Dataset as pyLOMDataset
 from ..               import pprint
+
+
+# Rows per forward pass when a model is evaluated during fit (the evaluation does not depend on the training batch size)
+_EVAL_BATCH_SIZE = 8192
+
+
+def _create_dataloader(dataset, batch_size, shuffle, drop_last=False, generator=None, **kwargs):
+    r"""
+    ``DataLoader`` that reads each batch with a single ``dataset[indices]`` call when the dataset supports it, as
+    ``pyLOM.NN.Dataset``, ``Subset`` and ``TensorDataset`` do, instead of one ``__getitem__`` per sample and a collate.
+    The batches and their order are the same as with ``DataLoader(dataset, batch_size, shuffle, ...)``.
+
+    Args:
+        dataset (torch.utils.data.Dataset): Dataset to load, returning ``(x, y)`` pairs.
+        batch_size (int): Number of samples per batch.
+        shuffle (bool): Whether to shuffle the samples every epoch.
+        drop_last (bool, optional): Whether to drop the last incomplete batch (default: ``False``).
+        generator (torch.Generator, optional): Generator of the shuffling, the global one if ``None`` (default: ``None``).
+        **kwargs: Other arguments of ``DataLoader`` (e.g. ``num_workers``, ``pin_memory``).
+    """
+    # Batched reading needs our own sampler and the default collate, and a dataset that returns (x, y) tensors for a list of indices
+    batched = not any(key in kwargs for key in ("sampler", "batch_sampler", "collate_fn"))
+    if batched:
+        try:
+            x, y = dataset[[0, 1]] if len(dataset) > 1 else dataset[[0]]
+            batched = torch.is_tensor(x) and torch.is_tensor(y) and len(x) == len(y) == min(len(dataset), 2)
+        except Exception:
+            batched = False
+
+    # Plain DataLoader, one sample at a time: e.g. a dataset that only takes a single index
+    if not batched:
+        return DataLoader(dataset, batch_size=batch_size, shuffle=shuffle, drop_last=drop_last, generator=generator, **kwargs)
+    # Batched DataLoader: each index of the BatchSampler is a list of batch_size indices
+    sampler = RandomSampler(dataset, generator=generator) if shuffle else SequentialSampler(dataset)
+    return DataLoader(dataset, sampler=BatchSampler(sampler, batch_size, drop_last), batch_size=None, generator=generator, **kwargs)
 
 
 def _filter_outputs_by_spatial_mask(target, mask_flat: torch.Tensor, size_to_match: int) -> None:
@@ -172,6 +207,12 @@ class Dataset(torch.utils.data.Dataset):
 
         - With ``squeeze_last_dim`` the dummy mesh axis (``mesh_shape=(1,)``) and a
           singleton channel axis are removed, in either layout.
+
+        Args:
+            variables_out (tuple or list): Output variables, one array per channel.
+            outputs_scaler (ScalerProtocol): Scaler of the outputs, or ``None``.
+            squeeze_last_dim (bool, optional): Whether to remove the dummy mesh axis and a singleton channel axis (default: ``True``).
+            channels_last (bool, optional): Whether to put the channel axis last (default: ``False``).
         """
         # 1) Normalise every channel to a torch tensor without leaving its device.
         #    torch.as_tensor is a no-op for a tensor that is already of the right
