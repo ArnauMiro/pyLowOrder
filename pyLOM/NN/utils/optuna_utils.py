@@ -4,22 +4,14 @@
 #
 # Utilities for seeding, devices and Optuna hyperparameter optimization.
 #
-<<<<<<< HEAD
-# Last rev: 10/12/2026
-=======
 # Last rev: 11/12/2026
->>>>>>> 525cc146145d457e451f146a8ff466a2efd4fbe2
 
 import os, random, time, numbers, numpy as np, torch
 
-<<<<<<< HEAD
-from .. import get_device, _set_device
-=======
 from typing import Optional, Union, Dict, Tuple, List, Any, Sequence
 from torch  import Tensor
 
-from ..              import DEVICE
->>>>>>> 525cc146145d457e451f146a8ff466a2efd4fbe2
+from ..              import get_device, _set_device
 from ...utils.errors import raiseError
 from ...utils.parall import pprint
 

@@ -4,7 +4,7 @@
 #
 # Message passing graph neural network architecture for NN Module
 #
-# Last rev: 25/11/2026
+# Last rev: 11/12/2026
 #
 # Precision: the Graph keeps the precision of its mesh and is converted to the model's own
 # dtype when it is set; input and target batches are converted when they enter the model
@@ -25,7 +25,7 @@ from torch.utils.data import Dataset as TorchDataset
 from torch_geometric.data import Data
 
 
-from .. import set_seed
+from .. import set_seed, get_device
 from ... import pprint, cr
 from ...utils import (
     raiseError,
@@ -616,7 +616,7 @@ class GNS(torch.nn.Module):
 
         Args:
             ckpt_path (str or Path): Path to the ``.pth`` checkpoint file.
-            device (str or torch.device, optional): Target device for the loaded model. If ``None``, uses the checkpoint config (default: ``None``).
+            device (str or torch.device, optional): Target device for the loaded model (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
             graph (Graph, optional): Preloaded graph. If omitted, it is loaded from the checkpoint provenance (default: ``None``).
             graph_spec (GraphSpec, optional): Provenance descriptor for an externally provided graph (default: ``None``).
             strict_fingerprint (bool, optional): If ``True``, fail when the graph fingerprint differs from the checkpoint (default: ``True``).
@@ -629,7 +629,7 @@ class GNS(torch.nn.Module):
         # Rebuild pure DTOs from checkpoint
         saved_cfg = GNSModelConfig(**ckpt["model_config"])
         # Resolve target device
-        target_device = torch.device(device) if device is not None else torch.device(saved_cfg.device)
+        target_device = torch.device(get_device(device))
         # Create a new config with the target device
         model_cfg = replace(saved_cfg, device=str(target_device))
 

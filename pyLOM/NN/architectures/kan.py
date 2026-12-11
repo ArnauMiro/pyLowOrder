@@ -4,11 +4,7 @@
 #
 # KAN (Kolmogorov-Arnold Network) class.
 #
-<<<<<<< HEAD
-# Last rev: 10/12/2026
-=======
 # Last rev: 11/12/2026
->>>>>>> 525cc146145d457e451f146a8ff466a2efd4fbe2
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -20,14 +16,7 @@ import os, math, pickle, inspect, numpy as np, torch, torch.nn as nn, torch.opti
 
 from typing                 import Dict, Tuple
 
-<<<<<<< HEAD
-from ..                 import get_device, PIN_MEMORY, set_seed
-from ..optimizer        import OptunaOptimizer, TrialPruned
-from ...                import pprint, cr
-from ...utils.errors    import raiseWarning, raiseError
-from ..utils.deploy     import export, _random_input
-=======
-from ..                     import DEVICE, PIN_MEMORY, set_seed
+from ..                     import get_device, PIN_MEMORY, set_seed
 from ..dataset              import _create_dataloader, _EVAL_BATCH_SIZE
 from ..optimizer            import OptunaOptimizer, run_trial
 from ..utils                import suggest_params
@@ -44,7 +33,6 @@ _LINEAR_INIT_HIGH_STD = 0.01
 _INITS = ("default", "linear")
 # Parameters of the search space that are always fixed values: input_domain is a (low, high) pair, not a range to search
 _FIXED_PARAMS = ("input_domain",)
->>>>>>> 525cc146145d457e451f146a8ff466a2efd4fbe2
 
 
 class KAN(nn.Module):

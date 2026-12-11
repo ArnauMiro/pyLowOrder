@@ -4,11 +4,7 @@
 #
 # MLP (Multilayer Perceptron) class.
 #
-<<<<<<< HEAD
-# Last rev: 10/12/2026
-=======
 # Last rev: 11/12/2026
->>>>>>> 525cc146145d457e451f146a8ff466a2efd4fbe2
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -20,15 +16,7 @@ import os, math, inspect, numpy as np, torch, torch.nn as nn
 
 from typing                 import Dict, List, Tuple, Callable
 
-<<<<<<< HEAD
-from ..                 import get_device, PIN_MEMORY, set_seed
-from ..optimizer        import OptunaOptimizer, TrialPruned
-from ..loss             import BaseLossFunction, TorchLossAdapter
-from ...                import pprint, cr
-from ...utils.errors    import raiseWarning, raiseError
-from ..utils.deploy     import export, _random_input
-=======
-from ..                     import DEVICE, PIN_MEMORY, set_seed
+from ..                     import get_device, PIN_MEMORY, set_seed
 from ..optimizer            import OptunaOptimizer, run_trial
 from ..dataset              import _create_dataloader, _EVAL_BATCH_SIZE
 from ..utils                import suggest_params
@@ -38,7 +26,6 @@ from ..utils.callbacks      import EarlyStopper
 from ..utils.deploy         import export, _random_input
 from ...                    import pprint, cr
 from ...utils.errors        import raiseWarning, raiseError
->>>>>>> 525cc146145d457e451f146a8ff466a2efd4fbe2
 
 
 class MLP(nn.Module):
@@ -616,6 +603,7 @@ class MLP(nn.Module):
         Returns:
             MLP: The loaded model with the trained weights.
         """
+        device     = get_device(device)
         checkpoint = torch.load(path, map_location=device, weights_only=False)
         raiseWarning("The model has been loaded with weights_only set to False. According with torch documentation, this is not recommended if you do not trust the source of your saved model, as it could lead to arbitrary code execution.")
         checkpoint['device'] = device

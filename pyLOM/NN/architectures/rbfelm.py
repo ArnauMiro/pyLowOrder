@@ -4,11 +4,7 @@
 #
 # RBF-ELM (Radial Basis Function-augmented Extreme Learning Machine) class.
 #
-<<<<<<< HEAD
-# Last rev: 10/12/2026
-=======
 # Last rev: 11/12/2026
->>>>>>> 525cc146145d457e451f146a8ff466a2efd4fbe2
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its

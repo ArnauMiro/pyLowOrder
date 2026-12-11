@@ -10,11 +10,7 @@ from dataclasses import dataclass, field
 from typing      import Optional, Union, Sequence
 from torch       import Tensor
 
-<<<<<<< HEAD
-from .. import get_device
-=======
-from ..          import DEVICE
->>>>>>> 525cc146145d457e451f146a8ff466a2efd4fbe2
+from ..          import get_device
 
 
 # ----------------------------------------------------------------------
