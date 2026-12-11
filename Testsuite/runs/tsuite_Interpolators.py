@@ -3,7 +3,7 @@
 # PYLOM Testsuite
 # Run the classical interpolators on the airfoil dataset
 #
-# Last revision: 27/11/2026
+# Last revision: 11/12/2026
 import sys, os, json, numpy as np, torch, optuna
 import pyLOM, pyLOM.NN
 
@@ -94,7 +94,7 @@ training_logs = pipeline.run()
 
 ## check saving and loading the model
 pipeline.model.save(os.path.join(RESUDIR,"model.pth"), verbose=False)
-model = model_class.load(RESUDIR + "/model.pth")
+model = model_class.load(os.path.join(RESUDIR,"model.pth"))
 preds, trues = model.predict(td_test, return_targets=True)
 
 scaled_preds = output_scaler.inverse_transform([preds])[0]
