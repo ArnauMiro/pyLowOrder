@@ -4,7 +4,11 @@
 #
 # Classical interpolation baselines for tabular data.
 #
-# Last rev: 27/11/2026
+# Last rev: 11/12/2026
+#
+# Precision: the interpolators keep the precision of the outputs of the dataset. The inputs
+# and the interpolation are computed in float64, and the predictions are returned in the
+# precision of the training outputs.
 
 import os, numpy as np, torch
 
@@ -29,7 +33,7 @@ class _TabularInterpolator(ABC):
     Input columns that are constant in the training data are ignored, and training samples with the same inputs are averaged.
 
     Args:
-        model_name (str, optional): Base name for checkpoints.
+        model_name (str, optional): Base name for checkpoints (default: ``"interpolator"``).
         verbose (bool, optional): Print the hyperparameters on construction (default: ``True``).
     """
     def __init__(self, model_name: str = "interpolator", verbose: bool = True):
@@ -51,20 +55,29 @@ class _TabularInterpolator(ABC):
     def _config(self) -> Dict:
         r"""
         Constructor arguments needed to rebuild the model, besides ``verbose``.
+
+        Returns:
+            Dict: The arguments, by name.
         """
         pass
 
     @abstractmethod
     def _setup(self, inputs: np.ndarray) -> None:
         r"""
-        Prepare the interpolation from the training inputs, restricted to the columns that change between samples. The training outputs are in ``self._outputs``.
+        Prepare the interpolation from the training inputs. The training outputs are in ``self._outputs``.
+
+        Args:
+            inputs (np.ndarray): Training inputs, restricted to the columns that change between samples, shape ``(n_samples, n_active)``.
         """
         pass
 
     @abstractmethod
     def _predict(self, query: np.ndarray) -> np.ndarray:
         r"""
-        Outputs of a batch of inputs, restricted to the columns that change between training samples, shape ``(m, n_active)``.
+        Outputs of a batch of inputs.
+
+        Args:
+            query (np.ndarray): Inputs, restricted to the columns that change between training samples, shape ``(m, n_active)``.
 
         Returns:
             np.ndarray: Flattened outputs, shape ``(m, n_outputs)``.
@@ -72,11 +85,24 @@ class _TabularInterpolator(ABC):
         pass
 
     def _is_fitted(self) -> bool:
+        r"""
+        Whether the model has training samples, from ``fit`` or from a loaded checkpoint.
+
+        Returns:
+            bool: ``True`` if the model can interpolate.
+        """
         return self._outputs is not None
 
     def _weighted_mean(self, idx: np.ndarray, w: np.ndarray) -> np.ndarray:
         r"""
-        Weighted mean of the outputs of the training samples ``idx`` with weights ``w``, both of shape ``(m, n_neighbours)``.
+        Weighted mean of the outputs of some training samples.
+
+        Args:
+            idx (np.ndarray): Training samples of each query, shape ``(m, n_neighbours)``.
+            w (np.ndarray): Weights of those samples, shape ``(m, n_neighbours)``.
+
+        Returns:
+            np.ndarray: Flattened outputs, shape ``(m, n_outputs)``, in float64.
         """
         out = np.zeros((len(idx), self._outputs.shape[1]))
         for j in range(idx.shape[1]):
@@ -87,41 +113,58 @@ class _TabularInterpolator(ABC):
         r"""
         Check that each training sample is a whole field (one row per case), as needed by the models that reduce the outputs.
         """
+        # With one row per point there is a single output, and reducing it would silently give a meaningless model
         if self._outputs.shape[1] < 2:
-            raiseError(f"{type(self).__name__} needs one row per case, with the whole field of the case as outputs "
-                       f"(e.g. a pyLOM.NN.Dataset with the parameters as variables_in and mesh_shape=(n_points,)), but the dataset has a single output")
+            raiseError(f"<{type(self).__name__}> needs one row per case, with the whole field of the case as outputs "
+                       f"(e.g. a <pyLOM.NN.Dataset> with the parameters as <variables_in> and <mesh_shape=(n_points,)>), but the dataset has a single output")
 
     @staticmethod
     def _read(dataset, batch_size: int) -> Tuple[np.ndarray, np.ndarray]:
         r"""
-        Read all the rows of ``dataset`` as an input table, shape ``(N, n_inputs)``, and an output array, shape ``(N, ...)``.
+        Read all the rows of a dataset.
+
+        Args:
+            dataset (torch.utils.data.Dataset): Dataset that returns ``(inputs, outputs)`` pairs.
+            batch_size (int): Number of rows read at once.
+
+        Returns:
+            Tuple[np.ndarray, np.ndarray]: The input table in float64, shape ``(N, n_inputs)``, and the outputs in the precision of the dataset, shape ``(N, ...)``.
         """
         inputs, outputs = [], []
         for batch in _create_dataloader(dataset, batch_size=batch_size, shuffle=False):
+            # A dataset without variables_in only returns the outputs, which cannot be unpacked as (inputs, outputs)
             if not isinstance(batch, (tuple, list)) or len(batch) != 2:
-                raiseError("Interpolators need a dataset that returns (inputs, outputs) pairs, e.g. a pyLOM.NN.Dataset with variables_in")
+                raiseError("Interpolators need a dataset that returns <(inputs, outputs)> pairs, e.g. a <pyLOM.NN.Dataset> with <variables_in>")
             x, y = batch
             inputs.append(torch.as_tensor(x).detach().cpu().reshape(len(x), -1))
             outputs.append(torch.as_tensor(y).detach().cpu())
-        if len(inputs) == 0:
-            raiseError("The dataset is empty")
-        return torch.cat(inputs).double().numpy(), torch.cat(outputs).float().numpy()
+        return torch.cat(inputs).double().numpy(), torch.cat(outputs).numpy()
 
     def _set_training_data(self, inputs: np.ndarray, outputs: np.ndarray, output_shape: Tuple) -> None:
+        r"""
+        Store the training samples, averaging those with the same inputs, and prepare the interpolation.
+
+        Args:
+            inputs (np.ndarray): Training inputs, shape ``(n_samples, n_inputs)``.
+            outputs (np.ndarray): Flattened training outputs, shape ``(n_samples, n_outputs)``.
+            output_shape (Tuple): Shape of the outputs of one sample.
+        """
+        # Repeated inputs would make the interpolation ill-posed: their outputs are averaged (in float64)
         unique, inverse, counts = np.unique(inputs, axis=0, return_inverse=True, return_counts=True)
         if len(unique) < len(inputs):
-            raiseWarning(f"{len(inputs) - len(unique)} training samples repeat the inputs of another sample. Their outputs are averaged")
+            raiseWarning(f"<{len(inputs) - len(unique)}> training samples repeat the inputs of another sample: their outputs are averaged")
             sums    = torch.zeros(len(unique), outputs.shape[1], dtype=torch.float64)
             sums.index_add_(0, torch.as_tensor(inverse.reshape(-1)), torch.as_tensor(outputs, dtype=torch.float64))
-            outputs = (sums / torch.as_tensor(counts, dtype=torch.float64)[:, None]).float().numpy()
+            outputs = (sums / torch.as_tensor(counts, dtype=torch.float64)[:, None]).numpy().astype(outputs.dtype)
             inputs  = unique
 
+        # Without inputs that change there is no space to interpolate in, and the triangulation or the trees would fail with an obscure error
         self._active = inputs.max(axis=0) > inputs.min(axis=0)
         if not self._active.any():
-            raiseError("All the training samples have the same inputs, there is nothing to interpolate")
+            raiseError("All the training samples have the same inputs: there is nothing to interpolate")
 
         self._inputs       = inputs
-        self._outputs      = np.ascontiguousarray(outputs, dtype=np.float32)
+        self._outputs      = np.ascontiguousarray(outputs)
         self._output_shape = tuple(output_shape)
         self._setup(inputs[:, self._active])
 
@@ -142,7 +185,7 @@ class _TabularInterpolator(ABC):
             eval_dataset (torch.utils.data.Dataset, optional): If given, the MSE on this dataset is returned (default: ``None``).
             batch_size (int, optional): Number of rows read or interpolated at once (default: ``4096``).
             verbose (bool, optional): Print a summary of the training data (default: ``True``).
-            kwargs: Ignored; kept for compatibility with :class:`pyLOM.NN.Pipeline`.
+            **kwargs: Not used (e.g. the training parameters that :class:`pyLOM.NN.Pipeline` passes to any model).
 
         Returns:
             Dict: ``{"eval_loss": mse}`` if ``eval_dataset`` is given, otherwise an empty dictionary.
@@ -166,23 +209,25 @@ class _TabularInterpolator(ABC):
         Interpolate the outputs of new inputs.
 
         Args:
-            inputs (array-like): Inputs, scaled as those of the training dataset, shape ``(m, n_inputs)``.
+            inputs (np.ndarray or torch.Tensor): Inputs, scaled as those of the training dataset, shape ``(m, n_inputs)``.
             batch_size (int, optional): Number of inputs interpolated at once (default: ``4096``).
 
         Returns:
             np.ndarray: Interpolated outputs, shape ``(m, ...)`` with the output shape of the training dataset.
         """
+        # Without training samples the attributes used below are None, which would fail with an obscure error
         if not self._is_fitted():
-            raiseError("Model has not been fitted yet. Call fit() first.")
+            raiseError("The model has not been fitted yet: call <fit> first")
         if torch.is_tensor(inputs):
             inputs = inputs.detach().cpu().numpy()
         query = np.asarray(inputs, dtype=np.float64)
         query = query.reshape(1, -1) if query.ndim == 1 else query.reshape(len(query), -1)
+        # Cheap shape check: the columns select the inputs that change, so a wrong number of them would be misread
         if query.shape[1] != self._inputs.shape[1]:
-            raiseError(f"Expected {self._inputs.shape[1]} input columns, got {query.shape[1]}")
+            raiseError(f"Expected <{self._inputs.shape[1]}> input columns, got <{query.shape[1]}>")
 
         self.n_extrapolated = 0
-        out = np.empty((len(query), self._outputs.shape[1]), dtype=np.float32)
+        out = np.empty((len(query), self._outputs.shape[1]), dtype=self._outputs.dtype)
         for start in range(0, len(query), batch_size):
             stop = min(start + batch_size, len(query))
             out[start:stop] = self._predict(query[start:stop][:, self._active])
@@ -202,16 +247,16 @@ class _TabularInterpolator(ABC):
 
         Args:
             X (torch.utils.data.Dataset): The dataset whose target values are to be predicted.
-            return_targets (bool, optional): If ``True``, the true target values are returned along with the predictions (default: ``False``).
+            return_targets (bool, optional): Whether to also return the true target values (default: ``False``).
             batch_size (int, optional): Number of rows read or interpolated at once (default: ``4096``).
             verbose (bool, optional): Report the samples outside the training data (default: ``True``).
-            kwargs: Ignored; kept for compatibility with :class:`pyLOM.NN.Pipeline`.
+            **kwargs: Not used (e.g. the arguments that :class:`pyLOM.NN.Pipeline` passes to any model).
 
         Returns:
-            ``np.ndarray`` with the shape of the targets, or a ``(predictions, targets)`` tuple if ``return_targets=True``.
+            np.ndarray or tuple[np.ndarray, np.ndarray]: The predictions, with the shape of the targets, and the true target values if ``return_targets`` is ``True``.
         """
         if not self._is_fitted():
-            raiseError("Model has not been fitted yet. Call fit() first.")
+            raiseError("The model has not been fitted yet: call <fit> first")
         inputs, targets = self._read(X, batch_size)
         preds = self.interpolate(inputs, batch_size=batch_size)
 
@@ -227,15 +272,16 @@ class _TabularInterpolator(ABC):
         Save the model, including its training samples, to a ``.pth`` checkpoint file.
 
         Args:
-            path (str): File path or directory. A directory receives the automatic filename ``{model_name}.pth``.
+            path (str): Path to save the model. It can be either a path to a directory or a file name. If it is a directory, the model is saved as ``<model_name>.pth`` in it.
             verbose (bool, optional): Print the path of the saved file (default: ``True``).
         """
         if os.path.isdir(path):
             path = os.path.join(path, f"{self.model_name}.pth")
+        # Tensors and plain Python values only, so that load can use weights_only=True
         torch.save({
             "config":       self._config(),
-            "inputs":       self._inputs,
-            "outputs":      self._outputs,
+            "inputs":       torch.as_tensor(self._inputs) if self._inputs is not None else None,
+            "outputs":      torch.as_tensor(self._outputs) if self._outputs is not None else None,
             "output_shape": self._output_shape,
         }, path)
         if verbose:
@@ -247,16 +293,17 @@ class _TabularInterpolator(ABC):
         Load the model from a checkpoint file. Does not require the model to be instantiated.
 
         Args:
-            path (str): Path to the file to load the model from.
+            path (str): Path to the checkpoint file.
             verbose (bool, optional): Print the hyperparameters of the loaded model (default: ``True``).
 
         Returns:
-            The loaded model instance.
+            _TabularInterpolator: The loaded model, of the class on which ``load`` is called.
         """
-        checkpoint = torch.load(path, map_location="cpu", weights_only=False)
+        checkpoint = torch.load(path, map_location="cpu", weights_only=True)
         model = cls(verbose=verbose, **checkpoint["config"])
+        # A model saved before fit has no training samples
         if checkpoint["outputs"] is not None:
-            model._set_training_data(checkpoint["inputs"], checkpoint["outputs"], checkpoint["output_shape"])
+            model._set_training_data(checkpoint["inputs"].numpy(), checkpoint["outputs"].numpy(), checkpoint["output_shape"])
         return model
 
     @classmethod
@@ -277,23 +324,29 @@ class _TabularInterpolator(ABC):
             train_dataset (torch.utils.data.Dataset): The training dataset.
             eval_dataset (torch.utils.data.Dataset): The evaluation dataset.
             optuna_optimizer (OptunaOptimizer): The optimizer to use for optimization.
-            kwargs: Ignored.
+            **kwargs: Not used.
 
         Returns:
-            Tuple: The optimized model and the optimization parameters.
+            Tuple[_TabularInterpolator, Dict]: The optimized model and the optimization parameters.
 
         Example:
-        >>> optimizer = pyLOM.NN.OptunaOptimizer(
-        ...     optimization_params = {"k": (1, 16), "power": (0.5, 4.0)},
-        ...     n_trials            = 30,
-        ...     direction           = "minimize",
-        ... )
-        >>> model, best_params = pyLOM.NN.KNNInterpolator.create_optimized_model(train_dataset, eval_dataset, optimizer)
-        >>> model.fit(train_dataset, **best_params)
+            >>> optimizer = pyLOM.NN.OptunaOptimizer(
+            ...     optimization_params = {"k": (1, 16), "power": (0.5, 4.0)},
+            ...     n_trials            = 30,
+            ...     direction           = "minimize",
+            ... )
+            >>> model, best_params = pyLOM.NN.KNNInterpolator.create_optimized_model(train_dataset, eval_dataset, optimizer)
+            >>> model.fit(train_dataset, **best_params)
         """
         optimization_params = optuna_optimizer.optimization_params
 
         def optimization_function(trial) -> float:
+            r"""
+            Objective of the study: the MSE on ``eval_dataset`` of an interpolator with the parameters of the trial.
+
+            Args:
+                trial (optuna.Trial): The trial.
+            """
             params = suggest_params(optimization_params, trial)
             model  = cls(**{**params, "verbose": False})
             model.fit(train_dataset, verbose=False)
@@ -329,9 +382,21 @@ class LinearInterpolator(_TabularInterpolator):
         super().__init__(model_name=model_name, verbose=verbose)
 
     def _config(self) -> Dict:
+        r"""
+        Constructor arguments of the model (see :meth:`_TabularInterpolator._config`).
+
+        Returns:
+            Dict: The arguments, by name.
+        """
         return {"model_name": self.model_name}
 
     def _setup(self, inputs: np.ndarray) -> None:
+        r"""
+        Sort the training inputs if a single input changes, or triangulate them otherwise.
+
+        Args:
+            inputs (np.ndarray): Training inputs, restricted to the columns that change between samples, shape ``(n_samples, n_active)``.
+        """
         self._points = inputs
         self._tree   = None     # Nearest training sample for the inputs outside the training data, built when first needed
         if inputs.shape[1] == 1:
@@ -342,11 +407,17 @@ class LinearInterpolator(_TabularInterpolator):
             try:
                 self._tri = Delaunay(inputs)
             except QhullError as e:
-                raiseError(f"Delaunay triangulation of the training inputs failed, they may be degenerate (e.g. aligned): {e}")
+                raiseError(f"The Delaunay triangulation of the training inputs failed, they may be degenerate (e.g. aligned): {e}")
 
     def _neighbours(self, query: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
         r"""
         Vertices of the simplex that contains each query and their barycentric weights, or the nearest training sample for the queries outside the training data.
+
+        Args:
+            query (np.ndarray): Inputs, restricted to the columns that change between training samples, shape ``(m, n_active)``.
+
+        Returns:
+            Tuple[np.ndarray, np.ndarray]: Training samples and weights of each query, both of shape ``(m, n_active + 1)``.
         """
         ndim = query.shape[1]
         idx  = np.zeros((len(query), ndim + 1), dtype=np.int64)
@@ -382,6 +453,15 @@ class LinearInterpolator(_TabularInterpolator):
         return idx, w
 
     def _predict(self, query: np.ndarray) -> np.ndarray:
+        r"""
+        Barycentric combination of the outputs of the training samples around each query (see :meth:`_TabularInterpolator._predict`).
+
+        Args:
+            query (np.ndarray): Inputs, restricted to the columns that change between training samples, shape ``(m, n_active)``.
+
+        Returns:
+            np.ndarray: Flattened outputs, shape ``(m, n_outputs)``.
+        """
         return self._weighted_mean(*self._neighbours(query))
 
 
@@ -407,21 +487,38 @@ class KNNInterpolator(_TabularInterpolator):
         model_name: str = "knn_interpolator",
         verbose:    bool = True,
     ):
-        if k < 1:
-            raiseError(f"k must be at least 1, got {k}")
-        if power <= 0:
-            raiseError(f"power must be positive, got {power}")
         self.k     = int(k)
         self.power = float(power)
         super().__init__(model_name=model_name, verbose=verbose)
 
     def _config(self) -> Dict:
+        r"""
+        Constructor arguments of the model (see :meth:`_TabularInterpolator._config`).
+
+        Returns:
+            Dict: The arguments, by name.
+        """
         return {"k": self.k, "power": self.power, "model_name": self.model_name}
 
     def _setup(self, inputs: np.ndarray) -> None:
+        r"""
+        Build the tree of the training inputs.
+
+        Args:
+            inputs (np.ndarray): Training inputs, restricted to the columns that change between samples, shape ``(n_samples, n_active)``.
+        """
         self._tree = cKDTree(inputs)
 
     def _predict(self, query: np.ndarray) -> np.ndarray:
+        r"""
+        Inverse distance weighted mean of the outputs of the nearest training samples (see :meth:`_TabularInterpolator._predict`).
+
+        Args:
+            query (np.ndarray): Inputs, restricted to the columns that change between training samples, shape ``(m, n_active)``.
+
+        Returns:
+            np.ndarray: Flattened outputs, shape ``(m, n_outputs)``.
+        """
         k         = min(self.k, self._tree.n)
         dist, idx = self._tree.query(query, k=k)
         dist, idx = dist.reshape(len(query), k), idx.reshape(len(query), k)
@@ -468,23 +565,35 @@ class RBFInterpolator(_TabularInterpolator):
         model_name: str = "rbf_interpolator",
         verbose:    bool = True,
     ):
-        if neighbors is not None and neighbors < 1:
-            raiseError(f"neighbors must be at least 1, got {neighbors}")
+        # Plain Python numbers, so that the configuration can be loaded with weights_only=True
         self.kernel    = kernel
-        self.epsilon   = epsilon
+        self.epsilon   = None if epsilon is None else float(epsilon)
         self.smoothing = float(smoothing)
-        self.degree    = degree
-        self.neighbors = neighbors
+        self.degree    = None if degree is None else int(degree)
+        self.neighbors = None if neighbors is None else int(neighbors)
         super().__init__(model_name=model_name, verbose=verbose)
 
     def _config(self) -> Dict:
+        r"""
+        Constructor arguments of the model (see :meth:`_TabularInterpolator._config`).
+
+        Returns:
+            Dict: The arguments, by name.
+        """
         return {"kernel": self.kernel, "epsilon": self.epsilon, "smoothing": self.smoothing, "degree": self.degree,
                 "neighbors": self.neighbors, "model_name": self.model_name}
 
     def _build_rbf(self, points: np.ndarray, values: np.ndarray, neighbors: int = None):
         r"""
-        ``scipy.interpolate.RBFInterpolator`` from ``points`` to ``values`` with the kernel, epsilon, smoothing and degree of the model, using the
-        ``neighbors`` nearest points (clamped to the number of points) or all of them if ``None``.
+        ``scipy.interpolate.RBFInterpolator`` with the kernel, epsilon, smoothing and degree of the model.
+
+        Args:
+            points (np.ndarray): Points where the values are known, shape ``(n, n_dims)``.
+            values (np.ndarray): Values at those points, shape ``(n, n_values)``.
+            neighbors (int, optional): Number of nearest points used for each input, clamped to the number of points. ``None`` uses all of them (default: ``None``).
+
+        Returns:
+            scipy.interpolate.RBFInterpolator: The interpolator.
         """
         if neighbors is not None:
             neighbors = min(int(neighbors), len(points))
@@ -496,21 +605,45 @@ class RBFInterpolator(_TabularInterpolator):
     @staticmethod
     def _evaluate_rbf(rbf, query: np.ndarray) -> np.ndarray:
         r"""
-        Evaluate an RBF interpolator. A local one solves a system for the nearest training samples of each input, which fails if they do not determine
-        the polynomial of the kernel (e.g. they all share the value of an input, as on gridded parameters).
+        Evaluate an RBF interpolator.
+
+        Args:
+            rbf (scipy.interpolate.RBFInterpolator): The interpolator.
+            query (np.ndarray): Points to evaluate, shape ``(m, n_dims)``.
+
+        Returns:
+            np.ndarray: Interpolated values, shape ``(m, n_values)``.
         """
+        # A local interpolator solves a system for the nearest training samples of each input, which fails if they do not determine
+        # the polynomial of the kernel (e.g. they all share the value of an input, as on gridded parameters)
         try:
             return rbf(query)
         except np.linalg.LinAlgError as e:
             raiseError(f"RBF interpolation failed: {str(e).rstrip('.')}. The nearest training samples of some inputs do not determine the polynomial of the kernel "
-                       f"(e.g. they all share the value of an input): use more neighbors, or a kernel with a lower polynomial degree such as 'linear'")
+                       f"(e.g. they all share the value of an input): use more <neighbors>, or a kernel with a lower polynomial degree such as <'linear'>")
 
     def _setup(self, inputs: np.ndarray) -> None:
+        r"""
+        Fit the RBF interpolator of the outputs.
+
+        Args:
+            inputs (np.ndarray): Training inputs, restricted to the columns that change between samples, shape ``(n_samples, n_active)``.
+        """
+        # The global system is dense: warn before it takes too long or runs out of memory
         if self.neighbors is None and len(inputs) > 10000:
-            raiseWarning(f"Global RBF interpolation of {len(inputs)} training samples solves a dense system of that size. Set neighbors to make it local")
+            raiseWarning(f"Global RBF interpolation of <{len(inputs)}> training samples solves a dense system of that size: set <neighbors> to make it local")
         self._rbf = self._build_rbf(inputs, self._outputs.astype(np.float64), self.neighbors)
 
     def _predict(self, query: np.ndarray) -> np.ndarray:
+        r"""
+        Evaluate the RBF interpolator of the outputs (see :meth:`_TabularInterpolator._predict`).
+
+        Args:
+            query (np.ndarray): Inputs, restricted to the columns that change between training samples, shape ``(m, n_active)``.
+
+        Returns:
+            np.ndarray: Flattened outputs, shape ``(m, n_outputs)``.
+        """
         return self._evaluate_rbf(self._rbf, query)
 
 
@@ -528,7 +661,11 @@ class PODRBFInterpolator(RBFInterpolator):
     Args:
         n_modes (int or float, optional): Number of POD modes kept if it is an integer, or fraction of the energy (sum of the squared singular values)
             kept if it is a float in ``(0, 1]`` (default: ``0.9999``).
-        kernel, epsilon, smoothing, degree, neighbors: Parameters of the RBF interpolation of the coefficients, see :class:`RBFInterpolator`.
+        kernel (str, optional): Radial function of the interpolation of the coefficients, see :class:`RBFInterpolator` (default: ``"thin_plate_spline"``).
+        epsilon (float, optional): Shape parameter of the radial function, see :class:`RBFInterpolator` (default: ``None``).
+        smoothing (float, optional): Smoothing parameter, see :class:`RBFInterpolator` (default: ``0.0``).
+        degree (int, optional): Degree of the added polynomial, see :class:`RBFInterpolator` (default: ``None``).
+        neighbors (int, optional): Number of nearest training cases used for each input, see :class:`RBFInterpolator` (default: ``None``).
         model_name (str, optional): Base name for checkpoints (default: ``"pod_rbf_interpolator"``).
         verbose (bool, optional): Print the hyperparameters on construction (default: ``True``).
     """
@@ -543,16 +680,27 @@ class PODRBFInterpolator(RBFInterpolator):
         model_name: str = "pod_rbf_interpolator",
         verbose:    bool = True,
     ):
+        # An integer is a number of modes and a float a fraction of the energy
         is_int = isinstance(n_modes, (int, np.integer)) and not isinstance(n_modes, bool)
-        if (is_int and n_modes < 1) or (not is_int and not 0 < n_modes <= 1):
-            raiseError(f"n_modes must be a number of modes (integer >= 1) or a fraction of energy in (0, 1], got {n_modes}")
         self.n_modes = int(n_modes) if is_int else float(n_modes)
         super().__init__(kernel=kernel, epsilon=epsilon, smoothing=smoothing, degree=degree, neighbors=neighbors, model_name=model_name, verbose=verbose)
 
     def _config(self) -> Dict:
+        r"""
+        Constructor arguments of the model (see :meth:`_TabularInterpolator._config`).
+
+        Returns:
+            Dict: The arguments, by name.
+        """
         return {"n_modes": self.n_modes, **super()._config()}
 
     def _setup(self, inputs: np.ndarray) -> None:
+        r"""
+        Compute the POD of the training fields and fit the RBF interpolator of their coefficients.
+
+        Args:
+            inputs (np.ndarray): Training inputs, restricted to the columns that change between samples, shape ``(n_samples, n_active)``.
+        """
         self._require_fields()
         X = np.ascontiguousarray(self._outputs.T, dtype=np.float64)    # Snapshot matrix, (n_outputs, n_samples)
         n_rows, n_cols = X.shape
@@ -576,6 +724,15 @@ class PODRBFInterpolator(RBFInterpolator):
         self._rbf   = self._build_rbf(inputs, (S[:, None] * V).T, self.neighbors)
 
     def _predict(self, query: np.ndarray) -> np.ndarray:
+        r"""
+        Mean field plus the POD modes weighted by the interpolated coefficients (see :meth:`_TabularInterpolator._predict`).
+
+        Args:
+            query (np.ndarray): Inputs, restricted to the columns that change between training samples, shape ``(m, n_active)``.
+
+        Returns:
+            np.ndarray: Flattened outputs, shape ``(m, n_outputs)``.
+        """
         return self._mean + self._evaluate_rbf(self._rbf, query) @ self._modes.T
 
 
@@ -594,7 +751,10 @@ class IsomapRBFInterpolator(RBFInterpolator):
         n_components (int, optional): Dimension of the embedding. ``None`` uses the number of inputs that change between training cases (default: ``None``).
         n_neighbors (int, optional): Number of neighbours of each case in the Isomap neighbourhood graph (default: ``8``).
         backmap_neighbors (int, optional): Number of nearest training cases in the embedding used to interpolate the field. ``None`` uses all of them (default: ``None``).
-        kernel, epsilon, smoothing, degree: Parameters of both RBF interpolations, see :class:`RBFInterpolator` (default kernel: ``"thin_plate_spline"``).
+        kernel (str, optional): Radial function of both RBF interpolations, see :class:`RBFInterpolator` (default: ``"thin_plate_spline"``).
+        epsilon (float, optional): Shape parameter of the radial function, see :class:`RBFInterpolator` (default: ``None``).
+        smoothing (float, optional): Smoothing parameter, see :class:`RBFInterpolator` (default: ``0.0``).
+        degree (int, optional): Degree of the added polynomial, see :class:`RBFInterpolator` (default: ``None``).
         model_name (str, optional): Base name for checkpoints (default: ``"isomap_rbf_interpolator"``).
         verbose (bool, optional): Print the hyperparameters on construction (default: ``True``).
     """
@@ -610,33 +770,43 @@ class IsomapRBFInterpolator(RBFInterpolator):
         model_name:        str = "isomap_rbf_interpolator",
         verbose:           bool = True,
     ):
-        if n_components is not None and n_components < 1:
-            raiseError(f"n_components must be at least 1, got {n_components}")
-        if n_neighbors < 1 or (backmap_neighbors is not None and backmap_neighbors < 1):
-            raiseError(f"n_neighbors and backmap_neighbors must be at least 1, got {n_neighbors} and {backmap_neighbors}")
-        self.n_components      = n_components
+        self.n_components      = None if n_components is None else int(n_components)
         self.n_neighbors       = int(n_neighbors)
         self.backmap_neighbors = None if backmap_neighbors is None else int(backmap_neighbors)
         # The interpolation to the embedding is global, and backmap_neighbors sets the one back to the fields
         super().__init__(kernel=kernel, epsilon=epsilon, smoothing=smoothing, degree=degree, neighbors=None, model_name=model_name, verbose=verbose)
 
     def _config(self) -> Dict:
+        r"""
+        Constructor arguments of the model (see :meth:`_TabularInterpolator._config`).
+
+        Returns:
+            Dict: The arguments, by name.
+        """
         return {
             "n_components": self.n_components, "n_neighbors": self.n_neighbors, "backmap_neighbors": self.backmap_neighbors,
             "kernel": self.kernel, "epsilon": self.epsilon, "smoothing": self.smoothing, "degree": self.degree, "model_name": self.model_name,
         }
 
     def _setup(self, inputs: np.ndarray) -> None:
+        r"""
+        Embed the training fields with Isomap and fit the RBF interpolators to the embedding and back to the fields.
+
+        Args:
+            inputs (np.ndarray): Training inputs, restricted to the columns that change between samples, shape ``(n_samples, n_active)``.
+        """
         self._require_fields()
         n_samples = len(inputs)
         n_components = self.n_components if self.n_components is not None else inputs.shape[1]
+        # Isomap needs fewer neighbours and components than cases, and fails with an obscure error otherwise (e.g. in an Optuna search)
         if n_components >= n_samples or self.n_neighbors >= n_samples:
-            raiseError(f"n_components ({n_components}) and n_neighbors ({self.n_neighbors}) must be smaller than the number of training cases ({n_samples})")
+            raiseError(f"<n_components={n_components}> and <n_neighbors={self.n_neighbors}> must be smaller than the number of training cases <{n_samples}>")
 
         X = np.ascontiguousarray(self._outputs.T, dtype=np.float64)    # Snapshot matrix, (n_outputs, n_samples)
         Y, R, _ = MANIFOLD.isomap(X, n_components, self.n_neighbors, verbose=False)
+        # Isomap only embeds the largest connected component: the embedding would silently miss cases
         if Y.shape[1] != n_samples:
-            raiseError(f"The Isomap neighbourhood graph of the training cases is disconnected (only {Y.shape[1]} of {n_samples} cases embedded). Increase n_neighbors")
+            raiseError(f"The Isomap neighbourhood graph of the training cases is disconnected (only <{Y.shape[1]}> of <{n_samples}> cases embedded): increase <n_neighbors>")
 
         self.residual_variance = R
         self._embedding    = np.ascontiguousarray(Y.T)
@@ -644,4 +814,13 @@ class IsomapRBFInterpolator(RBFInterpolator):
         self._to_field     = self._build_rbf(self._embedding, self._outputs.astype(np.float64), self.backmap_neighbors)
 
     def _predict(self, query: np.ndarray) -> np.ndarray:
+        r"""
+        Interpolate the embedding coordinates of each query and, from them, its field (see :meth:`_TabularInterpolator._predict`).
+
+        Args:
+            query (np.ndarray): Inputs, restricted to the columns that change between training samples, shape ``(m, n_active)``.
+
+        Returns:
+            np.ndarray: Flattened outputs, shape ``(m, n_outputs)``.
+        """
         return self._evaluate_rbf(self._to_field, self._evaluate_rbf(self._to_embedding, query))

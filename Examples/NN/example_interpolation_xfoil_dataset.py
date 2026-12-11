@@ -2,7 +2,7 @@
 #
 # Example comparing the classical interpolators (linear, k-NN, RBF, POD+RBF and Isomap+RBF) with an MLP.
 #
-# Last revision: 27/11/2026
+# Last revision: 11/12/2026
 
 import os, time, numpy as np, torch, matplotlib.pyplot as plt
 import pyLOM, pyLOM.NN
@@ -12,8 +12,16 @@ device = pyLOM.NN.select_device("cpu") # Force CPU for this example, if left in 
 
 
 def cp_plot(x, y_true, y_preds, params, cases, path):
-    """
-    Auxiliary function to plot the pressure coefficient of some test cases
+    r"""
+    Auxiliary function to plot the pressure coefficient of some test cases.
+
+    Args:
+        x (np.ndarray): Chordwise coordinate of the points, shape ``(n_points,)``.
+        y_true (np.ndarray): True Cp of the test cases, shape ``(n_test_cases, n_points)``.
+        y_preds (dict): Predicted Cp of the test cases by each model, by name.
+        params (np.ndarray): Re and AoA of the test cases, shape ``(n_test_cases, 2)``.
+        cases (list): Test cases to plot.
+        path (str): Path of the figure.
     """
     plt.figure(figsize=(6 * len(cases), 5))
     for j, case in enumerate(cases):
@@ -74,6 +82,15 @@ points = pyLOM.NN.Dataset(
 )
 
 def rows_of(case_indices):
+    r"""
+    Rows of the dataset by points that belong to some cases.
+
+    Args:
+        case_indices (list): Indices of the cases.
+
+    Returns:
+        list: Indices of the rows, ``n_points`` for each case.
+    """
     return (torch.as_tensor(case_indices)[:, None] * n_points + torch.arange(n_points)).reshape(-1).tolist()
 
 points_train, points_test = Subset(points, rows_of(cases_train.indices)), Subset(points, rows_of(cases_test.indices))
@@ -92,7 +109,7 @@ models = {
 }
 
 
-## MLP, with the same set up as in example_MLP_xfoil_dataset.py
+## MLP, with the same set up as in example_MLP_xfoil_dataset.py (its learning rate decay given as a StepLR scheduler)
 sample_input, sample_output = points_train[0]
 mlp = pyLOM.NN.MLP(
     input_size=sample_input.shape[0],
@@ -105,8 +122,8 @@ mlp = pyLOM.NN.MLP(
 mlp_params = {
     "epochs": 250,
     "lr": 0.00015,
-    "lr_gamma": 0.98,
-    "lr_scheduler_step": 15,
+    "scheduler_class": torch.optim.lr_scheduler.StepLR,
+    "scheduler_kwargs": {"step_size": 15, "gamma": 0.98},
     "batch_size": 512,
     "loss_fn": torch.nn.MSELoss(),
     "optimizer_class": torch.optim.Adam,
@@ -143,7 +160,7 @@ for name, y_pred in y_preds.items():
 
 # Plot the interpolators by cases and the MLP
 plotted = {name: y_pred for name, y_pred in y_preds.items() if "(points)" not in name}
-cp_plot(d.xyz[:, 0], y_true, plotted, params[cases_test.indices], cases=[0, 1, 2], path=RESUDIR + '/cp_test_cases.png')
+cp_plot(d.xyz[:, 0], y_true, plotted, params[cases_test.indices], cases=[0, 1, 2], path=os.path.join(RESUDIR, 'cp_test_cases.png'))
 
 pyLOM.cr_info()
 plt.show()
