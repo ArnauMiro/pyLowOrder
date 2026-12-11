@@ -4,7 +4,7 @@
 #
 # RBF-ELM (Radial Basis Function-augmented Extreme Learning Machine) class.
 #
-# Last rev: 08/12/2026
+# Last rev: 11/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -743,6 +743,12 @@ class RBFELM(nn.Module):
             return space
 
         def optimization_function(trial) -> float:
+            r"""
+            Objective of the study: trains the model of the trial and returns its evaluation loss.
+
+            Args:
+                trial (optuna.Trial): The trial.
+            """
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
 
@@ -1392,6 +1398,12 @@ class MultiRBFELM:
             return space
 
         def optimization_function(trial) -> float:
+            r"""
+            Objective of the study: trains the model of the trial and returns its evaluation loss.
+
+            Args:
+                trial (optuna.Trial): The trial.
+            """
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
 

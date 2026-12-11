@@ -207,6 +207,12 @@ class Dataset(torch.utils.data.Dataset):
 
         - With ``squeeze_last_dim`` the dummy mesh axis (``mesh_shape=(1,)``) and a
           singleton channel axis are removed, in either layout.
+
+        Args:
+            variables_out (tuple or list): Output variables, one array per channel.
+            outputs_scaler (ScalerProtocol): Scaler of the outputs, or ``None``.
+            squeeze_last_dim (bool, optional): Whether to remove the dummy mesh axis and a singleton channel axis (default: ``True``).
+            channels_last (bool, optional): Whether to put the channel axis last (default: ``False``).
         """
         # 1) Normalise every channel to a torch tensor without leaving its device.
         #    torch.as_tensor is a no-op for a tensor that is already of the right
