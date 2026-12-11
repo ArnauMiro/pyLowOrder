@@ -7,7 +7,7 @@
 # uses to evaluate the model in C++ and compare it with Python.
 # Run it from the folder that holds DATA, then follow the steps in MLP_Eval.cpp.
 #
-# Last rev: 08/12/2026
+# Last rev: 11/12/2026
 import os, numpy as np, torch
 import pyLOM, pyLOM.NN
 
@@ -45,8 +45,8 @@ output_scaler.save(os.path.join(RESUDIR,'outputs_scaler.json'))
 training_params = {
     "epochs": 100,
     "lr": 0.00015,
-    "lr_gamma": 0.98,
-    "lr_scheduler_step": 15,
+    "scheduler_class": torch.optim.lr_scheduler.StepLR,
+    "scheduler_kwargs": {"step_size": 15, "gamma": 0.98},
     "batch_size": 512,
     "loss_fn": torch.nn.MSELoss(),
     "optimizer_class": torch.optim.Adam,
