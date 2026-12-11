@@ -844,13 +844,13 @@ class KAN(nn.Module):
 
 class KAN_SIN(KAN):
     r"""
-    KAN model with a sine layer at the beginning: the input layer of the KAN is replaced by ``SineLayer(input_size, nneuron_sin, sigma)``, whose outputs feed the next KAN layer.
+    KAN model with a sine layer at the beginning: the inputs go through a sine layer of ``nneuron_sin`` neurons, whose outputs feed the KAN.
 
     Args:
         *args: Positional arguments of :class:`KAN`.
         nneuron_sin (int): Number of neurons of the sine layer.
         sigma (float, optional): Standard deviation of the initial weights of the sine layer (default: ``1.0``).
-        **kwargs: Keyword arguments of :class:`KAN`. ``input_domain`` does not apply, since the inputs go through the sine layer.
+        **kwargs: Keyword arguments of :class:`KAN`. ``input_domain`` is not used, since the inputs of the KAN are the sine features.
     """
 
     def __init__(
@@ -864,15 +864,9 @@ class KAN_SIN(KAN):
         self.nneuron_sin = nneuron_sin
         self.sigma = sigma
 
-        if self.input_domain is not None:
-            raiseWarning("input_domain is not used by KAN_SIN, whose inputs go through the sine layer")
-        self.input = SineLayer(self.input_size, self.nneuron_sin, self.sigma)
-
-        # The sine features are already in [-1, 1], so the next layer gets neither the domain mapping nor tanh
-        if self.n_layers > 0:
-            self.kan_layers[0] = self._create_layer(self.nneuron_sin, self.hidden_size)
-        else:
-            self.output = self._create_layer(self.nneuron_sin, self.output_size)
+        # Sine layer in front of the KAN; the input layer of the KAN now takes its outputs, already in [-1, 1] (no domain mapping)
+        self.sine  = SineLayer(self.input_size, self.nneuron_sin, self.sigma)
+        self.input = self._create_layer(self.nneuron_sin, self.hidden_size)
         self.to(self.device)
 
         if kwargs.get("verbose", True):
@@ -882,6 +876,18 @@ class KAN_SIN(KAN):
             pprint(0,
                 f"\ttotal_size (trained params):\t{sum(p.numel() for p in self.parameters() if p.requires_grad)}"
             )
+
+    def forward(self, x):
+        r"""
+        Do a forward evaluation of the data: the sine layer followed by the KAN.
+
+        Args:
+            x (torch.Tensor): Input data to the neural network.
+
+        Returns:
+            torch.Tensor: Prediction of the neural network.
+        """
+        return super().forward(self.sine(x))
 
     def _define_checkpoint(self):
         r"""
