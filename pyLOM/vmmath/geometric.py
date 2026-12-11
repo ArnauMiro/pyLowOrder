@@ -31,19 +31,15 @@ def euclidean_d(X):
 	p = cp if type(X) is cp.ndarray else np
 	# Extract dimensions
 	_,M = X.shape
-	# Initialize distance matrix
+	# Local squared distances on the partition, column i against the next ones
 	D = p.zeros((M,M),X.dtype)
-	for i in range(M):
-		for j in range(i+1,M,1):
-			# Local sum on the partition
-			d2 = p.sum((X[:,i]-X[:,j])*(X[:,i]-X[:,j]))
-			# Global sum over the partitions
-			dG = p.sqrt(mpi_reduce(d2,all=True))
-			# Fill output
-			D[i,j] = dG
-			D[j,i] = dG
+	for i in range(M-1):
+		d = X[:,i+1:] - X[:,i,None]
+		D[i,i+1:] = p.sum(d*d,axis=0)
+	# Global sum over the partitions, all the pairs at once
+	D = mpi_reduce(D,all=True)
 	# Return the distance matrix
-	return D
+	return p.sqrt(D + D.T)
 
 
 @cr('math.cellCenters')
