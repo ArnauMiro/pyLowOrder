@@ -15,6 +15,14 @@ from ..              import DEVICE
 from ...utils.errors import raiseError
 from ...utils.parall import pprint
 
+# Add optuna as an optional dependency
+try:
+    from optuna.trial import FixedTrial
+except Exception:
+    def FixedTrial(*args, **kwargs):
+        r"""Placeholder for optuna's FixedTrial, raises an error when called because optuna is not available."""
+        raiseError('Package <optuna> should be installed or fixed to use <trial_params>')
+
 def set_seed(seed:int=-1) -> None:
     r"""
     Set the random seed for full reproducibility across Python, NumPy, and PyTorch.
@@ -299,7 +307,6 @@ def trial_params(optimization_params: Dict, params: Dict, fixed: Sequence[str] =
     Returns:
         Dict: The parameters, to build the model and to train it.
     """
-    from optuna.trial import FixedTrial
     return suggest_params(optimization_params, FixedTrial(params), fixed=fixed)
 
 
@@ -311,12 +318,8 @@ def _suggest_batch_scaled(name, space, params, trial):
     # value = base * (batch_size / reference) ** exponent, with base sampled in log scale: the search space of the
     # samplers is fixed (base and the batch size are independent), but the range of the value moves with the batch size
     batch_key = space.get("batch_key", "batch_size")
-    if batch_key not in params:
-        raiseError(f"'{name}' is scaled with the batch size '{batch_key}', which is not a parameter")
     low, high, reference = space["low"], space["high"], space["reference"]
     exponent = space.get("exponent", 0.5)
-    if not 0 < low < high or not reference > 0:
-        raiseError(f"The bounds of '{name}' must satisfy 0 < low < high and reference > 0, got {low}, {high} and {reference}")
     value = trial.suggest_float(f"{name}_ref", low, high, log=True) * (params[batch_key] / reference) ** exponent
     # Optuna only stores base: the value is kept as a user attribute of the trial
     trial.set_user_attr("derived_params", {**trial.user_attrs.get("derived_params", {}), name: value})
@@ -325,19 +328,13 @@ def _suggest_batch_scaled(name, space, params, trial):
 
 def _suggest_value(name, space, trial):
     if isinstance(space, dict):
-        if _is_batch_scaled(space):
-            raiseError(f"'{name}': batch_scaled is only supported for top-level parameters")
         if space.get("type") == "pow2":
             # Sampled through its exponent, so that the samplers see an ordered integer
             low, high = space["low"], space["high"]
-            if not (_is_power_of_2(low) and _is_power_of_2(high)):
-                raiseError(f"The bounds of '{name}' must be powers of two, got {low} and {high}")
             return 2 ** trial.suggest_int(f"{name}_log2", int(low).bit_length() - 1, int(high).bit_length() - 1)
         if space.get("type") == "towards_one":
             # A value just below 1 (e.g. the gamma of a scheduler): 1 - value is sampled in log scale, as an ordered float
             low, high = space["low"], space["high"]
-            if not 0 < low < high < 1:
-                raiseError(f"The bounds of '{name}' must satisfy 0 < low < high < 1, got {low} and {high}")
             return 1.0 - trial.suggest_float(f"{name}_one_minus", 1.0 - high, 1.0 - low, log=True)
         if "type" in space:
             return get_optimizing_value(name, space, trial)
