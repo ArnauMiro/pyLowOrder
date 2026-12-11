@@ -6,7 +6,9 @@
 #
 # Last rev: 09/07/2021
 from __future__ import print_function
-import numpy as np ## Only for documentation
+import numpy as np
+
+from ..utils.gpu    import cp
 
 from ..vmmath       import vecmat, matmul, temporal_mean, subtract_mean, temporal_variance, norm_variance, svd, tsqr_svd, randomized_svd, compute_truncation_residual
 from ..utils        import check_svd_method
@@ -15,7 +17,7 @@ from ..utils.cr     import cr_nvtx as cr, cr_nvtx_block
 
 ## POD run method
 @cr('POD.run')
-def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, method:str='tsqr_svd', r:int=1, q:int=3, seed:int=-1):
+def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, method:str='tsqr_svd', r:int=1, q:int=3, seed:int=-1, W:np.ndarray=None):
 	r'''
 	Proper orthogonal decomposition of a snapshot matrix.
 
@@ -30,10 +32,12 @@ def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, method:
 		r (int, optional): Number of modes of the randomized SVD (default: ``1``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
 		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method='randomized' (default: ``-1``).
+		W (np.ndarray, optional): Local rows of the diagonal of the inner product weight matrix (M,); no weighting when None (default: ``None``).
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the spatial modes U (M,K), singular values S (K,) and temporal coefficients VT (K,N).
 	'''
+	cnp = cp if type(X) is cp.ndarray else np
 	check_svd_method(method,X.shape[0],X.shape[1],r,caller='POD.run')
 	if remove_mean:
 		with cr_nvtx_block('POD.temporal_mean'):
@@ -47,6 +51,10 @@ def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, method:
 				Y = subtract_mean(X,X_mean)
 	else:
 		Y = X.copy()
+	# Energy norm: scale the data by the square root of the diagonal of W
+	W_sqrt = None if W is None else cnp.sqrt(W).astype(X.dtype)
+	if W_sqrt is not None:
+		Y = vecmat(W_sqrt,Y)
 	# Compute SVD
 	with cr_nvtx_block('POD.SVD'):
 		if method == 'randomized':
@@ -55,6 +63,9 @@ def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, method:
 			U,S,V = svd(Y)
 		else:
 			U,S,V = tsqr_svd(Y)
+	# Recover the physical, W-orthonormal modes from the transformed ones
+	if W_sqrt is not None:
+		U = vecmat(1/W_sqrt,U)
 	# Return
 	return U,S,V
 

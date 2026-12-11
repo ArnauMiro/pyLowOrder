@@ -11,7 +11,7 @@ from __future__ import print_function
 import numpy as np
 
 from ..utils.gpu import cp
-from ..vmmath    import matmul, matmulp, transpose, eigen, cholesky, diag, vandermonde, conj, inv, multi_svd, compute_truncation_residual
+from ..vmmath    import vecmat, matmul, matmulp, transpose, eigen, cholesky, diag, vandermonde, conj, inv, multi_svd, compute_truncation_residual
 from ..POD.multi import _remove_means
 from ..utils.cr  import cr_nvtx as cr, cr_nvtx_block
 
@@ -56,7 +56,7 @@ def _order_modes(muReal, muImag, Phi, bJov):
 
 ## DMD run method for several datasets
 @cr('DMD.runMulti')
-def runMulti(X:list, r:float, remove_mean:bool=True, mean:str='dataset', method:str='randomized', seed:int=-1, **kwargs):
+def runMulti(X:list, r:float, remove_mean:bool=True, mean:str='dataset', method:str='randomized', seed:int=-1, W:np.ndarray=None, **kwargs):
 	r'''
 	DMD analysis of several datasets together. Every dataset is a time series of its own: the
 	snapshot pairs are taken inside each dataset, never across two of them, and all the datasets
@@ -70,6 +70,7 @@ def runMulti(X:list, r:float, remove_mean:bool=True, mean:str='dataset', method:
 		mean (str, optional): ``'dataset'`` (each dataset removes its own mean) or ``'global'`` (one mean over all the snapshots). No effect when remove_mean=False (default: ``'dataset'``).
 		method (str, optional): how to compute the SVD of the joined snapshots, as in POD.runMulti: ``'padding'``, ``'gram'``, ``'common'``, ``'randomized'`` or ``'streaming'`` (default: ``'randomized'``).
 		seed (int, optional): seed for reproducibility of randomized operations; -1 picks a random one (default: ``-1``).
+		W (np.ndarray, optional): Local rows of the diagonal of the inner product weight matrix (M,); no weighting when None (default: ``None``).
 		**kwargs: method specific options, as in POD.runMulti: q (int) power iterations and osampl (int) oversampling (default: ``3`` and ``10``); qr (str) QR of each dataset in 'common', ``'exact'`` or ``'randomized'`` (default: ``'exact'``).
 
 	Returns:
@@ -80,6 +81,11 @@ def runMulti(X:list, r:float, remove_mean:bool=True, mean:str='dataset', method:
 	if remove_mean:
 		with cr_nvtx_block('DMD.temporal_mean'):
 			X = _remove_means(X,mean)
+
+	# Energy norm: scale the data by the square root of the diagonal of W
+	W_sqrt = None if W is None else p.sqrt(W).astype(X[0].dtype)
+	if W_sqrt is not None:
+		X = [vecmat(W_sqrt,Xi) for Xi in X]
 
 	# Snapshot pairs inside each dataset: a column slice is not contiguous, and the compiled routines need it
 	with cr_nvtx_block('DMD.split_snapshots'):
@@ -114,6 +120,9 @@ def runMulti(X:list, r:float, remove_mean:bool=True, mean:str='dataset', method:
 		w      = cp.asarray(w)      if type(Atilde) is cp.ndarray else w
 		# Mode computation: matmul needs both matrices in the same dtype
 		Phi = matmul(ZVS.astype(np.result_type(ZVS.dtype, w.dtype)), w)/(muReal + muImag*1J)
+		# Recover the physical modes from the transformed ones
+		if W_sqrt is not None:
+			Phi = vecmat((1/W_sqrt).astype(Phi.dtype),Phi)
 
 	# Amplitudes according to: Jovanovic et. al. 2014 DOI: 10.1063, for each dataset with
 	# its own time steps (Vandermonde matrix) and its own coefficients G_i = S V_i

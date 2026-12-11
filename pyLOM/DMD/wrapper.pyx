@@ -53,7 +53,7 @@ cdef int _method_code(str method):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _srun(float[:,::1] X, float r, int remove_mean, int method, int qpow, int seed):
+def _srun(float[:,::1] X, float r, int remove_mean, int method, int qpow, int seed, float[:] W):
 	'''
 	Run DMD analysis of a matrix X.
 
@@ -74,6 +74,9 @@ def _srun(float[:,::1] X, float r, int remove_mean, int method, int qpow, int se
 	cdef float *X_mean
 	cdef float *Y
 	cdef int iaux, icol, irow
+	cdef bint weighted = W is not None
+	cdef float *W_sqrt = NULL
+	cdef np.complex64_t *W_inv
 	# Output arrays:
 	# Allocate memory
 	Y  = <float*>malloc(m*n*sizeof(float))
@@ -89,6 +92,13 @@ def _srun(float[:,::1] X, float r, int remove_mean, int method, int qpow, int se
 			free(X_mean)
 	else:
 		memcpy(Y,&X[0,0],m*n*sizeof(float))
+
+	# Energy norm: scale the data by the square root of the diagonal of W
+	if weighted:
+		W_sqrt = <float*>malloc(m*sizeof(float))
+		for iaux in range(m):
+			W_sqrt[iaux] = <float>sqrt(<double>W[iaux])
+		c_svecmat(W_sqrt,Y,m,n)
 
 	# Get the first N-1 snapshots: Y1 = Y[:,:-1]
 	cdef float *Y1
@@ -207,6 +217,14 @@ def _srun(float[:,::1] X, float r, int remove_mean, int method, int qpow, int se
 				a = crealf(auxPhi[iaux*nr + icol])
 				b = cimagf(auxPhi[iaux*nr + icol])
 				auxPhi[iaux*nr + icol] = (a*c + b*d)/div + (b*c - a*d)/div*I
+		# Recover the physical modes from the transformed ones
+		if weighted:
+			W_inv = <np.complex64_t*>malloc(m*sizeof(np.complex64_t))
+			for iaux in range(m):
+				W_inv[iaux] = 1.0/W_sqrt[iaux] + 0*I
+			c_cvecmat(W_inv,auxPhi,m,nr)
+			free(W_inv)
+			free(W_sqrt)
 
 	# Amplitudes according to: Jovanovic et. al. 2014 DOI: 10.1063
 	cdef np.complex64_t *auxbJov
@@ -335,7 +353,7 @@ def _srun(float[:,::1] X, float r, int remove_mean, int method, int qpow, int se
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _drun(double[:,::1] X, double r, int remove_mean, int method, int qpow, int seed):
+def _drun(double[:,::1] X, double r, int remove_mean, int method, int qpow, int seed, double[:] W):
 	'''
 	Run DMD analysis of a matrix X.
 
@@ -356,6 +374,9 @@ def _drun(double[:,::1] X, double r, int remove_mean, int method, int qpow, int 
 	cdef double *X_mean
 	cdef double *Y
 	cdef int iaux, icol, irow
+	cdef bint weighted = W is not None
+	cdef double *W_sqrt = NULL
+	cdef np.complex128_t *W_inv
 	# Output arrays:
 	# Allocate memory
 	Y  = <double*>malloc(m*n*sizeof(double))
@@ -371,6 +392,13 @@ def _drun(double[:,::1] X, double r, int remove_mean, int method, int qpow, int 
 			free(X_mean)
 	else:
 		memcpy(Y,&X[0,0],m*n*sizeof(double))
+
+	# Energy norm: scale the data by the square root of the diagonal of W
+	if weighted:
+		W_sqrt = <double*>malloc(m*sizeof(double))
+		for iaux in range(m):
+			W_sqrt[iaux] = <double>sqrt(<double>W[iaux])
+		c_dvecmat(W_sqrt,Y,m,n)
 
 	#Get the first N-1 snapshots: Y1 = Y[:,:-1]
 	cdef double *Y1
@@ -489,6 +517,14 @@ def _drun(double[:,::1] X, double r, int remove_mean, int method, int qpow, int 
 				a = creal(auxPhi[iaux*nr + icol])
 				b = cimag(auxPhi[iaux*nr + icol])
 				auxPhi[iaux*nr + icol] = (a*c + b*d)/div + (b*c - a*d)/div*J
+		# Recover the physical modes from the transformed ones
+		if weighted:
+			W_inv = <np.complex128_t*>malloc(m*sizeof(np.complex128_t))
+			for iaux in range(m):
+				W_inv[iaux] = 1.0/W_sqrt[iaux] + 0*J
+			c_zvecmat(W_inv,auxPhi,m,nr)
+			free(W_inv)
+			free(W_sqrt)
 
 	# Amplitudes according to: Jovanovic et. al. 2014 DOI: 10.1063
 	cdef np.complex128_t *auxbJov
@@ -618,7 +654,7 @@ def _drun(double[:,::1] X, double r, int remove_mean, int method, int qpow, int 
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def run(real[:,::1] X, real r, int remove_mean=True, str method='tsqr_svd', int q=3, int seed=-1):
+def run(real[:,::1] X, real r, int remove_mean=True, str method='tsqr_svd', int q=3, int seed=-1, real[:] W=None):
 	r'''
 	Dynamic mode decomposition of a snapshot matrix.
 
@@ -636,6 +672,7 @@ def run(real[:,::1] X, real r, int remove_mean=True, str method='tsqr_svd', int 
 		method (str, optional): SVD algorithm of the POD basis of the first N-1 snapshots, as in POD.run: ``'tsqr_svd'`` (at least N-1 rows on each rank with rows), ``'svd'`` (serial only, any shape, e.g. a wide latent space) or ``'randomized'`` (at least r rows on each rank with rows). Not the same option as the method of runMulti (default: ``'tsqr_svd'``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
 		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method='randomized' (default: ``-1``).
+		W (np.ndarray, optional): Local rows of the diagonal of the inner product weight matrix (M,); no weighting when None (default: ``None``).
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: Real part of the eigenvalues muReal (K,), imaginary part muImag (K,), local rows of the modes Phi (M,K) and amplitudes bJov (K,).
@@ -648,9 +685,9 @@ def run(real[:,::1] X, real r, int remove_mean=True, str method='tsqr_svd', int 
 	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
 	seed = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed
 	if real is double:
-		return _drun(X,r,remove_mean,imethod,q,seed)
+		return _drun(X,r,remove_mean,imethod,q,seed,W)
 	else:
-		return _srun(X,r,remove_mean,imethod,q,seed)
+		return _srun(X,r,remove_mean,imethod,q,seed,W)
 
 
 ## DMD frequency damping
