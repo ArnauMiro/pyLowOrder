@@ -4,7 +4,7 @@
 #
 # MLP (Multilayer Perceptron) class.
 #
-# Last rev: 08/12/2026
+# Last rev: 11/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -257,12 +257,12 @@ class MLP(nn.Module):
 
         # save_best and early stopping compare evaluation losses: without an eval_dataset they are switched off
         if eval_dataset is None and (save_best or early_stopping_patience is not None):
-            raiseWarning("save_best and early_stopping_patience need an eval_dataset: they are ignored")
+            raiseWarning("<save_best> and <early_stopping_patience> need an <eval_dataset>: they are ignored")
             save_best, early_stopping_patience = False, None
         best_model_file = None
         if save_best:
             if save_logs_path is None:
-                raiseWarning("save_best needs a save_logs_path: the model of the best epoch is not saved")
+                raiseWarning("<save_best> needs a <save_logs_path>: the model of the best epoch is not saved")
             else:
                 best_model_dir = os.path.dirname(save_logs_path) if save_logs_path.endswith(".npy") else save_logs_path
                 best_model_file = os.path.join(best_model_dir, f"best_model_{self._model_name}.pth")
@@ -288,14 +288,16 @@ class MLP(nn.Module):
             self.optimizer.load_state_dict(self.optimizer_state_dict)
             del self.optimizer_state_dict
             restored_lr = self.optimizer.param_groups[0]["lr"]
+            # The loaded state carries its own learning rate, which wins over lr
             if restored_lr != lr:
-                raiseWarning(f"Training resumes from the loaded optimizer state, with learning rate {restored_lr:.3e} instead of lr={lr:.3e}")
+                raiseWarning(f"Training resumes from the loaded optimizer state, with learning rate <{restored_lr:.3e}> instead of <lr={lr:.3e}>")
 
+        # A loaded scheduler state needs a scheduler to go into
         if hasattr(self, "scheduler_state_dict"):
             if self.scheduler is not None:
                 self.scheduler.load_state_dict(self.scheduler_state_dict)
             else:
-                raiseWarning("The loaded scheduler state is discarded because no scheduler_class was given")
+                raiseWarning("The loaded scheduler state is discarded because no <scheduler_class> was given")
             del self.scheduler_state_dict
 
         train_losses = []
@@ -341,6 +343,9 @@ class MLP(nn.Module):
                 self.train_dataloader.dataset.train()
 
             def closure():
+                r"""
+                Forward and backward pass of the current batch, for ``optimizer.step``.
+                """
                 self.optimizer.zero_grad()
                 loss_val = compute_loss(batch, mode="train")
                 loss_val.backward()
@@ -683,14 +688,27 @@ class MLP(nn.Module):
         """
         optimization_params = optuna_optimizer.optimization_params
         input_dim, output_dim = train_dataset[0][0].shape[0], train_dataset[0][1].shape[0]
+        # The metric of each trial is an evaluation loss
         if eval_dataset is None:
-            raiseError("create_optimized_model needs an eval_dataset to compute the metric to optimize")
+            raiseError("<create_optimized_model> needs an <eval_dataset> to compute the metric to optimize")
         default_epochs = inspect.signature(cls.fit).parameters["epochs"].default
 
         def build_model(params):
+            r"""
+            New model of the trial.
+
+            Args:
+                params (Dict): Parameters of the trial, including its ``seed``.
+            """
             return cls(input_dim, output_dim, **{"verbose": False, **params})
 
         def optimization_function(trial) -> float:
+            r"""
+            Objective of the study: samples the parameters of the trial and returns its value (see ``run_trial``).
+
+            Args:
+                trial (optuna.Trial): The trial.
+            """
             training_params = suggest_params(optimization_params, trial)
             return run_trial(trial, optuna_optimizer, build_model, training_params, train_dataset, eval_dataset, default_epochs)
 
