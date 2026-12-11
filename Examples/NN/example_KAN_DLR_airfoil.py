@@ -112,8 +112,9 @@ training_params = {
     "scheduler_class": torch.optim.lr_scheduler.StepLR,
     "scheduler_kwargs":{
         "gamma": 0.95,
-        "step_size": 3 * len(td_train) // 8
+        "step_size": 3 * len(td_train) // 8 # in batches: each 3 epochs
     },
+    "scheduler_step_on_epoch": False,
     "max_norm_grad": 0.5,
     "save_logs_path":RESUDIR,
 }
@@ -131,7 +132,7 @@ training_logs = pipeline.run()
 
 ## check saving and loading the model
 pipeline.model.save(os.path.join(RESUDIR,"model.pth"))
-model = pyLOM.NN.KAN.load(RESUDIR + "/model.pth")
+model = pyLOM.NN.KAN.load(os.path.join(RESUDIR, "model.pth"))
 # to predict from a dataset
 preds = model.predict(td_test, batch_size=256)
 # to predict from a tensor
@@ -146,8 +147,8 @@ evaluator = pyLOM.NN.RegressionEvaluator()
 evaluator(scaled_y, scaled_preds)
 evaluator.print_metrics()
 
-true_vs_pred_plot(scaled_y, scaled_preds, RESUDIR + '/true_vs_pred.png')
-plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], RESUDIR + '/train_test_loss.png')
+true_vs_pred_plot(scaled_y, scaled_preds, os.path.join(RESUDIR, 'true_vs_pred.png'))
+plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], os.path.join(RESUDIR, 'train_test_loss.png'))
 
 pyLOM.cr_info()
 plt.show()

@@ -25,6 +25,7 @@ class BaseObjective(ABC):
 
     Args:
         field_ref (np.ndarray): Reference field.
+        **kwargs: Not used.
     """
     def __init__(self, field_ref: np.ndarray, **kwargs):
         self.field_ref = field_ref
@@ -70,16 +71,16 @@ class BaseObjective(ABC):
         pass
 
 class MSEObjective(BaseObjective):
+    r"""
+    Mean squared error objective function for field optimization.
+
+    Args:
+        field_ref (np.ndarray): Reference field.
+    """
     def __init__(
         self,
         field_ref: np.ndarray,
     ):
-        r"""
-        Mean squared error objective function for field optimization.
-
-        Args:
-            field_ref (np.ndarray): Reference field.
-        """
         self.field_ref = field_ref
 
     def fun(
@@ -128,6 +129,7 @@ class MSEObjective(BaseObjective):
         Args:
             x (np.ndarray): Current point.
             v (np.ndarray): Direction tensor.
+            **kwargs: Not used.
 
         Returns:
             np.ndarray: The Hessian-vector product of the sum of squared differences between the modified and original field.
@@ -135,20 +137,20 @@ class MSEObjective(BaseObjective):
         return 2.0 * v
 
 class AreaWeightedObjective(BaseObjective):
+    r"""
+    Area-weighted objective function for surface field optimization.
+
+    Args:
+        field_ref (np.ndarray): Reference field.
+        areas (np.ndarray): Area associated with each surface element.
+        normalize (bool, optional): Whether to normalize by total area (default: ``True``).
+    """
     def __init__(
         self,
         field_ref: np.ndarray,
         areas: np.ndarray,
         normalize: bool = True,
     ):
-        r"""
-        Area-weighted objective function for surface field optimization.
-
-        Args:
-            field_ref (np.ndarray): Reference field.
-            areas (np.ndarray): Area associated with each surface element.
-            normalize (bool): Whether to normalize by total area (default: ``True``).
-        """
         self.field_ref = field_ref
         self.areas = areas
         self.normalize = normalize
@@ -163,6 +165,7 @@ class AreaWeightedObjective(BaseObjective):
 
         Args:
             field_mod (np.ndarray): Modified field.
+            **kwargs: Not used.
 
         Returns:
             float: Area-weighted squared error.
@@ -185,6 +188,7 @@ class AreaWeightedObjective(BaseObjective):
 
         Args:
             field_mod (np.ndarray): Modified field.
+            **kwargs: Not used.
 
         Returns:
             np.ndarray: Gradient of the area-weighted squared error.
@@ -206,6 +210,7 @@ class AreaWeightedObjective(BaseObjective):
         Args:
             x (np.ndarray): Modified field.
             v (np.ndarray): Direction tensor.
+            **kwargs: Not used.
 
         Returns:
             np.ndarray: Hessian-vector product of the area-weighted squared error.
@@ -223,8 +228,8 @@ class AreaWeightedRelativeMSEObjective(BaseObjective):
     Args:
         field_ref (np.ndarray): Reference field.
         areas (np.ndarray): Area associated with each surface element.
-        eps (float): Regularization parameter to avoid division by zero (default: ``1e-6``).
-        normalize (bool): Whether to normalize by total weighted area (default: ``True``).
+        eps (float, optional): Regularization parameter to avoid division by zero (default: ``1e-6``).
+        normalize (bool, optional): Whether to normalize by total weighted area (default: ``True``).
     """
 
     def __init__(
@@ -257,6 +262,7 @@ class AreaWeightedRelativeMSEObjective(BaseObjective):
 
         Args:
             x (np.ndarray): Modified field.
+            **kwargs: Not used.
 
         Returns:
             float: Value of the objective function.
@@ -274,6 +280,7 @@ class AreaWeightedRelativeMSEObjective(BaseObjective):
 
         Args:
             x (np.ndarray): Modified field.
+            **kwargs: Not used.
 
         Returns:
             np.ndarray: Gradient of the objective function.
@@ -292,6 +299,7 @@ class AreaWeightedRelativeMSEObjective(BaseObjective):
         Args:
             x (np.ndarray): Modified field.
             v (np.ndarray): Direction tensor.
+            **kwargs: Not used.
 
         Returns:
             np.ndarray: Hessian-vector product H(x) @ v.
@@ -299,6 +307,12 @@ class AreaWeightedRelativeMSEObjective(BaseObjective):
         return 2.0 * self._weights * v / self._norm_factor
 
 class Interpolator():
+    r"""
+    Adjust the fields of a dataset so that they satisfy given constraints while staying close to the original values.
+
+    Args:
+        dataset (pyLOMDataset): Dataset that holds the fields to adjust.
+    """
     def __init__(
         self, 
         dataset: pyLOMDataset,
@@ -405,6 +419,19 @@ class Interpolator():
         penalty_args: dict,
         **kwargs,
     ):
+        r"""
+        Build the linear equality constraint used by :meth:`adjust_field_second_order`.
+
+        Args:
+            constr_jac (callable): Function that takes ``penalty_args`` as keyword arguments and returns one jacobian per target.
+            target_names (list): Names of the targets, in the same order as the jacobians.
+            ref_values (dict): Reference value of each target, keyed by name.
+            penalty_args (dict): Keyword arguments passed to ``constr_jac``.
+            **kwargs: Not used.
+
+        Returns:
+            LinearConstraint: Constraint ``A x = b``, where ``A`` stacks the jacobians as a sparse matrix and ``b`` holds the reference values.
+        """
         constrains_jac = constr_jac(**penalty_args)
         A = sp.vstack([sp.csr_matrix(jac) for jac in constrains_jac], format='csr')
         b = np.array([ref_values[name].item() for name in target_names], dtype=np.float64)
@@ -428,12 +455,13 @@ class Interpolator():
 
         Args:
             fieldname (str): Name of the field to be adjusted.
-            obj_func (callable): Objective function to minimize.
-            get_opt_param_func (callable): Function to get optimization parameters.
-            constr_func (callable, optional): Constraint function to apply (default: ``None``).
+            obj_func (callable, optional): Objective function to minimize (default: :meth:`objective_mse_torch`).
+            get_opt_param_func (callable, optional): Function to get optimization parameters (default: :meth:`get_opt_params_for_case`).
+            constr_func (callable, optional): Constraint function to apply (default: :meth:`multitarget_equality_penalty`).
             optimizer_class (torch.optim.Optimizer, optional): Optimizer class to use (default: ``torch.optim.Adam``).
             schduler_class (torch.optim.lr_scheduler._LRScheduler, optional): Learning rate scheduler class (default: ``torch.optim.lr_scheduler.StepLR``).
             opt_config (dict, optional): Configuration for the optimizer (default: ``None``).
+
                 - niter (int): Number of iterations (default: ``1000``).
                 - lr (float): Learning rate (default: ``1e-2``).
                 - lr_step_size (int): Step size for the learning rate scheduler (default: ``1``).
@@ -531,7 +559,24 @@ class Interpolator():
         create_linear_constraint: callable = create_linear_constraint,
         **kwargs
     )-> tuple[pyLOMDataset, list]:
-        
+        r"""
+        Adjust a field in the dataset with a second order optimizer.
+
+        Each column of the field is optimized separately with the scipy ``trust-constr`` method under a linear equality constraint.
+        The adjusted field is added to the dataset as ``<fieldname>Adjusted``.
+
+        Args:
+            fieldname (str): Name of the field to be adjusted.
+            constr_jac (callable): Function that returns the jacobians of the constraints (see :meth:`create_linear_constraint`).
+            objective_class (type[BaseObjective]): Objective function class, built for each column with ``field_ref`` and ``objective_kwargs``.
+            objective_kwargs (dict, optional): Extra keyword arguments for ``objective_class`` (default: ``None``).
+            get_opt_param_func (callable, optional): Function to get the optimization parameters of each column (default: :meth:`get_opt_params_for_case`).
+            create_linear_constraint (callable, optional): Function that builds the linear constraint (default: :meth:`create_linear_constraint`).
+            **kwargs: Additional arguments passed to ``get_opt_param_func``.
+
+        Returns:
+            tuple[pyLOMDataset, list]: The dataset with the adjusted field, and the scipy optimization result of each column.
+        """
         if objective_kwargs is None:
             objective_kwargs = {}
 
