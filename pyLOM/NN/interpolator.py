@@ -4,7 +4,7 @@
 #
 # NN interpolation routines.
 #
-# Last rev: 22/05/2025
+# Last rev: 25/11/2026
 
 import torch
 import numpy as np
@@ -563,3 +563,129 @@ class Interpolator():
         ndim = self.dataset.info(fieldname)['ndim']
         self.dataset.add_field(varname=fieldname + 'Adjusted', ndim=ndim, var=field_mod)
         return self.dataset, field_losses
+
+    def constraint_system(
+        constr_jac: callable,
+        target_names: list,
+        ref_values: dict,
+        penalty_args: dict,
+        **kwargs,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        r"""
+        Linear constraints :math:`\mathbf{A}\mathbf{x} = \mathbf{b}` of the field adjustment, as dense float64 arrays.
+
+        Args:
+            constr_jac (callable): Function that returns the Jacobian of each constrained quantity with respect to the
+                field (one row per quantity, e.g. ``pyLOM.NN.jacobians_pressure``), called with ``penalty_args``.
+            target_names (list): Names of the constrained quantities, in the order of the rows of ``constr_jac``.
+            ref_values (dict): Target value of each quantity of ``target_names``.
+            penalty_args (dict): Arguments of ``constr_jac``. Its tensors should be float64: a float32 tensor (e.g. a
+                ``torch.Tensor`` built from Python floats) limits the accuracy of the constraints to ~1e-8.
+
+        Returns:
+            Tuple[np.ndarray, np.ndarray]: The matrix ``A`` (number of constraints x size of the field) and the vector ``b``.
+        """
+        rows = constr_jac(**penalty_args)
+        A = np.vstack([np.asarray(row.detach().cpu().numpy() if torch.is_tensor(row) else row, dtype=np.float64).reshape(1, -1) for row in rows])
+        b = np.array([torch.as_tensor(ref_values[name], dtype=torch.float64).item() for name in target_names], dtype=np.float64)
+        return A, b
+
+    def adjust_field_closed_form(
+        self,
+        fieldname: str,
+        constr_jac: callable,
+        objective_class: type[BaseObjective],
+        objective_kwargs: dict | None = None,
+        get_opt_param_func: callable = get_opt_params_for_case,
+        constraint_system: callable = constraint_system,
+        cond_warning: float = 1e12,
+        **kwargs
+    ) -> tuple[pyLOMDataset, list]:
+        r"""
+        Adjust a field with the exact solution of the equality-constrained weighted least-squares problem
+
+        .. math::
+            \min_{\mathbf{x}} \; (\mathbf{x} - \mathbf{x}_0)^\top \mathbf{W} (\mathbf{x} - \mathbf{x}_0)
+            \quad \text{s.t.} \quad \mathbf{A}\mathbf{x} = \mathbf{b},
+
+        where :math:`\mathbf{x}_0` is the field, :math:`\mathbf{W}` the diagonal weight matrix of the objective and
+        :math:`\mathbf{A}\mathbf{x} = \mathbf{b}` the :math:`m` linear constraints (e.g. the conserved aerodynamic
+        coefficients). It is the problem that ``adjust_field_second_order`` solves iteratively with trust-constr. Its
+        solution (KKT conditions and Schur complement of the diagonal block) is
+
+        .. math::
+            \mathbf{x} = \mathbf{x}_0 + \mathbf{W}^{-1}\mathbf{A}^\top \boldsymbol{\mu}, \qquad
+            (\mathbf{A}\mathbf{W}^{-1}\mathbf{A}^\top)\,\boldsymbol{\mu} = \mathbf{b} - \mathbf{A}\mathbf{x}_0,
+
+        an :math:`m \times m` linear system: :math:`O(n\,m)` operations and memory for a field of size :math:`n`, without
+        iterations, and the constraints are satisfied to machine precision. Any number of constraints can be used (e.g.
+        global coefficients and loads of spanwise sections). Redundant but consistent constraints (e.g. sectional loads
+        that add up to a global one) are handled with a least-squares solution of the :math:`m \times m` system.
+
+        The objective must be a weighted least-squares distance to the field with a constant diagonal Hessian, as
+        ``MSEObjective``, ``AreaWeightedObjective`` and ``AreaWeightedRelativeMSEObjective``: its weights are taken from
+        ``objective.hessp(x0, 1) / 2`` and must be positive.
+
+        Args:
+            fieldname (str): Name of the field to adjust (one adjustment per column).
+            constr_jac (callable): Jacobian of the constrained quantities with respect to the field (e.g.
+                ``pyLOM.NN.jacobians_pressure``).
+            objective_class (type[BaseObjective]): Objective class.
+            objective_kwargs (dict, optional): Arguments of the objective class, besides the field (default: ``None``).
+            get_opt_param_func (callable): Function that returns the target values and the arguments of ``constr_jac``
+                of each column (default: ``get_opt_params_for_case``).
+            constraint_system (callable): Function that builds ``A`` and ``b`` (default: ``Interpolator.constraint_system``).
+            cond_warning (float): Condition number of :math:`\mathbf{A}\mathbf{W}^{-1}\mathbf{A}^\top` above which a
+                warning is printed (default: ``1e12``).
+            **kwargs: Arguments of ``get_opt_param_func`` (e.g. ``opt_param_config``, ``target_names``, ``penalty_args``).
+
+        Returns:
+            Tuple[pyLOMDataset, list]: The dataset, with the adjusted field added as ``fieldname + 'Adjusted'``, and one
+            ``scipy.optimize.OptimizeResult`` per column with ``x``, ``fun`` (objective), ``multipliers``
+            (:math:`\boldsymbol{\mu}`), ``constr_violation`` (max :math:`|\mathbf{A}\mathbf{x} - \mathbf{b}|`), ``cond``
+            and ``rank`` of :math:`\mathbf{A}\mathbf{W}^{-1}\mathbf{A}^\top`.
+        """
+        from scipy.optimize import OptimizeResult
+
+        if objective_kwargs is None:
+            objective_kwargs = {}
+
+        field = self.dataset[fieldname]
+        field_mod = field.copy()
+        results = []
+
+        for i, col in enumerate(field.T):
+            x0 = np.array(col, dtype=np.float64)
+            opt_vars = get_opt_param_func(self.dataset, i, **kwargs)
+            A, b = constraint_system(constr_jac, **opt_vars)
+            if A.shape[1] != x0.size:
+                raiseError(f"The constraints have {A.shape[1]} columns, but the field has {x0.size} values")
+
+            obj = objective_class(field_ref=x0, **objective_kwargs)
+            w = 0.5 * np.asarray(obj.hessp(x0, np.ones_like(x0)), dtype=np.float64)
+            if not np.all(np.isfinite(w)) or np.any(w <= 0):
+                raiseError("The weights of the objective (diagonal of its Hessian) must be finite and positive")
+
+            WinvAt = A.T / w[:, None]                                   # [n, m]
+            S = A @ WinvAt                                              # [m, m], Schur complement
+            cond = np.linalg.cond(S)
+            if cond > cond_warning:
+                pprint(0, f"Warning: the constraint system of column {i} is ill-conditioned (cond = {cond:.2e}): "
+                          f"check for redundant or nearly dependent constraints")
+            mu, _, rank, _ = np.linalg.lstsq(S, b - A @ x0, rcond=None)
+            x = x0 + WinvAt @ mu
+            # One step of iterative refinement: removes the rounding error of the solution of the m x m system
+            dmu = np.linalg.lstsq(S, b - A @ x, rcond=None)[0]
+            x += WinvAt @ dmu
+            mu += dmu
+
+            field_mod[:, i] = x
+            results.append(OptimizeResult(
+                x=x, fun=obj.fun(x), multipliers=mu, constr_violation=np.abs(A @ x - b).max(),
+                cond=cond, rank=int(rank), nit=0, success=True, status=0,
+                message="Closed-form solution of the equality-constrained least-squares problem",
+            ))
+
+        ndim = self.dataset.info(fieldname)['ndim']
+        self.dataset.add_field(varname=fieldname + 'Adjusted', ndim=ndim, var=field_mod)
+        return self.dataset, results
