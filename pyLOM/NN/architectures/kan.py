@@ -4,7 +4,7 @@
 #
 # KAN (Kolmogorov-Arnold Network) class.
 #
-# Last rev: 08/12/2026
+# Last rev: 11/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -86,7 +86,7 @@ class KAN(nn.Module):
         # A layer type given by name must be one of the polynomial layers (_LAYER_TYPES), e.g. "ChebyshevLayer"
         if isinstance(layer_type, str):
             if layer_type not in _LAYER_TYPES:
-                raiseError(f"Unknown layer_type '{layer_type}', available options are: {', '.join(_LAYER_TYPES)}")
+                raiseError(f"Unknown layer_type <{layer_type}>, available options are: {', '.join(_LAYER_TYPES)}")
             layer_type = _LAYER_TYPES[layer_type]
         
         self.input_size = input_size
@@ -141,6 +141,15 @@ class KAN(nn.Module):
             )
 
     def _create_layer(self, input_dim, output_dim, domain=None, tanh=False):
+        r"""
+        Polynomial layer of type ``layer_type`` with the degree, ``layer_kwargs`` and ``init`` of the model.
+
+        Args:
+            input_dim (int): Number of input features.
+            output_dim (int): Number of output features.
+            domain (Tuple[float, float], optional): Range of the inputs, mapped onto [-1, 1] (default: ``None``).
+            tanh (bool, optional): Whether to apply ``tanh`` to the inputs of the layer (default: ``False``).
+        """
         # The options are only passed when used, so that layer classes without them keep working
         kwargs = dict(self.layer_kwargs)
         if self.init != "default":
@@ -258,12 +267,12 @@ class KAN(nn.Module):
 
         # save_best and early stopping compare evaluation losses: without an eval_dataset they are switched off
         if eval_loader is None and (save_best or early_stopping_patience is not None):
-            raiseWarning("save_best and early_stopping_patience need an eval_dataset: they are ignored")
+            raiseWarning("<save_best> and <early_stopping_patience> need an <eval_dataset>: they are ignored")
             save_best, early_stopping_patience = False, None
         best_model_file = None
         if save_best:
             if save_logs_path is None:
-                raiseWarning("save_best needs a save_logs_path: the model of the best epoch is not saved")
+                raiseWarning("<save_best> needs a <save_logs_path>: the model of the best epoch is not saved")
             else:
                 best_model_dir = os.path.dirname(save_logs_path) if save_logs_path.endswith(".npy") else save_logs_path
                 best_model_file = os.path.join(best_model_dir, f"best_model_{self._model_name}.pth")
@@ -303,8 +312,9 @@ class KAN(nn.Module):
         # Training continues when the optimizer state comes from a previous call or from a loaded checkpoint
         continuing = hasattr(self, "optimizer") or hasattr(self, "optimizer_state_dict")
         if hasattr(self, "optimizer"):
+            # A second call keeps the optimizer of the first one: warn if the arguments ask for another
             if type(self.optimizer) is not optimizer_class or self.optimizer.defaults.get("lr") != lr:
-                raiseWarning("fit continues the previous training with its optimizer: the optimizer_class and lr arguments are ignored")
+                raiseWarning("<fit> continues the previous training with its optimizer: the <optimizer_class> and <lr> arguments are ignored")
         else:
             self.optimizer = optimizer_class(
                 self.parameters(),
@@ -325,14 +335,16 @@ class KAN(nn.Module):
             self.optimizer.load_state_dict(self.optimizer_state_dict)
             del self.optimizer_state_dict
             restored_lr = self.optimizer.param_groups[0]["lr"]
+            # The loaded state carries its own learning rate, which wins over lr
             if restored_lr != lr:
-                raiseWarning(f"Training resumes from the loaded optimizer state, with learning rate {restored_lr:.3e} instead of lr={lr:.3e}")
+                raiseWarning(f"Training resumes from the loaded optimizer state, with learning rate <{restored_lr:.3e}> instead of <lr={lr:.3e}>")
 
+        # A loaded scheduler state needs a scheduler to go into
         if hasattr(self, "scheduler_state_dict"):
             if self.scheduler is not None:
                 self.scheduler.load_state_dict(self.scheduler_state_dict)
             else:
-                raiseWarning("The loaded scheduler state is discarded because no scheduler_class was given")
+                raiseWarning("The loaded scheduler state is discarded because no <scheduler_class> was given")
             del self.scheduler_state_dict
 
         train_losses = []
@@ -354,6 +366,9 @@ class KAN(nn.Module):
 
         grad_norm = None
         def closure():
+            r"""
+            Forward and backward pass of the current batch, for ``optimizer.step``; keeps the gradient norm in ``grad_norm``.
+            """
             nonlocal grad_norm
             self.optimizer.zero_grad()
             outputs = self(inputs)
@@ -727,14 +742,27 @@ class KAN(nn.Module):
         """
         optimization_params = optuna_optimizer.optimization_params
         input_dim, output_dim = train_dataset[0][0].shape[0], train_dataset[0][1].shape[0]
+        # The metric of each trial is an evaluation loss
         if eval_dataset is None:
-            raiseError("create_optimized_model needs an eval_dataset to compute the metric to optimize")
+            raiseError("<create_optimized_model> needs an <eval_dataset> to compute the metric to optimize")
         default_epochs = inspect.signature(cls.fit).parameters["epochs"].default
 
         def build_model(params):
+            r"""
+            New model of the trial.
+
+            Args:
+                params (Dict): Parameters of the trial, including its ``seed``.
+            """
             return cls(input_size=input_dim, output_size=output_dim, **params)
 
         def optimization_function(trial) -> float:
+            r"""
+            Objective of the study: samples the parameters of the trial and returns its value (see ``run_trial``).
+
+            Args:
+                trial (optuna.Trial): The trial.
+            """
             training_params = suggest_params(optimization_params, trial, fixed=_FIXED_PARAMS)
             return run_trial(trial, optuna_optimizer, build_model, training_params, train_dataset, eval_dataset, default_epochs)
 
@@ -841,9 +869,16 @@ def _layer_input(x, input_dim, domain, tanh):
     r"""
     Input of a polynomial layer as a (batch_size, input_dim) tensor, mapping ``domain`` onto [-1, 1] and bounding it
     with ``tanh`` when requested.
+
+    Args:
+        x (torch.Tensor): Input of the layer.
+        input_dim (int): Number of input features of the layer.
+        domain (Tuple[float, float] or None): Range of the inputs, mapped onto [-1, 1].
+        tanh (bool): Whether to apply ``tanh`` after the mapping.
     """
+    # Cheap shape check: the last axis of a batch must be the input features of the layer
     if x.ndim > 1 and x.shape[-1] != input_dim:
-        raiseError(f"The layer expects {input_dim} input features, got a tensor of shape {tuple(x.shape)}")
+        raiseError(f"The layer expects <{input_dim}> input features, got a tensor of shape <{tuple(x.shape)}>")
     x = torch.reshape(x, (-1, input_dim))  # shape = (batch_size, inputdim)
     if domain is not None:
         low, high = domain
@@ -861,9 +896,15 @@ def _init_coefficients(coeffs, init, slope=1.0):
     - ``"linear"``: the layer starts close to a random linear map. The degree-1 coefficients are drawn from
       N(0, 1/(slope^2 input_dim)), where ``slope`` is the derivative of the degree-1 polynomial, the constant terms are
       zero and the higher degrees are drawn from N(0, _LINEAR_INIT_HIGH_STD^2/input_dim).
+
+    Args:
+        coeffs (torch.nn.Parameter): Coefficients, initialized in place.
+        init (str): Initialization, one of ``_INITS``.
+        slope (float, optional): Derivative of the degree-1 polynomial of the basis (default: ``1.0``).
     """
+    # Unknown initializations would silently fall into "linear"
     if init not in _INITS:
-        raiseError(f"Unknown init '{init}', available options are: {', '.join(_INITS)}")
+        raiseError(f"Unknown init <{init}>, available options are: {', '.join(_INITS)}")
     input_dim, _, n_basis = coeffs.shape
     if init == "default":
         nn.init.normal_(coeffs, mean=0.0, std=1 / (input_dim * n_basis))
@@ -1035,5 +1076,11 @@ _LAYER_TYPES = {"ChebyshevLayer": ChebyshevLayer, "JacobiLayer": JacobiLayer}
 
 
 def _layer_type_name(layer_type):
+    r"""
+    Name under which a layer type is stored in the checkpoints, or ``None`` if it is not one of ``_LAYER_TYPES``.
+
+    Args:
+        layer_type (type): Layer class.
+    """
     name = getattr(layer_type, "__name__", None)
     return name if _LAYER_TYPES.get(name) is layer_type else None

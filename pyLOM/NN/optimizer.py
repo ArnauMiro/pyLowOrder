@@ -4,7 +4,7 @@
 #
 # NN optimizer routines using optuna.
 #
-# Last rev: 25/11/2026
+# Last rev: 11/12/2026
 
 import json, os, math, numpy as np, torch
 
@@ -140,7 +140,7 @@ try:
                 # The values of the trials are only comparable if all of them average the same seeds
                 previous_seeds = study.user_attrs.get("seeds")
                 if previous_seeds is not None and list(previous_seeds) != self.seeds:
-                    raiseWarning(f"The study was run with the seeds {previous_seeds}, and it continues with {self.seeds}")
+                    raiseWarning(f"The study was run with the seeds <{previous_seeds}>, and it continues with <{self.seeds}>")
                 study.set_user_attr("seeds", self.seeds)
             study.optimize(objective_function, n_trials=self.num_trials)
             OptunaOptimizer._print_optimization_report(study)
@@ -660,6 +660,13 @@ def run_trial(
     seeds = optuna_optimizer.seeds if multi_seed else [params.get("seed")]
 
     def model_value(run):
+        r"""
+        Value of one model: its lowest finite evaluation loss with ``save_best``, otherwise the one of its last epoch;
+        ``None`` if that loss is not finite.
+
+        Args:
+            run (Dict): Losses of the model, ``"train"`` and ``"test"``.
+        """
         train_losses = np.asarray(run["train"], dtype=float)
         test_losses = np.asarray(run["test"], dtype=float)
         if best:
@@ -672,6 +679,12 @@ def run_trial(
         return None
 
     def check_values(runs):
+        r"""
+        Values of the models, pruning the trial if any of them is ``None`` (non-finite loss).
+
+        Args:
+            runs (List[Dict]): Losses of each model (see ``model_value``).
+        """
         for run in runs:
             if model_value(run) is None:
                 seed_info = f" with seed {run['seed']}" if multi_seed else ""
