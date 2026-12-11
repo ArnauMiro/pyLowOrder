@@ -77,19 +77,19 @@ def normals(xyz:np.ndarray,conec:np.ndarray) -> np.ndarray:
 		np.ndarray: Cell normals (ncells,3).
 	'''
 	p = cp if type(xyz) is cp.ndarray else np
-	normals = p.zeros(((conec.shape[0],3)),xyz.dtype)
-	for ielem in range(conec.shape[0]):
-		# Get the values of the field and the positions of the element
-		c     = conec[ielem,conec[ielem,:]>=0]
-		xyzel =  xyz[c,:]
-		# Compute centroid
-		cen  = p.mean(xyzel,axis=0)
-		# Compute normal
-		for inod in range(len(c)):
-			u = xyzel[inod]   - cen
-			v = xyzel[inod-1] - cen
-			normals[ielem,:] += 0.5*p.cross(u,v)
-	return normals
+	# Nodes of every cell at once; the padding (-1), after the nodes of the cell,
+	# points to node 0 and is masked out
+	mask  = conec >= 0
+	nnod  = p.sum(mask,axis=1)
+	xyzel = xyz[p.where(mask,conec,0)]
+	# Positions relative to the cell center
+	cen = p.sum(xyzel*mask[:,:,None],axis=1)/nnod[:,None].astype(xyz.dtype)
+	u   = xyzel - cen[:,None,:]
+	# Previous node of each node, cyclically among the nodes of the cell
+	k    = p.arange(conec.shape[1])
+	prev = p.where(k[None,:] == 0, nnod[:,None]-1, k[None,:]-1)
+	v    = p.take_along_axis(u,prev[:,:,None],axis=1)
+	return 0.5*p.sum(p.cross(u,v)*mask[:,:,None],axis=1)
 
 
 @cr('math.edge_to_cells')
