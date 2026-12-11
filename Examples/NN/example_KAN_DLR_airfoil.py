@@ -112,8 +112,9 @@ training_params = {
     "scheduler_class": torch.optim.lr_scheduler.StepLR,
     "scheduler_kwargs":{
         "gamma": 0.95,
-        "step_size": 3 * len(td_train) // 8
+        "step_size": 3 * len(td_train) // 8 # in batches: each 3 epochs
     },
+    "scheduler_step_on_epoch": False,
     "max_norm_grad": 0.5,
     "save_logs_path":RESUDIR,
 }
