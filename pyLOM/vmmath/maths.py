@@ -129,15 +129,9 @@ def vecmat(v:np.ndarray,A:np.ndarray,transposed:bool=False) -> np.ndarray:
 	Returns:
 		np.ndarray: Matrix C (M,N).
 	'''
-	p = cp if type(v) is cp.ndarray else np
-	C = p.zeros_like(A)
-	if transposed == False:
-		for ii in range(v.shape[0]):
-			C[ii,:] = v[ii]*A[ii,:]
-	else:
-		for ii in range(v.shape[0]):
-			C[:,ii] = v[ii]*A[:,ii]
-	return C
+	# Scale the rows (or the columns) of A at once; the result keeps the dtype of A
+	C = A*v[None,:] if transposed else A*v[:,None]
+	return C.astype(A.dtype,copy=False)
 
 @cr('math.argsort')
 def argsort(v:np.ndarray) -> np.ndarray:
