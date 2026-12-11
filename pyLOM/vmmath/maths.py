@@ -232,10 +232,9 @@ def vandermonde(rreal:np.ndarray, iimag:np.ndarray, m:int, n:int) -> np.ndarray:
 	'''
 	p = cp if type(rreal) is cp.ndarray else np
 	dtype = p.complex128 if rreal.dtype == p.double else p.complex64
-	Vand  = p.zeros((m, n), dtype=dtype)
-	for icol in range(n):
-		Vand[:, icol] = (rreal + iimag*1j)**icol
-	return Vand
+	# All the powers at once; the exponents in the precision of the eigenvalues
+	mu = (rreal + iimag*1j)[:m,None]
+	return (mu**p.arange(n).astype(mu.dtype)[None,:]).astype(dtype,copy=False)
 
 @cr('math.vandermondeTime')
 def vandermondeTime(rreal:np.ndarray, iimag:np.ndarray, m:int, time:np.ndarray) -> np.ndarray:
@@ -255,11 +254,9 @@ def vandermondeTime(rreal:np.ndarray, iimag:np.ndarray, m:int, time:np.ndarray) 
 	'''
 	p = cp if type(rreal) is cp.ndarray else np
 	dtype = p.complex128 if rreal.dtype == p.double else p.complex64
-	n = time.shape[0]
-	Vand  = p.zeros((m, n), dtype=dtype)
-	for it, t in enumerate(time):
-		Vand[:, it] = (rreal + iimag*1j)**t
-	return Vand
+	# All the instants at once
+	mu = (rreal + iimag*1j)[:m,None]
+	return (mu**time[None,:]).astype(dtype,copy=False)
 
 @cr('math.cholesky')
 def cholesky(A:np.ndarray) -> np.ndarray:
