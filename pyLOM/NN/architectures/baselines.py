@@ -13,7 +13,7 @@ from typing                 import Dict, Tuple
 from scipy.interpolate      import RBFInterpolator as _ScipyRBFInterpolator
 from scipy.spatial          import Delaunay, QhullError, cKDTree
 
-from .kan                   import _create_dataloader
+from ..dataset              import _create_dataloader
 from ..optimizer            import OptunaOptimizer
 from ..utils                import suggest_params
 from ...utils.errors        import raiseError, raiseWarning
