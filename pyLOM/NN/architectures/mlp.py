@@ -215,7 +215,7 @@ class MLP(nn.Module):
             optimizer_kwargs (dict, optional): Additional keyword arguments to pass to the optimizer (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/optim.html#torch.optim.Optimizer.
             scheduler_kwargs (dict, optional): Additional keyword arguments to pass to the scheduler (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/optim.html#torch.optim.lr_scheduler._LRScheduler.
             dataloader_kwargs (dict, optional): Additional keyword arguments to pass to the dataloader (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader. Overrides the following defaults: ``batch_size`` (taken from the ``batch_size`` argument),``shuffle=True``, ``num_workers=0``, ``pin_memory=PIN_MEMORY`` (``True`` if CUDA is available).
-            save_logs_path (str, optional): Path to save the training results. If ``None``, no results will be saved (default: ``None``).
+            save_logs_path (str, optional): Path to save the training results, either a ``.npy`` file or a directory, where they are saved as ``training_results_<model_name>.npy``. If ``None``, no results will be saved (default: ``None``). The file is overwritten, unless the call continues a previous training, whose losses are then extended and whose epochs are numbered after the saved ones. The returned results are those of this call.
             print_rate_batch (int, optional): Print loss every ``print_rate_batch`` batches (default: ``0``). If set to ``0``, no print will be done.
             print_rate_epoch (int, optional): Print loss every ``print_rate_epoch`` epochs (default: ``1``). If set to ``0``, no print will be done.
             save_best (bool, optional): Whether to save the model of the epoch with the lowest evaluation loss of this call to ``fit``, as ``best_model_<model_name>.pth`` in the folder of ``save_logs_path`` (the folder itself, or the one of the ``.npy`` file). The file is written each time the evaluation loss improves, with the optimizer and scheduler states of that epoch. The model in memory is the one of the last epoch (default: ``False``).
@@ -245,10 +245,9 @@ class MLP(nn.Module):
             **dataloader_kwargs,
         }
 
-        if not hasattr(self, "train_dataloader"):
-            self.train_dataloader = _create_dataloader(train_dataset, **_dataloader_kwargs)
-        
-        if not hasattr(self, "eval_dataloader") and eval_dataset is not None:
+        # The loaders are built on every call, so that a continued training uses the datasets and batch size it is given
+        self.train_dataloader = _create_dataloader(train_dataset, **_dataloader_kwargs)
+        if eval_dataset is not None:
             # The evaluation does not depend on the training batch size nor on the order of the samples
             self.eval_dataloader = _create_dataloader(
                 eval_dataset,
@@ -268,6 +267,8 @@ class MLP(nn.Module):
                 best_model_file = os.path.join(best_model_dir, f"best_model_{self._model_name}.pth")
                 os.makedirs(best_model_dir or ".", exist_ok=True)
 
+        # Training continues when the optimizer state comes from a previous call or from a loaded checkpoint
+        continuing = hasattr(self, "optimizer") or hasattr(self, "optimizer_state_dict")
         if not hasattr(self, "optimizer"):
             self.optimizer = optimizer_class(
                 self.parameters(),
@@ -307,7 +308,13 @@ class MLP(nn.Module):
         current_lr_vec = []
         grad_norms = []
 
-        total_epochs = len(train_losses) + epochs
+        # A continued training extends the saved losses: its epochs are numbered after the saved ones
+        results_fn = None
+        if save_logs_path is not None:
+            results_fn = save_logs_path if save_logs_path.endswith(".npy") else os.path.join(save_logs_path, f"training_results_{self._model_name}.npy")
+        results_old = np.load(results_fn, allow_pickle=True).item() if continuing and results_fn is not None and os.path.isfile(results_fn) else None
+        epochs_done = len(results_old["train_loss"]) if results_old is not None else 0
+        total_epochs = epochs_done + epochs
         self.mname = f"{self._model_name}_{total_epochs:05d}"
 
         if isinstance(loss_fn, BaseLossFunction):
@@ -336,7 +343,7 @@ class MLP(nn.Module):
         stopper = EarlyStopper(patience=early_stopping_patience) if early_stopping_patience is not None else None
         prev_train_loss = math.inf
 
-        for epoch in range(1+len(train_losses), 1+total_epochs):
+        for epoch in range(1+epochs_done, 1+total_epochs):
             train_loss = 0.0
             self.train()
             if hasattr(self.train_dataloader.dataset, "train"):
@@ -440,13 +447,15 @@ class MLP(nn.Module):
             "check": [True],
         }
 
-        if save_logs_path is not None:
-            pprint(0, f"\nPrinting losses on path: {save_logs_path}")
-            if save_logs_path.endswith(".npy"):
-                fn = save_logs_path
-            else:
-                fn = os.path.join(save_logs_path,f"training_results_{self.mname}.npy")
-            np.save(fn, results)
+        if results_fn is not None:
+            pprint(0, f"\nPrinting losses on path: {results_fn}")
+            os.makedirs(os.path.dirname(results_fn) or ".", exist_ok=True)
+            # Only a continued training extends the previous results; the file of any other run is overwritten
+            saved = results
+            if results_old is not None:
+                saved = {key: (list(results_old.get(key, [])) + value if key == "check" else np.concatenate((results_old.get(key, np.array([])), value), axis=0))
+                         for key, value in results.items()}
+            np.save(results_fn, saved)
 
         return results
 

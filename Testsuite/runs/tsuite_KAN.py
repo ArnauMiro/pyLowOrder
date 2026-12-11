@@ -58,8 +58,9 @@ training_params = {
     "scheduler_class": torch.optim.lr_scheduler.StepLR,
     "scheduler_kwargs":{
         "gamma": 0.95,
-        "step_size": len(td_train) // 8
+        "step_size": len(td_train) // 8 # in batches
     },
+    "scheduler_step_on_epoch": False,
     'batch_size': 64, # few steps per epoch: the testsuite checks that it runs, not its accuracy
     "print_eval_rate": 1,
     "verbose":False,

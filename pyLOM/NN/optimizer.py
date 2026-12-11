@@ -15,6 +15,7 @@ from itertools          import count
 from ..utils.errors     import raiseError, raiseWarning
 from ..                 import pprint
 from .utils.callbacks   import EarlyStopper
+from .utils.optuna_utils import trial_params
 
 
 def _empty_cuda_cache():
@@ -246,14 +247,18 @@ try:
             base_params: Dict,
             json_path: str,
             verbose: bool = True,
+            fixed: Sequence[str] = (),
         ) -> Dict:
             """
-            Load best hyperparameters from a JSON file (flat Optuna format), unflatten them and apply them to a base parameter dictionary.
+            Load best hyperparameters from a JSON file (flat Optuna format) and apply them to a base parameter dictionary. The file holds the
+            values sampled by Optuna (e.g. ``batch_size_log2`` for a ``pow2`` batch size), which are turned into the values of the parameters
+            with ``trial_params``.
 
             Args:
-                base_params (Dict): The base parameter dictionary to update.
+                base_params (Dict): The search space used in the optimization, updated with the best parameters.
                 json_path (str): The path to the JSON file containing the best parameters in flat format.
                 verbose (bool, optional): Whether to print the updated parameters (default: ``True``).
+                fixed (Sequence[str], optional): Top-level parameters that are always fixed values, ``("input_domain",)`` for a KAN (default: ``()``).
 
             Returns:
                 Dict: The updated parameter dictionary with the best parameters applied.
@@ -261,8 +266,8 @@ try:
             with open(json_path) as f:
                 flat_params = json.load(f)
 
-            nested_params = OptunaOptimizer._unflatten_dict(flat_params)
-            OptunaOptimizer.apply_to(base_params, optimized_params=nested_params, verbose=verbose)
+            best_params = trial_params(base_params, flat_params, fixed=fixed)
+            OptunaOptimizer.apply_to(base_params, optimized_params=best_params, verbose=verbose)
             return base_params
 
 
