@@ -97,8 +97,9 @@ optimization_params = {
     "scheduler_class": torch.optim.lr_scheduler.StepLR,
     "scheduler_kwargs":{
         "gamma": (0.95, 0.99),
-        "step_size": 7000
+        "step_size": 7000 # in batches
     },
+    "scheduler_step_on_epoch": False,
     "max_norm_grad": 10,
     "model_name": "kan_test_optuna",
     'device': device,

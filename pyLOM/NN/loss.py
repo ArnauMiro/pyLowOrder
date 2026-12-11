@@ -4,7 +4,7 @@
 #
 # NN loss functions.
 #
-# Last rev: 12/03/2026
+# Last rev: 11/12/2026
 
 import torch 
 
@@ -98,6 +98,10 @@ class GradientWeightedMSE(BaseLossFunction):
         Compute scalar weight per point, shared across all outputs.
         Differentiates the sum of all outputs w.r.t. x, so the gradient reflects the aggregate spatial sensitivity of the model.
         The weight is detached if ``detach_weight`` is ``True``.
+
+        Args:
+            pred (torch.Tensor): Predictions, shape (N, n_outputs).
+            x (torch.Tensor): Inputs, with ``requires_grad``, shape (N, input_dim).
         """
         grads_full = torch.autograd.grad(
             outputs=pred,
@@ -124,6 +128,10 @@ class GradientWeightedMSE(BaseLossFunction):
         Compute one scalar weight per (point, output) pair.
         Differentiates each output independently, capturing output-specific spatial sensitivity.
         The weights are detached if ``detach_weight`` is ``True``.
+
+        Args:
+            pred (torch.Tensor): Predictions, shape (N, n_outputs).
+            x (torch.Tensor): Inputs, with ``requires_grad``, shape (N, input_dim).
         """
         grad_weights = []
         for j in range(pred.shape[1]):

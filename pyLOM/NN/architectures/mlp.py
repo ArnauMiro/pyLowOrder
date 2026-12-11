@@ -4,7 +4,7 @@
 #
 # MLP (Multilayer Perceptron) class.
 #
-# Last rev: 08/12/2026
+# Last rev: 11/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -12,13 +12,13 @@
 # converted after building (.double() or .to(torch.float64)) or built after
 # torch.set_default_dtype(torch.float64).
 
-import os, math, inspect, numbers, numpy as np, torch, torch.nn as nn
+import os, math, inspect, numpy as np, torch, torch.nn as nn
 
 from typing                 import Dict, List, Tuple, Callable
 
 from ..                     import DEVICE, PIN_MEMORY, set_seed
 from ..optimizer            import OptunaOptimizer, run_trial
-from .kan                   import _create_dataloader, _EVAL_BATCH_SIZE
+from ..dataset              import _create_dataloader, _EVAL_BATCH_SIZE
 from ..utils                import suggest_params
 from ..utils.optuna_utils   import trial_params as _trial_params, _flatten_params
 from ..loss                 import BaseLossFunction, TorchLossAdapter
@@ -215,7 +215,7 @@ class MLP(nn.Module):
             optimizer_kwargs (dict, optional): Additional keyword arguments to pass to the optimizer (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/optim.html#torch.optim.Optimizer.
             scheduler_kwargs (dict, optional): Additional keyword arguments to pass to the scheduler (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/optim.html#torch.optim.lr_scheduler._LRScheduler.
             dataloader_kwargs (dict, optional): Additional keyword arguments to pass to the dataloader (default: ``{}``). See PyTorch documentation at https://pytorch.org/docs/stable/data.html#torch.utils.data.DataLoader. Overrides the following defaults: ``batch_size`` (taken from the ``batch_size`` argument),``shuffle=True``, ``num_workers=0``, ``pin_memory=PIN_MEMORY`` (``True`` if CUDA is available).
-            save_logs_path (str, optional): Path to save the training results. If ``None``, no results will be saved (default: ``None``).
+            save_logs_path (str, optional): Path to save the training results, either a ``.npy`` file or a directory, where they are saved as ``training_results_<model_name>.npy``. If ``None``, no results will be saved (default: ``None``). The file is overwritten, unless the call continues a previous training, whose losses are then extended and whose epochs are numbered after the saved ones. The returned results are those of this call.
             print_rate_batch (int, optional): Print loss every ``print_rate_batch`` batches (default: ``0``). If set to ``0``, no print will be done.
             print_rate_epoch (int, optional): Print loss every ``print_rate_epoch`` epochs (default: ``1``). If set to ``0``, no print will be done.
             save_best (bool, optional): Whether to save the model of the epoch with the lowest evaluation loss of this call to ``fit``, as ``best_model_<model_name>.pth`` in the folder of ``save_logs_path`` (the folder itself, or the one of the ``.npy`` file). The file is written each time the evaluation loss improves, with the optimizer and scheduler states of that epoch. The model in memory is the one of the last epoch (default: ``False``).
@@ -245,30 +245,30 @@ class MLP(nn.Module):
             **dataloader_kwargs,
         }
 
-        if not hasattr(self, "train_dataloader"):
-            self.train_dataloader = _create_dataloader(train_dataset, **_dataloader_kwargs)
-        
-        if not hasattr(self, "eval_dataloader") and eval_dataset is not None:
+        # The loaders are built on every call, so that a continued training uses the datasets and batch size it is given
+        self.train_dataloader = _create_dataloader(train_dataset, **_dataloader_kwargs)
+        if eval_dataset is not None:
             # The evaluation does not depend on the training batch size nor on the order of the samples
             self.eval_dataloader = _create_dataloader(
                 eval_dataset,
                 **{**_dataloader_kwargs, "batch_size": max(_dataloader_kwargs["batch_size"], _EVAL_BATCH_SIZE), "shuffle": False, "drop_last": False},
             )
 
-        if early_stopping_patience is not None and not (isinstance(early_stopping_patience, numbers.Integral) and early_stopping_patience > 0):
-            raiseError(f"early_stopping_patience must be a positive integer or None, got {early_stopping_patience}")
+        # save_best and early stopping compare evaluation losses: without an eval_dataset they are switched off
         if eval_dataset is None and (save_best or early_stopping_patience is not None):
-            raiseWarning("save_best and early_stopping_patience need an eval_dataset: they are ignored")
+            raiseWarning("<save_best> and <early_stopping_patience> need an <eval_dataset>: they are ignored")
             save_best, early_stopping_patience = False, None
         best_model_file = None
         if save_best:
             if save_logs_path is None:
-                raiseWarning("save_best needs a save_logs_path: the model of the best epoch is not saved")
+                raiseWarning("<save_best> needs a <save_logs_path>: the model of the best epoch is not saved")
             else:
                 best_model_dir = os.path.dirname(save_logs_path) if save_logs_path.endswith(".npy") else save_logs_path
                 best_model_file = os.path.join(best_model_dir, f"best_model_{self._model_name}.pth")
                 os.makedirs(best_model_dir or ".", exist_ok=True)
 
+        # Training continues when the optimizer state comes from a previous call or from a loaded checkpoint
+        continuing = hasattr(self, "optimizer") or hasattr(self, "optimizer_state_dict")
         if not hasattr(self, "optimizer"):
             self.optimizer = optimizer_class(
                 self.parameters(),
@@ -289,14 +289,16 @@ class MLP(nn.Module):
             self.optimizer.load_state_dict(self.optimizer_state_dict)
             del self.optimizer_state_dict
             restored_lr = self.optimizer.param_groups[0]["lr"]
+            # The loaded state carries its own learning rate, which wins over lr
             if restored_lr != lr:
-                raiseWarning(f"Training resumes from the loaded optimizer state, with learning rate {restored_lr:.3e} instead of lr={lr:.3e}")
+                raiseWarning(f"Training resumes from the loaded optimizer state, with learning rate <{restored_lr:.3e}> instead of <lr={lr:.3e}>")
 
+        # A loaded scheduler state needs a scheduler to go into
         if hasattr(self, "scheduler_state_dict"):
             if self.scheduler is not None:
                 self.scheduler.load_state_dict(self.scheduler_state_dict)
             else:
-                raiseWarning("The loaded scheduler state is discarded because no scheduler_class was given")
+                raiseWarning("The loaded scheduler state is discarded because no <scheduler_class> was given")
             del self.scheduler_state_dict
 
         train_losses = []
@@ -306,7 +308,13 @@ class MLP(nn.Module):
         current_lr_vec = []
         grad_norms = []
 
-        total_epochs = len(train_losses) + epochs
+        # A continued training extends the saved losses: its epochs are numbered after the saved ones
+        results_fn = None
+        if save_logs_path is not None:
+            results_fn = save_logs_path if save_logs_path.endswith(".npy") else os.path.join(save_logs_path, f"training_results_{self._model_name}.npy")
+        results_old = np.load(results_fn, allow_pickle=True).item() if continuing and results_fn is not None and os.path.isfile(results_fn) else None
+        epochs_done = len(results_old["train_loss"]) if results_old is not None else 0
+        total_epochs = epochs_done + epochs
         self.mname = f"{self._model_name}_{total_epochs:05d}"
 
         if isinstance(loss_fn, BaseLossFunction):
@@ -335,13 +343,16 @@ class MLP(nn.Module):
         stopper = EarlyStopper(patience=early_stopping_patience) if early_stopping_patience is not None else None
         prev_train_loss = math.inf
 
-        for epoch in range(1+len(train_losses), 1+total_epochs):
+        for epoch in range(1+epochs_done, 1+total_epochs):
             train_loss = 0.0
             self.train()
             if hasattr(self.train_dataloader.dataset, "train"):
                 self.train_dataloader.dataset.train()
 
             def closure():
+                r"""
+                Forward and backward pass of the current batch, for ``optimizer.step``.
+                """
                 self.optimizer.zero_grad()
                 loss_val = compute_loss(batch, mode="train")
                 loss_val.backward()
@@ -436,13 +447,15 @@ class MLP(nn.Module):
             "check": [True],
         }
 
-        if save_logs_path is not None:
-            pprint(0, f"\nPrinting losses on path: {save_logs_path}")
-            if save_logs_path.endswith(".npy"):
-                fn = save_logs_path
-            else:
-                fn = os.path.join(save_logs_path,f"training_results_{self.mname}.npy")
-            np.save(fn, results)
+        if results_fn is not None:
+            pprint(0, f"\nPrinting losses on path: {results_fn}")
+            os.makedirs(os.path.dirname(results_fn) or ".", exist_ok=True)
+            # Only a continued training extends the previous results; the file of any other run is overwritten
+            saved = results
+            if results_old is not None:
+                saved = {key: (list(results_old.get(key, [])) + value if key == "check" else np.concatenate((results_old.get(key, np.array([])), value), axis=0))
+                         for key, value in results.items()}
+            np.save(results_fn, saved)
 
         return results
 
@@ -684,14 +697,27 @@ class MLP(nn.Module):
         """
         optimization_params = optuna_optimizer.optimization_params
         input_dim, output_dim = train_dataset[0][0].shape[0], train_dataset[0][1].shape[0]
+        # The metric of each trial is an evaluation loss
         if eval_dataset is None:
-            raiseError("create_optimized_model needs an eval_dataset to compute the metric to optimize")
+            raiseError("<create_optimized_model> needs an <eval_dataset> to compute the metric to optimize")
         default_epochs = inspect.signature(cls.fit).parameters["epochs"].default
 
         def build_model(params):
+            r"""
+            New model of the trial.
+
+            Args:
+                params (Dict): Parameters of the trial, including its ``seed``.
+            """
             return cls(input_dim, output_dim, **{"verbose": False, **params})
 
         def optimization_function(trial) -> float:
+            r"""
+            Objective of the study: samples the parameters of the trial and returns its value (see ``run_trial``).
+
+            Args:
+                trial (optuna.Trial): The trial.
+            """
             training_params = suggest_params(optimization_params, trial)
             return run_trial(trial, optuna_optimizer, build_model, training_params, train_dataset, eval_dataset, default_epochs)
 

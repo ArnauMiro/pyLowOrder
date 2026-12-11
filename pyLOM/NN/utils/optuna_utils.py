@@ -4,7 +4,7 @@
 #
 # Utilities for seeding, devices and Optuna hyperparameter optimization.
 #
-# Last rev: 25/11/2026
+# Last rev: 11/12/2026
 
 import os, random, time, numbers, numpy as np, torch
 
@@ -14,6 +14,14 @@ from torch  import Tensor
 from ..              import DEVICE
 from ...utils.errors import raiseError
 from ...utils.parall import pprint
+
+# Add optuna as an optional dependency
+try:
+    from optuna.trial import FixedTrial
+except Exception:
+    def FixedTrial(*args, **kwargs):
+        r"""Placeholder for optuna's FixedTrial, raises an error when called because optuna is not available."""
+        raiseError('Package <optuna> should be installed or fixed to use <trial_params>')
 
 def set_seed(seed:int=-1) -> None:
     r"""
@@ -82,6 +90,9 @@ def _worker_init_fn(_):
     - torch.initial_seed() already incorporates rank/worker id.
     - Use % 2**32 to obtain a numpy valid integer.
     - Do not use torch.manual_seed() here: Pytorch already sets each worker internally.
+
+    Args:
+        _ (int): Worker id, not used.
     """
     seed = torch.initial_seed() % (2**32)
     random.seed(seed)
@@ -226,6 +237,11 @@ def _materialize_space(space: dict, flat: dict, prefix: str = "") -> dict:
     r"""
     Replace the specifications ``{"type": ...}`` of ``space`` with the values of ``flat`` (dotted keys), keeping the
     fixed values and going through the nested dictionaries recursively.
+
+    Args:
+        space (dict): Search space.
+        flat (dict): Sampled values, with dotted keys.
+        prefix (str, optional): Name prefix of the nested dictionaries (default: ``""``).
     """
     out = {}
     for k, v in space.items():
@@ -299,24 +315,34 @@ def trial_params(optimization_params: Dict, params: Dict, fixed: Sequence[str] =
     Returns:
         Dict: The parameters, to build the model and to train it.
     """
-    from optuna.trial import FixedTrial
     return suggest_params(optimization_params, FixedTrial(params), fixed=fixed)
 
 
 def _is_batch_scaled(space):
+    r"""
+    Whether a value of the search space is a ``batch_scaled`` specification.
+
+    Args:
+        space (Any): Value of the search space.
+    """
     return isinstance(space, dict) and space.get("type") == "batch_scaled"
 
 
 def _suggest_batch_scaled(name, space, params, trial):
+    r"""
+    Value of a ``batch_scaled`` specification (see ``suggest_params``).
+
+    Args:
+        name (str): Name of the parameter.
+        space (dict): The specification.
+        params (dict): Parameters already sampled in the trial, which include the batch size.
+        trial (optuna.Trial): The trial.
+    """
     # value = base * (batch_size / reference) ** exponent, with base sampled in log scale: the search space of the
     # samplers is fixed (base and the batch size are independent), but the range of the value moves with the batch size
     batch_key = space.get("batch_key", "batch_size")
-    if batch_key not in params:
-        raiseError(f"'{name}' is scaled with the batch size '{batch_key}', which is not a parameter")
     low, high, reference = space["low"], space["high"], space["reference"]
     exponent = space.get("exponent", 0.5)
-    if not 0 < low < high or not reference > 0:
-        raiseError(f"The bounds of '{name}' must satisfy 0 < low < high and reference > 0, got {low}, {high} and {reference}")
     value = trial.suggest_float(f"{name}_ref", low, high, log=True) * (params[batch_key] / reference) ** exponent
     # Optuna only stores base: the value is kept as a user attribute of the trial
     trial.set_user_attr("derived_params", {**trial.user_attrs.get("derived_params", {}), name: value})
@@ -324,20 +350,22 @@ def _suggest_batch_scaled(name, space, params, trial):
 
 
 def _suggest_value(name, space, trial):
+    r"""
+    Value of one parameter of the search space (see ``suggest_params``), going through the nested dictionaries.
+
+    Args:
+        name (str): Name of the parameter in Optuna (dotted for nested ones).
+        space (Any): Its search space: a range, a list of choices, a specification, a dictionary or a fixed value.
+        trial (optuna.Trial): The trial.
+    """
     if isinstance(space, dict):
-        if _is_batch_scaled(space):
-            raiseError(f"'{name}': batch_scaled is only supported for top-level parameters")
         if space.get("type") == "pow2":
             # Sampled through its exponent, so that the samplers see an ordered integer
             low, high = space["low"], space["high"]
-            if not (_is_power_of_2(low) and _is_power_of_2(high)):
-                raiseError(f"The bounds of '{name}' must be powers of two, got {low} and {high}")
             return 2 ** trial.suggest_int(f"{name}_log2", int(low).bit_length() - 1, int(high).bit_length() - 1)
         if space.get("type") == "towards_one":
             # A value just below 1 (e.g. the gamma of a scheduler): 1 - value is sampled in log scale, as an ordered float
             low, high = space["low"], space["high"]
-            if not 0 < low < high < 1:
-                raiseError(f"The bounds of '{name}' must satisfy 0 < low < high < 1, got {low} and {high}")
             return 1.0 - trial.suggest_float(f"{name}_one_minus", 1.0 - high, 1.0 - low, log=True)
         if "type" in space:
             return get_optimizing_value(name, space, trial)
@@ -371,15 +399,22 @@ def _suggest_value(name, space, trial):
             return trial.suggest_categorical(name, list(space))
         # Optuna storages only keep plain values: other choices are suggested by name
         names = [_choice_name(choice) for choice in space]
+        # Two choices with the same name could not be told apart (e.g. two lambdas)
         if len(set(names)) != len(names):
-            raiseError(f"The choices of '{name}' must have different names, got: {names}")
+            raiseError(f"The choices of <{name}> must have different names, got: <{names}>")
         return space[names.index(trial.suggest_categorical(name, names))]
 
     return space
 
 
 def _flatten_params(params, prefix=""):
-    # Nested parameters back to the flat names of Optuna ("scheduler_kwargs.gamma")
+    r"""
+    Nested parameters back to the flat names of Optuna (e.g. ``scheduler_kwargs.gamma``).
+
+    Args:
+        params (dict): Nested parameters.
+        prefix (str, optional): Name prefix of the nested dictionaries (default: ``""``).
+    """
     flat = {}
     for key, value in params.items():
         name = f"{prefix}.{key}" if prefix else key
@@ -391,22 +426,53 @@ def _flatten_params(params, prefix=""):
 
 
 def _is_power_of_2(n):
+    r"""
+    Whether a value is a positive integer power of two.
+
+    Args:
+        n (Any): Value.
+    """
     return isinstance(n, numbers.Integral) and n > 0 and (n & (n - 1)) == 0
 
 
 def _is_plain(value):
+    r"""
+    Whether a value can be stored by Optuna as a categorical choice (``None``, bool, int, float or str).
+
+    Args:
+        value (Any): Value.
+    """
     return value is None or isinstance(value, (bool, int, float, str))
 
 
 def _is_range(space):
+    r"""
+    Whether a tuple or list is a range ``(low, high)``: two real numbers that are not booleans.
+
+    Args:
+        space (tuple or list): Value of the search space.
+    """
     return len(space) == 2 and all(isinstance(v, numbers.Real) and not isinstance(v, bool) for v in space)
 
 
 def _log_scale(low, high):
+    r"""
+    Whether a range is sampled in log scale: positive and spanning three orders of magnitude or more.
+
+    Args:
+        low (float): Lower bound.
+        high (float): Upper bound.
+    """
     return low > 0 and high / low >= 1e3 * (1 - 1e-9)
 
 
 def _choice_name(value):
+    r"""
+    Name of a choice that is not a plain value (e.g. a layer class), as recorded in Optuna.
+
+    Args:
+        value (Any): The choice.
+    """
     return getattr(value, "__name__", None) or repr(value)
 
 

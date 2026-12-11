@@ -4,7 +4,7 @@
 #
 # KAN (Kolmogorov-Arnold Network) class.
 #
-# Last rev: 08/12/2026
+# Last rev: 11/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -12,12 +12,12 @@
 # converted after building (.double() or .to(torch.float64)) or built after
 # torch.set_default_dtype(torch.float64).
 
-import os, math, types, pickle, inspect, numbers, numpy as np, torch, torch.nn as nn, torch.optim as optim
+import os, math, pickle, inspect, numpy as np, torch, torch.nn as nn, torch.optim as optim
 
 from typing                 import Dict, Tuple
-from torch.utils.data       import DataLoader, RandomSampler, SequentialSampler, BatchSampler
 
 from ..                     import DEVICE, PIN_MEMORY, set_seed
+from ..dataset              import _create_dataloader, _EVAL_BATCH_SIZE
 from ..optimizer            import OptunaOptimizer, run_trial
 from ..utils                import suggest_params
 from ..utils.optuna_utils   import trial_params as _trial_params, _flatten_params
@@ -27,75 +27,12 @@ from ..utils.callbacks      import EarlyStopper
 from ..utils.deploy         import export, _random_input
 
 
-# Rows per forward pass when fit evaluates the model (the evaluation does not depend on the training batch size)
-_EVAL_BATCH_SIZE = 8192
 # Standard deviation, times sqrt(input_dim), of the coefficients of degree >= 2 with init="linear"
 _LINEAR_INIT_HIGH_STD = 0.01
+# Initializations of the coefficients of the polynomial layers
 _INITS = ("default", "linear")
-_ISSUED_WARNINGS = set()
 # Parameters of the search space that are always fixed values: input_domain is a (low, high) pair, not a range to search
 _FIXED_PARAMS = ("input_domain",)
-
-
-def _warn_once(message):
-    if message not in _ISSUED_WARNINGS:
-        _ISSUED_WARNINGS.add(message)
-        raiseWarning(message)
-
-
-def _parameter_names(*functions):
-    names = set()
-    for function in functions:
-        for name, parameter in inspect.signature(function).parameters.items():
-            if parameter.kind in (parameter.POSITIONAL_OR_KEYWORD, parameter.KEYWORD_ONLY):
-                names.add(name)
-    names.discard("self")
-    return names
-
-
-def _check_kwargs(kwargs, valid, caller):
-    r"""
-    ``KAN.__init__`` and ``KAN.fit`` receive each other's arguments in ``**kwargs``, because ``Pipeline`` and
-    ``create_optimized_model`` pass the same dictionary to both. Any other name is a mistake and is not ignored.
-    """
-    unknown = sorted(set(kwargs) - valid)
-    if unknown:
-        raiseError(f"{caller} got unexpected arguments: {', '.join(unknown)}. Valid arguments are: {', '.join(sorted(valid))}")
-
-
-def _create_dataloader(dataset, batch_size, shuffle, drop_last=False, generator=None, **kwargs):
-    r"""
-    ``DataLoader`` that reads each batch with a single ``dataset[indices]`` call when the dataset supports it, as
-    ``pyLOM.NN.Dataset``, ``Subset`` and ``TensorDataset`` do, instead of one ``__getitem__`` per sample and a collate.
-    The batches and their order are the same as with ``DataLoader(dataset, batch_size, shuffle, ...)``.
-    """
-    batched = not any(key in kwargs for key in ("sampler", "batch_sampler", "collate_fn"))
-    if batched:
-        try:
-            x, y = dataset[[0, 1]] if len(dataset) > 1 else dataset[[0]]
-            batched = torch.is_tensor(x) and torch.is_tensor(y) and len(x) == len(y) == min(len(dataset), 2)
-        except Exception:
-            batched = False
-    if not batched:
-        return DataLoader(dataset, batch_size=batch_size, shuffle=shuffle, drop_last=drop_last, generator=generator, **kwargs)
-    sampler = RandomSampler(dataset, generator=generator) if shuffle else SequentialSampler(dataset)
-    return DataLoader(dataset, sampler=BatchSampler(sampler, batch_size, drop_last), batch_size=None, generator=generator, **kwargs)
-
-
-class _CheckpointUnpickler(pickle.Unpickler):
-    r"""
-    Unpickler for checkpoints that store the layer class itself, as those saved by previous versions. The class is taken
-    from this module whatever the import path used when saving (e.g. ``pyLowOrder.pyLOM.NN.architectures.kan``).
-    """
-    def find_class(self, module, name):
-        if module.endswith("pyLOM.NN.architectures.kan") and name in globals():
-            return globals()[name]
-        return super().find_class(module, name)
-
-
-_checkpoint_pickle = types.ModuleType("kan_checkpoint_pickle")
-_checkpoint_pickle.Unpickler = _CheckpointUnpickler
-_checkpoint_pickle.load = pickle.load
 
 
 class KAN(nn.Module):
@@ -119,7 +56,7 @@ class KAN(nn.Module):
         input_domain (Tuple[float, float], optional): Range of the input data, which the first layer maps onto [-1, 1], where the polynomials are defined. Use ``(0, 1)`` for inputs scaled with ``MinMaxScaler``. If ``None``, the inputs are used as they are (default: ``None``).
         tanh_between_layers (bool, optional): Whether to apply ``tanh`` to the inputs of the hidden and output layers, which keeps them in [-1, 1]. Without it the model is an unbounded polynomial, which can overflow in deep or high-degree networks (default: ``False``).
         init (str, optional): Initialization of the coefficients: ``"default"``, normal with standard deviation 1/(n_in (degree + 1)), or ``"linear"``, where each layer starts close to a random linear map so that the signal does not vanish with depth (default: ``"default"``).
-        **kwargs: Arguments of ``fit``, which are ignored here so that the same dictionary can be passed to both methods.
+        **kwargs: Not used (e.g. the arguments of ``fit``, so that the same dictionary can be passed to both methods).
     """
 
     def __init__(
@@ -142,17 +79,14 @@ class KAN(nn.Module):
         **kwargs: Dict,
     ):
         super().__init__()
-        _check_kwargs(kwargs, _parameter_names(KAN.fit), f"{type(self).__name__}.__init__")
         if seed is not None:
             set_seed(seed)
 
         layer_kwargs = dict(layer_kwargs) if layer_kwargs is not None else {}
-        if "degree" in layer_kwargs:
-            _warn_once("Passing the degree in layer_kwargs is deprecated, use the degree argument instead")
-            degree = layer_kwargs.pop("degree")
+        # A layer type given by name must be one of the polynomial layers (_LAYER_TYPES), e.g. "ChebyshevLayer"
         if isinstance(layer_type, str):
             if layer_type not in _LAYER_TYPES:
-                raiseError(f"Unknown layer_type '{layer_type}', available options are: {', '.join(_LAYER_TYPES)}")
+                raiseError(f"Unknown layer_type <{layer_type}>, available options are: {', '.join(_LAYER_TYPES)}")
             layer_type = _LAYER_TYPES[layer_type]
         
         self.input_size = input_size
@@ -207,6 +141,15 @@ class KAN(nn.Module):
             )
 
     def _create_layer(self, input_dim, output_dim, domain=None, tanh=False):
+        r"""
+        Polynomial layer of type ``layer_type`` with the degree, ``layer_kwargs`` and ``init`` of the model.
+
+        Args:
+            input_dim (int): Number of input features.
+            output_dim (int): Number of output features.
+            domain (Tuple[float, float], optional): Range of the inputs, mapped onto [-1, 1] (default: ``None``).
+            tanh (bool, optional): Whether to apply ``tanh`` to the inputs of the layer (default: ``False``).
+        """
         # The options are only passed when used, so that layer classes without them keep working
         kwargs = dict(self.layer_kwargs)
         if self.init != "default":
@@ -292,7 +235,7 @@ class KAN(nn.Module):
             max_norm_grad (float, optional): The maximum norm of the gradients. ``inf`` or ``None`` disable the clipping (default: ``float('inf')``).
             save_best (bool, optional): Whether to save the model of the epoch with the lowest evaluation loss of this call to ``fit``, as ``best_model_<model_name>.pth`` in the folder of ``save_logs_path``. The file is written each time the evaluation loss improves, with the optimizer and scheduler states of that epoch. Only the evaluated epochs are compared (see ``print_eval_rate``). The model in memory is the one of the last epoch (default: ``False``).
             early_stopping_patience (int, optional): Stop the training when the evaluation loss has not improved for this number of evaluations, with ``pyLOM.NN.EarlyStopper(patience=early_stopping_patience)`` (an evaluation whose loss equals the best one exactly only counts if the training loss increased since the previous evaluation). The patience counts evaluations, not epochs: with ``print_eval_rate=k``, the training stops after up to ``k * early_stopping_patience`` epochs without improvement. ``None`` disables it (default: ``None``).
-            **kwargs: Arguments of the constructor, which are ignored here so that the same dictionary can be passed to both methods.
+            **kwargs: Not used (e.g. the arguments of the constructor, so that the same dictionary can be passed to both methods).
 
         Returns:
             Dict[str, np.ndarray]: Dictionary containing the training and evaluation results:
@@ -307,8 +250,6 @@ class KAN(nn.Module):
             The training stops at the end of the first epoch whose training or evaluation loss is not finite.
             ``save_best`` and ``early_stopping_patience`` need ``eval_dataset``, and ``save_best`` also needs ``save_logs_path``: without them, they are ignored with a warning.
         """
-        _check_kwargs(kwargs, _parameter_names(*(c.__init__ for c in type(self).__mro__ if issubclass(c, KAN))), f"{type(self).__name__}.fit")
-
         _dataloader_kwargs = {
             "batch_size": batch_size,
             "shuffle": True,
@@ -317,26 +258,21 @@ class KAN(nn.Module):
             **dataloader_kwargs,
         }
         train_loader = _create_dataloader(train_dataset, **_dataloader_kwargs)
-        if len(train_loader) == 0:
-            raiseError("The training dataset has no batches")
         eval_loader = None
         if eval_dataset is not None:
             eval_loader = _create_dataloader(
                 eval_dataset,
                 **{**_dataloader_kwargs, "batch_size": max(_dataloader_kwargs["batch_size"], _EVAL_BATCH_SIZE), "shuffle": False, "drop_last": False},
             )
-            if len(eval_loader) == 0:
-                raiseError("The evaluation dataset is empty")
 
-        if early_stopping_patience is not None and not (isinstance(early_stopping_patience, numbers.Integral) and early_stopping_patience > 0):
-            raiseError(f"early_stopping_patience must be a positive integer or None, got {early_stopping_patience}")
+        # save_best and early stopping compare evaluation losses: without an eval_dataset they are switched off
         if eval_loader is None and (save_best or early_stopping_patience is not None):
-            raiseWarning("save_best and early_stopping_patience need an eval_dataset: they are ignored")
+            raiseWarning("<save_best> and <early_stopping_patience> need an <eval_dataset>: they are ignored")
             save_best, early_stopping_patience = False, None
         best_model_file = None
         if save_best:
             if save_logs_path is None:
-                raiseWarning("save_best needs a save_logs_path: the model of the best epoch is not saved")
+                raiseWarning("<save_best> needs a <save_logs_path>: the model of the best epoch is not saved")
             else:
                 best_model_dir = os.path.dirname(save_logs_path) if save_logs_path.endswith(".npy") else save_logs_path
                 best_model_file = os.path.join(best_model_dir, f"best_model_{self._model_name}.pth")
@@ -376,8 +312,9 @@ class KAN(nn.Module):
         # Training continues when the optimizer state comes from a previous call or from a loaded checkpoint
         continuing = hasattr(self, "optimizer") or hasattr(self, "optimizer_state_dict")
         if hasattr(self, "optimizer"):
+            # A second call keeps the optimizer of the first one: warn if the arguments ask for another
             if type(self.optimizer) is not optimizer_class or self.optimizer.defaults.get("lr") != lr:
-                raiseWarning("fit continues the previous training with its optimizer: the optimizer_class and lr arguments are ignored")
+                raiseWarning("<fit> continues the previous training with its optimizer: the <optimizer_class> and <lr> arguments are ignored")
         else:
             self.optimizer = optimizer_class(
                 self.parameters(),
@@ -398,14 +335,16 @@ class KAN(nn.Module):
             self.optimizer.load_state_dict(self.optimizer_state_dict)
             del self.optimizer_state_dict
             restored_lr = self.optimizer.param_groups[0]["lr"]
+            # The loaded state carries its own learning rate, which wins over lr
             if restored_lr != lr:
-                raiseWarning(f"Training resumes from the loaded optimizer state, with learning rate {restored_lr:.3e} instead of lr={lr:.3e}")
+                raiseWarning(f"Training resumes from the loaded optimizer state, with learning rate <{restored_lr:.3e}> instead of <lr={lr:.3e}>")
 
+        # A loaded scheduler state needs a scheduler to go into
         if hasattr(self, "scheduler_state_dict"):
             if self.scheduler is not None:
                 self.scheduler.load_state_dict(self.scheduler_state_dict)
             else:
-                raiseWarning("The loaded scheduler state is discarded because no scheduler_class was given")
+                raiseWarning("The loaded scheduler state is discarded because no <scheduler_class> was given")
             del self.scheduler_state_dict
 
         train_losses = []
@@ -427,6 +366,9 @@ class KAN(nn.Module):
 
         grad_norm = None
         def closure():
+            r"""
+            Forward and backward pass of the current batch, for ``optimizer.step``; keeps the gradient norm in ``grad_norm``.
+            """
             nonlocal grad_norm
             self.optimizer.zero_grad()
             outputs = self(inputs)
@@ -695,7 +637,7 @@ class KAN(nn.Module):
             checkpoint = torch.load(path, map_location=device, weights_only=True)
         except pickle.UnpicklingError:
             # Checkpoints with Python objects, such as the layer class stored by previous versions
-            checkpoint = torch.load(path, map_location=device, weights_only=False, pickle_module=_checkpoint_pickle)
+            checkpoint = torch.load(path, map_location=device, weights_only=False)
             raiseWarning("The model has been loaded with weights_only set to False. According with torch documentation, this is not recommended if you do not trust the source of your saved model, as it could lead to arbitrary code execution.")
         state_dict = checkpoint.pop("state_dict")
         # The optimizer and scheduler are missing when saved with save_only_model or before fit
@@ -800,14 +742,27 @@ class KAN(nn.Module):
         """
         optimization_params = optuna_optimizer.optimization_params
         input_dim, output_dim = train_dataset[0][0].shape[0], train_dataset[0][1].shape[0]
+        # The metric of each trial is an evaluation loss
         if eval_dataset is None:
-            raiseError("create_optimized_model needs an eval_dataset to compute the metric to optimize")
+            raiseError("<create_optimized_model> needs an <eval_dataset> to compute the metric to optimize")
         default_epochs = inspect.signature(cls.fit).parameters["epochs"].default
 
         def build_model(params):
+            r"""
+            New model of the trial.
+
+            Args:
+                params (Dict): Parameters of the trial, including its ``seed``.
+            """
             return cls(input_size=input_dim, output_size=output_dim, **params)
 
         def optimization_function(trial) -> float:
+            r"""
+            Objective of the study: samples the parameters of the trial and returns its value (see ``run_trial``).
+
+            Args:
+                trial (optuna.Trial): The trial.
+            """
             training_params = suggest_params(optimization_params, trial, fixed=_FIXED_PARAMS)
             return run_trial(trial, optuna_optimizer, build_model, training_params, train_dataset, eval_dataset, default_epochs)
 
@@ -844,13 +799,13 @@ class KAN(nn.Module):
 
 class KAN_SIN(KAN):
     r"""
-    KAN model with a sine layer at the beginning: the input layer of the KAN is replaced by ``SineLayer(input_size, nneuron_sin, sigma)``, whose outputs feed the next KAN layer.
+    KAN model with a sine layer at the beginning: the inputs go through a sine layer of ``nneuron_sin`` neurons, whose outputs feed the KAN.
 
     Args:
         *args: Positional arguments of :class:`KAN`.
         nneuron_sin (int): Number of neurons of the sine layer.
         sigma (float, optional): Standard deviation of the initial weights of the sine layer (default: ``1.0``).
-        **kwargs: Keyword arguments of :class:`KAN`. ``input_domain`` does not apply, since the inputs go through the sine layer.
+        **kwargs: Keyword arguments of :class:`KAN`. ``input_domain`` is not used, since the inputs of the KAN are the sine features.
     """
 
     def __init__(
@@ -864,15 +819,9 @@ class KAN_SIN(KAN):
         self.nneuron_sin = nneuron_sin
         self.sigma = sigma
 
-        if self.input_domain is not None:
-            raiseWarning("input_domain is not used by KAN_SIN, whose inputs go through the sine layer")
-        self.input = SineLayer(self.input_size, self.nneuron_sin, self.sigma)
-
-        # The sine features are already in [-1, 1], so the next layer gets neither the domain mapping nor tanh
-        if self.n_layers > 0:
-            self.kan_layers[0] = self._create_layer(self.nneuron_sin, self.hidden_size)
-        else:
-            self.output = self._create_layer(self.nneuron_sin, self.output_size)
+        # Sine layer in front of the KAN; the input layer of the KAN now takes its outputs, already in [-1, 1] (no domain mapping)
+        self.sine  = SineLayer(self.input_size, self.nneuron_sin, self.sigma)
+        self.input = self._create_layer(self.nneuron_sin, self.hidden_size)
         self.to(self.device)
 
         if kwargs.get("verbose", True):
@@ -882,6 +831,18 @@ class KAN_SIN(KAN):
             pprint(0,
                 f"\ttotal_size (trained params):\t{sum(p.numel() for p in self.parameters() if p.requires_grad)}"
             )
+
+    def forward(self, x):
+        r"""
+        Do a forward evaluation of the data: the sine layer followed by the KAN.
+
+        Args:
+            x (torch.Tensor): Input data to the neural network.
+
+        Returns:
+            torch.Tensor: Prediction of the neural network.
+        """
+        return super().forward(self.sine(x))
 
     def _define_checkpoint(self):
         r"""
@@ -895,21 +856,29 @@ class KAN_SIN(KAN):
 
 
 def _as_domain(domain):
-    if domain is None:
-        return None
-    low, high = (float(value) for value in domain)
-    if not low < high:
-        raiseError(f"The domain must be (low, high) with low < high, got {domain}")
-    return (low, high)
+    r"""
+    Range of the inputs as a tuple of two floats, or ``None``.
+
+    Args:
+        domain (Tuple[float, float] or None): Range ``(low, high)`` of the inputs.
+    """
+    return (float(domain[0]), float(domain[1])) if domain is not None else None
 
 
 def _layer_input(x, input_dim, domain, tanh):
     r"""
     Input of a polynomial layer as a (batch_size, input_dim) tensor, mapping ``domain`` onto [-1, 1] and bounding it
     with ``tanh`` when requested.
+
+    Args:
+        x (torch.Tensor): Input of the layer.
+        input_dim (int): Number of input features of the layer.
+        domain (Tuple[float, float] or None): Range of the inputs, mapped onto [-1, 1].
+        tanh (bool): Whether to apply ``tanh`` after the mapping.
     """
+    # Cheap shape check: the last axis of a batch must be the input features of the layer
     if x.ndim > 1 and x.shape[-1] != input_dim:
-        raiseError(f"The layer expects {input_dim} input features, got a tensor of shape {tuple(x.shape)}")
+        raiseError(f"The layer expects <{input_dim}> input features, got a tensor of shape <{tuple(x.shape)}>")
     x = torch.reshape(x, (-1, input_dim))  # shape = (batch_size, inputdim)
     if domain is not None:
         low, high = domain
@@ -927,9 +896,15 @@ def _init_coefficients(coeffs, init, slope=1.0):
     - ``"linear"``: the layer starts close to a random linear map. The degree-1 coefficients are drawn from
       N(0, 1/(slope^2 input_dim)), where ``slope`` is the derivative of the degree-1 polynomial, the constant terms are
       zero and the higher degrees are drawn from N(0, _LINEAR_INIT_HIGH_STD^2/input_dim).
+
+    Args:
+        coeffs (torch.nn.Parameter): Coefficients, initialized in place.
+        init (str): Initialization, one of ``_INITS``.
+        slope (float, optional): Derivative of the degree-1 polynomial of the basis (default: ``1.0``).
     """
+    # Unknown initializations would silently fall into "linear"
     if init not in _INITS:
-        raiseError(f"Unknown init '{init}', available options are: {', '.join(_INITS)}")
+        raiseError(f"Unknown init <{init}>, available options are: {', '.join(_INITS)}")
     input_dim, _, n_basis = coeffs.shape
     if init == "default":
         nn.init.normal_(coeffs, mean=0.0, std=1 / (input_dim * n_basis))
@@ -1008,8 +983,6 @@ class JacobiLayer(nn.Module):
 
     def __init__(self, input_dim, output_dim, degree, a=1.0, b=1.0, domain=None, tanh=False, init="default"):
         super().__init__()
-        if a <= -1 or b <= -1:
-            raiseError(f"The parameters of the Jacobi polynomials must be greater than -1, got a={a} and b={b}")
         self.inputdim = input_dim
         self.outdim = output_dim
         self.a = a
@@ -1103,5 +1076,11 @@ _LAYER_TYPES = {"ChebyshevLayer": ChebyshevLayer, "JacobiLayer": JacobiLayer}
 
 
 def _layer_type_name(layer_type):
+    r"""
+    Name under which a layer type is stored in the checkpoints, or ``None`` if it is not one of ``_LAYER_TYPES``.
+
+    Args:
+        layer_type (type): Layer class.
+    """
     name = getattr(layer_type, "__name__", None)
     return name if _LAYER_TYPES.get(name) is layer_type else None
