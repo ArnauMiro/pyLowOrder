@@ -1,10 +1,16 @@
-# config_schema.py
+#!/usr/bin/env python
+#
+# pyLOM - Python Low Order Modeling.
+#
+# NN configuration dataclasses (GNS).
+#
+# Last rev: 23/11/2026
 
 from dataclasses import dataclass, field
-from typing import Optional, Union, Sequence
-from torch import Tensor
+from typing      import Optional, Union, Sequence
+from torch       import Tensor
 
-from .. import DEVICE
+from ..          import DEVICE
 
 
 # ----------------------------------------------------------------------
