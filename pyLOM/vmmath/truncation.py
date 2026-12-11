@@ -25,22 +25,16 @@ def compute_truncation_residual(S, r):
 	Returns:
 		int: Number of modes to keep.
 	'''
-	N = 0
+	p = cp if type(S) is cp.ndarray else np
 	if r > 0:
-		normS = vector_norm(S,0)
-		for ii in range(S.shape[0]):
-			accumulative = vector_norm(S,ii)/normS
-			if accumulative < r: break
-			N += 1
-	else:
-		r = abs(r)
-		normS = vector_sum(S,0)
-		accumulative = 0
-		for ii in range(S.shape[0]):
-			accumulative += S[ii]/normS
-			N += 1		
-			if accumulative > r: break
-	return N
+		# Norm of the singular values from each one on, relative to the norm of all of them:
+		# the modes are kept up to the first one below r
+		below = p.sqrt(p.cumsum(S[::-1]**2)[::-1])/vector_norm(S,0) < r
+		return int(p.argmax(below)) if bool(below.any()) else S.shape[0]
+	# Cumulative fraction of the sum of the singular values: the modes are kept up to
+	# the first one above abs(r), included
+	above = p.cumsum(S/vector_sum(S,0)) > abs(r)
+	return int(p.argmax(above))+1 if bool(above.any()) else S.shape[0]
 
 @cr('math.local_energy')
 def local_energy(original, rec):

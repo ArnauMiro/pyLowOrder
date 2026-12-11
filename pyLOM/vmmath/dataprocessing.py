@@ -81,16 +81,10 @@ def time_delay_embedding(X, dimension=50):
 	Returns:
 		np.ndarray: Embedded series (npoints,nt,dimension).
 	'''
-	
-	X_delay = np.zeros((X.shape[0], X.shape[1], dimension), dtype=X.dtype)
-	for i in range(X.shape[0]):
-		for j in range(1,X.shape[1]+1):
-			if j < dimension:
-				X_delay[i,j-1,-j:] = X[i,:j]
-			else:
-				X_delay[i,j-1,:] = X[i,j-dimension:j]
-
-	return X_delay
+	# Pad the series with dimension-1 zeros before the first instant: the window
+	# of length dimension starting at instant j is then entry [i,j,:]
+	Xp = np.concatenate((np.zeros((X.shape[0],dimension-1),dtype=X.dtype),X),axis=1)
+	return np.lib.stride_tricks.sliding_window_view(Xp,dimension,axis=1).copy()
 
 def find_random_sensors(bounds:np.ndarray, xyz:np.ndarray, nsensors:int, seed:int=-1, root:int=0):
 	r'''

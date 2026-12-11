@@ -199,24 +199,24 @@ void seuclidean_d(float *D, float *X, const int m, const int n){
 		Returns:
 			- D: NxN distance matrix
 	*/
-	float d, d2, d2G, dG;
+	float d, d2;
 
+	// Local squared distances on the partition (D is zero on entry)
 	for (int i = 0; i < n; i++) {
 		for (int j = i+1; j < n; j++) {
 			d2 = 0.;
-			// Local sum on the partition
 			for (int k = 0; k<m; k++) {
 				d = AC_MAT(X,n,k,i) - AC_MAT(X,n,k,j);
 				d2 += d*d;
 			}
-			// Global sum on the partitions
-			MPI_Allreduce(&d2,&d2G,1,MPI_FLOAT,MPI_SUM,MPI_COMM_WORLD);
-			dG = sqrt(d2G);
-			// Fill output
-			AC_MAT(D,n,i,j) = dG;
-			AC_MAT(D,n,j,i) = dG;
+			AC_MAT(D,n,i,j) = d2;
+			AC_MAT(D,n,j,i) = d2;
 		}
 	}
+	// Global sum over the partitions, all the pairs at once
+	MPI_Allreduce(MPI_IN_PLACE,D,n*n,MPI_FLOAT,MPI_SUM,MPI_COMM_WORLD);
+	for (int i = 0; i < n*n; i++)
+		D[i] = sqrt(D[i]);
 }
 
 void deuclidean_d(double *D, double *X, const int m, const int n){
@@ -228,24 +228,24 @@ void deuclidean_d(double *D, double *X, const int m, const int n){
 		Returns:
 			- D: NxN distance matrix
 	*/
-	double d, d2, d2G, dG;
+	double d, d2;
 
+	// Local squared distances on the partition (D is zero on entry)
 	for (int i = 0; i < n; i++) {
 		for (int j = i+1; j < n; j++) {
 			d2 = 0.;
-			// Local sum on the partition
 			for (int k = 0; k<m; k++) {
 				d = AC_MAT(X,n,k,i) - AC_MAT(X,n,k,j);
 				d2 += d*d;
 			}
-			// Global sum on the partitions
-			MPI_Allreduce(&d2,&d2G,1,MPI_DOUBLE,MPI_SUM,MPI_COMM_WORLD);
-			dG = sqrt(d2G);
-			// Fill output
-			AC_MAT(D,n,i,j) = dG;
-			AC_MAT(D,n,j,i) = dG;
+			AC_MAT(D,n,i,j) = d2;
+			AC_MAT(D,n,j,i) = d2;
 		}
 	}
+	// Global sum over the partitions, all the pairs at once
+	MPI_Allreduce(MPI_IN_PLACE,D,n*n,MPI_DOUBLE,MPI_SUM,MPI_COMM_WORLD);
+	for (int i = 0; i < n*n; i++)
+		D[i] = sqrt(D[i]);
 }
 
 void swall_normals(float *wnormals, float *xyz, int *conec, float *normals, const int nel, const int ndim, const int ncon) {

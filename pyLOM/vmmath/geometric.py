@@ -31,19 +31,15 @@ def euclidean_d(X):
 	p = cp if type(X) is cp.ndarray else np
 	# Extract dimensions
 	_,M = X.shape
-	# Initialize distance matrix
+	# Local squared distances on the partition, column i against the next ones
 	D = p.zeros((M,M),X.dtype)
-	for i in range(M):
-		for j in range(i+1,M,1):
-			# Local sum on the partition
-			d2 = p.sum((X[:,i]-X[:,j])*(X[:,i]-X[:,j]))
-			# Global sum over the partitions
-			dG = p.sqrt(mpi_reduce(d2,all=True))
-			# Fill output
-			D[i,j] = dG
-			D[j,i] = dG
+	for i in range(M-1):
+		d = X[:,i+1:] - X[:,i,None]
+		D[i,i+1:] = p.sum(d*d,axis=0)
+	# Global sum over the partitions, all the pairs at once
+	D = mpi_reduce(D,all=True)
 	# Return the distance matrix
-	return D
+	return p.sqrt(D + D.T)
 
 
 @cr('math.cellCenters')
@@ -59,12 +55,10 @@ def cellCenters(xyz:np.ndarray,conec:np.ndarray) -> np.ndarray:
 		np.ndarray: Cell centers (ncells,ndim).
 	'''
 	p = cp if type(xyz) is cp.ndarray else np
-	xyz_cen = p.zeros((conec.shape[0],xyz.shape[1]),xyz.dtype)
-	for ielem in range(conec.shape[0]):
-		# Get the values of the field and the positions of the element
-		c = conec[ielem,conec[ielem,:]>=0]
-		xyz_cen[ielem,:] = p.mean(xyz[c,:],axis=0)
-	return xyz_cen
+	# Nodes of every cell at once; the padding (-1) points to node 0 and is masked out
+	mask = conec >= 0
+	xyzel = xyz[p.where(mask,conec,0)]*mask[:,:,None]
+	return p.sum(xyzel,axis=1)/p.sum(mask,axis=1)[:,None].astype(xyz.dtype)
 
 
 @cr('math.normals')
@@ -83,19 +77,19 @@ def normals(xyz:np.ndarray,conec:np.ndarray) -> np.ndarray:
 		np.ndarray: Cell normals (ncells,3).
 	'''
 	p = cp if type(xyz) is cp.ndarray else np
-	normals = p.zeros(((conec.shape[0],3)),xyz.dtype)
-	for ielem in range(conec.shape[0]):
-		# Get the values of the field and the positions of the element
-		c     = conec[ielem,conec[ielem,:]>=0]
-		xyzel =  xyz[c,:]
-		# Compute centroid
-		cen  = p.mean(xyzel,axis=0)
-		# Compute normal
-		for inod in range(len(c)):
-			u = xyzel[inod]   - cen
-			v = xyzel[inod-1] - cen
-			normals[ielem,:] += 0.5*p.cross(u,v)
-	return normals
+	# Nodes of every cell at once; the padding (-1), after the nodes of the cell,
+	# points to node 0 and is masked out
+	mask  = conec >= 0
+	nnod  = p.sum(mask,axis=1)
+	xyzel = xyz[p.where(mask,conec,0)]
+	# Positions relative to the cell center
+	cen = p.sum(xyzel*mask[:,:,None],axis=1)/nnod[:,None].astype(xyz.dtype)
+	u   = xyzel - cen[:,None,:]
+	# Previous node of each node, cyclically among the nodes of the cell
+	k    = p.arange(conec.shape[1])
+	prev = p.where(k[None,:] == 0, nnod[:,None]-1, k[None,:]-1)
+	v    = p.take_along_axis(u,prev[:,:,None],axis=1)
+	return 0.5*p.sum(p.cross(u,v)*mask[:,:,None],axis=1)
 
 
 @cr('math.edge_to_cells')
