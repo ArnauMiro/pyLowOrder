@@ -2,13 +2,15 @@
 #
 # pyLOM - Python Low Order Modeling.
 #
-# NN utility routines.
+# NN schedulers.
 #
 # Last rev: 24/11/2026
 
 class betaLinearScheduler:
     r"""
-    Linear scheduler for beta parameter in the loss function of the Autoencoders.
+    Linear scheduler for the beta parameter in the loss function of the Autoencoders: beta is ``start_value`` until
+    ``start_epoch``, grows linearly from ``start_value`` at ``start_epoch`` to ``end_value`` at ``warmup``,
+    and stays at ``end_value`` afterwards.
 
     Args:
         start_value (float): value of beta until ``start_epoch``

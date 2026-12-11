@@ -4,7 +4,7 @@
 #
 # Regression and classification evaluators.
 #
-# Last rev: 25/11/2026
+# Last rev: 11/12/2026
 
 import numpy as np, torch
 
@@ -79,28 +79,30 @@ class RegressionEvaluator():
     mean relative error (MRE), quantiles of the absolute errors, L2 error, and R-squared.
 
     Args:
-        tolerance (float, optional): Tolerance level to consider values close to zero for MRE calculation (default: ``1e-4``).
+        tolerance (float, optional): Lower bound of the denominator of the MRE, as a fraction of the largest absolute true value, so that true values close to zero do not make the relative error blow up (default: ``1e-2``).
     """
 
     def __init__(
         self,
-        tolerance: float = 1e-4,
+        tolerance: float = 1e-2,
     ) -> None:
         self.tolerance = tolerance
+        self._metrics: Optional[dict] = None
 
     @property
     def tolerance(self) -> float:
-        r"""float: Tolerance to consider values close to zero in the MRE, in (0, 1e-2]."""
+        r"""float: Lower bound of the denominator of the MRE, as a fraction of the largest absolute true value, in (0, 1]."""
         return self._tolerance
     
     @tolerance.setter
     def tolerance(self, value: float) -> None:
+        # The tolerance is a fraction of the largest absolute true value, in (0, 1]
         if value < 0:
-            raiseError("Tolerance must be a positive value.")
+            raiseError("<tolerance> must be a positive value.")
         if value == 0:
-            raiseError("Tolerance cannot be zero.")
-        if value > 1e-2:
-            raiseError("Tolerance should be less than 1e-2.")
+            raiseError("<tolerance> cannot be zero.")
+        if value > 1:
+            raiseError("<tolerance> should not be greater than 1, as it is a fraction of the largest absolute true value.")
         self._tolerance = value
 
     def mean_squared_error(
@@ -135,29 +137,30 @@ class RegressionEvaluator():
     
     def mean_relative_error(
         self,
-        y_pred: np.ndarray,
         y_true: np.ndarray,
+        y_pred: np.ndarray,
     ) -> float:
         r"""
-        Compute the mean relative error (MRE) between the true values and the predicted values,
-        adding a tolerance level to consider values close to zero.
-
-        Note that the predicted values come first in the signature.
+        Compute the mean relative error (MRE) between the true values and the predicted values, in percent.
+        The denominator is ``max(|y_true|, tolerance * max(|y_true|))``: the true values close to zero (e.g. a pressure
+        coefficient that changes sign) are divided by a fraction of the scale of the data instead of by a value close to zero,
+        so that they do not dominate the mean. All the values are kept.
 
         Args:
-            y_pred (numpy.ndarray): The predicted values.
             y_true (numpy.ndarray): The true values.
+            y_pred (numpy.ndarray): The predicted values.
 
         Returns:
-            float: The mean relative error, with ``tolerance`` added to the true values in the denominator.
+            float: The mean relative error, in percent.
         """
-        relative_errors = np.abs((y_true - y_pred) / (y_true + self.tolerance))
+        denominator = np.maximum(np.abs(y_true), self.tolerance * np.max(np.abs(y_true)))
+        relative_errors = np.abs(y_true - y_pred) / denominator
         return np.mean(relative_errors) * 100
     
     def ae_q(
         self,
-        y_pred: np.ndarray,
         y_true: np.ndarray,
+        y_pred: np.ndarray,
         quantile: int,
     ) -> float:
         r"""
@@ -176,11 +179,11 @@ class RegressionEvaluator():
 
     def l2_error(
         self,
-        y_pred: np.ndarray,
         y_true: np.ndarray,
+        y_pred: np.ndarray,
     ) -> float:
         r"""
-        Calculate the L2 error between the true and predicted values.
+        Calculate the relative L2 error between the true and predicted values, ``||y_true - y_pred|| / ||y_true||``.
 
         Args:
             y_true (numpy.ndarray): The true values.
@@ -219,13 +222,17 @@ class RegressionEvaluator():
     ) -> dict:
         r"""
         Compute all metrics for a single output column.
+
+        Args:
+            y_true (np.ndarray): True values of the column.
+            y_pred (np.ndarray): Predicted values of the column.
         """
         mse = self.mean_squared_error(y_true, y_pred)
         return {
             "mse":      mse,
             "rmse":     np.sqrt(mse),
             "mae":      self.mean_absolute_error(y_true, y_pred),
-            "mre":      self.mean_relative_error(y_pred, y_true),
+            "mre":      self.mean_relative_error(y_true, y_pred),
             "ae_95":    self.ae_q(y_true, y_pred, 95),
             "ae_99":    self.ae_q(y_true, y_pred, 99),
             "r2":       self.R2(y_true, y_pred),
@@ -240,6 +247,13 @@ class RegressionEvaluator():
             raiseError("No metrics have been calculated yet.")
 
         def _print_block(label, metrics):
+            r"""
+            Print a set of metrics under a label.
+
+            Args:
+                label (str): Label of the block.
+                metrics (dict): Metrics to print.
+            """
             pprint(0, f"\n{label}")
             for key, value in metrics.items():
                 if key == "mre":
@@ -368,6 +382,10 @@ class ClassificationEvaluator:
         """
         Pick threshold that maximizes the configured metric on validation.
         Uses precision_recall_curve thresholds (plus a couple of extras).
+
+        Args:
+            y_true (np.ndarray): True labels.
+            y_prob (np.ndarray): Predicted probabilities of the positive class.
         """
         # precision_recall_curve gives thresholds spanning (0,1) where decisions change
         p, r, th = precision_recall_curve(y_true, y_prob, pos_label=self.pos_label)
@@ -481,9 +499,10 @@ class ClassificationEvaluator:
         """
         # Ensure arrays
         if isinstance(y_true, torch.Tensor):
-            y_true = self._to_1d(y_true.detach().cpu().numpy()).astype(int)
+            y_true = y_true.detach().cpu().numpy()
         elif not isinstance(y_true, np.ndarray):
             raiseError("y_true must be a numpy array.")
+        y_true = self._to_1d(y_true).astype(int)
         
         if isinstance(y_pred, np.ndarray):
             y_in = y_pred
@@ -494,11 +513,11 @@ class ClassificationEvaluator:
 
         # Validate inputs
         if len(np.unique(y_true)) < 2:
-            raiseError(f"y_true must contain two classes to choose threshold.")
+            raiseError("<y_true> must contain two classes to choose threshold.")
         if np.any((y_true != 0) & (y_true != 1)):
             raiseError("y_true must contain only binary labels {0, 1}.")
         if len(y_in) != len(y_true):
-            raiseError(f"y_pred and y_true must have the same length.")
+            raiseError("<y_pred> and <y_true> must have the same length.")
         if np.any(y_in < 0) or np.any(y_in > 1):
             raiseError("y_pred must contain valid probabilities in [0, 1].")
 
