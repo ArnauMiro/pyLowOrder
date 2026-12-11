@@ -26,13 +26,19 @@ d  = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table)
 X  = d.X(*VARIABLES,dtype=DTYPE)
 t  = d.get_variable('time').astype(DTYPE)
 dt = t[1] - t[0]
+# Inner product weight W: a weight per point from its coordinates (cell centers
+# for cell data), repeated for the stacked variables, so that it does not depend on the partition
+W = None
+if PARAMS.get('weights',False):
+	xyz = m.xyz if d.point else m.xyzc
+	W   = np.repeat(1. + np.sum(xyz**2,axis=1), X.shape[0]//max(xyz.shape[0],1)).astype(DTYPE)
 # Split the snapshots into datasets, the columns must be contiguous for the compiled routines
 bounds = np.cumsum([0]+PARAMS['splits'])
 Xs     = [np.ascontiguousarray(X[:,i0:i1]) for i0,i1 in zip(bounds[:-1],bounds[1:])]
 
 
 ## Run DMD
-muReal,muImag,Phi,bJov = pyLOM.DMD.runMulti(Xs,**PARAMS['run'])
+muReal,muImag,Phi,bJov = pyLOM.DMD.runMulti(Xs,W=W,**PARAMS['run'])
 delta, omega = pyLOM.DMD.frequency_damping(muReal,muImag,dt)
 
 

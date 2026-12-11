@@ -25,11 +25,26 @@ d  = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table)
 X  = d.X(*VARIABLES,dtype=DTYPE)
 t  = d.get_variable('time').astype(DTYPE)
 dt = t[1] - t[0]
+# Inner product weight W: a weight per point from its coordinates (cell centers
+# for cell data), repeated for the stacked variables, so that it does not depend on the partition
+W = None
+if PARAMS.get('weights',False):
+	xyz = m.xyz if d.point else m.xyzc
+	W   = np.repeat(1. + np.sum(xyz**2,axis=1), X.shape[0]//max(xyz.shape[0],1)).astype(DTYPE)
 
 
 ## Run DMD
 Y = X[:,:100].copy() # Grab the first 100 and run DMD
-muReal,muImag,Phi,bJov = pyLOM.DMD.run(Y,RTRUNC,remove_mean=False)
+muReal,muImag,Phi,bJov = pyLOM.DMD.run(Y,RTRUNC,remove_mean=False,W=W)
+if W is not None:
+	# A uniform weight c = 4 keeps the eigenvalues, scales the modes by 1/sqrt(c) = 1/2
+	# and the amplitudes by 2, so that the reconstruction does not change
+	mr0,mi0,Phi0,b0 = pyLOM.DMD.run(Y,RTRUNC,remove_mean=False)
+	mrc,mic,Phic,bc = pyLOM.DMD.run(Y,RTRUNC,remove_mean=False,W=np.full_like(W,4.))
+	errMu  = max(np.abs(mrc-mr0).max(),np.abs(mic-mi0).max())
+	errB   = np.abs(np.abs(bc)-2*np.abs(b0)).max()/np.abs(b0).max()
+	errPhi = pyLOM.utils.mpi_reduce(np.abs(2*np.abs(Phic)-np.abs(Phi0)).max() if Phi0.size > 0 else 0.,op='max',all=True)
+	errPhi = errPhi/pyLOM.utils.mpi_reduce(np.abs(Phi0).max() if Phi0.size > 0 else 0.,op='max',all=True)
 # Compute frequency and damping ratio of the modes
 delta, omega = pyLOM.DMD.frequency_damping(muReal,muImag,dt)
 os.makedirs(OUTDIR,exist_ok=True)
@@ -57,6 +72,7 @@ pyLOM.pprint(0,'TSUITE X_DMD  =',X_DMD.min(),X_DMD.max(),X_DMD.mean())
 pyLOM.pprint(0,'TSUITE M_real =',M_real.min(),M_real.max(),M_real.mean())
 pyLOM.pprint(0,'TSUITE M_imag =',M_imag.min(),M_imag.max(),M_imag.mean())
 pyLOM.pprint(0,'TSUITE bits   =',*[np.finfo(a.dtype).bits for a in (muReal,Phi,bJov,delta,X_DMD,M_real)])
+if W is not None: pyLOM.pprint(0,'TSUITE wchk   =',errMu,errPhi,errB)
 
 
 ## DMD plots

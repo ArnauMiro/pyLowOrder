@@ -56,7 +56,7 @@ def _order_modes(muReal, muImag, Phi, bJov):
 	return muReal, muImag, Phi, bJov
 
 @cr('DMD.run')
-def run(X, r, remove_mean=True, method='tsqr_svd', q=3, seed=-1):
+def run(X, r, remove_mean=True, method='tsqr_svd', q=3, seed=-1, W=None):
 	r'''
 	Dynamic mode decomposition of a snapshot matrix.
 
@@ -74,6 +74,7 @@ def run(X, r, remove_mean=True, method='tsqr_svd', q=3, seed=-1):
 		method (str, optional): SVD algorithm of the POD basis of the first N-1 snapshots, as in POD.run: ``'tsqr_svd'`` (at least N-1 rows on each rank with rows), ``'svd'`` (serial only, any shape, e.g. a wide latent space) or ``'randomized'`` (at least r rows on each rank with rows). Not the same option as the method of runMulti (default: ``'tsqr_svd'``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
 		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method='randomized' (default: ``-1``).
+		W (np.ndarray, optional): Local rows of the diagonal of the inner product weight matrix (M,); no weighting when None (default: ``None``).
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: Real part of the eigenvalues muReal (K,), imaginary part muImag (K,), local rows of the modes Phi (M,K) and amplitudes bJov (K,).
@@ -90,6 +91,11 @@ def run(X, r, remove_mean=True, method='tsqr_svd', q=3, seed=-1):
 			Y = subtract_mean(X, X_mean)
 	else:
 		Y = X
+
+	# Energy norm: scale the data by the square root of the diagonal of W
+	W_sqrt = None if W is None else p.sqrt(W).astype(X.dtype)
+	if W_sqrt is not None:
+		Y = vecmat(W_sqrt,Y)
 
 	# Snapshot pairs: a column slice is not contiguous, and the compiled routines need it
 	with cr_nvtx_block('DMD.split_snapshots'):
@@ -125,6 +131,9 @@ def run(X, r, remove_mean=True, method='tsqr_svd', q=3, seed=-1):
 		# Mode computation: matmul needs both matrices in the same dtype
 		ZVS = matmul(matmul(Y2, transpose(VT)), diag(1/S))
 		Phi = matmul(ZVS.astype(np.result_type(ZVS.dtype, w.dtype)), w)/(muReal + muImag*1J)
+		# Recover the physical modes from the transformed ones
+		if W_sqrt is not None:
+			Phi = vecmat((1/W_sqrt).astype(Phi.dtype),Phi)
 
 	# Amplitudes according to: Jovanovic et. al. 2014 DOI: 10.1063
 	# matmul works on matrices, so the vector of amplitudes goes through it as one column

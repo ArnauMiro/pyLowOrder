@@ -332,6 +332,61 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"POD_Cylinder_w": {
+		"name"   : "POD Cylinder 2D, weighted",
+		"module" : "POD",
+		"file"   : "runs/tsuite_POD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"run":{"remove_mean":true},"r_trunc":5e-06,"modes":[1,4,6,2,5,3],"weights":true},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"POD_Cylinder_w1": {
+		"name"   : "POD Cylinder 2D, weighted (parallel)",
+		"module" : "POD",
+		"file"   : "runs/tsuite_POD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"run":{"remove_mean":true},"r_trunc":5e-06,"modes":[1,4,6,2,5,3],"weights":true},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"POD_Cylinder_w_float": {
+		"name"   : "POD Cylinder 2D, weighted, float32",
+		"module" : "POD",
+		"file"   : "runs/tsuite_POD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"run":{"remove_mean":true},"r_trunc":5e-06,"modes":[1,4,6,2,5,3],"weights":true,"dtype":"float32"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"POD_Jet_multi_w": {
+		"name"   : "POD Jet 2D, 3 datasets, weighted",
+		"module" : "POD",
+		"file"   : "runs/tsuite_POD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":10,"method":"gram"},"splits":[80,90,80],"nmodes":10,"weights":true},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"POD_Jet_multi_w1": {
+		"name"   : "POD Jet 2D, 3 datasets, weighted (parallel)",
+		"module" : "POD",
+		"file"   : "runs/tsuite_POD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":10,"method":"gram"},"splits":[80,90,80],"nmodes":10,"weights":true},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
 
 	"comment": "PCA tests",
 	"PCA_Cylinder": {
@@ -374,6 +429,28 @@
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],
 		"params" : {"run":{"divide_variance":true},"dtype":"float32"},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"PCA_Cylinder_w": {
+		"name"   : "PCA Cylinder 2D, weighted",
+		"module" : "PCA",
+		"file"   : "runs/tsuite_PCA.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"run":{"divide_variance":true},"weights":true},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"PCA_Cylinder_w1": {
+		"name"   : "PCA Cylinder 2D, weighted (parallel)",
+		"module" : "PCA",
+		"file"   : "runs/tsuite_PCA.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"run":{"divide_variance":true},"weights":true},
 		"nprocs" : 4,
 		"reset"  : false,
 		"active" : true
@@ -524,6 +601,62 @@
 		"params" : {"run":{"r":20,"remove_mean":false,"method":"randomized","seed":25},"splits":[80,90,80],"dtype":"float32"},
 		"nprocs" : 4,
 		"reltol" : 5e-2,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_Cylinder_w": {
+		"name"   : "DMD Cylinder 2D, weighted",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"weights":true},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_Cylinder_w1": {
+		"name"   : "DMD Cylinder 2D, weighted (parallel)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"weights":true},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_Cylinder_w_float": {
+		"name"   : "DMD Cylinder 2D, weighted, float32",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"r_trunc":0.0001,"dtype":"float32","weights":true},
+		"nprocs" : 1,
+		"reltol" : 5e-2,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_Jet_multi_w": {
+		"name"   : "DMD Jet 2D, 3 datasets, weighted",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":40,"remove_mean":false,"method":"padding"},"splits":[80,90,80],"weights":true},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_Jet_multi_w1": {
+		"name"   : "DMD Jet 2D, 3 datasets, weighted (parallel)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_multi.py",
+		"data"   : "DATA/JET.h5",
+		"var"    : ["PRESS"],
+		"params" : {"run":{"r":40,"remove_mean":false,"method":"padding"},"splits":[80,90,80],"weights":true},
+		"nprocs" : 4,
 		"reset"  : false,
 		"active" : true
 	},

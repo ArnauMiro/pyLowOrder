@@ -15,7 +15,7 @@ from ..vmmath    import vecmat
 from ..utils.cr  import cr_nvtx as cr
 
 @cr('PCA.run')
-def run(X:np.ndarray, divide_variance:bool=True, method:str='tsqr_svd', r:int=1, q:int=3, seed:int=-1):
+def run(X:np.ndarray, divide_variance:bool=True, method:str='tsqr_svd', r:int=1, q:int=3, seed:int=-1, W:np.ndarray=None):
 	r'''
 	Principal component analysis of a data matrix, through the POD.
 
@@ -29,11 +29,12 @@ def run(X:np.ndarray, divide_variance:bool=True, method:str='tsqr_svd', r:int=1,
 		r (int, optional): Number of components of the randomized SVD (default: ``1``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
 		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method='randomized' (default: ``-1``).
+		W (np.ndarray, optional): Local rows of the diagonal of the inner product weight matrix (M,); no weighting when None (default: ``None``).
 
 	Returns:
 		tuple[np.ndarray, np.ndarray]: Local rows of the components (M,K) and scores of each sample (N,K).
 	'''
 
-	U,S,V = podrun(X, remove_mean=True, divide_variance=divide_variance, method=method, r=r, q=q, seed=seed)
+	U,S,V = podrun(X, remove_mean=True, divide_variance=divide_variance, method=method, r=r, q=q, seed=seed, W=W)
 
 	return U, vecmat(S,V).T

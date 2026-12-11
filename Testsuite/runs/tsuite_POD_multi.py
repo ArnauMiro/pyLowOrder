@@ -25,13 +25,19 @@ DTYPE     = np.dtype(PARAMS.get('dtype','float64')) # precision of the data and 
 m = pyLOM.Mesh.load(DATAFILE)
 d = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table)
 X = d.X(*VARIABLES,dtype=DTYPE)
+# Inner product weight W: a weight per point from its coordinates (cell centers
+# for cell data), repeated for the stacked variables, so that it does not depend on the partition
+W = None
+if PARAMS.get('weights',False):
+	xyz = m.xyz if d.point else m.xyzc
+	W   = np.repeat(1. + np.sum(xyz**2,axis=1), X.shape[0]//max(xyz.shape[0],1)).astype(DTYPE)
 # Split the snapshots into datasets, the columns must be contiguous for the compiled routines
 bounds = np.cumsum([0]+PARAMS['splits'])
 Xs     = [np.ascontiguousarray(X[:,i0:i1]) for i0,i1 in zip(bounds[:-1],bounds[1:])]
 
 
 ## Run POD
-U,S,V = pyLOM.POD.runMulti(Xs,**PARAMS['run'])
+U,S,V = pyLOM.POD.runMulti(Xs,W=W,**PARAMS['run'])
 
 
 ## Reconstruct every dataset with the first NMODES modes
@@ -48,8 +54,9 @@ Ur = np.ascontiguousarray(U[:,:NMODES])
 recs = [pyLOM.math.matmul(Ur,np.ascontiguousarray(S[:NMODES,None]*Vi[:NMODES])) for Vi in V]
 rmse = [pyLOM.math.RMSE(rec,Yi) for rec,Yi in zip(recs,Ys)]
 ener = [pyLOM.math.energy(Yi,rec) for rec,Yi in zip(recs,Ys)]
-# Orthonormality of the modes, U^T U = I
-orth = np.abs(pyLOM.math.matmulp(pyLOM.math.transpose(Ur),Ur)-np.eye(NMODES,dtype=DTYPE)).max()
+# Orthonormality of the modes, U^T U = I, or U^T W U = I with an inner product weight
+WUr  = Ur if W is None else np.ascontiguousarray(W[:,None]*Ur)
+orth = np.abs(pyLOM.math.matmulp(pyLOM.math.transpose(Ur),WUr)-np.eye(NMODES,dtype=DTYPE)).max()
 # Share of each mode in each dataset, |V_i|^2 by rows: it adds up to 1 over the datasets
 share = np.array([np.sum(Vi[:NMODES]**2,axis=1) for Vi in V])
 

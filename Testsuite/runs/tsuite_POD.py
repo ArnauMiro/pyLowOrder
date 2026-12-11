@@ -21,10 +21,27 @@ m = pyLOM.Mesh.load(DATAFILE)
 d = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table)
 X = d.X(*VARIABLES,dtype=DTYPE)
 t = d.get_variable('time').astype(DTYPE)
+# Inner product weight W: a weight per point from its coordinates (cell centers
+# for cell data), repeated for the stacked variables, so that it does not depend on the partition
+W = None
+if PARAMS.get('weights',False):
+	xyz = m.xyz if d.point else m.xyzc
+	W   = np.repeat(1. + np.sum(xyz**2,axis=1), X.shape[0]//max(xyz.shape[0],1)).astype(DTYPE)
 
 
 ## Run POD
-PSI,S,V = pyLOM.POD.run(X,**PARAMS['run']) # PSI are POD modes
+PSI,S,V = pyLOM.POD.run(X,W=W,**PARAMS['run']) # PSI are POD modes
+if W is not None:
+	# The modes are W-orthonormal: U^T W U = I (first 10 modes)
+	K    = min(PSI.shape[1],10)
+	Uk   = np.ascontiguousarray(PSI[:,:K])
+	orth = np.abs(pyLOM.math.matmulp(pyLOM.math.transpose(Uk),np.ascontiguousarray(W[:,None]*Uk))-np.eye(K,dtype=DTYPE)).max()
+	# A uniform weight c = 4 scales the singular values by sqrt(c) = 2 and the modes by 1/2
+	U0,S0,_ = pyLOM.POD.run(X,**PARAMS['run'])
+	Uc,Sc,_ = pyLOM.POD.run(X,W=np.full_like(W,4.),**PARAMS['run'])
+	errS = np.abs(Sc[:K]-2*S0[:K]).max()/S0[0]
+	errU = pyLOM.utils.mpi_reduce(np.abs(2*np.abs(Uc[:,:K])-np.abs(U0[:,:K])).max() if U0.size > 0 else 0.,op='max',all=True)
+	errU = errU/pyLOM.utils.mpi_reduce(np.abs(U0[:,:K]).max() if U0.size > 0 else 0.,op='max',all=True)
 if pyLOM.utils.is_rank_or_serial(root=0): 
 	fig,_ = pyLOM.POD.plotResidual(S)
 	os.makedirs(OUTDIR,exist_ok=True)
@@ -47,6 +64,7 @@ pyLOM.pprint(0,'TSUITE V     =',V.min(),V.max(),V.mean())
 pyLOM.pprint(0,'TSUITE X_POD =',X_POD.min(),X_POD.max(),X_POD.mean())
 pyLOM.pprint(0,'TSUITE modes =',M.min(),M.max(),M.mean())
 pyLOM.pprint(0,'TSUITE bits  =',*[np.finfo(a.dtype).bits for a in (PSI,S,V,X_POD,M)])
+if W is not None: pyLOM.pprint(0,'TSUITE wchk  =',orth,errS,errU)
 
 
 ## Dump to ParaView

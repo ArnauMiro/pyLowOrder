@@ -14,6 +14,7 @@ import numpy as np
 
 from libc.stdlib     cimport malloc, free
 from libc.string     cimport memcpy
+from libc.math       cimport sqrt
 from ..vmmath.cfuncs cimport real
 from ..vmmath.cfuncs cimport c_svector_norm, c_smatmul, c_svecmat, c_stemporal_mean, c_ssubtract_mean, c_stemporal_variance, c_snorm_variance, c_ssvd, c_stsqr_svd, c_srandomized_svd, c_scompute_truncation_residual, c_scompute_truncation
 from ..vmmath.cfuncs cimport c_dvector_norm, c_dmatmul, c_dvecmat, c_dtemporal_mean, c_dsubtract_mean, c_dtemporal_variance, c_dnorm_variance, c_dsvd, c_dtsqr_svd, c_drandomized_svd, c_dcompute_truncation_residual, c_dcompute_truncation
@@ -42,7 +43,7 @@ cdef int _method_code(str method):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, int method, int r, int q, int seed):
+def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, int method, int r, int q, int seed, float[:] W):
 	'''
 	Run POD analysis of a matrix X.
 
@@ -61,6 +62,9 @@ def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, int method, in
 	cdef float *X_var
 	cdef float *Y
 	cdef float *Z
+	cdef bint weighted = W is not None
+	cdef float *W_sqrt = NULL
+	cdef int i, k
 	# Output arrays
 	# Number of modes: r with 'randomized', n with 'tsqr_svd' (also on a rank with no rows), min(m,n) with 'svd'
 	r = r if method == METHOD_RANDOMIZED else (min(m,n) if method == METHOD_SVD else n)
@@ -88,6 +92,12 @@ def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, int method, in
 			free(Z)
 	else:
 		memcpy(Y,&X[0,0],m*n*sizeof(float))
+	# Energy norm: scale the data by the square root of the diagonal of W
+	if weighted:
+		W_sqrt = <float*>malloc(m*sizeof(float))
+		for i in range(m):
+			W_sqrt[i] = <float>sqrt(<double>W[i])
+		c_svecmat(W_sqrt,Y,m,n)
 	# Compute SVD
 	with cr_block('POD.SVD'):
 		if method == METHOD_RANDOMIZED:
@@ -97,6 +107,13 @@ def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, int method, in
 		else:
 			retval = c_stsqr_svd(&U[0,0],&S[0],&V[0,0],Y,m,n)
 	free(Y)
+	# Recover the physical, W-orthonormal modes from the transformed ones
+	if weighted:
+		k = U.shape[1]
+		for i in range(m):
+			W_sqrt[i] = 1.0/W_sqrt[i]
+		c_svecmat(W_sqrt,&U[0,0],m,k)
+		free(W_sqrt)
 	# Return
 	if not retval == 0: raiseError('Problems computing SVD!')
 	return U,S,V
@@ -106,7 +123,7 @@ def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, int method, in
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, int method, const int r, const int q, const int seed):
+def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, int method, const int r, const int q, const int seed, double[:] W):
 	'''
 	Run POD analysis of a matrix X.
 
@@ -125,6 +142,9 @@ def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, int method, c
 	cdef double *X_var
 	cdef double *Y
 	cdef double *Z
+	cdef bint weighted = W is not None
+	cdef double *W_sqrt = NULL
+	cdef int i, k
 	# Output arrays
 	# Number of modes: r with 'randomized', n with 'tsqr_svd' (also on a rank with no rows), min(m,n) with 'svd'
 	r = r if method == METHOD_RANDOMIZED else (min(m,n) if method == METHOD_SVD else n)
@@ -152,6 +172,12 @@ def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, int method, c
 			free(Z)
 	else:
 		memcpy(Y,&X[0,0],m*n*sizeof(double))
+	# Energy norm: scale the data by the square root of the diagonal of W
+	if weighted:
+		W_sqrt = <double*>malloc(m*sizeof(double))
+		for i in range(m):
+			W_sqrt[i] = <double>sqrt(<double>W[i])
+		c_dvecmat(W_sqrt,Y,m,n)
 	# Compute SVD
 	with cr_block('POD.SVD'):
 		if method == METHOD_RANDOMIZED:
@@ -161,6 +187,13 @@ def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, int method, c
 		else:
 			retval = c_dtsqr_svd(&U[0,0],&S[0],&V[0,0],Y,m,n)
 	free(Y)
+	# Recover the physical, W-orthonormal modes from the transformed ones
+	if weighted:
+		k = U.shape[1]
+		for i in range(m):
+			W_sqrt[i] = 1.0/W_sqrt[i]
+		c_dvecmat(W_sqrt,&U[0,0],m,k)
+		free(W_sqrt)
 	# Return
 	if not retval == 0: raiseError('Problems computing SVD!')
 	return U,S,V
@@ -171,7 +204,7 @@ def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, int method, c
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def run(real[:,::1] X, bint remove_mean=True, bint divide_variance=False, str method='tsqr_svd', const int r=1, const int q=3, const int seed=-1):
+def run(real[:,::1] X, bint remove_mean=True, bint divide_variance=False, str method='tsqr_svd', const int r=1, const int q=3, const int seed=-1, real[:] W=None):
 	r'''
 	Proper orthogonal decomposition of a snapshot matrix.
 
@@ -186,6 +219,7 @@ def run(real[:,::1] X, bint remove_mean=True, bint divide_variance=False, str me
 		r (int, optional): Number of modes of the randomized SVD (default: ``1``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
 		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method='randomized' (default: ``-1``).
+		W (np.ndarray, optional): Local rows of the diagonal of the inner product weight matrix (M,); no weighting when None (default: ``None``).
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the spatial modes U (M,K), singular values S (K,) and temporal coefficients VT (K,N).
@@ -197,9 +231,9 @@ def run(real[:,::1] X, bint remove_mean=True, bint divide_variance=False, str me
 	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
 	seed = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed
 	if real is double:
-		return _drun(X,remove_mean, divide_variance, imethod, r, q, seed)
+		return _drun(X,remove_mean, divide_variance, imethod, r, q, seed, W)
 	else:
-		return _srun(X,remove_mean, divide_variance, imethod, r, q, seed)
+		return _srun(X,remove_mean, divide_variance, imethod, r, q, seed, W)
 
 
 ## POD truncate method
