@@ -252,7 +252,7 @@
 		"file"   : "runs/tsuite_Interpolators.py",
 		"data"   : "DATA/AIRFOIL.h5",
 		"var"    : ["cp"],
-		"params" : {"model":"LinearInterpolator","rows":"points"},
+		"params" : {"model":"LinearInterpolator","rows":"points","cases_stride":6},
 		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true

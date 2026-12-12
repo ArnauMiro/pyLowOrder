@@ -4,7 +4,7 @@
 #
 # Classical interpolation baselines for tabular data.
 #
-# Last rev: 11/12/2026
+# Last rev: 12/12/2026
 #
 # Precision: the interpolators keep the precision of the outputs of the dataset. The inputs
 # and the interpolation are computed in float64, and the predictions are returned in the
@@ -21,7 +21,18 @@ from ..dataset              import _create_dataloader
 from ..optimizer            import OptunaOptimizer
 from ..utils                import suggest_params
 from ...utils.errors        import raiseError, raiseWarning
+from ...vmmath              import temporal_mean, temporal_variance
 from ...                    import pprint, cr, POD, MANIFOLD
+
+
+# Number of rows read or interpolated at once by default
+_BATCH_SIZE = 4096
+# Distance below which a query lies on a training sample, in the scaled input space
+_ZERO_DISTANCE = 1e-12
+# Tolerance on the energy fraction that selects the number of POD modes
+_ENERGY_TOL = 1e-12
+# Number of training samples above which a global RBF interpolation warns about its dense system
+_DENSE_RBF_SAMPLES = 10000
 
 
 class _TabularInterpolator(ABC):
@@ -38,7 +49,6 @@ class _TabularInterpolator(ABC):
     """
     def __init__(self, model_name: str = "interpolator", verbose: bool = True):
         self.model_name     = model_name
-        self.n_extrapolated = 0     # Samples outside the training data in the last interpolation
 
         self._inputs        = None  # Training inputs, (n_samples, n_inputs)
         self._outputs       = None  # Training outputs, flattened, (n_samples, n_outputs)
@@ -109,15 +119,6 @@ class _TabularInterpolator(ABC):
             out += w[:, j:j + 1] * self._outputs[idx[:, j]]
         return out
 
-    def _require_fields(self) -> None:
-        r"""
-        Check that each training sample is a whole field (one row per case), as needed by the models that reduce the outputs.
-        """
-        # With one row per point there is a single output, and reducing it would silently give a meaningless model
-        if self._outputs.shape[1] < 2:
-            raiseError(f"<{type(self).__name__}> needs one row per case, with the whole field of the case as outputs "
-                       f"(e.g. a <pyLOM.NN.Dataset> with the parameters as <variables_in> and <mesh_shape=(n_points,)>), but the dataset has a single output")
-
     @staticmethod
     def _read(dataset, batch_size: int) -> Tuple[np.ndarray, np.ndarray]:
         r"""
@@ -131,11 +132,7 @@ class _TabularInterpolator(ABC):
             Tuple[np.ndarray, np.ndarray]: The input table in float64, shape ``(N, n_inputs)``, and the outputs in the precision of the dataset, shape ``(N, ...)``.
         """
         inputs, outputs = [], []
-        for batch in _create_dataloader(dataset, batch_size=batch_size, shuffle=False):
-            # A dataset without variables_in only returns the outputs, which cannot be unpacked as (inputs, outputs)
-            if not isinstance(batch, (tuple, list)) or len(batch) != 2:
-                raiseError("Interpolators need a dataset that returns <(inputs, outputs)> pairs, e.g. a <pyLOM.NN.Dataset> with <variables_in>")
-            x, y = batch
+        for x, y in _create_dataloader(dataset, batch_size=batch_size, shuffle=False):
             inputs.append(torch.as_tensor(x).detach().cpu().reshape(len(x), -1))
             outputs.append(torch.as_tensor(y).detach().cpu())
         return torch.cat(inputs).double().numpy(), torch.cat(outputs).numpy()
@@ -173,7 +170,7 @@ class _TabularInterpolator(ABC):
         self,
         train_dataset: torch.utils.data.Dataset,
         eval_dataset:  torch.utils.data.Dataset = None,
-        batch_size:    int = 4096,
+        batch_size:    int = _BATCH_SIZE,
         verbose:       bool = True,
         **kwargs,
     ) -> Dict:
@@ -204,12 +201,12 @@ class _TabularInterpolator(ABC):
                 pprint(0, f"[fit] Eval MSE: {results['eval_loss']:.6e}")
         return results
 
-    def interpolate(self, inputs, batch_size: int = 4096) -> np.ndarray:
+    def interpolate(self, inputs: np.ndarray, batch_size: int = _BATCH_SIZE) -> np.ndarray:
         r"""
         Interpolate the outputs of new inputs.
 
         Args:
-            inputs (np.ndarray or torch.Tensor): Inputs, scaled as those of the training dataset, shape ``(m, n_inputs)``.
+            inputs (np.ndarray): Inputs, scaled as those of the training dataset, shape ``(m, n_inputs)``.
             batch_size (int, optional): Number of inputs interpolated at once (default: ``4096``).
 
         Returns:
@@ -218,15 +215,11 @@ class _TabularInterpolator(ABC):
         # Without training samples the attributes used below are None, which would fail with an obscure error
         if not self._is_fitted():
             raiseError("The model has not been fitted yet: call <fit> first")
-        if torch.is_tensor(inputs):
-            inputs = inputs.detach().cpu().numpy()
         query = np.asarray(inputs, dtype=np.float64)
-        query = query.reshape(1, -1) if query.ndim == 1 else query.reshape(len(query), -1)
         # Cheap shape check: the columns select the inputs that change, so a wrong number of them would be misread
         if query.shape[1] != self._inputs.shape[1]:
             raiseError(f"Expected <{self._inputs.shape[1]}> input columns, got <{query.shape[1]}>")
 
-        self.n_extrapolated = 0
         out = np.empty((len(query), self._outputs.shape[1]), dtype=self._outputs.dtype)
         for start in range(0, len(query), batch_size):
             stop = min(start + batch_size, len(query))
@@ -238,7 +231,7 @@ class _TabularInterpolator(ABC):
         self,
         X:              torch.utils.data.Dataset,
         return_targets: bool = False,
-        batch_size:     int = 4096,
+        batch_size:     int = _BATCH_SIZE,
         verbose:        bool = True,
         **kwargs,
     ) -> np.ndarray | Tuple[np.ndarray, np.ndarray]:
@@ -249,22 +242,19 @@ class _TabularInterpolator(ABC):
             X (torch.utils.data.Dataset): The dataset whose target values are to be predicted.
             return_targets (bool, optional): Whether to also return the true target values (default: ``False``).
             batch_size (int, optional): Number of rows read or interpolated at once (default: ``4096``).
-            verbose (bool, optional): Report the samples outside the training data (default: ``True``).
+            verbose (bool, optional): Print a summary of the prediction, where the model has one (default: ``True``).
             **kwargs: Not used (e.g. the arguments that :class:`pyLOM.NN.Pipeline` passes to any model).
 
         Returns:
             np.ndarray or tuple[np.ndarray, np.ndarray]: The predictions, with the shape of the targets, and the true target values if ``return_targets`` is ``True``.
         """
-        if not self._is_fitted():
-            raiseError("The model has not been fitted yet: call <fit> first")
         inputs, targets = self._read(X, batch_size)
         preds = self.interpolate(inputs, batch_size=batch_size)
 
-        if verbose and self.n_extrapolated > 0:
-            pprint(0, f"[predict] {self.n_extrapolated} of {len(inputs)} samples are outside the training data")
-
+        # Predictions and true target values
         if return_targets:
             return preds, targets
+        # Predictions only
         return preds
 
     def save(self, path: str, verbose: bool = True) -> None:
@@ -377,6 +367,7 @@ class LinearInterpolator(_TabularInterpolator):
         verbose (bool, optional): Print the hyperparameters on construction (default: ``True``).
     """
     def __init__(self, model_name: str = "linear_interpolator", verbose: bool = True):
+        self.n_extrapolated = 0     # Samples outside the training data in the last interpolation
         self._tri  = None
         self._tree = None
         super().__init__(model_name=model_name, verbose=verbose)
@@ -464,6 +455,47 @@ class LinearInterpolator(_TabularInterpolator):
         """
         return self._weighted_mean(*self._neighbours(query))
 
+    def interpolate(self, inputs: np.ndarray, batch_size: int = _BATCH_SIZE) -> np.ndarray:
+        r"""
+        Interpolate the outputs of new inputs, counting those outside the training data in ``n_extrapolated`` (see :meth:`_TabularInterpolator.interpolate`).
+
+        Args:
+            inputs (np.ndarray): Inputs, scaled as those of the training dataset, shape ``(m, n_inputs)``.
+            batch_size (int, optional): Number of inputs interpolated at once (default: ``4096``).
+
+        Returns:
+            np.ndarray: Interpolated outputs, shape ``(m, ...)`` with the output shape of the training dataset.
+        """
+        self.n_extrapolated = 0
+        return super().interpolate(inputs, batch_size=batch_size)
+
+    def predict(
+        self,
+        X:              torch.utils.data.Dataset,
+        return_targets: bool = False,
+        batch_size:     int = _BATCH_SIZE,
+        verbose:        bool = True,
+        **kwargs,
+    ) -> np.ndarray | Tuple[np.ndarray, np.ndarray]:
+        r"""
+        Predict the target values of a dataset from its inputs, reporting the samples outside the training data (see :meth:`_TabularInterpolator.predict`).
+
+        Args:
+            X (torch.utils.data.Dataset): The dataset whose target values are to be predicted.
+            return_targets (bool, optional): Whether to also return the true target values (default: ``False``).
+            batch_size (int, optional): Number of rows read or interpolated at once (default: ``4096``).
+            verbose (bool, optional): Report the samples outside the training data (default: ``True``).
+            **kwargs: Not used (e.g. the arguments that :class:`pyLOM.NN.Pipeline` passes to any model).
+
+        Returns:
+            np.ndarray or tuple[np.ndarray, np.ndarray]: The predictions, with the shape of the targets, and the true target values if ``return_targets`` is ``True``.
+        """
+        result = super().predict(X, return_targets=return_targets, batch_size=batch_size, verbose=verbose, **kwargs)
+        if verbose and self.n_extrapolated > 0:
+            n_samples = len(result[0]) if return_targets else len(result)
+            pprint(0, f"[predict] {self.n_extrapolated} of {n_samples} samples are outside the training data")
+        return result
+
 
 class KNNInterpolator(_TabularInterpolator):
     r"""
@@ -524,9 +556,9 @@ class KNNInterpolator(_TabularInterpolator):
         dist, idx = dist.reshape(len(query), k), idx.reshape(len(query), k)
 
         # (d_min / d)**p gives the same normalised weights as 1/d**p without overflowing for large p
-        w = (np.maximum(dist[:, :1], 1e-12) / np.maximum(dist, 1e-12)) ** self.power
+        w = (np.maximum(dist[:, :1], _ZERO_DISTANCE) / np.maximum(dist, _ZERO_DISTANCE)) ** self.power
         # A query on a training sample takes its outputs
-        exact        = dist[:, 0] <= 1e-12
+        exact        = dist[:, 0] <= _ZERO_DISTANCE
         w[exact]     = 0.0
         w[exact, 0]  = 1.0
         return self._weighted_mean(idx, w / w.sum(axis=1, keepdims=True))
@@ -630,7 +662,7 @@ class RBFInterpolator(_TabularInterpolator):
             inputs (np.ndarray): Training inputs, restricted to the columns that change between samples, shape ``(n_samples, n_active)``.
         """
         # The global system is dense: warn before it takes too long or runs out of memory
-        if self.neighbors is None and len(inputs) > 10000:
+        if self.neighbors is None and len(inputs) > _DENSE_RBF_SAMPLES:
             raiseWarning(f"Global RBF interpolation of <{len(inputs)}> training samples solves a dense system of that size: set <neighbors> to make it local")
         self._rbf = self._build_rbf(inputs, self._outputs.astype(np.float64), self.neighbors)
 
@@ -651,9 +683,9 @@ class PODRBFInterpolator(RBFInterpolator):
     r"""
     POD of the training fields and RBF interpolation of their POD coefficients over the input space.
 
-    The fields of the training cases are decomposed with :func:`pyLOM.POD.run` (with the mean removed), the first modes are kept, and the coefficients of
-    each case in those modes are interpolated with :class:`RBFInterpolator`. The field of a new input is the mean plus the modes weighted by the interpolated
-    coefficients. With all the modes it gives the same prediction as :class:`RBFInterpolator`; truncating them filters the small-scale content of the
+    The fields of the training cases are decomposed with :func:`pyLOM.POD.run`, with the POD options given to the constructor, the first modes are kept, and the
+    coefficients of each case in those modes are interpolated with :class:`RBFInterpolator`. The field of a new input is the mean (if removed) plus the modes
+    weighted by the interpolated coefficients (times the variance, if divided). With all the modes it gives the same prediction as :class:`RBFInterpolator`; truncating them filters the small-scale content of the
     training fields and makes the interpolation cheaper for large meshes.
 
     It needs one row per case, with the parameters of the case as inputs and its whole field as outputs.
@@ -666,23 +698,43 @@ class PODRBFInterpolator(RBFInterpolator):
         smoothing (float, optional): Smoothing parameter, see :class:`RBFInterpolator` (default: ``0.0``).
         degree (int, optional): Degree of the added polynomial, see :class:`RBFInterpolator` (default: ``None``).
         neighbors (int, optional): Number of nearest training cases used for each input, see :class:`RBFInterpolator` (default: ``None``).
+        remove_mean (bool, optional): Subtract the mean field before the POD, see :func:`pyLOM.POD.run` (default: ``True``).
+        divide_variance (bool, optional): Also divide by the variance, see :func:`pyLOM.POD.run` (default: ``False``).
+        method (str, optional): SVD algorithm of the POD, see :func:`pyLOM.POD.run`. The interpolators are serial, so it defaults to the LAPACK SVD, which takes any
+            shape (default: ``'svd'``).
+        r (int, optional): Number of modes of the randomized SVD, see :func:`pyLOM.POD.run` (default: ``1``).
+        q (int, optional): Number of power iterations of the randomized SVD, see :func:`pyLOM.POD.run` (default: ``3``).
+        seed (int, optional): Seed of the randomized SVD; -1 picks a random seed, see :func:`pyLOM.POD.run` (default: ``-1``).
         model_name (str, optional): Base name for checkpoints (default: ``"pod_rbf_interpolator"``).
         verbose (bool, optional): Print the hyperparameters on construction (default: ``True``).
     """
     def __init__(
         self,
-        n_modes:    int | float = 0.9999,
-        kernel:     str = "thin_plate_spline",
-        epsilon:    float = None,
-        smoothing:  float = 0.0,
-        degree:     int = None,
-        neighbors:  int = None,
-        model_name: str = "pod_rbf_interpolator",
-        verbose:    bool = True,
+        n_modes:         int | float = 0.9999,
+        kernel:          str = "thin_plate_spline",
+        epsilon:         float = None,
+        smoothing:       float = 0.0,
+        degree:          int = None,
+        neighbors:       int = None,
+        remove_mean:     bool = True,
+        divide_variance: bool = False,
+        method:          str = 'svd',
+        r:               int = 1,
+        q:               int = 3,
+        seed:            int = -1,
+        model_name:      str = "pod_rbf_interpolator",
+        verbose:         bool = True,
     ):
         # An integer is a number of modes and a float a fraction of the energy
         is_int = isinstance(n_modes, (int, np.integer)) and not isinstance(n_modes, bool)
         self.n_modes = int(n_modes) if is_int else float(n_modes)
+        # Options of POD.run, as plain Python values so that the configuration can be loaded with weights_only=True
+        self.remove_mean     = bool(remove_mean)
+        self.divide_variance = bool(divide_variance)
+        self.method          = str(method)
+        self.r               = int(r)
+        self.q               = int(q)
+        self.seed            = int(seed)
         super().__init__(kernel=kernel, epsilon=epsilon, smoothing=smoothing, degree=degree, neighbors=neighbors, model_name=model_name, verbose=verbose)
 
     def _config(self) -> Dict:
@@ -692,7 +744,8 @@ class PODRBFInterpolator(RBFInterpolator):
         Returns:
             Dict: The arguments, by name.
         """
-        return {"n_modes": self.n_modes, **super()._config()}
+        return {"n_modes": self.n_modes, "remove_mean": self.remove_mean, "divide_variance": self.divide_variance, "method": self.method,
+                "r": self.r, "q": self.q, "seed": self.seed, **super()._config()}
 
     def _setup(self, inputs: np.ndarray) -> None:
         r"""
@@ -701,31 +754,26 @@ class PODRBFInterpolator(RBFInterpolator):
         Args:
             inputs (np.ndarray): Training inputs, restricted to the columns that change between samples, shape ``(n_samples, n_active)``.
         """
-        self._require_fields()
         X = np.ascontiguousarray(self._outputs.T, dtype=np.float64)    # Snapshot matrix, (n_outputs, n_samples)
-        n_rows, n_cols = X.shape
-        if n_rows >= n_cols:
-            U, S, V = POD.run(X, remove_mean=True)
-        else:
-            # The default POD needs at least as many rows as snapshots, the randomized one does not
-            r = self.n_modes if isinstance(self.n_modes, int) else n_rows
-            U, S, V = POD.run(X, remove_mean=True, method='randomized', r=min(r, n_rows), q=3, seed=0)
+        U, S, V = POD.run(X, remove_mean=self.remove_mean, divide_variance=self.divide_variance, method=self.method, r=self.r, q=self.q, seed=self.seed)
 
         if isinstance(self.n_modes, int):
             n_keep = self.n_modes
         else:
             energy = np.cumsum(S ** 2) / np.sum(S ** 2)
-            n_keep = int(np.searchsorted(energy, self.n_modes - 1e-12)) + 1
+            n_keep = int(np.searchsorted(energy, self.n_modes - _ENERGY_TOL)) + 1
         U, S, V = POD.truncate(U, S, V, min(n_keep, len(S)))
 
         self.n_modes_used = len(S)
-        self._mean  = X.mean(axis=1)
+        # POD.run does not return the mean and variance it removes: they are recomputed to rebuild the fields
+        self._mean  = temporal_mean(X) if self.remove_mean else 0.
+        self._scale = temporal_variance(X, self._mean) if self.remove_mean and self.divide_variance else 1.
         self._modes = U
         self._rbf   = self._build_rbf(inputs, (S[:, None] * V).T, self.neighbors)
 
     def _predict(self, query: np.ndarray) -> np.ndarray:
         r"""
-        Mean field plus the POD modes weighted by the interpolated coefficients (see :meth:`_TabularInterpolator._predict`).
+        Mean field plus the POD modes weighted by the interpolated coefficients, times the variance if divided (see :meth:`_TabularInterpolator._predict`).
 
         Args:
             query (np.ndarray): Inputs, restricted to the columns that change between training samples, shape ``(m, n_active)``.
@@ -733,7 +781,7 @@ class PODRBFInterpolator(RBFInterpolator):
         Returns:
             np.ndarray: Flattened outputs, shape ``(m, n_outputs)``.
         """
-        return self._mean + self._evaluate_rbf(self._rbf, query) @ self._modes.T
+        return self._mean + self._scale * (self._evaluate_rbf(self._rbf, query) @ self._modes.T)
 
 
 class IsomapRBFInterpolator(RBFInterpolator):
@@ -795,7 +843,6 @@ class IsomapRBFInterpolator(RBFInterpolator):
         Args:
             inputs (np.ndarray): Training inputs, restricted to the columns that change between samples, shape ``(n_samples, n_active)``.
         """
-        self._require_fields()
         n_samples = len(inputs)
         n_components = self.n_components if self.n_components is not None else inputs.shape[1]
         # Isomap needs fewer neighbours and components than cases, and fails with an obscure error otherwise (e.g. in an Optuna search)

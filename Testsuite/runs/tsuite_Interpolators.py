@@ -3,7 +3,7 @@
 # PYLOM Testsuite
 # Run the classical interpolators on the airfoil dataset
 #
-# Last revision: 11/12/2026
+# Last revision: 12/12/2026
 import sys, os, json, numpy as np, torch, optuna
 import pyLOM, pyLOM.NN
 
@@ -15,13 +15,14 @@ MODEL     = PARAMS['model']             # Interpolator class in pyLOM.NN
 ROWS      = PARAMS.get('rows', 'cases') # 'cases': one row per case, 'points': one row per mesh point
 KWARGS    = PARAMS.get('kwargs', {})    # Arguments of the interpolator
 SEARCH    = PARAMS.get('search', {})    # Optuna search space, [low, high] ranges or lists of choices (none: no optimization)
+STRIDE    = PARAMS.get('cases_stride', 1) # Use one case out of every STRIDE, to keep the slow cases short
 SEED      = 42
 GEN       = torch.Generator().manual_seed(SEED)
 
 
 ## Data loading
 d = pyLOM.Dataset.load(DATAFILE)
-y = d.X(*VARIABLES)
+y = d.X(*VARIABLES)[:, ::STRIDE]
 
 
 ## Load pyLOM dataset and set up results output
@@ -32,7 +33,7 @@ pyLOM.NN.create_results_folder(RESUDIR,verbose=False)
 ## Generate torch dataset and split it by cases (flight conditions)
 input_scaler  = pyLOM.NN.MinMaxScaler()
 output_scaler = pyLOM.NN.MinMaxScaler()
-parameters    = [d.get_variable('Re'), d.get_variable('AoA')]
+parameters    = [d.get_variable('Re')[::STRIDE], d.get_variable('AoA')[::STRIDE]]
 sizes         = [0.6, 0.2, 0.2] if SEARCH else [0.8, 0.2]
 
 if ROWS == 'cases':
@@ -46,8 +47,8 @@ if ROWS == 'cases':
         snapshots_by_column = True
     )
     splits = dataset.get_splits(sizes, generator=GEN)
-elif ROWS == 'points':
-    # Inputs are the coordinates and the parameters, and outputs the field at that point
+else:
+    # 'points': inputs are the coordinates and the parameters, and outputs the field at that point
     dataset = pyLOM.NN.Dataset(
         variables_out       = (y,),
         variables_in        = d.xyz,
@@ -57,8 +58,6 @@ elif ROWS == 'points':
         snapshots_by_column = True
     )
     splits = dataset.get_splits_by_parameters(sizes, generator=GEN)
-else:
-    raise ValueError(f"Unknown rows '{ROWS}', expected 'cases' or 'points'")
 
 td_train, td_test = splits[0], splits[-1]
 
