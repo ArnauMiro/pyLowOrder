@@ -2,7 +2,7 @@
 #
 # Example of MLP.
 #
-# Last revision: 14/11/2024
+# Last revision: 11/12/2026
 
 import os, numpy as np, torch, matplotlib.pyplot as plt
 import pyLOM, pyLOM.NN
@@ -70,8 +70,8 @@ td_train, td_test = dataset.get_splits_by_parameters([0.8, 0.2])
 training_params = {
     "epochs": 250,
     "lr": 0.00015,
-    "lr_gamma": 0.98,
-    "lr_scheduler_step": 15,
+    "scheduler_class": torch.optim.lr_scheduler.StepLR,
+    "scheduler_kwargs": {"step_size": 15, "gamma": 0.98},
     "batch_size": 512,
     "loss_fn": torch.nn.MSELoss(),
     "optimizer_class": torch.optim.Adam,

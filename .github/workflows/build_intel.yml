@@ -15,9 +15,9 @@ jobs:
   build_intel:
     runs-on: ubuntu-22.04
     env:
-      CC: mpiicc
-      CXX: mpiicpc
-      FC: mpiifort
+      CC: mpiicx
+      CXX: mpiicpx
+      FC: mpiifx
     steps:
       # Free up some disk space in the runner
       - name: Maximize build space
@@ -43,7 +43,7 @@ jobs:
           sudo apt-get install -y libsuitesparse-dev
       - name: Install Intel oneAPI
         timeout-minutes: 5
-        run: sudo apt-get install intel-oneapi-compiler-dpcpp-cpp-and-cpp-classic intel-oneapi-mpi intel-oneapi-mpi-devel 
+        run: sudo apt-get install intel-oneapi-compiler-dpcpp-cpp intel-oneapi-mpi intel-oneapi-mpi-devel
         #intel-oneapi-mkl
       - name: Setup Intel oneAPI environment
         run: |
@@ -58,6 +58,8 @@ jobs:
         run: |
           sed -i 's/USE_MKL          = OFF/USE_MKL          = ON/g' options.cfg
           sed -i 's/USE_GCC          = ON/USE_GCC          = OFF/g' options.cfg
+          # Fixed target instead of -xHost: the runners get Intel or AMD CPUs, and an icx that does not know the host CPU fails with "unknown target CPU 'generic'"
+          sed -i 's/HOST = Host/HOST = CORE-AVX2/g' options.cfg
       - name: Set up dependencies
         run: make deps requirements_full
 #      - name: Fix h5py
