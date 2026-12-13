@@ -4,7 +4,7 @@
 #
 # Setup and cythonize code.
 #
-# Last rev: 24/11/2026
+# Last rev: 13/12/2026
 from __future__ import print_function, division
 
 import os, sys, numpy as np, mpi4py
@@ -43,6 +43,7 @@ USE_INTEL = CC in ('mpiicx','mpiicc')
 CFLAGS   = ' -fPIC'
 CXXFLAGS = ' -fPIC -std=c++11'
 FFLAGS   = ' -fPIC'
+LDARGS   = []
 DFLAGS   = ' -DNPY_NO_DEPRECATED_API'
 if options['USE_MKL']:   DFLAGS += ' -DUSE_MKL'
 if options['USE_FFTW']:  DFLAGS += ' -DUSE_FFTW3'
@@ -60,6 +61,13 @@ if CC == 'mpicc':
 			CFLAGS   += ' -O%s -ffast-math' % options['OPTL']
 			CXXFLAGS += ' -O%s -ffast-math' % options['OPTL']
 			FFLAGS   += ' -O%s -ffast-math' % options['OPTL']
+			# -ffast-math acts twice. When compiling, it allows the optimizations we want in pyLOM's own code
+			# (e.g. vectorized reductions). When linking (setuptools also passes CFLAGS to the link), GCC before 13
+			# adds crtfastmath.o to each extension, whose constructor turns on FTZ/DAZ (denormals are zero) for the
+			# whole process that imports pyLOM, so numpy, torch and scipy are affected too (e.g. scipy's cKDTree
+			# segfaults). -fno-fast-math at the end of the link line cancels only the link part: the compiled code
+			# keeps the -ffast-math optimizations, and no extension changes the floating point mode of the process.
+			LDARGS   += ['-fno-fast-math']
 		# Vectorization flags
 		if options['VECTORIZATION']:
 			CFLAGS   += ' -march=native -ftree-vectorize'
@@ -177,6 +185,7 @@ Module_cfuncs     = Extension('pyLOM.vmmath.cfuncs',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_maths     = Extension('pyLOM.vmmath.maths',
 						sources       = ['pyLOM/vmmath/maths.pyx',
@@ -186,6 +195,7 @@ Module_maths     = Extension('pyLOM.vmmath.maths',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_averaging = Extension('pyLOM.vmmath.averaging',
 						sources       = ['pyLOM/vmmath/averaging.pyx',
@@ -195,6 +205,7 @@ Module_averaging = Extension('pyLOM.vmmath.averaging',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_qr       = Extension('pyLOM.vmmath.qr',
 						sources       = ['pyLOM/vmmath/qr.pyx',
@@ -205,6 +216,7 @@ Module_qr       = Extension('pyLOM.vmmath.qr',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_svd       = Extension('pyLOM.vmmath.svd',
 						sources       = ['pyLOM/vmmath/svd.pyx',
@@ -216,6 +228,7 @@ Module_svd       = Extension('pyLOM.vmmath.svd',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_fft       = Extension('pyLOM.vmmath.fft',
 						sources       = ['pyLOM/vmmath/fft.pyx',
@@ -225,6 +238,7 @@ Module_fft       = Extension('pyLOM.vmmath.fft',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_geometric = Extension('pyLOM.vmmath.geometric',
 						sources       = ['pyLOM/vmmath/geometric.pyx',
@@ -234,6 +248,7 @@ Module_geometric = Extension('pyLOM.vmmath.geometric',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_truncation = Extension('pyLOM.vmmath.truncation',
 						sources       = ['pyLOM/vmmath/truncation.pyx',
@@ -244,6 +259,7 @@ Module_truncation = Extension('pyLOM.vmmath.truncation',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_stats     = Extension('pyLOM.vmmath.stats',
 						sources       = ['pyLOM/vmmath/stats.pyx',
@@ -253,6 +269,7 @@ Module_stats     = Extension('pyLOM.vmmath.stats',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_regression = Extension('pyLOM.vmmath.regression',
 						sources       = ['pyLOM/vmmath/regression.pyx',
@@ -263,6 +280,7 @@ Module_regression = Extension('pyLOM.vmmath.regression',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 # low-order modules
 Module_POD = Extension('pyLOM.POD.wrapper',
@@ -277,6 +295,7 @@ Module_POD = Extension('pyLOM.POD.wrapper',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_DMD = Extension('pyLOM.DMD.wrapper',
 						sources       = ['pyLOM/DMD/wrapper.pyx',
@@ -290,6 +309,7 @@ Module_DMD = Extension('pyLOM.DMD.wrapper',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_SPOD = Extension('pyLOM.SPOD.wrapper',
 						sources       = ['pyLOM/SPOD/wrapper.pyx',
@@ -303,6 +323,7 @@ Module_SPOD = Extension('pyLOM.SPOD.wrapper',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 
 
