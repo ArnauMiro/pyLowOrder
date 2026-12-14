@@ -2,7 +2,7 @@
 #
 # Example of MLP.
 #
-# Last revision: 14/11/2024
+# Last revision: 11/12/2026
 
 import os, numpy as np, torch, matplotlib.pyplot as plt
 import pyLOM, pyLOM.NN
@@ -101,14 +101,14 @@ model = pyLOM.NN.MLP(
 
 training_params = {
     "epochs": 50,
-    'lr_scheduler_step': 1,
+    "scheduler_class": torch.optim.lr_scheduler.StepLR,
+    "scheduler_kwargs": {"step_size": 1, "gamma": 0.99},
     "optimizer_class": torch.optim.Adam,
     "loss_fn": torch.nn.MSELoss(),
     "print_rate_epoch": 5,
     "num_workers": 0,
     "device": device,
     "lr": 0.000838, 
-    "lr_gamma": 0.99, 
     "batch_size": 119, 
 }
 
@@ -123,7 +123,7 @@ training_logs = pipeline.run()
 
 # check saving and loading the model
 pipeline.model.save(os.path.join(RESUDIR,"model.pth"))
-model = pyLOM.NN.MLP.load(RESUDIR + "/model.pth")
+model = pyLOM.NN.MLP.load(os.path.join(RESUDIR, "model.pth"))
 
 # check saving and loading the scalers
 input_scaler.save(os.path.join(RESUDIR,"input_scaler.json"))
@@ -147,8 +147,8 @@ evaluator = pyLOM.NN.RegressionEvaluator()
 evaluator(scaled_y, scaled_preds)
 evaluator.print_metrics()
 
-true_vs_pred_plot(scaled_y, scaled_preds, RESUDIR + '/true_vs_pred.png')
-plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], RESUDIR + '/train_test_loss.png')
+true_vs_pred_plot(scaled_y, scaled_preds, os.path.join(RESUDIR, 'true_vs_pred.png'))
+plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], os.path.join(RESUDIR, 'train_test_loss.png'))
 
 pyLOM.cr_info()
 plt.show()

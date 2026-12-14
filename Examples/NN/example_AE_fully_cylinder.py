@@ -4,7 +4,7 @@
 #
 # Last revision: 07/11/2025
 
-import numpy as np
+import os, numpy as np
 import pyLOM, pyLOM.NN
 
 import matplotlib.pyplot as plt
@@ -24,7 +24,7 @@ activations            = [pyLOM.NN.elu()]*len(hidden_layer_sizes_enc)
 ## Load pyLOM dataset and set up results output
 BASEDIR  = './DATA'
 CASESTR = 'CYLINDER'
-DSETDIR = '%s/%s.h5' % (BASEDIR, CASESTR)
+DSETDIR = os.path.join(BASEDIR, '%s.h5' % CASESTR)
 RESUDIR = 'ae_ld_%i' % (lat_dim)
 pyLOM.NN.create_results_folder(RESUDIR)
 
@@ -42,7 +42,7 @@ u    = d['VELOX']
 um   = pyLOM.math.temporal_mean(u)
 u_x  = pyLOM.math.subtract_mean(u, um).T
 
-td   = pyLOM.NN.Dataset((u_x,), (in_size,))  # Flat the data
+td   = pyLOM.NN.Dataset((u_x,), (in_size,), squeeze_last_dim=False)  # Flat the data
 
 ## Set and train the variational autoencoder
 encoder    = pyLOM.NN.FullyConnectedEncoder2D(hidden_layer_sizes=hidden_layer_sizes_enc, lat_dim=lat_dim, in_size=in_size, activation_funcs=activations)

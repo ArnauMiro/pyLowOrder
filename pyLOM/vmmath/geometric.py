@@ -16,13 +16,17 @@ from ..utils     import cr_nvtx as cr, mpi_reduce
 
 @cr('math.euclidean_d')
 def euclidean_d(X):
-	'''
-	Compute Euclidean distances between simulations.
+	r'''
+	Euclidean distances between the columns of a matrix distributed over the MPI ranks.
 
-	In:
-		- X: NxM Data matrix with N points in the mesh for M simulations
+	Each column is a snapshot (for example one simulation) and the rows are
+	the points of the mesh, split over the ranks.
+
+	Args:
+		X (np.ndarray): Local rows of the data matrix (Ni,M).
+
 	Returns:
-		- D: MxM distance matrix 
+		np.ndarray: Distance matrix (M,M), the same on every rank.
 	'''
 	p = cp if type(X) is cp.ndarray else np
 	# Extract dimensions
@@ -38,22 +42,21 @@ def euclidean_d(X):
 			# Fill output
 			D[i,j] = dG
 			D[j,i] = dG
-	# Return the mdistance matrix
+	# Return the distance matrix
 	return D
 
 
 @cr('math.cellCenters')
 def cellCenters(xyz:np.ndarray,conec:np.ndarray) -> np.ndarray:
 	r'''
-	Compute the cell centers given a list 
-	of elements.
+	Cell centers of a mesh, as the mean of the nodes of each cell.
 
 	Args:
-		xyz (np.ndarray):   node positions
-		conec (np.ndarray): connectivity array
+		xyz (np.ndarray): Node positions (npoints,ndim).
+		conec (np.ndarray): Connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
 
 	Returns:
-		np.ndarray: center positions
+		np.ndarray: Cell centers (ncells,ndim).
 	'''
 	p = cp if type(xyz) is cp.ndarray else np
 	xyz_cen = p.zeros((conec.shape[0],xyz.shape[1]),xyz.dtype)
@@ -67,15 +70,17 @@ def cellCenters(xyz:np.ndarray,conec:np.ndarray) -> np.ndarray:
 @cr('math.normals')
 def normals(xyz:np.ndarray,conec:np.ndarray) -> np.ndarray:
 	r'''
-	Compute the cell normals given a list 
-	of elements.
+	Cell normals of a surface mesh.
+
+	The normal is the sum of the cross products of the node positions relative to
+	the cell center, so its length is the area of the cell.
 
 	Args:
-		xyz (np.ndarray):   node positions
-		conec (np.ndarray): connectivity array
+		xyz (np.ndarray): Node positions (npoints,3).
+		conec (np.ndarray): Connectivity (ncells,nnodcell); -1 pads cells with fewer nodes.
 
 	Returns:
-		np.ndarray: cell normals
+		np.ndarray: Cell normals (ncells,3).
 	'''
 	p = cp if type(xyz) is cp.ndarray else np
 	normals = p.zeros(((conec.shape[0],3)),xyz.dtype)
@@ -96,13 +101,16 @@ def normals(xyz:np.ndarray,conec:np.ndarray) -> np.ndarray:
 @cr('math.edge_to_cells')
 def edge_to_cells(conec:np.ndarray) -> dict:
 	r'''
-	Build a dictionary that maps each edge to the cells that share it.
+	Map each edge of a mesh to the cells that share it.
+
+	Each edge is keyed by its two node indices in increasing order; the nodes of
+	each cell are assumed to be in cyclic order.
 
 	Args:
-		conec (np.ndarray): connectivity array
+		conec (np.ndarray): Connectivity (ncells,nnodcell).
 
 	Returns:
-		dict: edges to cells connectivity dictionary
+		dict: Edge (tuple of two node indices) to the set of cells that contain it.
 	'''
 	ncells = conec.shape[0]
 	edge_to_cells = defaultdict(set)
@@ -111,24 +119,23 @@ def edge_to_cells(conec:np.ndarray) -> dict:
 		# Get the nodes of the cell
 		cell_nodes = conec[cell_id]
 		for i in range(len(cell_nodes)):
-			# We are assuming the nodes are ciclically ordered.
+			# We are assuming the nodes are cyclically ordered.
 			v1, v2 = sorted([cell_nodes[i], cell_nodes[(i+1) % len(cell_nodes)]]) # Sort IDs
-			# Edges are undirected (v1, v2) == (v2, v1)
+			# Edges are undirected: the sorted pair is the only key, as the compiled version
 			edge_to_cells[(v1, v2)].add(cell_id)  # Associate the cell with the edge
-			edge_to_cells[(v2, v1)].add(cell_id)  # Associate the cell with the edge
 	return edge_to_cells
 
 
 @cr('math.cell_adjacency')
 def cell_adjacency(edge_dict) -> dict:
-	'''
-	Build a dictionary that maps each cell to its neighbors.
+	r'''
+	Map each cell to its neighbors, the cells that share an edge with it.
 
 	Args:
-		edge_dict (dict): Dictionary mapping edges to cells sharing that edge.
+		edge_dict (dict): Edges to cells, as returned by edge_to_cells.
 
 	Returns:
-		dict: cell to neighbours dictionary
+		dict: Cell index to the set of neighboring cells.
 	'''
 	cell_adjacency = defaultdict(set)
 
@@ -144,15 +151,22 @@ def cell_adjacency(edge_dict) -> dict:
 
 @cr('math.fix_coherence')
 def fix_normals_coherence(normals, edge_dict, adjacency, num_cells) -> np.ndarray:
-	'''
-	Ensure that the normals of the cells are coherent. (i.e. they point all in the same direction).
-	In:
-		- normals: Array of normals of the cells
-		- edge_dict: Dictionary mapping edges to cells sharing that edge.
-		- adjacency: Dictionary mapping cells to their neighbors.
-		- num_cells: Number of cells in the mesh
+	r'''
+	Make the normals of a surface mesh point to the same side.
+
+	Starting from a border cell, a breadth first search inverts every neighbor
+	whose normal points against the current cell. Then, if the average normal of
+	the border cells points against the average normal of the other cells, all
+	the normals are inverted.
+
+	Args:
+		normals (np.ndarray): Cell normals (ncells,ndim); changed in place.
+		edge_dict (dict): Edges to cells, as returned by edge_to_cells.
+		adjacency (dict): Cells to neighbors, as returned by cell_adjacency.
+		num_cells (int): Number of cells.
+
 	Returns:
-		- normals: Array of normals of the cells
+		np.ndarray: Coherent normals (ncells,ndim).
 	'''
 	# Find the cells that are on the border
 	border_cells = set()
@@ -182,8 +196,7 @@ def fix_normals_coherence(normals, edge_dict, adjacency, num_cells) -> np.ndarra
 
 	# If the average normal of the border cells is pointing inwards, invert all the normals
 	if np.dot(np.mean(border_normals, axis=0), avg_internal_normal) < 0:
-		for i in border_cells:
-			normals[i] *= -1
+		normals *= -1
 
 	return normals
 
@@ -191,21 +204,20 @@ def fix_normals_coherence(normals, edge_dict, adjacency, num_cells) -> np.ndarra
 
 @cr('math.wall_normals')
 def wall_normals(nodes_idx, nodes_xyz, surf_normal) -> list:
-	'''
-	Compute the unitary normals to the cell walls (only for 2D cells).
-	Example: For a triangle, the wall normals are the three vectors normal to each of the sides.
-	The wall normals are always contained in the cell plane, thus are orthogonal themselves to the cell surface normal.
-	As a convention, wall normals are always pointing outwards the cell.
+	r'''
+	Unit normals to the walls of one cell of a surface mesh.
 
-	In:
-		- nodes_idx: List or array of the node indices of the cell
-		- nodes_xyz: List or array of the node coordinates of the cell
-		- surf_normal: Normal to the plane of the cell
+	For a triangle, the wall normals are the three vectors normal to its sides.
+	They lie in the plane of the cell (orthogonal to its normal) and point
+	outwards; convex cells are assumed.
 
+	Args:
+		nodes_idx (np.ndarray): Node indices of the cell, in cyclic order (nnod,).
+		nodes_xyz (np.ndarray): Node positions of the cell (nnod,3).
+		surf_normal (np.ndarray): Normal of the cell (3,).
 
 	Returns:
-		- cell_edges: List of graph edges representing the element walls (node indices)
-		- wall_normals: List of the unitary wall normals
+		tuple[list, list]: Walls as pairs of node indices (i, i+1) and their unit normals, one array (3,) per wall.
 	'''
 	num_nodes = len(nodes_xyz)
 	wall_normals = []
@@ -230,3 +242,31 @@ def wall_normals(nodes_idx, nodes_xyz, surf_normal) -> list:
 		cell_edges.append(edge)
 
 	return cell_edges, wall_normals
+
+
+@cr('math.mesh_wall_normals')
+def mesh_wall_normals(xyz, conec, normals) -> np.ndarray:
+	r'''
+	Unit normals to the walls of every cell of a surface mesh.
+
+	Same as wall_normals applied to each cell, in a single call. Every cell must
+	have the same number of nodes.
+
+	Args:
+		xyz (np.ndarray): Node positions (npoints,3).
+		conec (np.ndarray): Connectivity (ncells,nnodcell).
+		normals (np.ndarray): Cell normals (ncells,3).
+
+	Returns:
+		np.ndarray: Wall normals (ncells,3*nnodcell); wall i joins nodes i and i+1 of the cell and its normal is in columns 3*i to 3*i+2.
+	'''
+	p   = cp if type(xyz) is cp.ndarray else np
+	v1  = xyz[conec]                 # node i of each wall   (ncells,nnodcell,3)
+	v2  = p.roll(v1,-1,axis=1)       # node i+1
+	aux = p.roll(v1,-2,axis=1)       # node i+2
+	wn  = p.cross(v2 - v1, normals[:,None,:])
+	wn /= p.linalg.norm(wn,axis=2,keepdims=True)
+	# Outwards: invert when (midpoint of the wall - node i+2) . normal is negative
+	dot = p.sum(((v1 + v2)/2 - aux)*wn,axis=2)
+	wn  = p.where((dot < 0)[:,:,None],-wn,wn)
+	return wn.reshape(conec.shape[0],-1)

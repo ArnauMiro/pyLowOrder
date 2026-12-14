@@ -4,24 +4,12 @@
 #
 # Setup and cythonize code.
 #
-# Last rev: 28/10/2021
+# Last rev: 13/12/2026
 from __future__ import print_function, division
 
 import os, sys, numpy as np, mpi4py
-from setuptools import setup, Extension, find_packages
+from setuptools import setup, Extension
 from Cython.Build import cythonize
-
-
-## Read INIT file
-with open('pyLOM/__init__.py') as f:
-	for l in f.readlines():
-		if '__version__' in l:
-			__version__ = eval(l.split('=')[1].strip())
-
-
-## Read README file
-with open('README.md') as f:
-	readme = f.read()
 
 
 ## Read compilation options
@@ -37,25 +25,34 @@ options['MODULES_COMPILED'] = options['MODULES_COMPILED'].lower().split(',')
 
 
 ## Set up compiler options and flags
-ICC = 'icx'    if 'ACC' in options['PLATFORM'] else 'icc'
-CC  = 'mpicc'  if not os.system('which %s > /dev/null'%ICC) == 0 else 'mpiicc'
-CXX = 'mpicxx' if not os.system('which %s > /dev/null'%ICC) == 0 else 'mpiicpc'
-FC  = 'mpif90' if not os.system('which %s > /dev/null'%ICC) == 0 else 'mpiifort'
+# Automatically detect the Intel compilers and use them, unless GCC or NVHPC
+# are forced: the LLVM based ones (icx, the only ones from oneAPI 2024.0 on)
+# through their Intel MPI wrappers, otherwise the classic ones (icc, older
+# oneAPI). Without them, default to the GNU compilers through the MPI wrappers.
+def which(cmd): return os.system('which %s > /dev/null 2>&1'%cmd) == 0
 if options['USE_GCC'] or options['USE_NVHPC']:
-	CC  = 'mpicc'
-	CXX = 'mpicxx'
-	FC  = 'mpif90'
+	CC, CXX, FC = 'mpicc',  'mpicxx',  'mpif90'
+elif which('mpiicx'):
+	CC, CXX, FC = 'mpiicx', 'mpiicpx', 'mpiifx'
+elif which('icc') and which('mpiicc'):
+	CC, CXX, FC = 'mpiicc', 'mpiicpc', 'mpiifort'
+else:
+	CC, CXX, FC = 'mpicc',  'mpicxx',  'mpif90'
+USE_INTEL = CC in ('mpiicx','mpiicc')
 
 CFLAGS   = ' -fPIC'
 CXXFLAGS = ' -fPIC -std=c++11'
 FFLAGS   = ' -fPIC'
+LDARGS   = []
 DFLAGS   = ' -DNPY_NO_DEPRECATED_API'
 if options['USE_MKL']:   DFLAGS += ' -DUSE_MKL'
 if options['USE_FFTW']:  DFLAGS += ' -DUSE_FFTW3'
 if options['USE_GESVD']: DFLAGS += ' -DUSE_LAPACK_DGESVD'
 if CC == 'mpicc':
-	# Using GCC as a compiler
-	if options['USE_GCC']:
+	# Using GCC as a compiler: forced with USE_GCC, or the default when the
+	# Intel compilers are not found (oneAPI 2024.0 and later have no icc);
+	# without this the extensions were built with no optimization flags
+	if not options['USE_NVHPC']:
 		if options['DEBUGGING']:
 			CFLAGS   += ' -O0 -g -rdynamic'
 			CXXFLAGS += ' -O0 -g -rdynamic'
@@ -64,6 +61,13 @@ if CC == 'mpicc':
 			CFLAGS   += ' -O%s -ffast-math' % options['OPTL']
 			CXXFLAGS += ' -O%s -ffast-math' % options['OPTL']
 			FFLAGS   += ' -O%s -ffast-math' % options['OPTL']
+			# -ffast-math acts twice. When compiling, it allows the optimizations we want in pyLOM's own code
+			# (e.g. vectorized reductions). When linking (setuptools also passes CFLAGS to the link), GCC before 13
+			# adds crtfastmath.o to each extension, whose constructor turns on FTZ/DAZ (denormals are zero) for the
+			# whole process that imports pyLOM, so numpy, torch and scipy are affected too (e.g. scipy's cKDTree
+			# segfaults). -fno-fast-math at the end of the link line cancels only the link part: the compiled code
+			# keeps the -ffast-math optimizations, and no extension changes the floating point mode of the process.
+			LDARGS   += ['-fno-fast-math']
 		# Vectorization flags
 		if options['VECTORIZATION']:
 			CFLAGS   += ' -march=native -ftree-vectorize'
@@ -96,9 +100,9 @@ if CC == 'mpicc':
 			DFLAGS   += ' -DUSE_OMP'
 else:
 	# Using INTEL as a compiler
-	CFLAGS   += ' -O0 -g -traceback -fPIC' if options['DEBUGGING'] else ' -O%s -fPIC' % options['OPTL']
-	CXXFLAGS += ' -O0 -g -traceback -fPIC' if options['DEBUGGING'] else ' -O%s -fPIC' % options['OPTL']
-	FFLAGS   += ' -O0 -g -traceback -fPIC' if options['DEBUGGING'] else ' -O%s -fPIC' % options['OPTL']
+	CFLAGS   += ' -O0 -g -traceback' if options['DEBUGGING'] else ' -O%s' % options['OPTL']
+	CXXFLAGS += ' -O0 -g -traceback' if options['DEBUGGING'] else ' -O%s' % options['OPTL']
+	FFLAGS   += ' -O0 -g -traceback' if options['DEBUGGING'] else ' -O%s' % options['OPTL']
 	# Vectorization flags
 	if options['VECTORIZATION']:
 		CFLAGS   += ' -x%s -mtune=%s' % (options['HOST'],options['TUNE'])
@@ -135,7 +139,6 @@ if options['USE_FFTW']:
 	include_dirs  += ['Deps/fftw/include']
 	extra_objects += ['Deps/fftw/lib/libfftw3.a','Deps/fftw/lib/libfftw3f.a']
 	if options['OPENMP_PARALL']: extra_objects += ['Deps/fftw/lib/libfftw3_omp.a','Deps/fftw/lib/libfftw3f_omp.a']
-	DFLAGS        += ' -DUSE_FFTW3'
 else:
 	# KISSFFT
 	include_dirs  += ['Deps/kissfft/include/kissfft']
@@ -148,9 +151,9 @@ if options['USE_MKL']:
 	mklroot        = 'Deps/oneAPI/mkl'
 	include_dirs  += [os.path.join(mklroot,'include')]
 	if options['OPENMP_PARALL']:
-		extra_objects += [os.path.join(mklroot,'libmkl_intel_thread.a' if CC == 'mpiicc' else 'libmkl_gcc_thread.a')]
+		extra_objects += [os.path.join(mklroot,'libmkl_intel_thread.a' if USE_INTEL else 'libmkl_gcc_thread.a')]
 	else:
-		extra_objects += [os.path.join(mklroot,'libmkl_intel.a' if CC == 'mpiicc' else 'libmkl_gcc.a')]
+		extra_objects += [os.path.join(mklroot,'libmkl_intel.a' if USE_INTEL else 'libmkl_gcc.a')]
 else:
 	# Link with OpenBLAS which has a decent performance but is not
 	# as fast as Intel MKL
@@ -177,12 +180,12 @@ Module_cfuncs     = Extension('pyLOM.vmmath.cfuncs',
 										 'pyLOM/vmmath/src/truncation.c',
 										 'pyLOM/vmmath/src/stats.c',
 										 'pyLOM/vmmath/src/regression.c',
-										 'pyLOM/vmmath/src/linear.c',
 									    ],
 						language      = 'c',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_maths     = Extension('pyLOM.vmmath.maths',
 						sources       = ['pyLOM/vmmath/maths.pyx',
@@ -192,6 +195,7 @@ Module_maths     = Extension('pyLOM.vmmath.maths',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_averaging = Extension('pyLOM.vmmath.averaging',
 						sources       = ['pyLOM/vmmath/averaging.pyx',
@@ -201,6 +205,7 @@ Module_averaging = Extension('pyLOM.vmmath.averaging',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_qr       = Extension('pyLOM.vmmath.qr',
 						sources       = ['pyLOM/vmmath/qr.pyx',
@@ -211,6 +216,7 @@ Module_qr       = Extension('pyLOM.vmmath.qr',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_svd       = Extension('pyLOM.vmmath.svd',
 						sources       = ['pyLOM/vmmath/svd.pyx',
@@ -222,6 +228,7 @@ Module_svd       = Extension('pyLOM.vmmath.svd',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_fft       = Extension('pyLOM.vmmath.fft',
 						sources       = ['pyLOM/vmmath/fft.pyx',
@@ -231,6 +238,7 @@ Module_fft       = Extension('pyLOM.vmmath.fft',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_geometric = Extension('pyLOM.vmmath.geometric',
 						sources       = ['pyLOM/vmmath/geometric.pyx',
@@ -240,6 +248,7 @@ Module_geometric = Extension('pyLOM.vmmath.geometric',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_truncation = Extension('pyLOM.vmmath.truncation',
 						sources       = ['pyLOM/vmmath/truncation.pyx',
@@ -250,6 +259,7 @@ Module_truncation = Extension('pyLOM.vmmath.truncation',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_stats     = Extension('pyLOM.vmmath.stats',
 						sources       = ['pyLOM/vmmath/stats.pyx',
@@ -259,6 +269,7 @@ Module_stats     = Extension('pyLOM.vmmath.stats',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_regression = Extension('pyLOM.vmmath.regression',
 						sources       = ['pyLOM/vmmath/regression.pyx',
@@ -269,20 +280,7 @@ Module_regression = Extension('pyLOM.vmmath.regression',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
-					   )
-Module_linear = Extension('pyLOM.vmmath.linear',
-						sources       = ['pyLOM/vmmath/linear.pyx',
-										 'pyLOM/vmmath/src/vector_matrix.c',
-										 'pyLOM/vmmath/src/qr.c',
-										 'pyLOM/vmmath/src/svd.c',
-										 'pyLOM/vmmath/src/truncation.c',
-										 'pyLOM/vmmath/src/averaging.c',
-										 'pyLOM/vmmath/src/linear.c',
-									    ],
-						language      = 'c',
-						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
-						extra_objects = extra_objects,
-						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 # low-order modules
 Module_POD = Extension('pyLOM.POD.wrapper',
@@ -297,6 +295,7 @@ Module_POD = Extension('pyLOM.POD.wrapper',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_DMD = Extension('pyLOM.DMD.wrapper',
 						sources       = ['pyLOM/DMD/wrapper.pyx',
@@ -305,12 +304,12 @@ Module_DMD = Extension('pyLOM.DMD.wrapper',
 										 'pyLOM/vmmath/src/qr.c',
 										 'pyLOM/vmmath/src/svd.c',
 										 'pyLOM/vmmath/src/truncation.c',
-										 'pyLOM/vmmath/src/linear.c',
 									    ],
 						language      = 'c',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 Module_SPOD = Extension('pyLOM.SPOD.wrapper',
 						sources       = ['pyLOM/SPOD/wrapper.pyx',
@@ -324,43 +323,28 @@ Module_SPOD = Extension('pyLOM.SPOD.wrapper',
 						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
 						extra_objects = extra_objects,
 						libraries     = libraries,
-					   )
-
-Module_RES = Extension('pyLOM.RES.wrapper',
-						sources       = ['pyLOM/RES/wrapper.pyx',
-										 'pyLOM/vmmath/src/vector_matrix.c',
-										 'pyLOM/vmmath/src/averaging.c',
-										 'pyLOM/vmmath/src/qr.c',
-										 'pyLOM/vmmath/src/svd.c',
-										 'pyLOM/vmmath/src/truncation.c',
-										 'pyLOM/vmmath/src/linear.c',
-									    ],
-						language      = 'c',
-						include_dirs  = include_dirs + ['pyLOM/vmmath/src',np.get_include(),mpi4py.get_include()],
-						extra_objects = extra_objects,
-						libraries     = libraries,
+						extra_link_args = LDARGS,
 					   )
 
 
 ## Build modules
 # Math module
 Module_Math  = [Module_cfuncs]
-Module_Math += [Module_maths]          if 'math.maths'              in options['MODULES_COMPILED'] else []
-Module_Math += [Module_averaging]      if 'math.averaging'          in options['MODULES_COMPILED'] else []
-Module_Math += [Module_qr]             if 'math.qr'                 in options['MODULES_COMPILED'] else []
-Module_Math += [Module_svd]            if 'math.svd'                in options['MODULES_COMPILED'] else []
-Module_Math += [Module_fft]            if 'math.fft'                in options['MODULES_COMPILED'] else []
-Module_Math += [Module_geometric]      if 'math.geometric'          in options['MODULES_COMPILED'] else []
-Module_Math += [Module_truncation]     if 'math.truncation'         in options['MODULES_COMPILED'] else []
-Module_Math += [Module_stats]          if 'math.stats'              in options['MODULES_COMPILED'] else []
-Module_Math += [Module_regression]     if 'math.regression'         in options['MODULES_COMPILED'] else []
-Module_Math += [Module_linear]         if 'math.linear'             in options['MODULES_COMPILED'] else []
+Module_Math += [Module_maths]      if 'math.maths'      in options['MODULES_COMPILED'] else []
+Module_Math += [Module_averaging]  if 'math.averaging'  in options['MODULES_COMPILED'] else []
+Module_Math += [Module_qr]         if 'math.qr'         in options['MODULES_COMPILED'] else []
+Module_Math += [Module_svd]        if 'math.svd'        in options['MODULES_COMPILED'] else []
+Module_Math += [Module_fft]        if 'math.fft'        in options['MODULES_COMPILED'] else []
+Module_Math += [Module_geometric]  if 'math.geometric'  in options['MODULES_COMPILED'] else []
+Module_Math += [Module_truncation] if 'math.truncation' in options['MODULES_COMPILED'] else []
+Module_Math += [Module_stats]      if 'math.stats'      in options['MODULES_COMPILED'] else []
+Module_Math += [Module_regression] if 'math.regression' in options['MODULES_COMPILED'] else []
 
 # ROM module
 Module_ROM   = [Module_POD]  if 'rom.pod'  in options['MODULES_COMPILED'] else []
 Module_ROM  += [Module_DMD]  if 'rom.dmd'  in options['MODULES_COMPILED'] else []
 Module_ROM  += [Module_SPOD] if 'rom.spod' in options['MODULES_COMPILED'] else []
-Module_ROM  += [Module_RES]  if 'rom.res'  in options['MODULES_COMPILED'] else []
+
 
 ## Decide which modules to compile
 modules_list = Module_Math + Module_ROM if options['USE_COMPILED'] else []
@@ -368,18 +352,10 @@ modules_list = Module_Math + Module_ROM if options['USE_COMPILED'] else []
 
 ## Main setup
 setup(
-	name             = 'pyLowOrder',
-	version          = __version__,
-	author           = 'Benet Eiximeno, Beka Begiashvili, Arnau Miro, Eusebio Valero, Oriol Lehmkuhl',
-	author_email     = 'benet.eiximeno@bsc.es, beka.begiashvili@alumnos.upm.es, arnau.mirojane@bsc.es, eusebio.valero@upm.es, oriol.lehmkuhl@bsc.es',
-	maintainer       = 'Benet Eiximeno, Arnau Miro',
-	maintainer_email = 'benet.eiximeno@bsc.es, arnau.mirojane@bsc.es',
+	# Metadata, packages and dependencies are declared in pyproject.toml, setup.py only builds the compiled extensions
+	url              = 'https://github.com/ArnauMiro/pyLowOrder',
 	ext_modules      = cythonize(modules_list,
 		language_level = str(sys.version_info[0]), # This is to specify python 3 synthax
 		annotate       = True                      # This is to generate a report on the conversion to C code
 	),
-    long_description = readme,
-    url              = 'https://github.com/ArnauMiro/pyLowOrder',
-    packages         = find_packages(exclude=('Converters','DATA','Deps','docs','Examples','Testsuite','Tools')),
-	install_requires = ['numpy','matplotlib','cython>=3.0.0','h5py>=3.0.0','mpi4py>=4.0.0','nfft']
 )

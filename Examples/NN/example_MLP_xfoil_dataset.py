@@ -2,7 +2,7 @@
 #
 # Example of MLP.
 #
-# Last revision: 14/11/2024
+# Last revision: 11/12/2026
 
 import os, numpy as np, torch, matplotlib.pyplot as plt
 import pyLOM, pyLOM.NN
@@ -33,10 +33,11 @@ def plot_train_test_loss(train_loss, test_loss, path):
     """
     plt.figure()
     plt.plot(range(1, len(train_loss) + 1), train_loss, label="Training Loss")
-    total_epochs = len(test_loss) # test loss is calculated at the end of each epoch
-    total_iters = len(train_loss) # train loss is calculated at the end of each iteration/batch
-    iters_per_epoch = total_iters // total_epochs
-    plt.plot(np.arange(iters_per_epoch, total_iters+1, step=iters_per_epoch), test_loss, label="Test Loss")
+    if len(test_loss) > 0: # there is no test loss when the model is trained without a validation dataset
+        total_epochs = len(test_loss) # test loss is calculated at the end of each epoch
+        total_iters = len(train_loss) # train loss is calculated at the end of each iteration/batch
+        iters_per_epoch = total_iters // total_epochs
+        plt.plot(np.arange(iters_per_epoch, total_iters+1, step=iters_per_epoch), test_loss, label="Test Loss")
     plt.xlabel("Iterations")
     plt.ylabel("Loss")
     plt.title("Training Loss vs Epoch")
@@ -69,8 +70,8 @@ td_train, td_test = dataset.get_splits_by_parameters([0.8, 0.2])
 training_params = {
     "epochs": 250,
     "lr": 0.00015,
-    "lr_gamma": 0.98,
-    "lr_scheduler_step": 15,
+    "scheduler_class": torch.optim.lr_scheduler.StepLR,
+    "scheduler_kwargs": {"step_size": 15, "gamma": 0.98},
     "batch_size": 512,
     "loss_fn": torch.nn.MSELoss(),
     "optimizer_class": torch.optim.Adam,
@@ -98,19 +99,19 @@ training_logs = pipeline.run()
 
 ## check saving and loading the model
 pipeline.model.save(os.path.join(RESUDIR,"model.pth"))
-model = pyLOM.NN.MLP.load(RESUDIR + "/model.pth")
+model = pyLOM.NN.MLP.load(os.path.join(RESUDIR, "model.pth"))
 preds = model.predict(td_test, batch_size=250)
 
 scaled_preds = output_scaler.inverse_transform([preds])[0]
 scaled_y     = output_scaler.inverse_transform([td_test[:][1]])[0]
 
 
-evaluator = pyLOM.NN.RegressionEvaluator(tolerance=1e-10)
+evaluator = pyLOM.NN.RegressionEvaluator()
 evaluator(scaled_y, scaled_preds)
 evaluator.print_metrics()
 
-true_vs_pred_plot(scaled_y, scaled_preds, RESUDIR + '/true_vs_pred.png')
-plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], RESUDIR + '/train_test_loss.png')
+true_vs_pred_plot(scaled_y, scaled_preds, os.path.join(RESUDIR, 'true_vs_pred.png'))
+plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], os.path.join(RESUDIR, 'train_test_loss.png'))
 
 pyLOM.cr_info()
 plt.show()

@@ -14,6 +14,8 @@ import pyLOM, pyLOM.NN
 DATAFILE  = sys.argv[1]
 VARIABLES = eval(sys.argv[2])
 OUTDIR    = sys.argv[3]
+SEED      = 42
+pyLOM.NN.set_seed(SEED) # deterministic training, so the testsuite can check the outputs
 
 
 ## Set device
@@ -47,7 +49,7 @@ in_size = n0w*n0h
 u    = d.X(*VARIABLES)
 um   = pyLOM.math.temporal_mean(u)
 u_x  = pyLOM.math.subtract_mean(u, um).T
-td   = pyLOM.NN.Dataset((u_x,), (in_size,))  # Flat the data
+td   = pyLOM.NN.Dataset((u_x,), (in_size,), squeeze_last_dim=False)  # Flat the data
 
 
 ## Set and train the fully connected autoencoder
@@ -62,7 +64,7 @@ pipeline = pyLOM.NN.Pipeline(
    model           = model,
    training_params = {
        "batch_size": 16,
-       "epochs": 10,
+       "epochs": 2, # short training: the testsuite checks that it runs and is deterministic, not its accuracy
        "lr": 1e-4,
        "callback":early_stop,
        'BASEDIR':RESUDIR,
@@ -74,7 +76,7 @@ pipeline.run()
 
 ## Reconstruct dataset and compute accuracy
 rec = model.reconstruct(td)
-rd  = pyLOM.NN.Dataset((rec,), (in_size,))
+rd  = pyLOM.NN.Dataset((rec,), (in_size,), squeeze_last_dim=False)
 d.add_field('urec',1,rd[0].numpy().reshape((n0w*n0h,)))
 d.add_field('utra',1,td[0].numpy().reshape((n0w*n0h,)))
 pyLOM.io.pv_writer(m,d,'reco',basedir=RESUDIR,instants=[0],times=[0.],vars=VARIABLES+['urec', 'utra'],fmt='vtkh5')
@@ -82,7 +84,7 @@ pyLOM.io.pv_writer(m,d,'reco',basedir=RESUDIR,instants=[0],times=[0.],vars=VARIA
 
 ## Testsuite output
 pyLOM.pprint(0,'TSUITE u_x  =',u_x.min(),u_x.max(),u_x.mean())
-#pyLOM.pprint(0,'TSUITE urec =',d['urec'].min(),d['urec'].max(),d['urec'].mean())
+pyLOM.pprint(0,'TSUITE urec =',d['urec'].min(),d['urec'].max(),d['urec'].mean())
 pyLOM.pprint(0,'TSUITE utra =',d['utra'].min(),d['utra'].max(),d['utra'].mean())
 
 

@@ -41,7 +41,7 @@ class BaseParameterizer(ABC):
         pass
     
     @abstractmethod
-    def get_params_from_shape(self, shapea: asb.Airfoil) -> np.ndarray:
+    def get_params_from_shape(self, shape: asb.Airfoil) -> np.ndarray:
         """
         Get the parameters from the given shape.
         Args:
@@ -58,7 +58,7 @@ class BaseParameterizer(ABC):
         Generate random parameters within the bounds.
 
         Args:
-            seed (int, optional): Seed for the random number generator. Default is ``None``.
+            seed (int, optional): Seed for the random number generator (default: ``None``).
 
         Returns:
             np.ndarray: Random parameters within the bounds.
@@ -103,6 +103,15 @@ class AirfoilCSTParametrizer(BaseParameterizer):
 
     def get_shape_from_params(self, params):
         # Check if the params are within the bounds
+        r"""
+        Create a Kulfan (CST) airfoil from the given parameters.
+
+        Args:
+            params (np.ndarray): Upper surface weights, lower surface weights, leading edge weight and trailing edge thickness.
+
+        Returns:
+            asb.KulfanAirfoil: Created airfoil.
+        """
         upper_surface_params, lower_surface_params, leading_edge_weight, TE_thickness = self._deserialize_params(params)
         airfoil = asb.KulfanAirfoil(
             upper_weights=upper_surface_params,
@@ -114,6 +123,15 @@ class AirfoilCSTParametrizer(BaseParameterizer):
         return airfoil
     
     def get_params_from_shape(self, airfoil: asb.Airfoil) -> np.ndarray:
+        r"""
+        Get the CST parameters of an airfoil, converting it to a Kulfan airfoil if needed.
+
+        Args:
+            airfoil (asb.Airfoil): Airfoil to get the parameters from.
+
+        Returns:
+            np.ndarray: Upper surface weights, lower surface weights, leading edge weight and trailing edge thickness, in float32.
+        """
         if not isinstance(airfoil, asb.KulfanAirfoil):
             airfoil = airfoil.to_kulfan_airfoil(n_weights_per_side=self.num_upper_surface_params)
         return np.hstack(
@@ -133,8 +151,8 @@ class AirfoilCSTParametrizer(BaseParameterizer):
         If source is "uiuc", generate random airfoil from the UIUC dataset.
 
         Args:
-            source (str): Source of the airfoil. Can be "naca" or "uiuc". Default is "naca".
-            seed (int, optional): Seed for the random number generator. Default is ``None``.
+            source (str, optional): Source of the airfoil. Can be "naca" or "uiuc" (default: ``"naca"``).
+            seed (int, optional): Seed for the random number generator (default: ``None``).
         Returns:
             np.ndarray: Random parameters for an airfoil.
         """
@@ -156,7 +174,7 @@ class AirfoilCSTParametrizer(BaseParameterizer):
             random_airfoil = self.uiuc_airfoil_names[random_idx]
             airfoil = asb.Airfoil(random_airfoil).to_kulfan_airfoil(n_weights_per_side=self.num_upper_surface_params)
         else:  
-            raise raiseError("Invalid source. Choose 'naca' or 'uiuc'.")
+            raiseError("Invalid source. Choose 'naca' or 'uiuc'.")
         
         return self.get_params_from_shape(airfoil)
     
@@ -182,6 +200,24 @@ class AirfoilCSTParametrizer(BaseParameterizer):
         )
 
 class WingParameterizer(BaseParameterizer):
+    r"""
+    Parameterization of a wing by the chord and twist of its sections and the span, sweep and dihedral of its regions.
+
+    The bounds for the chord, twist, span, sweep, and dihedral parameters are tuples with two lists,
+    the first list is the lower bound and the second list is the upper bound. If the upper and lower
+    bounds are the same, the parameter will not be considered for optimization. A section of the wing
+    is created for each chord and twist pair, and a region of the wing is created for each span, sweep,
+    and dihedral triplet; the number of sections should be one more than the number of regions.
+    The angles need to be in degrees.
+
+    Args:
+        airfoil (asb.Airfoil): The airfoil to be used for the wing sections.
+        chord_bounds (Tuple[List]): Bounds for the chord of each section.
+        twist_bounds (Tuple[List]): Bounds for the twist of each section.
+        span_bounds (Tuple[List]): Bounds for the span of each region.
+        sweep_bounds (Tuple[List]): Bounds for the sweep of each region.
+        dihedral_bounds (Tuple[List]): Bounds for the dihedral of each region.
+    """
     def __init__(
         self,
         airfoil: asb.Airfoil,
@@ -191,13 +227,6 @@ class WingParameterizer(BaseParameterizer):
         sweep_bounds: Tuple[List],
         dihedral_bounds: Tuple[List],
     ):
-        """
-        Initialize the WingParametrizerDust class.
-        
-        Args:
-            airfoil (asb.Airfoil): The airfoil to be used for the wing sections.
-            The bounds for the chord, twist, span, sweep, and dihedral parameters are tuples with two lists, the first list is the lower bound and the second list is the upper bound. If the upper and lower bounds are the same, the parameter will not be considered for optimization. A section of the wing is created for each chord and twist pair, and a region of the wing is created for each span, sweep, and dihedral triplet, the number of sections should be one more than the number of regions. The angles need to be in degrees.
-        """
         self.lower_bounds = np.array(
             chord_bounds[0] + twist_bounds[0] + span_bounds[0] + sweep_bounds[0] + dihedral_bounds[0]
         )
@@ -214,6 +243,15 @@ class WingParameterizer(BaseParameterizer):
 
 
     def get_shape_from_params(self, params):
+        r"""
+        Create a symmetric wing from the given parameters.
+
+        Args:
+            params (np.ndarray): Parameters of the wing, either only the optimizable ones or all of them.
+
+        Returns:
+            asb.Wing: Created wing.
+        """
         if len(params) != len(self.lower_bounds):   
             competed_params = self._complete_params(params)
         else:
@@ -252,6 +290,15 @@ class WingParameterizer(BaseParameterizer):
         return competed_params
 
     def get_params_from_shape(self, wing):
+        r"""
+        Get the optimizable parameters of a wing.
+
+        Args:
+            wing (asb.Wing): Wing to get the parameters from.
+
+        Returns:
+            np.ndarray: Optimizable parameters of the wing, in float32.
+        """
         chords = [section.chord for section in wing.xsecs]
         twists = [section.twist for section in wing.xsecs]
         coordinates = [wing._compute_xyz_le_of_WingXSec(i).tolist() for i in range(len(wing.xsecs))]
@@ -271,6 +318,15 @@ class WingParameterizer(BaseParameterizer):
         return params[~self.non_optimizable_params_mask]   
 
     def generate_random_params(self, seed=None):
+        r"""
+        Generate random optimizable parameters, uniformly within the bounds.
+
+        Args:
+            seed (int, optional): Seed for the random number generator (default: ``None``).
+
+        Returns:
+            np.ndarray: Random optimizable parameters.
+        """
         if seed is not None:
             np.random.seed(seed)
         new_params = np.random.uniform(self.lower_bounds, self.upper_bounds)
@@ -279,4 +335,10 @@ class WingParameterizer(BaseParameterizer):
         return new_params
     
     def get_optimizable_bounds(self):
+        r"""
+        Get the bounds of the optimizable parameters.
+
+        Returns:
+            tuple[np.ndarray, np.ndarray]: Lower and upper bounds of the optimizable parameters.
+        """
         return self.lower_bounds[~self.non_optimizable_params_mask], self.upper_bounds[~self.non_optimizable_params_mask]
