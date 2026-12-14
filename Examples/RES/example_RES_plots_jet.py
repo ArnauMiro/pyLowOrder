@@ -42,7 +42,7 @@ freq = omega / param
 S_list = np.empty((0,Phi.shape[1]))
 # Compute the Resolvent Analysis for every frequency
 for f in f_list:
-    U, S, V = pyLOM.RES.run(Phi, delta, freq, f=f, Q=None)
+    U, S, V = pyLOM.RES.run(Phi, delta, freq, f=f, W=None)
     S_list = np.vstack([S_list, S])
 
     # Extract the desired modes
