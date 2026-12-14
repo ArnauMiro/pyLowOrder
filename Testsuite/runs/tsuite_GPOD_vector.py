@@ -2,7 +2,7 @@
 #
 # PYLOM Testsuite GPOD.
 #
-# Last revision: 26/02/2025
+# Last revision: 14/12/2026
 from __future__ import print_function, division
 import mpi4py
 import pyLOM.GPOD
@@ -23,6 +23,12 @@ DTYPE     = np.dtype(PARAMS.get('dtype','float64')) # precision of the data and 
 m = pyLOM.Mesh.load(DATAFILE)
 d = pyLOM.Dataset.load(DATAFILE, ptable=m.partition_table)
 X = d.X(*VARIABLES,dtype=DTYPE)
+# Inner product weight W: a weight per point from its coordinates (cell centers
+# for cell data), repeated for the stacked variables
+W = None
+if PARAMS.get('weights',False):
+	xyz = m.xyz if d.point else m.xyzc
+	W   = np.repeat(1. + np.sum(xyz**2,axis=1), X.shape[0]//max(xyz.shape[0],1)).astype(DTYPE)
 
 
 ##########################################
@@ -35,7 +41,7 @@ snapshot_POD = np.delete(X, snap, axis=1)  # Remove snapshot from training data
 velox_gappy = pyLOM.GPOD.utils.set_random_elements_to_zero(X[:, snap], 99.9)
 
 # Perform Gappy POD
-gappy_model = pyLOM.GPOD.GappyPOD(**PARAMS['gpod'])
+gappy_model = pyLOM.GPOD.GappyPOD(W=W,**PARAMS['gpod'])
 gappy_model.fit(snapshot_POD)  # Fit model
 velox_recons = gappy_model.predict(velox_gappy)  # Reconstruct gappy vector
 

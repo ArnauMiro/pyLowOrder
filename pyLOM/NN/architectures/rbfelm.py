@@ -27,7 +27,7 @@ from ..                     import Dataset as NNDataset, RobustScaler
 from ..optimizer            import OptunaOptimizer
 from ...utils.errors        import raiseError
 from ...                    import pprint, cr
-from ..utils.deploy          import export, _random_input
+from ..utils.deploy         import export, _random_input
 
 try:
     from sksparse.cholmod import cholesky as cholmod_cholesky, CholmodError
