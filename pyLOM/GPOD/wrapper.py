@@ -4,7 +4,7 @@
 #
 # GPOD Module
 #
-# Last rev: 29/04/2025
+# Last rev: 14/12/2026
 
 from __future__ import print_function
 
@@ -30,6 +30,8 @@ class GappyPOD:
 		U_truncated (np.ndarray or cp.ndarray): Truncated POD modes.
 		S_truncated (np.ndarray or cp.ndarray): Corresponding singular values.
 		U_truncated_scaled (np.ndarray or cp.ndarray): Modes scaled by singular values.
+		W (np.ndarray or cp.ndarray): Diagonal of the inner product weight matrix, or None.
+		W_sqrt (np.ndarray or cp.ndarray): Square root of W, or None.
 	"""
 	def __init__(
 		self,
@@ -38,6 +40,7 @@ class GappyPOD:
 		truncation_param=-0.99,
 		reconstruction_method="standard",
 		ridge_lambda=0.01,
+		W=None,
 	):
 		"""
 		Initialize a Gappy POD instance.
@@ -50,6 +53,9 @@ class GappyPOD:
 				if -1 <= r < 0 (default: ``-0.99``).
 			reconstruction_method (str, optional): ``"standard"`` for least squares or ``"ridge"`` for ridge regression (default: ``"standard"``).
 			ridge_lambda (float, optional): Regularization parameter for ridge solver (default: ``0.01``).
+			W (np.ndarray or cp.ndarray, optional): Diagonal of the inner product weight matrix (n_features,), in the dtype of the data.
+				The POD basis is W-orthonormal and the observed entries are fitted by least squares in the W norm, so the
+				scale of ridge_lambda follows the scale of W; no weighting when None (default: ``None``).
 
 		Note:
 			The run is aborted with ``raiseError`` if ``reconstruction_method`` is not "standard" or "ridge".
@@ -62,6 +68,8 @@ class GappyPOD:
 		self.truncate            = apply_truncation
 		self.truncation_param    = truncation_param
 		self.reconstruction_type = least_squares if reconstruction_method.lower() == "standard" else lambda a,b : ridge_regresion(a,b,ridge_lambda)
+		self.W                   = W
+		self.W_sqrt              = None if W is None else (cp if type(W) is cp.ndarray else np).sqrt(W)
 
 		# Attributes to store fitted data
 		self.mean               = None
@@ -85,7 +93,7 @@ class GappyPOD:
 		X = subtract_mean(snapshot_matrix,self.mean)
 
 		# Compute SVD through POD this way we can reuse some nice features
-		self.U_truncated, self.S_truncated, VT = run(X, remove_mean=False, **kwargs)
+		self.U_truncated, self.S_truncated, VT = run(X, remove_mean=False, W=self.W, **kwargs)
 
 		# Apply truncation if specified
 		if self.truncate:
@@ -117,6 +125,10 @@ class GappyPOD:
 		mask        = (gappy_vector != 0) # Binary mask for observed data
 		gappy_input = gappy_vector - self.mean*mask
 		PT_U        = mask[:,None]*self.U_truncated_scaled
+		# Least squares in the W norm: scale both sides by sqrt(W)
+		if self.W_sqrt is not None:
+			gappy_input = self.W_sqrt*gappy_input
+			PT_U        = self.W_sqrt[:,None]*PT_U
 
 		# Solve for coefficients
 		coef = self.reconstruction_type(PT_U,gappy_input)
@@ -180,7 +192,7 @@ class GappyPOD:
 				h_recons[mask, j] = snapshots_recons[mask, j]
 
 			# Compute the eigenvalue spectrum and cumulative energy
-			_, S, _ = run(h_recons, remove_mean=True)
+			_, S, _ = run(h_recons, remove_mean=True, W=self.W)
 			eig_spec_iter[:, k] = S**2/ vector_sum(S**2,0)
 			normS = vector_sum(S,0)
 			cumulative = 0

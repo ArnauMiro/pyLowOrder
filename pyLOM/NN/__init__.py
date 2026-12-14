@@ -53,6 +53,7 @@ from .architectures.binary_classifier import BinaryClassifier
 from .architectures.multiclass_classifier import MulticlassClassifier
 from .architectures.diffusion         import Diffusion, DiT, Unet1D
 from .architectures.rbfelm            import RBFELM, MultiRBFELM
+from .architectures.baselines         import LinearInterpolator, KNNInterpolator, RBFInterpolator, PODRBFInterpolator, IsomapRBFInterpolator
 
 from .utils                           import plot_train_test_loss, plot_true_vs_pred, save_experiment_artifacts
 from ..utils.plots                    import plotSnapshot, plotModalErrorBars, plotTimeSeries

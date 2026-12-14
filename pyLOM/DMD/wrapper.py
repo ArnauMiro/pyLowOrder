@@ -4,7 +4,7 @@
 #
 # Python interface for DMD.
 #
-# Last rev: 30/09/2021
+# Last rev: 14/12/2026
 from __future__ import print_function
 
 import numpy as np
@@ -93,7 +93,7 @@ def run(X, r, remove_mean=True, method='tsqr_svd', q=3, seed=-1, W=None):
 		Y = X
 
 	# Energy norm: scale the data by the square root of the diagonal of W
-	W_sqrt = None if W is None else p.sqrt(W).astype(X.dtype)
+	W_sqrt = None if W is None else p.sqrt(W)
 	if W_sqrt is not None:
 		Y = vecmat(W_sqrt,Y)
 

@@ -4,7 +4,7 @@
 #
 # Python interface for DMD.
 #
-# Last rev: 30/09/2021
+# Last rev: 14/12/2026
 from __future__ import print_function, division
 
 cimport cython

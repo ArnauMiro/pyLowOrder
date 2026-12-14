@@ -2,7 +2,7 @@
 #
 # PYLOM Testsuite POD
 #
-# Last revision: 20/09/2024
+# Last revision: 14/12/2026
 from __future__ import print_function, division
 
 import sys, os, json, numpy as np
@@ -36,12 +36,17 @@ if W is not None:
 	K    = min(PSI.shape[1],10)
 	Uk   = np.ascontiguousarray(PSI[:,:K])
 	orth = np.abs(pyLOM.math.matmulp(pyLOM.math.transpose(Uk),np.ascontiguousarray(W[:,None]*Uk))-np.eye(K,dtype=DTYPE)).max()
-	# A uniform weight c = 4 scales the singular values by sqrt(c) = 2 and the modes by 1/2
-	U0,S0,_ = pyLOM.POD.run(X,**PARAMS['run'])
-	Uc,Sc,_ = pyLOM.POD.run(X,W=np.full_like(W,4.),**PARAMS['run'])
-	errS = np.abs(Sc[:K]-2*S0[:K]).max()/S0[0]
-	errU = pyLOM.utils.mpi_reduce(np.abs(2*np.abs(Uc[:,:K])-np.abs(U0[:,:K])).max() if U0.size > 0 else 0.,op='max',all=True)
-	errU = errU/pyLOM.utils.mpi_reduce(np.abs(U0[:,:K]).max() if U0.size > 0 else 0.,op='max',all=True)
+	wchk = [orth]
+	# A uniform weight c = 4 scales the singular values by sqrt(c) = 2 and the modes by 1/2.
+	# Only in double precision: the check needs sqrt(4) = 2 exactly, and float32 builds compiled
+	# with -ffast-math compute sqrt and 1/x with approximate instructions (1 to 2 ulp)
+	if DTYPE == np.float64:
+		U0,S0,_ = pyLOM.POD.run(X,**PARAMS['run'])
+		Uc,Sc,_ = pyLOM.POD.run(X,W=np.full_like(W,4.),**PARAMS['run'])
+		errS = np.abs(Sc[:K]-2*S0[:K]).max()/S0[0]
+		errU = pyLOM.utils.mpi_reduce(np.abs(2*np.abs(Uc[:,:K])-np.abs(U0[:,:K])).max() if U0.size > 0 else 0.,op='max',all=True)
+		errU = errU/pyLOM.utils.mpi_reduce(np.abs(U0[:,:K]).max() if U0.size > 0 else 0.,op='max',all=True)
+		wchk += [errS,errU]
 if pyLOM.utils.is_rank_or_serial(root=0): 
 	fig,_ = pyLOM.POD.plotResidual(S)
 	os.makedirs(OUTDIR,exist_ok=True)
@@ -51,6 +56,8 @@ PSI,S,V = pyLOM.POD.truncate(PSI,S,V,r=PARAMS['r_trunc'])
 pyLOM.POD.save(os.path.join(OUTDIR, 'results.h5'),PSI,S,V,d.partition_table,nvars=len(VARIABLES),pointData=d.point)
 # Reconstruct the flow
 X_POD = pyLOM.POD.reconstruct(PSI,S,V)
+# POD.run removes the temporal mean by default: add it back to compare with the data
+if PARAMS['run'].get('remove_mean',True): X_POD += pyLOM.math.temporal_mean(X)[:,None]
 # Compute RMSE
 rmse = pyLOM.math.RMSE(X_POD,X)
 
@@ -64,7 +71,7 @@ pyLOM.pprint(0,'TSUITE V     =',V.min(),V.max(),V.mean())
 pyLOM.pprint(0,'TSUITE X_POD =',X_POD.min(),X_POD.max(),X_POD.mean())
 pyLOM.pprint(0,'TSUITE modes =',M.min(),M.max(),M.mean())
 pyLOM.pprint(0,'TSUITE bits  =',*[np.finfo(a.dtype).bits for a in (PSI,S,V,X_POD,M)])
-if W is not None: pyLOM.pprint(0,'TSUITE wchk  =',orth,errS,errU)
+if W is not None: pyLOM.pprint(0,'TSUITE wchk  =',*wchk)
 
 
 ## Dump to ParaView
