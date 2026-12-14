@@ -654,7 +654,7 @@ def _drun(double[:,::1] X, double r, int remove_mean, int method, int qpow, int 
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def run(real[:,::1] X, real r, int remove_mean=True, str method='tsqr_svd', int q=3, int seed=-1, real[:] W=None):
+def run(real[:,::1] X, real r, int remove_mean=False, str method='tsqr_svd', int q=3, int seed=-1, real[:] W=None):
 	r'''
 	Dynamic mode decomposition of a snapshot matrix.
 
@@ -668,7 +668,7 @@ def run(real[:,::1] X, real r, int remove_mean=True, str method='tsqr_svd', int 
 	Args:
 		X (np.ndarray): Local rows of the snapshot matrix (M,N).
 		r (float): Truncation of the POD basis: the number of modes if r >= 1, the target residual if 0 < r < 1, and the fraction abs(r) of the cumulative sum of the singular values to retain if -1 <= r < 0. With method='randomized' it is the number of modes.
-		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
+		remove_mean (bool, optional): Subtract the temporal mean before the decomposition. Kept by default: the mean is then the mode of zero frequency, while removing it reduces DMD to a temporal discrete Fourier transform (Chen, K. K., Tu, J. H. and Rowley, C. W. (2012), Variants of dynamic mode decomposition: boundary condition, Koopman, and Fourier analyses, J. Nonlinear Sci., 22, 887-915, doi: 10.1007/s00332-012-9130-9) (default: ``False``).
 		method (str, optional): SVD algorithm of the POD basis of the first N-1 snapshots, as in POD.run: ``'tsqr_svd'`` (at least N-1 rows on each rank with rows), ``'svd'`` (serial only, any shape, e.g. a wide latent space) or ``'randomized'`` (at least r rows on each rank with rows). Not the same option as the method of runMulti (default: ``'tsqr_svd'``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
 		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method='randomized' (default: ``-1``).
