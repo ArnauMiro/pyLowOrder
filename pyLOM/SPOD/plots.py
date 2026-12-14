@@ -51,7 +51,7 @@ def plotMode(L:np.ndarray, P:np.ndarray, freqs:np.ndarray, mesh:Mesh, dset:Datas
 	screenshot = kwargs.pop('screenshot',None)
 	off_screen = kwargs.pop('off_screen',False)
 	for imode, mode in enumerate(modes):
-		if screenshot is not None: kwargs['screenshot'] = screenshot % imode
+		if screenshot is not None: kwargs['screenshot'] = screenshot % mode
 		plotLayout(mesh,dset,1,ncols,imode,vars=vars,title=title % (mode, np.abs(freqs[mode-1])),off_screen=off_screen,**kwargs)
 	# Remove from dataset
 	for v in vars: dset.delete(v)

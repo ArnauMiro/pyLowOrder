@@ -65,7 +65,7 @@ def runMulti(X:list, r:float, remove_mean:bool=True, mean:str='dataset', method:
 
 	Args:
 		X (list): data matrices of size [ndims*nmesh,n_i], one per dataset, with the same time step.
-		r (float): as in run: with the exact methods ('padding', 'gram' and 'common' with qr='exact'), truncation of the POD basis: number of modes if r >= 1, target residual if 0 < r < 1, energy fraction if r < 0. With the randomized methods ('common' with qr='randomized', 'randomized' and 'streaming'), the number of modes, as in POD.
+		r (float): as in run: with the exact methods ('padding', 'gram' and 'common' with qr='exact'), truncation of the POD basis: number of modes if r >= 1, target residual if 0 < r < 1, fraction abs(r) of the cumulative sum of the singular values if -1 <= r < 0. With the randomized methods ('common' with qr='randomized', 'randomized' and 'streaming'), the number of modes, as in POD.
 		remove_mean (bool, optional): whether or not to remove the mean flow (default: ``True``).
 		mean (str, optional): ``'dataset'`` (each dataset removes its own mean) or ``'global'`` (one mean over all the snapshots). No effect when remove_mean=False (default: ``'dataset'``).
 		method (str, optional): how to compute the SVD of the joined snapshots, as in POD.runMulti: ``'padding'``, ``'gram'``, ``'common'``, ``'randomized'`` or ``'streaming'`` (default: ``'randomized'``).

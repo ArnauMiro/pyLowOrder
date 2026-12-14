@@ -41,7 +41,7 @@ def plotMode(Phi, omega, mesh, dset, ivar, pointData=True, modes=np.array([1],np
 	screenshot = kwargs.pop('screenshot',None)
 	off_screen = kwargs.pop('off_screen',False)
 	for imode, mode in enumerate(modes):
-		if screenshot is not None: kwargs['screenshot'] = screenshot % imode
+		if screenshot is not None: kwargs['screenshot'] = screenshot % mode
 		plotLayout(mesh,dset,2,1,imode,vars=['PHI_REAL','PHI_IMAG'],title='Mode %d St = %.3f' % (mode, np.abs(omega[mode-1])/(2*np.pi)),off_screen=off_screen,**kwargs)
 	# Remove from dataset
 	dset.delete('PHI_REAL')
