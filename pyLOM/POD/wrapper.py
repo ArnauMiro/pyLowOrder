@@ -4,12 +4,11 @@
 #
 # Python interface for POD.
 #
-# Last rev: 09/07/2021
+# Last rev: 14/12/2026
 from __future__ import print_function
 import numpy as np
 
 from ..utils.gpu    import cp
-
 from ..vmmath       import vecmat, matmul, temporal_mean, subtract_mean, temporal_variance, norm_variance, svd, tsqr_svd, randomized_svd, compute_truncation_residual
 from ..utils        import check_svd_method
 from ..utils.cr     import cr_nvtx as cr, cr_nvtx_block
@@ -35,7 +34,7 @@ def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, method:
 		W (np.ndarray, optional): Local rows of the diagonal of the inner product weight matrix (M,); no weighting when None (default: ``None``).
 
 	Returns:
-		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the spatial modes U (M,K), singular values S (K,) and temporal coefficients VT (K,N).
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the spatial modes U (M,K), W-orthonormal (U^T W U = I) when W is given, singular values S (K,) and temporal coefficients VT (K,N).
 	'''
 	cnp = cp if type(X) is cp.ndarray else np
 	check_svd_method(method,X.shape[0],X.shape[1],r,caller='POD.run')
@@ -52,7 +51,7 @@ def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, method:
 	else:
 		Y = X.copy()
 	# Energy norm: scale the data by the square root of the diagonal of W
-	W_sqrt = None if W is None else cnp.sqrt(W).astype(X.dtype)
+	W_sqrt = None if W is None else cnp.sqrt(W)
 	if W_sqrt is not None:
 		Y = vecmat(W_sqrt,Y)
 	# Compute SVD

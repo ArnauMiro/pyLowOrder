@@ -4,7 +4,7 @@
 #
 # Python interface for POD.
 #
-# Last rev: 09/07/2021
+# Last rev: 14/12/2026
 from __future__ import print_function, division
 
 cimport cython
@@ -222,7 +222,7 @@ def run(real[:,::1] X, bint remove_mean=True, bint divide_variance=False, str me
 		W (np.ndarray, optional): Local rows of the diagonal of the inner product weight matrix (M,); no weighting when None (default: ``None``).
 
 	Returns:
-		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the spatial modes U (M,K), singular values S (K,) and temporal coefficients VT (K,N).
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the spatial modes U (M,K), W-orthonormal (U^T W U = I) when W is given, singular values S (K,) and temporal coefficients VT (K,N).
 	'''
 	check_svd_method(method,X.shape[0],X.shape[1],r,caller='POD.run')
 	cdef int imethod = _method_code(method)

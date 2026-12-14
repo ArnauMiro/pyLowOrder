@@ -4,7 +4,7 @@
 #
 # Python interface for PCA.
 #
-# Last rev: 11/04/2025
+# Last rev: 14/12/2026
 from __future__ import print_function
 import numpy as np ## Only for documentation
 
@@ -32,7 +32,7 @@ def run(X:np.ndarray, divide_variance:bool=True, method:str='tsqr_svd', r:int=1,
 		W (np.ndarray, optional): Local rows of the diagonal of the inner product weight matrix (M,); no weighting when None (default: ``None``).
 
 	Returns:
-		tuple[np.ndarray, np.ndarray]: Local rows of the components (M,K) and scores of each sample (N,K).
+		tuple[np.ndarray, np.ndarray]: Local rows of the components (M,K), W-orthonormal (C^T W C = I) when W is given, and scores of each sample (N,K).
 	'''
 
 	U,S,V = podrun(X, remove_mean=True, divide_variance=divide_variance, method=method, r=r, q=q, seed=seed, W=W)

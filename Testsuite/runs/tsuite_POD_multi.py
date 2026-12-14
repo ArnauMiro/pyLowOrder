@@ -5,7 +5,7 @@
 # different lengths, which share the mesh.
 # All the outputs are independent of the sign of the modes.
 #
-# Last revision: 01/12/2026
+# Last revision: 14/12/2026
 from __future__ import print_function, division
 
 import sys, json, numpy as np

@@ -3,7 +3,7 @@
 # PYLOM Testsuite
 # Run DMD on the cylinder dataset
 #
-# Last revision: 27/01/2023
+# Last revision: 14/12/2026
 from __future__ import print_function, division
 
 import sys, os, json, numpy as np
@@ -36,9 +36,12 @@ if PARAMS.get('weights',False):
 ## Run DMD
 Y = X[:,:100].copy() # Grab the first 100 and run DMD
 muReal,muImag,Phi,bJov = pyLOM.DMD.run(Y,RTRUNC,remove_mean=False,W=W)
-if W is not None:
-	# A uniform weight c = 4 keeps the eigenvalues, scales the modes by 1/sqrt(c) = 1/2
-	# and the amplitudes by 2, so that the reconstruction does not change
+# A uniform weight c = 4 keeps the eigenvalues, scales the modes by 1/sqrt(c) = 1/2
+# and the amplitudes by 2, so that the reconstruction does not change.
+# Only in double precision: the check needs sqrt(4) = 2 exactly, and float32 builds compiled
+# with -ffast-math compute sqrt and 1/x with approximate instructions (1 to 2 ulp)
+WCHK = W is not None and DTYPE == np.float64
+if WCHK:
 	mr0,mi0,Phi0,b0 = pyLOM.DMD.run(Y,RTRUNC,remove_mean=False)
 	mrc,mic,Phic,bc = pyLOM.DMD.run(Y,RTRUNC,remove_mean=False,W=np.full_like(W,4.))
 	errMu  = max(np.abs(mrc-mr0).max(),np.abs(mic-mi0).max())
@@ -72,7 +75,7 @@ pyLOM.pprint(0,'TSUITE X_DMD  =',X_DMD.min(),X_DMD.max(),X_DMD.mean())
 pyLOM.pprint(0,'TSUITE M_real =',M_real.min(),M_real.max(),M_real.mean())
 pyLOM.pprint(0,'TSUITE M_imag =',M_imag.min(),M_imag.max(),M_imag.mean())
 pyLOM.pprint(0,'TSUITE bits   =',*[np.finfo(a.dtype).bits for a in (muReal,Phi,bJov,delta,X_DMD,M_real)])
-if W is not None: pyLOM.pprint(0,'TSUITE wchk   =',errMu,errPhi,errB)
+if WCHK: pyLOM.pprint(0,'TSUITE wchk   =',errMu,errPhi,errB)
 
 
 ## DMD plots

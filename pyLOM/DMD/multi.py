@@ -5,7 +5,7 @@
 # Multi-dataset DMD. Python only: the work is done by the compiled
 # vmmath routines, and both builds load this file.
 #
-# Last rev: 01/12/2026
+# Last rev: 14/12/2026
 from __future__ import print_function
 
 import numpy as np
@@ -83,7 +83,7 @@ def runMulti(X:list, r:float, remove_mean:bool=True, mean:str='dataset', method:
 			X = _remove_means(X,mean)
 
 	# Energy norm: scale the data by the square root of the diagonal of W
-	W_sqrt = None if W is None else p.sqrt(W).astype(X[0].dtype)
+	W_sqrt = None if W is None else p.sqrt(W)
 	if W_sqrt is not None:
 		X = [vecmat(W_sqrt,Xi) for Xi in X]
 
