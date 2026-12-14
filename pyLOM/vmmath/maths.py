@@ -4,7 +4,7 @@
 #
 # Math operations module - vector/matrix math.
 #
-# Last rev: 27/10/2021
+# Last rev: 14/12/2026
 from __future__ import print_function, division
 
 import numpy as np

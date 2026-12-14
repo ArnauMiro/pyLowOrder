@@ -4,7 +4,7 @@
 #
 # Math operations module - geometry.
 #
-# Last rev: 27/10/2021
+# Last rev: 14/12/2026
 from __future__ import print_function, division
 
 import numpy as np
@@ -31,11 +31,13 @@ def euclidean_d(X):
 	p = cp if type(X) is cp.ndarray else np
 	# Extract dimensions
 	_,M = X.shape
-	# Local squared distances on the partition, column i against the next ones
+	# Local squared distances on the partition, pair by pair so that the only
+	# temporary is one column
 	D = p.zeros((M,M),X.dtype)
 	for i in range(M-1):
-		d = X[:,i+1:] - X[:,i,None]
-		D[i,i+1:] = p.sum(d*d,axis=0)
+		for j in range(i+1,M):
+			d      = X[:,i] - X[:,j]
+			D[i,j] = d @ d
 	# Global sum over the partitions, all the pairs at once
 	D = mpi_reduce(D,all=True)
 	# Return the distance matrix
@@ -55,10 +57,14 @@ def cellCenters(xyz:np.ndarray,conec:np.ndarray) -> np.ndarray:
 		np.ndarray: Cell centers (ncells,ndim).
 	'''
 	p = cp if type(xyz) is cp.ndarray else np
-	# Nodes of every cell at once; the padding (-1) points to node 0 and is masked out
+	# Sum the nodes of all the cells one node slot at a time; the padding (-1)
+	# points to node 0 and is masked out
 	mask = conec >= 0
-	xyzel = xyz[p.where(mask,conec,0)]*mask[:,:,None]
-	return p.sum(xyzel,axis=1)/p.sum(mask,axis=1)[:,None].astype(xyz.dtype)
+	cen  = p.zeros((conec.shape[0],xyz.shape[1]),xyz.dtype)
+	for k in range(conec.shape[1]):
+		cen += xyz[p.where(mask[:,k],conec[:,k],0)]*mask[:,k,None]
+
+	return cen/p.sum(mask,axis=1)[:,None].astype(xyz.dtype)
 
 
 @cr('math.normals')
@@ -77,19 +83,20 @@ def normals(xyz:np.ndarray,conec:np.ndarray) -> np.ndarray:
 		np.ndarray: Cell normals (ncells,3).
 	'''
 	p = cp if type(xyz) is cp.ndarray else np
-	# Nodes of every cell at once; the padding (-1), after the nodes of the cell,
-	# points to node 0 and is masked out
-	mask  = conec >= 0
-	nnod  = p.sum(mask,axis=1)
-	xyzel = xyz[p.where(mask,conec,0)]
-	# Positions relative to the cell center
-	cen = p.sum(xyzel*mask[:,:,None],axis=1)/nnod[:,None].astype(xyz.dtype)
-	u   = xyzel - cen[:,None,:]
-	# Previous node of each node, cyclically among the nodes of the cell
-	k    = p.arange(conec.shape[1])
-	prev = p.where(k[None,:] == 0, nnod[:,None]-1, k[None,:]-1)
-	v    = p.take_along_axis(u,prev[:,:,None],axis=1)
-	return 0.5*p.sum(p.cross(u,v)*mask[:,:,None],axis=1)
+	# The padding (-1) goes after the nodes of the cell, points to node 0 and is masked out
+	mask = conec >= 0
+	cen  = cellCenters(xyz,conec)
+	# Last node of each cell, the previous one of its first node
+	last = conec[p.arange(conec.shape[0]),p.sum(mask,axis=1)-1]
+	# Add the cross products one node slot at a time, with the positions
+	# relative to the cell center
+	nrm = p.zeros((conec.shape[0],3),xyz.dtype)
+	for k in range(conec.shape[1]):
+		u    = xyz[p.where(mask[:,k],conec[:,k],0)] - cen
+		v    = xyz[conec[:,k-1] if k > 0 else last] - cen
+		nrm += 0.5*p.cross(u,v)*mask[:,k,None]
+
+	return nrm
 
 
 @cr('math.edge_to_cells')

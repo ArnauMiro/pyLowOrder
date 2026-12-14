@@ -1,3 +1,10 @@
+#!/usr/bin/env cpython
+#
+# pyLOM - Python Low Order Modeling.
+#
+# Math operations module - data processing.
+#
+# Last rev: 14/12/2026
 import numpy as np
 
 from ..utils.mpi import MPI_RANK, mpi_bcast, mpi_reduce
@@ -82,7 +89,7 @@ def time_delay_embedding(X, dimension=50):
 		np.ndarray: Embedded series (npoints,nt,dimension).
 	'''
 	# Pad the series with dimension-1 zeros before the first instant: the window
-	# of length dimension starting at instant j is then entry [i,j,:]
+	# of length dimension that ends at instant j is then entry [i,j,:]
 	Xp = np.concatenate((np.zeros((X.shape[0],dimension-1),dtype=X.dtype),X),axis=1)
 	return np.lib.stride_tricks.sliding_window_view(Xp,dimension,axis=1).copy()
 

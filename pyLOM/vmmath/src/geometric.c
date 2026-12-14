@@ -1,5 +1,7 @@
 /*
 	Geometric and mesh operations
+
+	Last rev: 14/12/2026
 */
 #include <stdlib.h>
 #include <math.h>

@@ -4,7 +4,7 @@
 #
 # Math operations module - truncation.
 #
-# Last rev: 27/10/2021
+# Last rev: 14/12/2026
 from __future__ import print_function, division
 
 import numpy as np
@@ -30,10 +30,14 @@ def compute_truncation_residual(S, r):
 		# Norm of the singular values from each one on, relative to the norm of all of them:
 		# the modes are kept up to the first one below r
 		below = p.sqrt(p.cumsum(S[::-1]**2)[::-1])/vector_norm(S,0) < r
+		# Return the modes before the first one below r, e.g. S = [3,2,1], r = 0.4 gives 2;
+		# all of them when none is below r (r smaller than the last relative norm)
 		return int(p.argmax(below)) if bool(below.any()) else S.shape[0]
 	# Cumulative fraction of the sum of the singular values: the modes are kept up to
 	# the first one above abs(r), included
 	above = p.cumsum(S/vector_sum(S,0)) > abs(r)
+	# Return the modes up to the first one above abs(r), e.g. S = [3,2,1], r = -0.7 gives 2;
+	# all of them when none is above abs(r) (roundoff with r = -1)
 	return int(p.argmax(above))+1 if bool(above.any()) else S.shape[0]
 
 @cr('math.local_energy')
