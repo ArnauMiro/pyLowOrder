@@ -4,18 +4,23 @@
 #
 # NN interpolation routines.
 #
-# Last rev: 25/11/2026
+# Last rev: 11/12/2026
 
 import torch
 import numpy as np
 
 from abc import ABC, abstractmethod
-from scipy.optimize import minimize, LinearConstraint
+from scipy.optimize import minimize, LinearConstraint, OptimizeResult
 import scipy.sparse as sp
 
 from ..dataset          import Dataset as pyLOMDataset
-from ..utils.errors     import raiseError
+from ..utils.errors     import raiseError, raiseWarning
 from ..                 import pprint
+
+
+# Condition number of the constraint system of adjust_field_closed_form above which it warns
+_COND_WARNING = 1e12
+
 
 class BaseObjective(ABC):
     r"""
@@ -617,22 +622,21 @@ class Interpolator():
         **kwargs,
     ) -> tuple[np.ndarray, np.ndarray]:
         r"""
-        Linear constraints :math:`\mathbf{A}\mathbf{x} = \mathbf{b}` of the field adjustment, as dense float64 arrays.
+        Build the linear equality constraints :math:`\mathbf{A}\mathbf{x} = \mathbf{b}` used by :meth:`adjust_field_closed_form`, as dense float64 arrays.
 
         Args:
-            constr_jac (callable): Function that returns the Jacobian of each constrained quantity with respect to the
-                field (one row per quantity, e.g. ``pyLOM.NN.jacobians_pressure``), called with ``penalty_args``.
-            target_names (list): Names of the constrained quantities, in the order of the rows of ``constr_jac``.
-            ref_values (dict): Target value of each quantity of ``target_names``.
-            penalty_args (dict): Arguments of ``constr_jac``. Its tensors should be float64: a float32 tensor (e.g. a
-                ``torch.Tensor`` built from Python floats) limits the accuracy of the constraints to ~1e-8.
+            constr_jac (callable): Function that takes ``penalty_args`` as keyword arguments and returns one jacobian per target (e.g. ``pyLOM.NN.jacobians_pressure``).
+            target_names (list): Names of the targets, in the same order as the jacobians.
+            ref_values (dict): Reference value of each target, keyed by name.
+            penalty_args (dict): Keyword arguments passed to ``constr_jac``. Its tensors should be float64: float32 ones limit the accuracy of the constraints to ~1e-8.
+            **kwargs: Not used.
 
         Returns:
-            Tuple[np.ndarray, np.ndarray]: The matrix ``A`` (number of constraints x size of the field) and the vector ``b``.
+            tuple[np.ndarray, np.ndarray]: The matrix ``A``, with one row per target and one column per value of the field, and the vector ``b`` of the reference values.
         """
         rows = constr_jac(**penalty_args)
-        A = np.vstack([np.asarray(row.detach().cpu().numpy() if torch.is_tensor(row) else row, dtype=np.float64).reshape(1, -1) for row in rows])
-        b = np.array([torch.as_tensor(ref_values[name], dtype=torch.float64).item() for name in target_names], dtype=np.float64)
+        A = np.vstack([torch.as_tensor(row).detach().cpu().double().numpy().reshape(1, -1) for row in rows])
+        b = np.array([float(ref_values[name]) for name in target_names], dtype=np.float64)
         return A, b
 
     def adjust_field_closed_form(
@@ -643,11 +647,11 @@ class Interpolator():
         objective_kwargs: dict | None = None,
         get_opt_param_func: callable = get_opt_params_for_case,
         constraint_system: callable = constraint_system,
-        cond_warning: float = 1e12,
+        cond_warning: float = _COND_WARNING,
         **kwargs
     ) -> tuple[pyLOMDataset, list]:
         r"""
-        Adjust a field with the exact solution of the equality-constrained weighted least-squares problem
+        Adjust a field in the dataset with the exact solution of the equality-constrained weighted least-squares problem
 
         .. math::
             \min_{\mathbf{x}} \; (\mathbf{x} - \mathbf{x}_0)^\top \mathbf{W} (\mathbf{x} - \mathbf{x}_0)
@@ -655,7 +659,7 @@ class Interpolator():
 
         where :math:`\mathbf{x}_0` is the field, :math:`\mathbf{W}` the diagonal weight matrix of the objective and
         :math:`\mathbf{A}\mathbf{x} = \mathbf{b}` the :math:`m` linear constraints (e.g. the conserved aerodynamic
-        coefficients). It is the problem that ``adjust_field_second_order`` solves iteratively with trust-constr. Its
+        coefficients). It is the problem that :meth:`adjust_field_second_order` solves iteratively with trust-constr. Its
         solution (KKT conditions and Schur complement of the diagonal block) is
 
         .. math::
@@ -669,29 +673,22 @@ class Interpolator():
 
         The objective must be a weighted least-squares distance to the field with a constant diagonal Hessian, as
         ``MSEObjective``, ``AreaWeightedObjective`` and ``AreaWeightedRelativeMSEObjective``: its weights are taken from
-        ``objective.hessp(x0, 1) / 2`` and must be positive.
+        ``objective.hessp(x0, 1) / 2`` and must be positive. The adjusted field is added to the dataset as ``<fieldname>Adjusted``.
 
         Args:
-            fieldname (str): Name of the field to adjust (one adjustment per column).
-            constr_jac (callable): Jacobian of the constrained quantities with respect to the field (e.g.
-                ``pyLOM.NN.jacobians_pressure``).
-            objective_class (type[BaseObjective]): Objective class.
-            objective_kwargs (dict, optional): Arguments of the objective class, besides the field (default: ``None``).
-            get_opt_param_func (callable): Function that returns the target values and the arguments of ``constr_jac``
-                of each column (default: ``get_opt_params_for_case``).
-            constraint_system (callable): Function that builds ``A`` and ``b`` (default: ``Interpolator.constraint_system``).
-            cond_warning (float): Condition number of :math:`\mathbf{A}\mathbf{W}^{-1}\mathbf{A}^\top` above which a
-                warning is printed (default: ``1e12``).
-            **kwargs: Arguments of ``get_opt_param_func`` (e.g. ``opt_param_config``, ``target_names``, ``penalty_args``).
+            fieldname (str): Name of the field to be adjusted.
+            constr_jac (callable): Function that returns the jacobians of the constraints (see :meth:`constraint_system`).
+            objective_class (type[BaseObjective]): Objective function class, built for each column with ``field_ref`` and ``objective_kwargs``.
+            objective_kwargs (dict, optional): Extra keyword arguments for ``objective_class`` (default: ``None``).
+            get_opt_param_func (callable, optional): Function to get the optimization parameters of each column (default: :meth:`get_opt_params_for_case`).
+            constraint_system (callable, optional): Function that builds ``A`` and ``b`` (default: :meth:`constraint_system`).
+            cond_warning (float, optional): Condition number of :math:`\mathbf{A}\mathbf{W}^{-1}\mathbf{A}^\top` above which a warning is raised (default: ``1e12``).
+            **kwargs: Additional arguments passed to ``get_opt_param_func`` (e.g. ``opt_param_config``, ``target_names``, ``penalty_args``).
 
         Returns:
-            Tuple[pyLOMDataset, list]: The dataset, with the adjusted field added as ``fieldname + 'Adjusted'``, and one
-            ``scipy.optimize.OptimizeResult`` per column with ``x``, ``fun`` (objective), ``multipliers``
-            (:math:`\boldsymbol{\mu}`), ``constr_violation`` (max :math:`|\mathbf{A}\mathbf{x} - \mathbf{b}|`), ``cond``
-            and ``rank`` of :math:`\mathbf{A}\mathbf{W}^{-1}\mathbf{A}^\top`.
+            tuple[pyLOMDataset, list]: The dataset with the adjusted field, and one ``scipy.optimize.OptimizeResult`` per column with ``x``, ``fun`` (objective),
+            ``multipliers`` (:math:`\boldsymbol{\mu}`), ``constr_violation`` (max :math:`|\mathbf{A}\mathbf{x} - \mathbf{b}|`), and ``cond`` and ``rank`` of :math:`\mathbf{A}\mathbf{W}^{-1}\mathbf{A}^\top`.
         """
-        from scipy.optimize import OptimizeResult
-
         if objective_kwargs is None:
             objective_kwargs = {}
 
@@ -703,20 +700,22 @@ class Interpolator():
             x0 = np.array(col, dtype=np.float64)
             opt_vars = get_opt_param_func(self.dataset, i, **kwargs)
             A, b = constraint_system(constr_jac, **opt_vars)
+            # Cheap shape check: jacobians built for another mesh would otherwise fail with an obscure matmul error
             if A.shape[1] != x0.size:
-                raiseError(f"The constraints have {A.shape[1]} columns, but the field has {x0.size} values")
+                raiseError(f"The constraints have <{A.shape[1]}> columns, but the field <{fieldname}> has <{x0.size}> values per column")
 
             obj = objective_class(field_ref=x0, **objective_kwargs)
             w = 0.5 * np.asarray(obj.hessp(x0, np.ones_like(x0)), dtype=np.float64)
+            # Zero weights (e.g. elements without area) would silently give infinite or NaN corrections
             if not np.all(np.isfinite(w)) or np.any(w <= 0):
-                raiseError("The weights of the objective (diagonal of its Hessian) must be finite and positive")
+                raiseError(f"The weights of <{objective_class.__name__}> (diagonal of its Hessian) must be finite and positive")
 
             WinvAt = A.T / w[:, None]                                   # [n, m]
             S = A @ WinvAt                                              # [m, m], Schur complement
             cond = np.linalg.cond(S)
+            # The least-squares solution hides nearly dependent constraints, which can give large corrections
             if cond > cond_warning:
-                pprint(0, f"Warning: the constraint system of column {i} is ill-conditioned (cond = {cond:.2e}): "
-                          f"check for redundant or nearly dependent constraints")
+                raiseWarning(f"The constraint system of column <{i}> is ill-conditioned (cond = <{cond:.2e}>): check for redundant or nearly dependent constraints")
             mu, _, rank, _ = np.linalg.lstsq(S, b - A @ x0, rcond=None)
             x = x0 + WinvAt @ mu
             # One step of iterative refinement: removes the rounding error of the solution of the m x m system
