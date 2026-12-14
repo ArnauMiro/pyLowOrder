@@ -2,7 +2,7 @@
 #
 # Conversor of MAT file to HDF5 file.
 #
-# Last revision: 03/08/2021
+# Last revision: 14/12/2026
 from __future__ import print_function, division
 
 import numpy as np
@@ -24,7 +24,7 @@ mat = loadmat(MATFILE)
 
 
 ## Create the mesh
-nx, ny = int(mat['ny'])+1,int(mat['nx'])+1 # wrong in the mat file
+nx, ny = int(mat['ny'].item())+1,int(mat['nx'].item())+1 # wrong in the mat file; .item() as the mat values are 1x1 arrays
 mesh = pyLOM.Mesh.new_struct2D(nx,ny,None,None,DIMSX,DIMSY) 
 print(mesh)
 

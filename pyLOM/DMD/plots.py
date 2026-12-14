@@ -4,7 +4,7 @@
 #
 # DMD plotting utilities.
 #
-# Last rev: 27/10/2021
+# Last rev: 14/12/2026
 from __future__ import print_function, division
 
 import numpy as np
@@ -42,7 +42,7 @@ def plotMode(Phi, omega, mesh, dset, ivar, pointData=True, modes=np.array([1],np
 	off_screen = kwargs.pop('off_screen',False)
 	for imode, mode in enumerate(modes):
 		if screenshot is not None: kwargs['screenshot'] = screenshot % imode
-		plotLayout(mesh,dset,2,1,imode,vars=['PHI_REAL','PHI_IMAG'],title='Mode %d St = %.3f' % (mode-1, np.abs(omega[mode-1])/(2*np.pi)),off_screen=off_screen,**kwargs)
+		plotLayout(mesh,dset,2,1,imode,vars=['PHI_REAL','PHI_IMAG'],title='Mode %d St = %.3f' % (mode, np.abs(omega[mode-1])/(2*np.pi)),off_screen=off_screen,**kwargs)
 	# Remove from dataset
 	dset.delete('PHI_REAL')
 	dset.delete('PHI_IMAG')

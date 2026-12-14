@@ -2,7 +2,7 @@
 #
 # Conversor of MAT file to HDF5 file.
 #
-# Last revision: 03/08/2021
+# Last revision: 14/12/2026
 from __future__ import print_function, division
 
 import numpy as np, h5py
@@ -18,11 +18,11 @@ OUTFILE = './DATA/jetLES.h5'
 f   = h5py.File(MATFILE,'r')
 mat = { k:np.array(v) for k,v in f.items() }
 f.close()
-DT  = float(mat['dt'])
+DT  = float(mat['dt'].item()) # the mat values are 1x1 arrays
 
 
 ## Build mesh information dictionary
-nx, ny = int(mat['nx']),int(mat['nr']) 
+nx, ny = int(mat['nx'].item()),int(mat['nr'].item())
 x = np.unique(mat['x'])
 y = np.unique(mat['r'])
 mesh = pyLOM.Mesh.new_struct2D(nx,ny,x,y,None,None) 

@@ -4,7 +4,7 @@
 #
 # POD plotting utilities.
 #
-# Last rev: 27/10/2021
+# Last rev: 14/12/2026
 from __future__ import print_function, division
 
 import numpy as np
@@ -41,7 +41,7 @@ def plotMode(V:np.ndarray,t:np.ndarray,modes:np.ndarray=np.array([1],np.int32),f
 			fig.append( plt.figure(figsize=(8,6),dpi=100) )
 		if len(ax) < imode + 1:
 			ax.append( fig[imode].subplots(2,1,gridspec_kw = {'hspace':0.5}) )
-		fig[imode].suptitle('Mode %d'%(mode-1))
+		fig[imode].suptitle('Mode %d'%mode)
 	   	# Plot the temporal evolution of the mode
 		ax[imode][0].plot(t,V[mode-1,:],'b')
 		ax[imode][0].set_title('Temporal mode')
