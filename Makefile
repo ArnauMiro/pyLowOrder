@@ -15,22 +15,31 @@ include options.cfg
 
 # Compilers
 #
-# Automatically detect if the intel compilers are installed and use
-# them, otherwise default to the GNU compilers
-ifeq (,$(shell which mpiicc))
+# Automatically detect if the intel compilers are installed and use them:
+# the LLVM based ones (icx, the only ones from oneAPI 2024.0 on) through
+# their Intel MPI wrappers, otherwise the classic ones (icc, older oneAPI).
+# Without them, default to the GNU compilers (same logic as setup.py)
+ifneq (,$(shell which mpiicx 2>/dev/null))
 	# C Compiler
-	CC  = mpicc
+	CC  = mpiicx
 	# C++ Compiler
-	CXX = mpicxx
+	CXX = mpiicpx
 	# Fortran Compiler
-	FC  = mpif90
-else
+	FC  = mpiifx
+else ifneq (,$(and $(shell which icc 2>/dev/null),$(shell which mpiicc 2>/dev/null)))
 	# C Compiler
 	CC  = mpiicc
 	# C++ Compiler
 	CXX = mpiicpc
 	# Fortran Compiler
 	FC  = mpiifort
+else
+	# C Compiler
+	CC  = mpicc
+	# C++ Compiler
+	CXX = mpicxx
+	# Fortran Compiler
+	FC  = mpif90
 endif
 # Force use GCC compilers
 ifeq ($(USE_GCC),ON)
@@ -60,8 +69,10 @@ CFLAGS   += -fPIC
 CXXFLAGS += -fPIC
 FFLAGS   += -fPIC
 ifeq ($(CC),mpicc)
-	# Using GCC as a compiler
-	ifeq ($(USE_GCC),ON)
+	# Using GCC as a compiler: forced with USE_GCC, or the default when the
+	# Intel compilers are not found; without this the code was built with no
+	# optimization flags
+	ifneq ($(USE_NVHPC),ON)
 		ifeq ($(DEBUGGING),ON)
 			# Debugging flags
 			CFLAGS   += -O0 -g -rdynamic
@@ -200,6 +211,9 @@ requirements_cupy: requirements_cupy.txt
 requirements_NN: requirements_NN.txt
 	@${PIP} install -r $<
 
+requirements_NN_cupy: requirements_NN_cupy.txt
+	@${PIP} install -r $<
+
 requirements_optional: requirements_optional.txt
 	@${PIP} install -r $<
 
@@ -209,7 +223,7 @@ requirements_GPR: requirements_GPR.txt
 requirements_rl: requirements_rl.txt
 	@${PIP} install -r $<
 
-requirements_full: requirements requirements_cupy requirements_NN requirements_optional requirements_rl
+requirements_full: requirements requirements_NN_cupy requirements_optional requirements_rl
 
 
 install: requirements python
@@ -262,14 +276,13 @@ clean:
 	-@cd pyLOM; rm -rf POD/__pycache__ POD/*.c POD/*.cpp POD/*.html
 	-@cd pyLOM; rm -rf DMD/__pycache__ DMD/*.c DMD/*.cpp DMD/*.html
 	-@cd pyLOM; rm -rf SPOD/__pycache__ SPOD/*.c SPOD/*.cpp SPOD/*.html
-	-@cd pyLOM; rm -rf RES/__pycache__ RES/*.c RES/*.cpp RES/*.html
 	-@cd pyLOM; rm -rf vmmath/__pycache__ vmmath/*.c vmmath/*.cpp vmmath/*.html
 	-@cd pyLOM; rm -rf inp_out/__pycache__ inp_out/*.c inp_out/*.cpp inp_out/*.html
 	-@cd pyLOM; rm -rf NN/__pycache__ NN/architectures/__pycache__ 
 
 cleanall: clean
 	-@rm -rf build
-	-@cd pyLOM; rm vmmath/*.so POD/*.so DMD/*.so SPOD/*.so RES/*.so
+	-@cd pyLOM; rm vmmath/*.so POD/*.so DMD/*.so SPOD/*.so
 
 ifeq ($(USE_MKL),ON)
 uninstall_vector_matrix: uninstall_mkl 

@@ -56,7 +56,7 @@ dsens.save('sensors.h5', nopartition=True, mode='w')
 for var in VARLIST:
     ## Fetch training dataset and compute POD
     Xtrai   = d.mask_field(var, tridx)
-    PSI,S,V = pyLOM.POD.run(Xtrai,remove_mean=True,randomized=True,r=8,q=3)
+    PSI,S,V = pyLOM.POD.run(Xtrai,remove_mean=True,method='randomized',r=8,q=3)
     ## Save POD modes for training of each variable
     pyLOM.POD.save('POD_trai_%s.h5'%var,PSI,S,V,d.partition_table,nvars=1,pointData=d.point)
     ## Fetch validation dataset and project POD modes

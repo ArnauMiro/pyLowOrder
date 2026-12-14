@@ -34,15 +34,15 @@ ctypedef fused realM:
 @cython.cdivision(True)    # turn off zero division check
 def RMSE(realM A, realM B, int relative=True):
 	r'''
-	Compute the root mean square error between A and B
+	Root mean square error between two arrays distributed over the MPI ranks.
 
 	Args:
-		A (np.ndarray).
-		B (np.ndarray).
-		relative (bool, optional): default(``True``).
+		A (np.ndarray): Local part of the reference array.
+		B (np.ndarray): Local part of the approximation, with the shape of A.
+		relative (bool, optional): Divide by the norm of A instead of the number of entries (default: ``True``).
 
 	Returns:
-		(float): Root mean square error.
+		float: sqrt(sum((A-B)^2)/sum(A^2)) if relative, else the root mean square of A-B; the same on every rank.
 	'''
 	cdef int m = A.shape[0], n = A.shape[1] if A.ndim > 1 else 1
 	if realM is double[::1]:
@@ -62,14 +62,14 @@ def RMSE(realM A, realM B, int relative=True):
 @cython.cdivision(True)    # turn off zero division check
 def MAE(realM A, realM B):
 	r'''
-	Compute mean absolute error between A and B
+	Mean absolute error between two arrays distributed over the MPI ranks.
 
 	Args:
-		A (np.ndarray).
-		B (np.ndarray).
+		A (np.ndarray): Local part of the reference array.
+		B (np.ndarray): Local part of the approximation, with the shape of A.
 
 	Returns:
-		(float): Mean absolute error.
+		float: Mean of abs(A-B), the same on every rank.
 	'''
 	cdef int m = A.shape[0], n = A.shape[1] if A.ndim > 1 else 1
 	if realM is double[::1]:
@@ -89,14 +89,14 @@ def MAE(realM A, realM B):
 @cython.cdivision(True)    # turn off zero division check
 def r2(realM A, realM B):
 	r'''
-	Compute r2 score between A and B
+	Coefficient of determination between two arrays distributed over the MPI ranks.
 
 	Args:
-		A (np.ndarray).
-		B (np.ndarray).
+		A (np.ndarray): Local part of the reference array.
+		B (np.ndarray): Local part of the approximation, with the shape of A.
 
 	Returns:
-		(float): r2 score .
+		float: 1 - sum((A-B)^2)/sum((A-mean(A))^2), the same on every rank.
 	'''
 	cdef int m = A.shape[0], n = A.shape[1] if A.ndim > 1 else 1
 	if realM is double[::1]:
@@ -149,10 +149,10 @@ def MRE_array(real[:,::1] A, real[:,::1] B, int axis=1):
 	Args:
 		A (np.ndarray): original field.
 		B (np.ndarray): field which we want to compute the MRE of.
-		axis (int, optional): along which axis the MRE will be computed (default ``1``).
+		axis (int, optional): along which axis the MRE will be computed (default: ``1``).
 
 	Returns:
-		(np.ndarray): Mean relative error.
+		np.ndarray: Mean relative error.
 	'''
 	if real is double:
 		return _dMRE_array(A,B,axis)
