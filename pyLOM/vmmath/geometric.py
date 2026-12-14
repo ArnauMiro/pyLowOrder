@@ -4,7 +4,7 @@
 #
 # Math operations module - geometry.
 #
-# Last rev: 27/10/2021
+# Last rev: 14/12/2026
 from __future__ import print_function, division
 
 import numpy as np
@@ -31,19 +31,17 @@ def euclidean_d(X):
 	p = cp if type(X) is cp.ndarray else np
 	# Extract dimensions
 	_,M = X.shape
-	# Initialize distance matrix
+	# Local squared distances on the partition, pair by pair so that the only
+	# temporary is one column
 	D = p.zeros((M,M),X.dtype)
-	for i in range(M):
-		for j in range(i+1,M,1):
-			# Local sum on the partition
-			d2 = p.sum((X[:,i]-X[:,j])*(X[:,i]-X[:,j]))
-			# Global sum over the partitions
-			dG = p.sqrt(mpi_reduce(d2,all=True))
-			# Fill output
-			D[i,j] = dG
-			D[j,i] = dG
+	for i in range(M-1):
+		for j in range(i+1,M):
+			d      = X[:,i] - X[:,j]
+			D[i,j] = d @ d
+	# Global sum over the partitions, all the pairs at once
+	D = mpi_reduce(D,all=True)
 	# Return the distance matrix
-	return D
+	return p.sqrt(D + D.T)
 
 
 @cr('math.cellCenters')
@@ -59,12 +57,14 @@ def cellCenters(xyz:np.ndarray,conec:np.ndarray) -> np.ndarray:
 		np.ndarray: Cell centers (ncells,ndim).
 	'''
 	p = cp if type(xyz) is cp.ndarray else np
-	xyz_cen = p.zeros((conec.shape[0],xyz.shape[1]),xyz.dtype)
-	for ielem in range(conec.shape[0]):
-		# Get the values of the field and the positions of the element
-		c = conec[ielem,conec[ielem,:]>=0]
-		xyz_cen[ielem,:] = p.mean(xyz[c,:],axis=0)
-	return xyz_cen
+	# Sum the nodes of all the cells one node slot at a time; the padding (-1)
+	# points to node 0 and is masked out
+	mask = conec >= 0
+	cen  = p.zeros((conec.shape[0],xyz.shape[1]),xyz.dtype)
+	for k in range(conec.shape[1]):
+		cen += xyz[p.where(mask[:,k],conec[:,k],0)]*mask[:,k,None]
+
+	return cen/p.sum(mask,axis=1)[:,None].astype(xyz.dtype)
 
 
 @cr('math.normals')
@@ -83,19 +83,20 @@ def normals(xyz:np.ndarray,conec:np.ndarray) -> np.ndarray:
 		np.ndarray: Cell normals (ncells,3).
 	'''
 	p = cp if type(xyz) is cp.ndarray else np
-	normals = p.zeros(((conec.shape[0],3)),xyz.dtype)
-	for ielem in range(conec.shape[0]):
-		# Get the values of the field and the positions of the element
-		c     = conec[ielem,conec[ielem,:]>=0]
-		xyzel =  xyz[c,:]
-		# Compute centroid
-		cen  = p.mean(xyzel,axis=0)
-		# Compute normal
-		for inod in range(len(c)):
-			u = xyzel[inod]   - cen
-			v = xyzel[inod-1] - cen
-			normals[ielem,:] += 0.5*p.cross(u,v)
-	return normals
+	# The padding (-1) goes after the nodes of the cell, points to node 0 and is masked out
+	mask = conec >= 0
+	cen  = cellCenters(xyz,conec)
+	# Last node of each cell, the previous one of its first node
+	last = conec[p.arange(conec.shape[0]),p.sum(mask,axis=1)-1]
+	# Add the cross products one node slot at a time, with the positions
+	# relative to the cell center
+	nrm = p.zeros((conec.shape[0],3),xyz.dtype)
+	for k in range(conec.shape[1]):
+		u    = xyz[p.where(mask[:,k],conec[:,k],0)] - cen
+		v    = xyz[conec[:,k-1] if k > 0 else last] - cen
+		nrm += 0.5*p.cross(u,v)*mask[:,k,None]
+
+	return nrm
 
 
 @cr('math.edge_to_cells')
