@@ -37,7 +37,7 @@ freq = omega / param
 
 
 # Compute the Resolvent Analysis
-U, S, V = pyLOM.RES.run(Phi, delta, freq, f=f, Q=None)
+U, S, V = pyLOM.RES.run(Phi, delta, freq, f=f, W=None)
 
 
 # Extract the desired modes
