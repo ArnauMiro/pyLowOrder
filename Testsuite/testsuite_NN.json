@@ -234,5 +234,93 @@
 		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true
+	},
+	"LinearInterpolator_airfoil": {
+		"name"   : "LinearInterpolator airfoil data, one row per case",
+		"module" : "NN",
+		"file"   : "runs/tsuite_Interpolators.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {"model":"LinearInterpolator","rows":"cases"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"LinearInterpolator_airfoil_points": {
+		"name"   : "LinearInterpolator airfoil data, one row per point",
+		"module" : "NN",
+		"file"   : "runs/tsuite_Interpolators.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {"model":"LinearInterpolator","rows":"points","cases_stride":6},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"KNNInterpolator_airfoil": {
+		"name"   : "KNNInterpolator airfoil data, one row per case",
+		"module" : "NN",
+		"file"   : "runs/tsuite_Interpolators.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {"model":"KNNInterpolator","rows":"cases","search":{"k":[1,12],"power":[0.5,4.0]}},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"KNNInterpolator_airfoil_points": {
+		"name"   : "KNNInterpolator airfoil data, one row per point",
+		"module" : "NN",
+		"file"   : "runs/tsuite_Interpolators.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {"model":"KNNInterpolator","rows":"points","search":{"k":[1,12],"power":[0.5,4.0]}},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"RBFInterpolator_airfoil": {
+		"name"   : "RBFInterpolator airfoil data, one row per case",
+		"module" : "NN",
+		"file"   : "runs/tsuite_Interpolators.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {"model":"RBFInterpolator","rows":"cases"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"RBFInterpolator_airfoil_points": {
+		"name"   : "RBFInterpolator airfoil data, one row per point",
+		"module" : "NN",
+		"file"   : "runs/tsuite_Interpolators.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {"model":"RBFInterpolator","rows":"points","kwargs":{"kernel":"cubic","neighbors":200}},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"PODRBFInterpolator_airfoil": {
+		"name"   : "PODRBFInterpolator airfoil data, one row per case",
+		"module" : "NN",
+		"file"   : "runs/tsuite_Interpolators.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {"model":"PODRBFInterpolator","rows":"cases","search":{"n_modes":[2,20],"kernel":["thin_plate_spline","cubic","quintic"]}},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"IsomapRBFInterpolator_airfoil": {
+		"name"   : "IsomapRBFInterpolator airfoil data, one row per case",
+		"module" : "NN",
+		"file"   : "runs/tsuite_Interpolators.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {"model":"IsomapRBFInterpolator","rows":"cases"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
 	}
 }
