@@ -4,7 +4,7 @@
 #
 # Python interface for POD.
 #
-# Last rev: 14/12/2026
+# Last rev: 15/12/2026
 from __future__ import print_function, division
 
 cimport cython
@@ -22,7 +22,7 @@ from ..vmmath.cfuncs cimport c_dvector_norm, c_dmatmul, c_dvecmat, c_dtemporal_m
 from ..utils.cr       import cr, cr_block
 from ..utils.errors   import raiseError
 from ..utils.mpi      import mpi_bcast
-from ..utils.checks   import check_svd_method
+from ..utils.checks   import check_svd_method, check_divide_variance
 
 # SVD methods of run (see utils.check_svd_method), as integer codes for the workers
 cdef enum:
@@ -43,7 +43,7 @@ cdef int _method_code(str method):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, int method, int r, int q, int seed, float[:] W):
+def _srun(float[:,::1] X, bint remove_mean, int divide_variance, int method, int r, int q, int seed, float[:] W):
 	'''
 	Run POD analysis of a matrix X.
 
@@ -81,9 +81,13 @@ def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, int method, in
 			c_stemporal_mean(X_mean,&X[0,0],m,n)
 			# Compute and subtract the temporal mean
 			c_ssubtract_mean(Z,&X[0,0],X_mean,m,n)
-			if divide_variance:
+			if divide_variance > 0:
 				X_var = <float*>malloc(m*sizeof(float))
 				c_stemporal_variance(X_var,&X[0,0],X_mean,m,n)
+				# 'std' (1) divides by the standard deviation, 'var' (2) by the variance
+				if divide_variance == 1:
+					for i in range(m):
+						X_var[i] = <float>sqrt(<double>X_var[i])
 				c_snorm_variance(Y,Z,X_var,m,n)
 				free(X_var)
 			else:
@@ -123,7 +127,7 @@ def _srun(float[:,::1] X, bint remove_mean, bint divide_variance, int method, in
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, int method, const int r, const int q, const int seed, double[:] W):
+def _drun(double[:,::1] X, bint remove_mean, int divide_variance, int method, const int r, const int q, const int seed, double[:] W):
 	'''
 	Run POD analysis of a matrix X.
 
@@ -161,9 +165,13 @@ def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, int method, c
 			c_dtemporal_mean(X_mean,&X[0,0],m,n)
 			# Compute and subtract the temporal mean
 			c_dsubtract_mean(Z,&X[0,0],X_mean,m,n)
-			if divide_variance:
+			if divide_variance > 0:
 				X_var = <double*>malloc(m*sizeof(double))
 				c_dtemporal_variance(X_var,&X[0,0],X_mean,m,n)
+				# 'std' (1) divides by the standard deviation, 'var' (2) by the variance
+				if divide_variance == 1:
+					for i in range(m):
+						X_var[i] = <double>sqrt(<double>X_var[i])
 				c_dnorm_variance(Y,Z,X_var,m,n)
 				free(X_var)
 			else:
@@ -204,7 +212,7 @@ def _drun(double[:,::1] X, bint remove_mean, bint divide_variance, int method, c
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def run(real[:,::1] X, bint remove_mean=True, bint divide_variance=False, str method='tsqr_svd', const int r=1, const int q=3, const int seed=-1, real[:] W=None):
+def run(real[:,::1] X, bint remove_mean=True, object divide_variance='none', str method='tsqr_svd', const int r=1, const int q=3, const int seed=-1, real[:] W=None):
 	r'''
 	Proper orthogonal decomposition of a snapshot matrix.
 
@@ -214,7 +222,7 @@ def run(real[:,::1] X, bint remove_mean=True, bint divide_variance=False, str me
 	Args:
 		X (np.ndarray): Local rows of the snapshot matrix (M,N).
 		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
-		divide_variance (bool, optional): Also divide by the temporal variance; only used when remove_mean is True (default: ``False``).
+		divide_variance (str, optional): Scaling of each row after removing the mean: ``'none'`` (no scaling), ``'std'`` (divide by its temporal standard deviation, so that every row has unit variance) or ``'var'`` (divide by its temporal variance); only used when remove_mean is True (default: ``'none'``).
 		method (str, optional): SVD algorithm: ``'tsqr_svd'`` (parallel TSQR, at least as many rows as columns on each rank with rows), ``'svd'`` (LAPACK SVD, serial only, any shape, e.g. a wide latent space) or ``'randomized'`` (parallel randomized SVD of r modes, at least r rows on each rank with rows). Not the same option as the method of runMulti, which joins several datasets (default: ``'tsqr_svd'``).
 		r (int, optional): Number of modes of the randomized SVD (default: ``1``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
@@ -226,14 +234,15 @@ def run(real[:,::1] X, bint remove_mean=True, bint divide_variance=False, str me
 	'''
 	check_svd_method(method,X.shape[0],X.shape[1],r,caller='POD.run')
 	cdef int imethod = _method_code(method)
+	cdef int ivar    = check_divide_variance(divide_variance,caller='POD.run')
 	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
 	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
 	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
 	seed = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed
 	if real is double:
-		return _drun(X,remove_mean, divide_variance, imethod, r, q, seed, W)
+		return _drun(X,remove_mean, ivar, imethod, r, q, seed, W)
 	else:
-		return _srun(X,remove_mean, divide_variance, imethod, r, q, seed, W)
+		return _srun(X,remove_mean, ivar, imethod, r, q, seed, W)
 
 
 ## POD truncate method

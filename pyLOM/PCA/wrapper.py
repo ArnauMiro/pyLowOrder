@@ -4,18 +4,15 @@
 #
 # Python interface for PCA.
 #
-# Last rev: 14/12/2026
-from __future__ import print_function
+# Last rev: 15/12/2026
 import numpy as np ## Only for documentation
-
-from scipy.stats import f
 
 from ..POD       import run as podrun
 from ..vmmath    import vecmat
 from ..utils.cr  import cr_nvtx as cr
 
 @cr('PCA.run')
-def run(X:np.ndarray, divide_variance:bool=True, method:str='tsqr_svd', r:int=1, q:int=3, seed:int=-1, W:np.ndarray=None):
+def run(X:np.ndarray, divide_variance:str='std', method:str='tsqr_svd', r:int=1, q:int=3, seed:int=-1, W:np.ndarray=None):
 	r'''
 	Principal component analysis of a data matrix, through the POD.
 
@@ -24,7 +21,7 @@ def run(X:np.ndarray, divide_variance:bool=True, method:str='tsqr_svd', r:int=1,
 
 	Args:
 		X (np.ndarray): Local rows of the data matrix (M,N).
-		divide_variance (bool, optional): Divide each row by its variance (default: ``True``).
+		divide_variance (str, optional): Scaling of each row after removing the mean: ``'none'`` (covariance PCA), ``'std'`` (divide by its standard deviation, correlation PCA, every row with unit variance) or ``'var'`` (divide by its variance) (default: ``'std'``).
 		method (str, optional): SVD algorithm, as in POD.run: ``'tsqr_svd'``, ``'svd'`` (serial only) or ``'randomized'`` (default: ``'tsqr_svd'``).
 		r (int, optional): Number of components of the randomized SVD (default: ``1``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).

@@ -4,7 +4,7 @@
 #
 # Math operations module - averaging.
 #
-# Last rev: 27/10/2021
+# Last rev: 15/12/2026
 from __future__ import print_function, division
 
 import numpy as np
@@ -62,12 +62,12 @@ def temporal_variance(X:np.ndarray, X_mean:np.ndarray) -> np.ndarray:
 @cr('math.norm_variance')
 def norm_variance(X:np.ndarray,X_mean:np.ndarray,X_var:np.ndarray) -> np.ndarray:
 	r'''
-	Subtract the temporal mean and divide by the temporal variance.
+	Subtract the temporal mean and divide each row by a scale, its temporal variance or its standard deviation.
 
 	Args:
 		X (np.ndarray): Snapshot matrix (m,n).
 		X_mean (np.ndarray): Temporal mean (m,).
-		X_var (np.ndarray): Temporal variance (m,).
+		X_var (np.ndarray): Scale of each row (m,): its temporal variance, or its square root (the standard deviation).
 
 	Returns:
 		np.ndarray: (X - X_mean)/X_var for every snapshot (m,n).

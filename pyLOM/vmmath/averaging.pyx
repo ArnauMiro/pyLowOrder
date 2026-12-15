@@ -4,7 +4,7 @@
 #
 # Math operations module - averaging.
 #
-# Last rev: 11/04/2025
+# Last rev: 15/12/2026
 
 cimport cython
 cimport numpy as np
@@ -249,12 +249,12 @@ cdef np.ndarray[np.double_t,ndim=2] _dnorm_variance(double[:,::1] X, double[::1]
 @cython.cdivision(True)    # turn off zero division check
 def norm_variance(real[:,::1] X, real[::1] X_mean, real[::1] X_var):
 	r'''
-	Subtract the temporal mean and divide by the temporal variance.
+	Subtract the temporal mean and divide each row by a scale, its temporal variance or its standard deviation.
 
 	Args:
 		X (np.ndarray): Snapshot matrix (m,n).
 		X_mean (np.ndarray): Temporal mean (m,).
-		X_var (np.ndarray): Temporal variance (m,).
+		X_var (np.ndarray): Scale of each row (m,): its temporal variance, or its square root (the standard deviation).
 
 	Returns:
 		np.ndarray: (X - X_mean)/X_var for every snapshot (m,n).
