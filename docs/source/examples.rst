@@ -9,6 +9,7 @@ This is the examples section, here you can find some notebooks that will guide y
 
    notebook_examples/example_POD_cylinder.ipynb
    notebook_examples/example_DMD_cylinder.ipynb
+   notebook_examples/example_SPOD_cylinder.ipynb
    notebook_examples/RL/example_RL_airfoils
    notebook_examples/RL/example_RL_wings
    notebook_examples/NN/SHRED/step_01_SVD_and_sensor_cylinder.ipynb
