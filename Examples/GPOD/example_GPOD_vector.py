@@ -1,76 +1,75 @@
 #!/usr/bin/env python
 #
-# Example of GPOD - Reconstruct Gappy Vector.
+# Example of GPOD: rebuild a snapshot from a few known values.
 #
-# Last revision: 26/02/2025
-from __future__ import print_function, division
+# Last revision: 15/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
 import numpy as np
 import matplotlib.pyplot as plt
 import pyLOM
 
-pyLOM.gpu_device(gpu_per_node=4)
+pyLOM.gpu_device(gpu_per_node=4) # Detect GPU configuration
 
 
 ## Parameters
-DATAFILE = "./DATA/CYLINDER.h5"
-VARIABLE = "VELOX"
+DATAFILE = os.path.join('DATA','CYLINDER.h5') # set the path to CYLINDER.h5
+VARIABLE = 'VELOX'
+SNAP     = 15   # snapshot to rebuild
+MISSING  = 99.9 # percentage of missing values
+OUTDIR   = 'out'
 
 
 ## Data loading
 m = pyLOM.Mesh.load(DATAFILE)
-d = pyLOM.Dataset.load(DATAFILE, ptable=m.partition_table).to_gpu([VARIABLE])
+d = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table).to_gpu([VARIABLE]) # Send to GPU if available
 X = d[VARIABLE]
 t = d.get_variable('time')
 
 
-## Select snapshot and create gappy vector
-snap = 15
-np.random.seed(5)
-snapshot_POD = pyLOM.GPOD.delete_snapshot(X,snap,axis=1) # Remove snapshot from training data
-velox_gappy  = pyLOM.GPOD.set_random_elements_to_zero(X[:, snap], 99.9)
+## Training data without the snapshot, and the snapshot with missing values (zeros)
+X_train = pyLOM.GPOD.delete_snapshot(X,SNAP,axis=1)
+x_true  = pyLOM.utils.ascontiguousarray(X[:,SNAP])
+x_gappy = pyLOM.GPOD.set_random_elements_to_zero(x_true,MISSING,seed=5)
 
 
-## Perform Gappy POD
-gappy_model = pyLOM.GPOD.GappyPOD(
-    centered=False,
-    apply_truncation=True,
-    truncation_param=-0.99,
-    reconstruction_method="ridge",
-    ridge_lambda=0.01,
+## Gappy POD
+gappy = pyLOM.GPOD.GappyPOD(
+	centered=False,
+	apply_truncation=True,
+	truncation_param=-0.99,
+	reconstruction_method='ridge',
+	ridge_lambda=0.01,
 )
-gappy_model.fit(snapshot_POD)  # Fit model
-velox_recons = gappy_model.predict(velox_gappy)  # Reconstruct gappy vector
+gappy.fit(X_train)
+x_rec = gappy.predict(x_gappy)
 
 
-## Compute and display metrics
-mae_vector  = pyLOM.math.MAE(pyLOM.utils.ascontiguousarray(X[:,snap]), velox_recons)
-rmse_vector = pyLOM.math.RMSE(pyLOM.utils.ascontiguousarray(X[:,snap]), velox_recons, relative=False)
-r2_vector   = pyLOM.math.r2(pyLOM.utils.ascontiguousarray(X[:,snap]), velox_recons)
-print(f"MAE_snapshot = {mae_vector}\nRMSE_snapshot = {rmse_vector}\nR2_snapshot = {r2_vector}")
+## Metrics
+pyLOM.pprint(0,'MAE = %e, RMSE = %e, R2 = %f'%(pyLOM.math.MAE(x_true,x_rec),pyLOM.math.RMSE(x_true,x_rec,relative=False),pyLOM.math.r2(x_true,x_rec)))
 
 
-## Add fields to dataset and send to CPU for plotting
-d.add_field('VELXR',1,velox_recons)
-d.add_field('ERABS',1,np.abs(X[:, snap] - velox_recons))
-d.to_cpu(['VELOX','VELXR','ERABS'])
-
-# Plot Gappy Vector
-loc_gappy = np.where(velox_gappy != 0)[0]
-plt.figure(figsize=(8,6),dpi=100)
-plt.scatter(
-    m.xyzc[loc_gappy, 0], m.xyzc[loc_gappy, 1], c=d['VELXR'][loc_gappy], cmap="jet", s=1
-)
-plt.title("Gappy Vector")
-plt.colorbar(label="Velox")
-plt.xlabel("X")
-plt.ylabel("Y")
-
-# Dump to ParaView
-pyLOM.io.pv_writer(m,d,'flow',basedir='out/flow',instants=[snap],times=[t[snap]],vars=['VELOX','VELXR','ERABS'],fmt='vtkh5')
-pyLOM.POD.plotSnapshot(m,d,vars=['VELXR'],instant=0,component=0,cmap='jet',cpos='xy')
-pyLOM.POD.plotSnapshot(m,d,vars=['ERABS'],instant=0,component=0,cmap='coolwarm',cpos='xy')
+## Dump to ParaView
+d.add_field('VELXR',1,x_rec)
+d.add_field('ERABS',1,abs(x_true - x_rec))
+pyLOM.io.pv_writer(m,d.to_cpu([VARIABLE,'VELXR','ERABS']),'flow',basedir=os.path.join(OUTDIR,'flow'),instants=[SNAP],times=[t[SNAP]],vars=[VARIABLE,'VELXR','ERABS'],fmt='vtkh5')
 
 
+## Plots
+# The known values and pyvista use the local cells: only in serial
+if pyLOM.utils.MPI_SIZE == 1:
+	xyzc  = pyLOM.utils.gpu_to_cpu(m.xyzc)
+	known = pyLOM.utils.gpu_to_cpu(x_gappy) != 0
+	fig,ax = plt.subplots(figsize=(9,4),layout='constrained')
+	sc = ax.scatter(xyzc[known,0],xyzc[known,1],c=pyLOM.utils.gpu_to_cpu(x_gappy)[known],cmap='jet',s=12)
+	ax.set_aspect('equal'); ax.set_xlabel('x'); ax.set_ylabel('y'); ax.set_title('Known values')
+	fig.colorbar(sc,ax=ax,label='u')
+	pyLOM.POD.plotSnapshot(m,d,vars=['VELXR'],instant=0,component=0,cmap='jet',cpos='xy')
+	pyLOM.POD.plotSnapshot(m,d,vars=['ERABS'],instant=0,component=0,cmap='viridis',cpos='xy')
+
+
+## Show and print timings
 pyLOM.cr_info()
-plt.show()
+pyLOM.show_plots()
