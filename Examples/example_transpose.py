@@ -1,26 +1,28 @@
 #!/usr/bin/env python
 #
-# Example how to perform the transpose.
+# Example of the transpose of a matrix.
 #
-# Last revision: 01/02/2023
-from __future__ import print_function, division
+# Last revision: 16/12/2026
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
 import numpy as np
 import pyLOM
 
-# Test matrix
+
 A = np.array([
-	[1, 6, 2, 9],
-    [-5, 3, 4, -8],
-    [4, 7, 8, 3]],dtype = np.double)
-print('Matrix to transpose: \n', A)
+	[1,  6, 2,  9],
+	[-5, 3, 4, -8],
+	[4,  7, 8,  3]], dtype = np.double)
+pyLOM.pprint(0,'Matrix to transpose: \n', A)
 
-# Cholesky decomposition from NumPy
 Bnp = np.transpose(A)
-print('Transpose NumPy: \n', Bnp)
+pyLOM.pprint(0,'Transpose NumPy: \n', Bnp)
 
-# Cholesky decomposition from pyLOM:
+# pyLOM returns a C contiguous copy, as the compiled routines need
 BpyLOM = pyLOM.math.transpose(A)
-print('Transpose pyLOM: \n', BpyLOM)
+pyLOM.pprint(0,'Transpose pyLOM: \n', BpyLOM)
+pyLOM.pprint(0,'Largest difference: %e, C contiguous: %s'%(np.abs(BpyLOM - Bnp).max(),BpyLOM.flags.c_contiguous))
+
 
 pyLOM.cr_info()
