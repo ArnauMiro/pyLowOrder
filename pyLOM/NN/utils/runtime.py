@@ -15,78 +15,59 @@ from ..              import DEVICE
 from ...utils.parall import pprint
 
 
-def set_seed(seed:int=-1) -> None:
+def set_seed(seed: int = -1) -> None:
     r"""
-    Set the random seed for full reproducibility across Python, NumPy, and PyTorch.
-
-    It enforces determinism in all major sources of randomness (Python's built-in random module,
-    NumPy, PyTorch on CPU and CUDA, cuBLAS/cuDNN kernels). It also sets relevant environment variables
-    to avoid hidden sources of non-determinism (e.g., Python hash seed, cuBLAS workspace).
-
-    Note:
-        - Setting ``torch.use_deterministic_algorithms(True)`` may raise an error
-          if your code calls non-deterministic ops. In that case, rewrite those ops
-          or handle them explicitly.
-        - Some performance optimizations (e.g., ``torch.backends.cudnn.benchmark``)
-          are disabled to guarantee determinism.
+    Seed the random generators of Python, NumPy and PyTorch (CPU and CUDA): the runs start from the same weights and draw the same batches.
+    On the GPU the results may still differ in the last bits from run to run, unless ``set_deterministic`` is called too.
+    The precision of the matrix products is not changed (see ``set_tf32``).
 
     Args:
-        seed (int, optional): The seed value to use for all RNGs. If ``-1``, uses the current UNIX time (default: ``-1``).
+        seed (int, optional): Seed of all the generators. If ``-1``, the current UNIX time (default: ``-1``).
     """
-    # -------------------------------
-    # Python & NumPy RNGs
-    # -------------------------------
     if seed == -1:
         seed = int(time.time())
-
-    os.environ["PYTHONHASHSEED"] = str(seed)  # only affects the Python processes started afterwards (e.g. data loader workers)
+    os.environ["PYTHONHASHSEED"] = str(seed)  # only for the processes started afterwards (e.g. data loader workers)
     random.seed(seed)
     np.random.seed(seed)
+    torch.manual_seed(seed)  # all the devices, CUDA included
 
-    # -------------------------------
-    # PyTorch CPU & CUDA RNGs
-    # -------------------------------
-    torch.manual_seed(seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed(seed)
-        torch.cuda.manual_seed_all(seed)
 
-    # -------------------------------
-    # cuBLAS/cuDNN Determinism
-    # -------------------------------
-    # cuBLAS (matrix multiplications) may introduce nondeterminism unless configured
-    os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")  # or ":16:8" if OOM occurs
+def set_deterministic(enabled: bool = True) -> None:
+    r"""
+    Make the computations reproducible on the same hardware (with ``set_seed``, or a model built with a ``seed``): deterministic algorithms, no cuDNN benchmarking and a fixed cuBLAS workspace (``CUBLAS_WORKSPACE_CONFIG``).
+    The workspace makes each matrix product on the GPU several times more expensive on the CPU side, so the steps of small models become several times slower. 
+    It is off when ``pyLOM.NN`` is imported, and applies to the whole process. Call it at the start of the script, before the GPU is used: the cuBLAS workspace is set at its first matrix product.
 
-    try:
-        # Enforce deterministic algorithms globally (PyTorch >= 1.8)
-        torch.use_deterministic_algorithms(True, warn_only=False)
-    except Exception:
-        # Fallback for older versions
-        torch.backends.cudnn.deterministic = True
-        torch.backends.cudnn.benchmark = False
+    Args:
+        enabled (bool, optional): Whether the computations must be deterministic (default: ``True``).
+    """
+    if enabled:
+        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")  # ":16:8" uses less memory
+    torch.use_deterministic_algorithms(enabled)
+    torch.backends.cudnn.benchmark = not enabled
 
-    # -------------------------------
-    # Disable TF32 for Ampere+ GPUs
-    # -------------------------------
-    # TF32 can cause slight numerical differences across runs
-    torch.backends.cuda.matmul.allow_tf32 = False
-    torch.backends.cudnn.allow_tf32 = False
+
+def set_tf32(enabled: bool = True) -> None:
+    r"""
+    Use TensorFloat-32 (TF32) or float32 in the float32 matrix products and convolutions.
+    TF32 runs on NVIDIA GPUs from Ampere (e.g. A100, H100): inputs are rounded to a 10-bit mantissa and products are accumulated in float32. The weights, gradients and optimizer stay in float32. It changes nothing on the CPU and on older GPUs.
+    Importing ``pyLOM.NN`` turns it on: call ``set_tf32(False)`` to compute in float32 (e.g. to reproduce results obtained in float32).
+
+    Args:
+        enabled (bool, optional): Whether to use TF32 (default: ``True``).
+    """
+    torch.set_float32_matmul_precision("high" if enabled else "highest")
+    torch.backends.cudnn.allow_tf32 = enabled
 
 
 def _worker_init_fn(_):
-    """Seed Python & NumPy per worker, derived from PyTorch worker seed.
-
-    Notes
-    -----
-
-    - torch.initial_seed() already incorporates rank/worker id.
-    - Use % 2**32 to obtain a numpy valid integer.
-    - Do not use torch.manual_seed() here: Pytorch already sets each worker internally.
+    r"""
+    Seed Python and NumPy in a data loader worker, from its PyTorch seed (which already depends on the worker id).
 
     Args:
         _ (int): Worker id, not used.
     """
-    seed = torch.initial_seed() % (2**32)
+    seed = torch.initial_seed() % (2**32)  # NumPy takes 32-bit seeds
     random.seed(seed)
     np.random.seed(seed)
 
@@ -106,9 +87,12 @@ def select_device(device: str = DEVICE):
 
 
 def count_trainable_params(model: torch.nn.Module) -> int:
-    """Count the number of trainable parameters in a PyTorch model.
+    r"""
+    Count the number of trainable parameters in a PyTorch model.
+
     Args:
         model (torch.nn.Module): The PyTorch model.
+
     Returns:
         int: The number of trainable parameters.
     """
@@ -138,17 +122,17 @@ def cleanup_tensors(tensors: Union[Tensor, Dict, None, Tuple, List]) -> None:
         torch.cuda.empty_cache()
 
 
-def create_results_folder(RESUDIR: str, verbose: bool=True):
+def create_results_folder(RESUDIR: str, verbose: bool = True):
     r"""
     Create a folder to store the results of the neural network training.
 
     Args:
         RESUDIR (str): Path to the folder to be created.
         verbose (bool, optional): If True, print messages to the console (default: ``True``).
-    """    
+    """
     if not os.path.exists(RESUDIR):
         os.makedirs(RESUDIR)
-        if verbose: 
+        if verbose:
             pprint(0, f"Folder created: {RESUDIR}")
     elif verbose:
         pprint(0, f"Folder already exists: {RESUDIR}")

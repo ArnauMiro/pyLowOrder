@@ -11,7 +11,7 @@ from .config_resolvers import load_yaml, dataclass_from_dict, to_native, instant
 from .config_resolvers import resolve_import, resolve_device, resolve_activation, resolve_loss, resolve_optimizer, resolve_scheduler
 from .config_schema    import GNSModelConfig, GNSTrainingConfig
 from .experiment       import plot_true_vs_pred, save_experiment_artifacts, plot_train_test_loss
-from .runtime          import set_seed, create_results_folder, select_device, count_trainable_params, cleanup_tensors
+from .runtime          import set_seed, set_deterministic, set_tf32, create_results_folder, select_device, count_trainable_params, cleanup_tensors
 from .optuna_utils     import get_optimizing_value, sample_params, suggest_params, trial_params
 from .scalers          import MinMaxScaler, StandardScaler, RobustScaler
 from .schedulers       import betaLinearScheduler

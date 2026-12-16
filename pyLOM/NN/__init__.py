@@ -4,7 +4,7 @@
 #
 # NN Module
 #
-# Last rev: 08/12/2026
+# Last rev: 15/12/2026
 
 # Suppress prints from tensorflow
 import os, torch
@@ -18,10 +18,10 @@ if torch.cuda.is_available(): torch.cuda.set_device(int(MPI_RANK % torch.cuda.de
 ## Flags to enhance performance when using torch compiled with cuda in the backend
 torch.backends.cudnn.enabled   = True
 torch.backends.cudnn.benchmark = True
-torch.set_float32_matmul_precision('high')
 torch.cuda.empty_cache()
-ALLOW_TF32 = True
 PIN_MEMORY = True if torch.cuda.is_available() else False
+from .utils.runtime import set_tf32
+set_tf32(True) # TensorFloat-32 in the float32 matrix products of the GPUs that have it (pyLOM.NN.set_tf32(False) for float32)
 
 
 from .                                import GAVI
@@ -33,7 +33,7 @@ from .gns                             import Graph
 from .utils.scalers                   import MinMaxScaler, StandardScaler, RobustScaler, load_scaler
 from .utils                           import RegressionEvaluator, ClassificationEvaluator, EarlyStopper
 from .utils                           import GNSModelConfig, GNSTrainingConfig
-from .utils                           import select_device, betaLinearScheduler, create_results_folder, set_seed, load_yaml, dataclass_from_dict
+from .utils                           import select_device, betaLinearScheduler, create_results_folder, set_seed, set_deterministic, set_tf32, load_yaml, dataclass_from_dict
 from .utils                           import export
 from .utils                           import tanh, relu, elu, sigmoid, leakyRelu, silu
 
