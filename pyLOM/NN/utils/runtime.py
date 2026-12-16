@@ -4,7 +4,7 @@
 #
 # Setup of the torch runs: random seeds, precision, devices, memory and results folders.
 #
-# Last rev: 15/12/2026
+# Last rev: 16/12/2026
 
 import os, random, time, numpy as np, torch
 
@@ -58,18 +58,6 @@ def set_tf32(enabled: bool = True) -> None:
     """
     torch.set_float32_matmul_precision("high" if enabled else "highest")
     torch.backends.cudnn.allow_tf32 = enabled
-
-
-def _worker_init_fn(_):
-    r"""
-    Seed Python and NumPy in a data loader worker, from its PyTorch seed (which already depends on the worker id).
-
-    Args:
-        _ (int): Worker id, not used.
-    """
-    seed = torch.initial_seed() % (2**32)  # NumPy takes 32-bit seeds
-    random.seed(seed)
-    np.random.seed(seed)
 
 
 def select_device(device: str = DEVICE):

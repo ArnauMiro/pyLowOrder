@@ -13,7 +13,6 @@ from torch_geometric.utils import k_hop_subgraph
 from . import Graph
 from ... import cr
 from ...utils import raiseError
-from ..utils.runtime import _worker_init_fn
 from ..utils.config_schema import SubgraphDataloaderConfig, TorchDataloaderConfig
 
 
@@ -368,8 +367,6 @@ class _GNSHelpers:
         if pin_memory is None:
             pin_memory = self.device.type == "cuda" and torch.cuda.is_available()
 
-        worker_fn = _worker_init_fn if config.num_workers > 0 else None
-
         if isinstance(X, Tensor):
             # Full-batch tensor path: no shuffle, no workers, no RNG.
             dataset = TensorDataset(X.cpu())
@@ -394,7 +391,6 @@ class _GNSHelpers:
                 num_workers=config.num_workers,
                 pin_memory=pin_memory,
                 generator=generator,      # <- runtime generator (may be None)
-                worker_init_fn=worker_fn,
             )
 
         raiseError(f"Unsupported input type for dataloader: {type(X)}")
