@@ -32,11 +32,6 @@ from .cfuncs       cimport c_ztranspose, c_zvector_sum, c_zvector_norm, c_zvecto
 from ..utils.cr     import cr
 from ..utils.errors import raiseError
 
-ctypedef fused complexM:
-	np.complex64_t[::1]
-	np.complex128_t[::1]
-	np.complex64_t[:,::1]
-	np.complex128_t[:,::1]
 ctypedef fused fullM:
 	float[::1]
 	double[::1]
