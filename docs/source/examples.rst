@@ -3,6 +3,22 @@ Examples
 
 This is the examples section, here you can find some notebooks that will guide you through the basic usage of pyLOM. The data used for these notebooks can be found in the following Hugging face repository: https://huggingface.co/datasets/bef-18/pyLOM_examples/tree/main
 
+API examples
+------------
+
+Short examples of the main classes and functions of pyLOM, for users and developers writing their own scripts.
+
+.. toctree::
+   :maxdepth: 2
+   :glob:
+
+   notebook_examples/example_API_mesh_dataset.ipynb
+
+ROM examples
+------------
+
+The reduced order models on the flow past a cylinder, and how to use weights and several datasets with them.
+
 .. toctree::
    :maxdepth: 2
    :glob:
@@ -15,10 +31,30 @@ This is the examples section, here you can find some notebooks that will guide y
    notebook_examples/example_MANIFOLD_cylinder.ipynb
    notebook_examples/example_weights_cylinder.ipynb
    notebook_examples/example_multi_cylinder.ipynb
-   notebook_examples/RL/example_RL_airfoils
-   notebook_examples/RL/example_RL_wings
+
+NN examples
+-----------
+
+Neural network models.
+
+.. toctree::
+   :maxdepth: 2
+   :glob:
+
    notebook_examples/NN/SHRED/step_01_SVD_and_sensor_cylinder.ipynb
    notebook_examples/NN/PINNs/burgers_PINN_training_pipeline.ipynb
    notebook_examples/NN/MLP_training
    notebook_examples/NN/KAN_training
    notebook_examples/NN/GNS_training
+
+RL examples
+-----------
+
+Reinforcement learning.
+
+.. toctree::
+   :maxdepth: 2
+   :glob:
+
+   notebook_examples/RL/example_RL_airfoils
+   notebook_examples/RL/example_RL_wings
