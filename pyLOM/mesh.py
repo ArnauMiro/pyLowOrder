@@ -10,9 +10,10 @@ from __future__ import print_function, division
 import os, numpy as np
 from collections import defaultdict
 
-from .       import inp_out as io
-from .vmmath import cellCenters, normals, cell_adjacency, edge_to_cells, mesh_wall_normals
-from .utils  import cr_nvtx as cr, mem, raiseError, mpi_reduce
+from .                import inp_out as io
+from .partition_table import PartitionTable
+from .vmmath          import cellCenters, normals, cell_adjacency, edge_to_cells, mesh_wall_normals
+from .utils           import cr_nvtx as cr, mem, raiseError, mpi_reduce
 
 
 
@@ -307,7 +308,7 @@ class Mesh(object):
 			y (np.ndarray): Coordinates in y (ny,), or None to use dimsy.
 			dimsx (list): Bounds [xmin, xmax], used when x is None.
 			dimsy (list): Bounds [ymin, ymax], used when y is None.
-			ptable (PartitionTable, optional): Partition table of the mesh (default: ``None``).
+			ptable (PartitionTable, optional): Partition table of the mesh (default: ``None``, one partition with all the cells and points).
 
 		Returns:
 			Mesh: Mesh of nx*ny points (with z = 0) and (nx-1)*(ny-1) cells.
@@ -317,6 +318,7 @@ class Mesh(object):
 		eltype = 3*np.ones(((nx-1)*(ny-1),),np.uint8)
 		cellO  = np.arange((nx-1)*(ny-1),dtype=np.int32)
 		pointO = np.arange(nx*ny,dtype=np.int32)
+		if ptable is None: ptable = PartitionTable.new(1,cellO.shape[0],pointO.shape[0]) # serial, one partition
 		return cls('STRUCT2D',xyz,conec,eltype,cellO,pointO,ptable)
 
 	@classmethod
@@ -337,7 +339,7 @@ class Mesh(object):
 			dimsx (list): Bounds [xmin, xmax], used when x is None.
 			dimsy (list): Bounds [ymin, ymax], used when y is None.
 			dimsz (list): Bounds [zmin, zmax], used when z is None.
-			ptable (PartitionTable, optional): Partition table of the mesh (default: ``None``).
+			ptable (PartitionTable, optional): Partition table of the mesh (default: ``None``, one partition with all the cells and points).
 
 		Returns:
 			Mesh: Mesh of nx*ny*nz points and (nx-1)*(ny-1)*(nz-1) cells.
@@ -347,6 +349,7 @@ class Mesh(object):
 		eltype = 5*np.ones(((nx-1)*(ny-1)*(nz-1),),np.uint8)
 		cellO  = np.arange((nx-1)*(ny-1)*(nz-1),dtype=np.int32)
 		pointO = np.arange(nx*ny*nz,dtype=np.int32)
+		if ptable is None: ptable = PartitionTable.new(1,cellO.shape[0],pointO.shape[0]) # serial, one partition
 		return cls('STRUCT3D',xyz,conec,eltype,cellO,pointO,ptable)
 
 	@classmethod
@@ -388,8 +391,8 @@ class Mesh(object):
 		return mpi_reduce(npoints,op='max',all=True) + 1
 	@property
 	def ndim(self):
-		r'''int: Number of coordinates of the points.'''
-		return self._xyz.shape[1]
+		r'''int: Number of space dimensions: 2 for a 2D structured mesh (whose points keep a zero z coordinate), otherwise the number of coordinates of the points.'''
+		return 2 if self.type == 'STRUCT2D' else self._xyz.shape[1]
 	@property
 	def ncells(self):
 		r'''int: Number of local cells.'''

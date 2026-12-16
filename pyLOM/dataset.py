@@ -38,7 +38,7 @@ class Dataset(object):
 
 		Args:
 			xyz (np.ndarray, optional): Local point (or cell center) coordinates (npoints,ndim) (default: ``None``).
-			ptable (PartitionTable, optional): Partition table of the data (default: ``None``).
+			ptable (PartitionTable, optional): Partition table of the data (default: ``None``, one partition with all the points).
 			vars (dict, optional): Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``; idim is the axis of the fields, after the points, that the variable spans (default: ``None``, no variables).
 			order (np.ndarray, optional): Global index of each local point; 0 to npoints-1 when None (default: ``None``).
 			point (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
@@ -47,9 +47,9 @@ class Dataset(object):
 		self._xyz      = xyz
 		self._vardict  = {} if vars is None else vars # a {} default would be shared by every Dataset
 		self._fieldict = kwargs
-		self._ptable   = ptable
+		self._ptable   = PartitionTable.new(1,xyz.shape[0],xyz.shape[0]) if ptable is None else ptable # serial, one partition
 		self._order    = np.arange(xyz.shape[0]) if order is None else order
-		self._point    = point
+		self._point    = bool(point) # the h5 files store it as an integer
 
 	def __len__(self):
 		r'''
