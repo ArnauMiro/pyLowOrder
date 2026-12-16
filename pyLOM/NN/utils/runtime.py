@@ -130,9 +130,7 @@ def create_results_folder(RESUDIR: str, verbose: bool = True):
         RESUDIR (str): Path to the folder to be created.
         verbose (bool, optional): If True, print messages to the console (default: ``True``).
     """
-    if not os.path.exists(RESUDIR):
-        os.makedirs(RESUDIR)
-        if verbose:
-            pprint(0, f"Folder created: {RESUDIR}")
-    elif verbose:
-        pprint(0, f"Folder already exists: {RESUDIR}")
+    exists = os.path.exists(RESUDIR)
+    os.makedirs(RESUDIR, exist_ok=True)  # several processes may create it at once
+    if verbose:
+        pprint(0, f"Folder already exists: {RESUDIR}" if exists else f"Folder created: {RESUDIR}")
