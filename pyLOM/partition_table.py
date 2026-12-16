@@ -9,7 +9,7 @@ from __future__ import print_function, division
 
 import numpy as np
 
-from .utils import cr, mem, MPI_SIZE, worksplit, mpi_gather
+from .utils import cr, mem, MPI_SIZE, worksplit, mpi_gather, raiseError
 
 
 class PartitionTable(object):
@@ -74,6 +74,9 @@ class PartitionTable(object):
 		offst    = 1 if not self._master else 0
 		mask_idx = self.Ids < rank + offst
 		this_idx = self.Ids == rank + offst
+		# A rank without a partition would fail here while the others wait in collective calls
+		if not np.any(this_idx):
+			raiseError(f'Rank <{rank}> has no partition: the partition table has <{self.n_partitions}> partitions{" plus a master" if self._master else ""} and the run has <{MPI_SIZE}> ranks')
 		table    = self.Points if points else self.Elements
 		istart   = np.sum(table[mask_idx])*ndim
 		iend     = istart + table[this_idx][0]*ndim

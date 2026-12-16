@@ -5,15 +5,16 @@
 # Last revision: 01/02/2023
 from __future__ import print_function, division
 
+import os
 import numpy as np
 import pyLOM
 
 
 ## Load cylinder mesh
-DATAFILE = './Testsuite/DATA/CYLINDER.h5'
+DATAFILE = os.path.join('DATA','CYLINDER.h5') # set the path to CYLINDER.h5
 
 m = pyLOM.Mesh.load(DATAFILE)
-pyLOM.pprint(m)
+pyLOM.pprint(0,m)
 
 
 ## Compute geometrical information (this may take a while depending on your mesh size)
@@ -37,21 +38,21 @@ pyLOM.pprint(0,"cell_connectivity: ", cell_conec.shape)
 d = pyLOM.Dataset(xyz=xyz_center, ptable=m.partition_table, order=m.cellOrder, point=False,
 	# Add the time as the only variable
 	vars  = {'time':{'idim':0,'value':np.array([0])}},
-	# Now add all the arrays to be stored in the dataset
-	# It is important to convert them as C contiguous arrays
-	SURF_NORMS = {'ndim':surf_norms.shape[1],'value':surf_norms.flatten()},
-    EDGE_NORM_1 = {'ndim': 3,'value':edge_norms[:,:3].flatten()},
-	EDGE_NORM_2 = {'ndim': 3,'value':edge_norms[:,3:6].flatten()},
-	EDGE_NORM_3 = {'ndim': 3,'value':edge_norms[:,6:9].flatten()},
-	EDGE_NORM_4 = {'ndim': 3,'value':edge_norms[:,9:12].flatten()},
-	CELL_CONEC = {'ndim': 4,'value':cell_conec.flatten()},
+	# Now add all the arrays to be stored in the dataset: one row per cell and
+	# component (the components of a cell are consecutive) and one column per instant
+	SURF_NORMS  = {'ndim':surf_norms.shape[1],'value':surf_norms.reshape(-1,1)},
+	EDGE_NORM_1 = {'ndim': 3,'value':edge_norms[:,:3].reshape(-1,1)},
+	EDGE_NORM_2 = {'ndim': 3,'value':edge_norms[:,3:6].reshape(-1,1)},
+	EDGE_NORM_3 = {'ndim': 3,'value':edge_norms[:,6:9].reshape(-1,1)},
+	EDGE_NORM_4 = {'ndim': 3,'value':edge_norms[:,9:12].reshape(-1,1)},
+	CELL_CONEC  = {'ndim': 4,'value':cell_conec.reshape(-1,1)},
 )
 pyLOM.pprint(0, "SURF_NORMS:", surf_norms.shape, "->", surf_norms.flatten().shape)
 pyLOM.pprint(0, "ptable:", m.partition_table, "cells:", m.ncells)
 
 pyLOM.pprint(0, "Dataset created with the following variables:")
-pyLOM.pprint(d)
-d.save('./example_mesh.h5')
+pyLOM.pprint(0,d)
+d.save('./example_mesh.h5',mode='w')
 pyLOM.pprint(0, "Dataset saved to ./example_mesh.h5")
 
 pyLOM.pprint(0, "Loading the dataset back to verify")

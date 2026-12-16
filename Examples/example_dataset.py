@@ -33,14 +33,17 @@ print('var2:',var2.shape) # (2,)
 print()
 
 
-## Create a serial partition table
+## Create a partition table
 # The number of points is simply the first dimension
 # of K and xyz
 npoints = xyz.shape[0]
-# Here we create a table with a single partition with the
-# same number of points and elements (i.e., a cloud of points)
-ptable  = pyLOM.PartitionTable.new(1,npoints,npoints)
+# Here we create a table with one partition per rank, each with
+# the same number of points and elements (i.e., a cloud of points)
+ptable  = pyLOM.PartitionTable.new(pyLOM.utils.MPI_SIZE,npoints,npoints)
 print(ptable)
+# Each rank keeps the points of its own partition
+istart, iend = ptable.partition_bounds(pyLOM.utils.MPI_RANK)
+xyz, pointO, K = xyz[istart:iend], pointO[istart:iend], K[istart:iend]
 
 
 ## Create a pyLOM dataset
