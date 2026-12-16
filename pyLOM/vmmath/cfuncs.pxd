@@ -128,9 +128,17 @@ cdef extern from "qr.h" nogil:
 	# Single complex precision
 	cdef int c_cqr                   "cqr"(np.complex64_t *Q, np.complex64_t *R, np.complex64_t *A, const int m, const int n)
 	cdef int c_ctsqr                 "ctsqr"(np.complex64_t *Qi, np.complex64_t *R, np.complex64_t *Ai, const int m, const int n)
+	cdef int c_crandomized_qr        "crandomized_qr"(np.complex64_t *Qi, np.complex64_t *B, np.complex64_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
+	cdef int c_clocal_randomized_qr  "clocal_randomized_qr"(np.complex64_t *Qi, np.complex64_t *B, np.complex64_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
+	cdef int c_cinit_randomized_qr   "cinit_randomized_qr"(np.complex64_t *Qi, np.complex64_t *B, np.complex64_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
+	cdef int c_cupdate_randomized_qr "cupdate_randomized_qr"(np.complex64_t *Q2, np.complex64_t *B2, np.complex64_t *Q1, np.complex64_t *B1, np.complex64_t *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed)
 	# Double complex precision
 	cdef int c_zqr                   "zqr"(np.complex128_t *Q,  np.complex128_t *R, np.complex128_t *A,  const int m, const int n)
 	cdef int c_ztsqr                 "ztsqr"(np.complex128_t *Qi, np.complex128_t *R, np.complex128_t *Ai, const int m, const int n)
+	cdef int c_zrandomized_qr        "zrandomized_qr"(np.complex128_t *Qi, np.complex128_t *B, np.complex128_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
+	cdef int c_zlocal_randomized_qr  "zlocal_randomized_qr"(np.complex128_t *Qi, np.complex128_t *B, np.complex128_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
+	cdef int c_zinit_randomized_qr   "zinit_randomized_qr"(np.complex128_t *Qi, np.complex128_t *B, np.complex128_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
+	cdef int c_zupdate_randomized_qr "zupdate_randomized_qr"(np.complex128_t *Q2, np.complex128_t *B2, np.complex128_t *Q1, np.complex128_t *B1, np.complex128_t *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed)
 cdef extern from "svd.h" nogil:
 	# Single precision
 	cdef int c_ssvd                  "ssvd"(float *U, float *S, float *V, float *Y, const int m, const int n)
@@ -143,9 +151,11 @@ cdef extern from "svd.h" nogil:
 	# Single complex precision
 	cdef int c_csvd                  "csvd"(np.complex64_t *U, float *S, np.complex64_t *V, np.complex64_t *Y, const int m, const int n)
 	cdef int c_ctsqr_svd             "ctsqr_svd"(np.complex64_t *Ui, float *S, np.complex64_t *VT, np.complex64_t *Ai, const int m, const int n)
+	cdef int c_crandomized_svd       "crandomized_svd"(np.complex64_t *Ui, float *S, np.complex64_t *VT, np.complex64_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
 	# Double complex precision
 	cdef int c_zsvd                  "zsvd"(np.complex128_t *U,  double *S, np.complex128_t *V,  np.complex128_t *Y,  const int m, const int n)
 	cdef int c_ztsqr_svd             "ztsqr_svd"(np.complex128_t *Ui, double *S, np.complex128_t *VT, np.complex128_t *Ai, const int m, const int n)
+	cdef int c_zrandomized_svd       "zrandomized_svd"(np.complex128_t *Ui, double *S, np.complex128_t *VT, np.complex128_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
 cdef extern from "stats.h" nogil:
 	# Single precision
 	cdef float  c_sRMSE              "sRMSE"(float *A, float *B, const int m, const int n)

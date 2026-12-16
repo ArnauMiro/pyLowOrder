@@ -75,6 +75,7 @@ void   cvandermondeTime(scomplex_t *Vand, float *real, float *imag, int m, int n
 void   csort(scomplex_t *v, int *index, int n);
 void   cargsort(scomplex_t *v, int *index, int n);
 void   cflip(scomplex_t *out, scomplex_t *A, const int m, const int n);
+void   crandom_matrix(scomplex_t *A, int m, int n, unsigned int seed);
 void   cconj(scomplex_t *A, scomplex_t *B, int m, int n);
 void   cdagger(scomplex_t *A, scomplex_t *B, int m, int n);
 void   cdiag(scomplex_t *A, scomplex_t *B, const int m);
@@ -99,6 +100,7 @@ void   zvandermondeTime(dcomplex_t *Vand, double *real, double *imag, int m, int
 void   zsort(dcomplex_t *v, int *index, int n);
 void   zargsort(dcomplex_t *v, int *index, int n);
 void   zflip(dcomplex_t *out, dcomplex_t *A, const int m, const int n);
+void   zrandom_matrix(dcomplex_t *A, int m, int n, unsigned int seed);
 void   zconj(dcomplex_t *A, dcomplex_t *B, int m, int n);
 void   zdagger(dcomplex_t *A, dcomplex_t *B, int m, int n);
 void   zdiag(dcomplex_t *A, dcomplex_t *B, const int m);

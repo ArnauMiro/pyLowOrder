@@ -507,3 +507,64 @@ int drandomized_svd(double *Ui, double *S, double *VT, double *Ai, const int m, 
 	free(Ur); free(Qi); 
 	return info;
 }
+
+int crandomized_svd(scomplex_t *Ui, float *S, scomplex_t *VT, scomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+	/*
+		Randomized single value decomposition (SVD) with oversampling and power iterations with the algorithm from
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
+		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
+
+		Ai(m,n)  data matrix dispersed on each processor.
+		Ui(m,n)  POD modes dispersed on each processor (must come preallocated).
+		S(n)     singular values.
+		VT(n,n)  right singular vectors (transposed).
+	*/
+	int info = 0;
+	scomplex_t *Qi, *B;
+	Qi = (scomplex_t*)malloc(m*r*sizeof(scomplex_t));
+	B  = (scomplex_t*)malloc(r*n*sizeof(scomplex_t));
+	// Algorithm 1 parallel randomized QR decomposition
+	info = crandomized_qr(Qi,B,Ai,m,n,r,q,seed);
+	if (!(info==0)) {free(Qi); free(B); return info;}
+	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
+	// At this point we have B and Qi scattered on the processors
+	scomplex_t *Ur;
+	Ur   = (scomplex_t*)malloc(r*r*sizeof(scomplex_t));
+	info = csvd(Ur,S,VT,B,r,n); if (!(info==0)) {free(B); free(Ur); free(Qi); return info;}
+	free(B);
+	// Compute Ui = Qi x Ur
+	cmatmul(Ui,Qi,Ur,m,r,r);
+	free(Ur); free(Qi);
+
+	return info;
+}
+
+int zrandomized_svd(dcomplex_t *Ui, double *S, dcomplex_t *VT, dcomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+	/*
+		Randomized single value decomposition (SVD) with oversampling and power iterations with the algorithm from
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
+		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
+
+		Ai(m,n)  data matrix dispersed on each processor
+		Ui(m,n)  POD modes dispersed on each processor (must come preallocated).
+		S(n)     singular values.
+		VT(n,n)  right singular vectors (transposed).
+	*/
+	int info = 0;
+	dcomplex_t *Qi, *B;
+	Qi = (dcomplex_t*)malloc(m*r*sizeof(dcomplex_t));
+	B  = (dcomplex_t*)malloc(r*n*sizeof(dcomplex_t));
+	// Algorithm 1 parallel randomized QR decomposition
+	info = zrandomized_qr(Qi,B,Ai,m,n,r,q,seed);
+	if (!(info==0)) {free(Qi); free(B); return info;}
+	// Algorithm 2 from Sayadi and Schmid (2016) - Ui, S and VT
+	// At this point we have B and Qi scattered on the processors
+	dcomplex_t *Ur;
+	Ur   = (dcomplex_t*)malloc(r*r*sizeof(dcomplex_t));
+	info = zsvd(Ur,S,VT,B,r,n); if (!(info==0)) {free(B); free(Ur); free(Qi); return info;}
+	free(B);
+	// Compute Ui = Qi x Ur
+	zmatmul(Ui,Qi,Ur,m,r,r);
+	free(Ur); free(Qi);
+	return info;
+}

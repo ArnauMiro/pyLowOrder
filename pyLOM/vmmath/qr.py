@@ -10,7 +10,7 @@ from __future__ import print_function, division
 import numpy as np
 
 from ..utils.gpu import cp, gpu_to_cpu, cpu_to_gpu
-from .maths      import matmul, matmulp, vecmat, transpose
+from .maths      import matmul, matmulp, vecmat, dagger
 from ..utils     import cr_nvtx as cr, MPI_RANK, MPI_SIZE, mpi_send, mpi_recv, mpi_bcast, raiseError
 
 
@@ -161,7 +161,7 @@ def qr_streaming(Ai, r, q, seed, local):
 		local (bool): Factorize the rows of each rank on their own, without the parallel TSQR.
 
 	Returns:
-		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r), projection B = Q^T A (r,N) and local rows of the sketch Y (Mi,r).
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r), projection B = Q^H A (r,N) and local rows of the sketch Y (Mi,r).
 	'''
 	qrfun = qr if local else tsqr
 	# A local QR uses only the rows of this rank: no sum of the products over the ranks
@@ -179,11 +179,11 @@ def qr_streaming(Ai, r, q, seed, local):
 	# QR factorization on A
 	for j in range(q):
 		Qi,_ = qrfun(Yi)
-		Q2i  = mmp(transpose(Ai),Qi)
+		Q2i  = mmp(dagger(Ai),Qi)
 		Yi   = matmul(Ai,Q2i)
 
 	Qi,_ = qrfun(Yi)
-	B    = mmp(transpose(Qi),Ai)
+	B    = mmp(dagger(Qi),Ai)
 
 	return Qi, B, Yi
 
@@ -201,7 +201,7 @@ def qr_streaming2(Ai, r, q, seed, local):
 		local (bool): Factorize the rows of each rank on their own, without the parallel TSQR.
 
 	Returns:
-		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r), projection B = Q^T A (r,N) and local rows of the sketch Y (Mi,r).
+		tuple[np.ndarray, np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r), projection B = Q^H A (r,N) and local rows of the sketch Y (Mi,r).
 	'''
 	qrfun = qr if local else tsqr
 	# A local QR uses only the rows of this rank: no sum of the products over the ranks
@@ -216,11 +216,11 @@ def qr_streaming2(Ai, r, q, seed, local):
 	# QR factorization on A
 	for j in range(q):
 		Qi,_ = qrfun(Yi) # on GPU
-		Q2i  = mmp(transpose(Ai),gpu_to_cpu(Qi)) # on CPU
+		Q2i  = mmp(dagger(Ai),gpu_to_cpu(Qi)) # on CPU
 		Yi   = cpu_to_gpu(matmul(Ai,Q2i)) # on CPU to GPU
 
 	Qi,_ = qrfun(Yi) # on GPU
-	B    = cpu_to_gpu(mmp(transpose(gpu_to_cpu(Qi)),Ai))
+	B    = cpu_to_gpu(mmp(dagger(gpu_to_cpu(Qi)),Ai))
 
 	return Qi, B, Yi
 
@@ -238,7 +238,7 @@ def randomized_qr(Ai, r, q, seed=-1, local=False, hybrid=False):
 		hybrid (bool, optional): Compute the products on the CPU and the QR on the GPU (default: ``False``).
 
 	Returns:
-		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^T A (r,N).
+		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^H A (r,N).
 	'''
 	if 0 < Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
 	Qi,B,_ = qr_streaming2(Ai,r,q,seed,local) if hybrid else qr_streaming(Ai,r,q,seed,local)
@@ -256,7 +256,7 @@ def local_randomized_qr(A, r, q, seed=-1):
 		seed (int, optional): Seed of the random sketch; a negative value picks a random seed on each rank, without a broadcast (default: ``-1``).
 
 	Returns:
-		tuple[np.ndarray, np.ndarray]: Local basis Q (Mi,r) and projection B = Q^T A (r,N).
+		tuple[np.ndarray, np.ndarray]: Local basis Q (Mi,r) and projection B = Q^H A (r,N).
 	'''
 	return randomized_qr(A,r,q,seed,local=True)
 
@@ -277,7 +277,7 @@ def init_qr_streaming(Ai, r, q, seed=-1, local=False, hybrid=False):
 		hybrid (bool, optional): Compute the products on the CPU and the QR on the GPU (default: ``False``).
 
 	Returns:
-		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^T A (r,N).
+		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^H A (r,N).
 	'''
 	if 0 < Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
 	Qi,B,_ = qr_streaming2(Ai,r,q,seed,local) if hybrid else qr_streaming(Ai,r,q,seed,local)
@@ -315,20 +315,20 @@ def update_qr_streaming(Ai, Q1, B1, r, q, seed=-1):
 	# The old data is only known through its projection Q1*B1, so the sketch and the power
 	# iterations use A = [Q1*B1 | Ai], which stands for all the data so far:
 	#   Y = A*Omega = Q1*(B1*Omega_1) + Ai*Omega_2
-	#   Y <- A*A^T*Y = Q1*(B1*B1^T)*(Q1^T*Y) + Ai*(Ai^T*Y)
+	#   Y <- A*A^H*Y = Q1*(B1*B1^H)*(Q1^H*Y) + Ai*(Ai^H*Y)
 	# Iterating with Ai alone would converge to the modes of the new block, not of all the data.
 	Y     = matmul(Q1,matmul(B1,p.ascontiguousarray(omega[:n1]))) + matmul(Ai,p.ascontiguousarray(omega[n1:]))
 	if q > 0:
-		BBt = matmul(B1,transpose(B1))
-		Q1t = transpose(Q1)
-		At  = transpose(Ai)
+		BBt = matmul(B1,dagger(B1))
+		Q1t = dagger(Q1)
+		At  = dagger(Ai)
 	for jj in range(q):
 		Qy,_ = tsqr(Y)
 		Y    = matmul(Q1,matmul(BBt,matmulp(Q1t,Qy))) + matmul(Ai,matmulp(At,Qy))
 	Q2,_  = tsqr(Y)
-	Q2Q1  = matmulp(transpose(Q2), Q1)
+	Q2Q1  = matmulp(dagger(Q2), Q1)
 	B2o   = matmul(Q2Q1, B1)
-	B2n   = matmulp (transpose(Q2), Ai)
+	B2n   = matmulp (dagger(Q2), Ai)
 	B2    = p.hstack((B2o, B2n))
 
 	return Q2, B2

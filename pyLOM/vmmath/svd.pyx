@@ -16,8 +16,8 @@ from libc.string   cimport memcpy, memset
 from .cfuncs       cimport real, real_complex, real_full
 from .cfuncs       cimport c_ssvd, c_stsqr_svd, c_srandomized_qr, c_slocal_randomized_qr, c_sinit_randomized_qr, c_supdate_randomized_qr, c_srandomized_svd
 from .cfuncs       cimport c_dsvd, c_dtsqr_svd, c_drandomized_qr, c_dlocal_randomized_qr, c_dinit_randomized_qr, c_dupdate_randomized_qr, c_drandomized_svd
-from .cfuncs       cimport c_csvd, c_ctsqr_svd
-from .cfuncs       cimport c_zsvd, c_ztsqr_svd
+from .cfuncs       cimport c_csvd, c_ctsqr_svd, c_crandomized_svd
+from .cfuncs       cimport c_zsvd, c_ztsqr_svd, c_zrandomized_svd
 from ..utils.cr     import cr
 from ..utils.errors import raiseError
 from ..utils.mpi    import mpi_bcast
@@ -329,13 +329,57 @@ def _drandomized_svd(double[:,::1] A, int r, int q, int seed):
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
 	return U,S,V
 
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _crandomized_svd(np.complex64_t[:,::1] A, int r, int q, int seed):
+	'''
+	Parallel Randomized Single value decomposition (SVD) using Lapack.
+		U(m,n)   are the POD modes.
+		S(n)     are the singular values.
+		V(n,n)   are the right singular vectors.
+	'''
+	cdef int retval
+	cdef int m = A.shape[0], n = A.shape[1], mn = min(m,n)
+	cdef np.ndarray[np.complex64_t,ndim=2] U = np.zeros((m,r),dtype=np.complex64)
+	cdef np.ndarray[np.float32_t,ndim=1] S = np.zeros((r,) ,dtype=np.float32)
+	cdef np.ndarray[np.complex64_t,ndim=2] V = np.zeros((r,n),dtype=np.complex64)
+	# Compute SVD using randomized algorithm
+	retval = c_crandomized_svd(&U[0,0],&S[0],&V[0,0],&A[0,0],m,n,r,q,seed)
+	if not retval == 0: raiseError('Problems computing Randomized SVD!')
+	return U,S,V
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _zrandomized_svd(np.complex128_t[:,::1] A, int r, int q, int seed):
+	'''
+	Parallel Randomized Single value decomposition (SVD) using Lapack.
+		U(m,n)   are the POD modes.
+		S(n)     are the singular values.
+		V(n,n)   are the right singular vectors.
+	'''
+	cdef int retval
+	cdef int m = A.shape[0], n = A.shape[1], mn = min(m,n)
+	cdef np.ndarray[np.complex128_t,ndim=2] U = np.zeros((m,r),dtype=np.complex128)
+	cdef np.ndarray[np.double_t,ndim=1] S = np.zeros((r,) ,dtype=np.double)
+	cdef np.ndarray[np.complex128_t,ndim=2] V = np.zeros((r,n),dtype=np.complex128)
+	# Compute SVD using randomized algorithm
+	retval = c_zrandomized_svd(&U[0,0],&S[0],&V[0,0],&A[0,0],m,n,r,q,seed)
+	if not retval == 0: raiseError('Problems computing Randomized SVD!')
+	return U,S,V
+
 @cr('math.randomized_svd')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def randomized_svd(real[:,::1] Ai, const int r, const int q, const int seed=-1):
+def randomized_svd(real_full[:,::1] Ai, const int r, const int q, const int seed=-1):
 	r'''
 	Parallel randomized singular value decomposition.
 
@@ -355,7 +399,11 @@ def randomized_svd(real[:,::1] Ai, const int r, const int q, const int seed=-1):
 	# so every rank must draw the same Omega: rank 0 picks the seed and broadcasts it.
 	# Seeds stay below 2**30 to leave room for the block offset of update_qr_streaming.
 	seed = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed
-	if real is double:
+	if real_full is np.complex128_t:
+		return _zrandomized_svd(Ai,r,q,seed)
+	elif real_full is np.complex64_t:
+		return _crandomized_svd(Ai,r,q,seed)
+	elif real_full is double:
 		return _drandomized_svd(Ai,r,q,seed)
 	else:
 		return _srandomized_svd(Ai,r,q,seed)
