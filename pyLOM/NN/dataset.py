@@ -4,7 +4,7 @@
 #
 # NN datasets.
 #
-# Last rev: 11/12/2026
+# Last rev: 14/12/2026
 
 import numpy as np
 import torch
@@ -1182,6 +1182,9 @@ class NeighborhoodDataset(Dataset):
         Returns:
             tuple: Inputs of the samples, inputs of their neighbors (..., n_neighbors, n_inputs), outputs of the samples and outputs of their neighbors.
         '''
+        # A scalar index gives one sample without the batch dimension, as in Dataset; a list or slice gives a batch, also of one sample
+        single_index = not isinstance(idx, (slice, list, tuple)) and (idx.dim() == 0 if torch.is_tensor(idx) else np.ndim(idx) == 0)
+
         if isinstance(idx, slice):
             idx = torch.arange(
                 idx.start if idx.start is not None else 0,
@@ -1200,8 +1203,6 @@ class NeighborhoodDataset(Dataset):
 
         if idx.dim() == 0:
             idx = idx.unsqueeze(0)
-
-        single_index = idx.numel() == 1
 
         # Obtain center data (vectorized)
         center_input, center_output = super().__getitem__(idx)
