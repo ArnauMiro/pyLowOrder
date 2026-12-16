@@ -13,6 +13,7 @@ Short examples of the main classes and functions of pyLOM, for users and develop
    :glob:
 
    notebook_examples/example_API_mesh_dataset.ipynb
+   notebook_examples/example_API_pyQvarsi.ipynb
 
 ROM examples
 ------------
