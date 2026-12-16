@@ -19,7 +19,7 @@ A = np.ascontiguousarray(np.vstack([x, np.ones(len(x),np.double)]).T)
 # PYLOM regression
 m,c = pyLOM.math.least_squares(A,y)
 pyLOM.pprint(0,'pyLOM LSTSQ:',m,c)
-m,c = pyLOM.math.ridge_regresion(A,y,0.01)
+m,c = pyLOM.math.ridge_regression(A,y,0.01)
 pyLOM.pprint(0,'pyLOM RIDGE:',m,c)
 
 # Regression with numpy

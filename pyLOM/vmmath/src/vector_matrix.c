@@ -205,6 +205,82 @@ double dvector_mean(double *v, int start, int n) {
 	return sum/(double)(n-start); // mean of the n-start entries summed
 }
 
+scomplex_t cvector_sum(scomplex_t *v, int start, int n) {
+	/*
+		Compute the sum of the n-dim complex vector v from the position start
+	*/
+	int ii;
+	float sre = 0, sim = 0; // real and imaginary parts, as OpenMP reduces real types
+	#ifdef USE_OMP
+	#pragma omp parallel for reduction(+:sre,sim) private(ii) shared(v) firstprivate(start,n)
+	#endif
+	for(ii = start; ii < n; ++ii) {
+		sre += crealf(v[ii]);
+		sim += cimagf(v[ii]);
+	}
+	return sre + sim*I;
+}
+
+dcomplex_t zvector_sum(dcomplex_t *v, int start, int n) {
+	/*
+		Compute the sum of the n-dim complex vector v from the position start
+	*/
+	int ii;
+	double sre = 0, sim = 0; // real and imaginary parts, as OpenMP reduces real types
+	#ifdef USE_OMP
+	#pragma omp parallel for reduction(+:sre,sim) private(ii) shared(v) firstprivate(start,n)
+	#endif
+	for(ii = start; ii < n; ++ii) {
+		sre += creal(v[ii]);
+		sim += cimag(v[ii]);
+	}
+	return sre + sim*I;
+}
+
+float cvector_norm(scomplex_t *v, int start, int n) {
+	/*
+		Compute the norm of the n-dim complex vector v from the position start
+	*/
+	int ii;
+	float norm = 0;
+	#ifdef USE_OMP
+	#pragma omp parallel for reduction(+:norm) private(ii) shared(v) firstprivate(start,n)
+	#endif
+	for(ii = start; ii < n; ++ii)
+		norm += POW2(crealf(v[ii])) + POW2(cimagf(v[ii]));
+	return sqrtf(norm);
+}
+
+double zvector_norm(dcomplex_t *v, int start, int n) {
+	/*
+		Compute the norm of the n-dim complex vector v from the position start
+	*/
+	int ii;
+	double norm = 0;
+	#ifdef USE_OMP
+	#pragma omp parallel for reduction(+:norm) private(ii) shared(v) firstprivate(start,n)
+	#endif
+	for(ii = start; ii < n; ++ii)
+		norm += POW2(creal(v[ii])) + POW2(cimag(v[ii]));
+	return sqrt(norm);
+}
+
+scomplex_t cvector_mean(scomplex_t *v, int start, int n) {
+	/*
+		Compute the mean of the n-dim complex vector v from the position start
+	*/
+	scomplex_t sum = cvector_sum(v,start,n);
+	return sum/(float)(n-start); // mean of the n-start entries summed
+}
+
+dcomplex_t zvector_mean(dcomplex_t *v, int start, int n) {
+	/*
+		Compute the mean of the n-dim complex vector v from the position start
+	*/
+	dcomplex_t sum = zvector_sum(v,start,n);
+	return sum/(double)(n-start); // mean of the n-start entries summed
+}
+
 void sreorder(float *A, int m, int n, int N) {
 	/*
 		Function which reorders the matrix A(m,n) to a matrix A(m,N)
@@ -721,6 +797,108 @@ int zeigen(double *real, double *imag, dcomplex_t *w, double *A,
 		for (ivec = 0; ivec < n; ivec++) AC_MAT(w,n,ivec,imod) *= ph;
 	}
 	free(vecs);
+	free(vl);
+	return info;
+}
+
+int ceigen_cplx(float *real, float *imag, scomplex_t *w, scomplex_t *A,
+	const int m, const int n) {
+	/*
+		Compute the eigenvalues and eigenvectors of a complex matrix A using
+		LAPACK functions.
+
+		All inputs should come preallocated.
+
+		real(n)   real eigenvalue part
+		imag(n)   imaginary eigenvalue part
+		w(n,n)    eigenvectors
+
+		A(m,n)   matrix to obtain eigenvalues and eigenvectors from
+	*/
+	int info, ivec, imod;
+	scomplex_t *ev, *vl;
+	ev = (scomplex_t*)malloc(n*sizeof(scomplex_t));
+	vl = (scomplex_t*)malloc(n*sizeof(scomplex_t)); // not referenced, jobvl = 'N'
+	info = LAPACKE_cgeev(
+		LAPACK_ROW_MAJOR, // int        matrix_layout
+			     'N', // char       jobvl
+			     'V', // char       jobvr
+			       n, // int        n
+			       A, // complex*   A
+			       n, // int        lda
+			      ev, // complex*   w
+			      vl, // complex*   vl
+			       1, // int        ldvl
+			       w, // complex*   vr
+			       n  // int        ldvr
+	);
+	for (imod = 0; imod < n; imod++) {
+		real[imod] = crealf(ev[imod]);
+		imag[imod] = cimagf(ev[imod]);
+	}
+	// Phase convention: the entry of largest magnitude of each eigenvector is made real
+	// and positive, as for a real matrix
+	for (imod = 0; imod < n; imod++) {
+		int jmax = 0;
+		for (ivec = 1; ivec < n; ivec++)
+			if (cabsf(AC_MAT(w,n,ivec,imod)) > cabsf(AC_MAT(w,n,jmax,imod))) jmax = ivec;
+		float wabs = cabsf(AC_MAT(w,n,jmax,imod));
+		if (wabs == 0.) continue;
+		scomplex_t ph = conjf(AC_MAT(w,n,jmax,imod))/wabs;
+		for (ivec = 0; ivec < n; ivec++) AC_MAT(w,n,ivec,imod) *= ph;
+	}
+	free(ev);
+	free(vl);
+	return info;
+}
+
+int zeigen_cplx(double *real, double *imag, dcomplex_t *w, dcomplex_t *A,
+	const int m, const int n) {
+	/*
+		Compute the eigenvalues and eigenvectors of a complex matrix A using
+		LAPACK functions.
+
+		All inputs should come preallocated.
+
+		real(n)   real eigenvalue part
+		imag(n)   imaginary eigenvalue part
+		w(n,n)    eigenvectors
+
+		A(m,n)   matrix to obtain eigenvalues and eigenvectors from
+	*/
+	int info, ivec, imod;
+	dcomplex_t *ev, *vl;
+	ev = (dcomplex_t*)malloc(n*sizeof(dcomplex_t));
+	vl = (dcomplex_t*)malloc(n*sizeof(dcomplex_t)); // not referenced, jobvl = 'N'
+	info = LAPACKE_zgeev(
+		LAPACK_ROW_MAJOR, // int        matrix_layout
+			     'N', // char       jobvl
+			     'V', // char       jobvr
+			       n, // int        n
+			       A, // complex*   A
+			       n, // int        lda
+			      ev, // complex*   w
+			      vl, // complex*   vl
+			       1, // int        ldvl
+			       w, // complex*   vr
+			       n  // int        ldvr
+	);
+	for (imod = 0; imod < n; imod++) {
+		real[imod] = creal(ev[imod]);
+		imag[imod] = cimag(ev[imod]);
+	}
+	// Phase convention: the entry of largest magnitude of each eigenvector is made real
+	// and positive, as for a real matrix
+	for (imod = 0; imod < n; imod++) {
+		int jmax = 0;
+		for (ivec = 1; ivec < n; ivec++)
+			if (cabs(AC_MAT(w,n,ivec,imod)) > cabs(AC_MAT(w,n,jmax,imod))) jmax = ivec;
+		double wabs = cabs(AC_MAT(w,n,jmax,imod));
+		if (wabs == 0.) continue;
+		dcomplex_t ph = conj(AC_MAT(w,n,jmax,imod))/wabs;
+		for (ivec = 0; ivec < n; ivec++) AC_MAT(w,n,ivec,imod) *= ph;
+	}
+	free(ev);
 	free(vl);
 	return info;
 }

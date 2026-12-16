@@ -53,6 +53,9 @@ cdef extern from "vector_matrix.h" nogil:
 	cdef void   c_ddiag2             "ddiag2"(double *A, double *B, const int m)
 	# Single complex precision
 	cdef void   c_ctranspose         "ctranspose"(np.complex64_t *A, np.complex64_t *B, const int m, const int n)
+	cdef np.complex64_t c_cvector_sum  "cvector_sum"(np.complex64_t *v, int start, int n)
+	cdef float  c_cvector_norm       "cvector_norm"(np.complex64_t *v, int start, int n)
+	cdef np.complex64_t c_cvector_mean "cvector_mean"(np.complex64_t *v, int start, int n)
 	cdef void   c_cmatmult           "cmatmult"(np.complex64_t *C, np.complex64_t *A, np.complex64_t *B, const int m, const int n, const int k, const char *TA, const char *TB)
 	cdef void   c_cmatmul            "cmatmul"(np.complex64_t *C, np.complex64_t *A, np.complex64_t *B, const int m, const int n, const int k)
 	cdef void 	c_cmatmulp           "cmatmulp"(np.complex64_t *C, np.complex64_t *A, np.complex64_t *B, const int m, const int n, const int k)
@@ -61,6 +64,7 @@ cdef extern from "vector_matrix.h" nogil:
 	cdef int    c_cinv               "cinv"(np.complex64_t *A, int m, int n)
 	cdef int    c_cinverse           "cinverse"(np.complex64_t *A, int N, char *UoL)
 	cdef int    c_ceigen             "ceigen"(float *real, float *imag, np.complex64_t *vecs, float *A, const int m, const int n)
+	cdef int    c_ceigen_cplx        "ceigen_cplx"(float *real, float *imag, np.complex64_t *vecs, np.complex64_t *A, const int m, const int n)
 	cdef int    c_ccholesky          "ccholesky"(np.complex64_t *A, int N)
 	cdef void   c_cvandermonde       "cvandermonde"(np.complex64_t *Vand, float *real, float *imag, int m, int n)
 	cdef void   c_cvandermonde_time  "cvandermondeTime"(np.complex64_t *Vand, float *real, float *imag, int m, int n, float* t)
@@ -73,6 +77,9 @@ cdef extern from "vector_matrix.h" nogil:
 	cdef void   c_cdiag2             "cdiag2"(np.complex64_t *A, np.complex64_t *B, const int m)
 	# Double complex precision
 	cdef void   c_ztranspose         "ztranspose"(np.complex128_t *A, np.complex128_t *B, const int m, const int n)
+	cdef np.complex128_t c_zvector_sum "zvector_sum"(np.complex128_t *v, int start, int n)
+	cdef double c_zvector_norm       "zvector_norm"(np.complex128_t *v, int start, int n)
+	cdef np.complex128_t c_zvector_mean "zvector_mean"(np.complex128_t *v, int start, int n)
 	cdef void   c_zmatmult           "zmatmult"(np.complex128_t *C, np.complex128_t *A, np.complex128_t *B, const int m, const int n, const int k, const char *TA, const char *TB)
 	cdef void   c_zmatmul            "zmatmul"(np.complex128_t *C, np.complex128_t *A, np.complex128_t *B, const int m, const int n, const int k)
 	cdef void 	c_zmatmulp           "zmatmulp"(np.complex128_t *C, np.complex128_t *A, np.complex128_t *B, const int m, const int n, const int k)
@@ -81,6 +88,7 @@ cdef extern from "vector_matrix.h" nogil:
 	cdef int    c_zinv               "zinv"(np.complex128_t *A, int m, int n)
 	cdef int    c_zinverse           "zinverse"(np.complex128_t *A, int N, char *UoL)
 	cdef int    c_zeigen             "zeigen"(double *real, double *imag, np.complex128_t *vecs, double *A, const int m, const int n)
+	cdef int    c_zeigen_cplx        "zeigen_cplx"(double *real, double *imag, np.complex128_t *vecs, np.complex128_t *A, const int m, const int n)
 	cdef int    c_zcholesky          "zcholesky"(np.complex128_t *A, int N)
 	cdef void   c_zvandermonde       "zvandermonde"(np.complex128_t *Vand, double *real, double *imag, int m, int n)
 	cdef void   c_zvandermonde_time  "zvandermondeTime"(np.complex128_t *Vand, double *real, double *imag, int m, int n, double* t)
@@ -196,6 +204,12 @@ cdef extern from "regression.h" nogil:
 	# Double version
 	cdef int c_dleast_squares    "dleast_squares"(double *out, double *A, double *b, const int m, const int n)
 	cdef int c_dridge_regression "dridge_regression"(double *out, double *A, double *b, double lam, const int m, const int n)
+	# Float complex version
+	cdef int c_cleast_squares    "cleast_squares"(np.complex64_t *out, np.complex64_t *A, np.complex64_t *b, const int m, const int n)
+	cdef int c_cridge_regression "cridge_regression"(np.complex64_t *out, np.complex64_t *A, np.complex64_t *b, float lam, const int m, const int n)
+	# Double complex version
+	cdef int c_zleast_squares    "zleast_squares"(np.complex128_t *out, np.complex128_t *A, np.complex128_t *b, const int m, const int n)
+	cdef int c_zridge_regression "zridge_regression"(np.complex128_t *out, np.complex128_t *A, np.complex128_t *b, double lam, const int m, const int n)
 
 ## Fused type between double and complex
 ctypedef fused real:
