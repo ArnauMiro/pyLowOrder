@@ -13,7 +13,7 @@ from torch_geometric.utils import k_hop_subgraph
 from . import Graph
 from ... import cr
 from ...utils import raiseError
-from ..utils.optuna_utils import _worker_init_fn
+from ..utils.runtime import _worker_init_fn
 from ..utils.config_schema import SubgraphDataloaderConfig, TorchDataloaderConfig
 
 
