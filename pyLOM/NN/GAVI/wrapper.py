@@ -450,7 +450,7 @@ def _latent_snapshots(z:np.ndarray,delays:int,center:str):
 
 
 @cr('GAVI.dmd_R')
-def dmd_R(vae,data:Dataset,t:np.ndarray,*,method:str='dmd',r:int=None,delays:int=None,center:str=None,svd_method:str='svd',dmd_kw:dict=None,forecast_kw:dict=None):
+def dmd_R(vae,data:Dataset,t:np.ndarray,*,method:str='dmd',r:int=None,delays:int=None,center:str=None,svd_method:str='svd',dmd_kw:dict=None,forecast_kw:dict=None,batch_size:int=None):
 	r"""
 	GAVI-DMD: forecast the latent space of a GAVI R autoencoder with DMD.
 
@@ -490,6 +490,7 @@ def dmd_R(vae,data:Dataset,t:np.ndarray,*,method:str='dmd',r:int=None,delays:int
 		svd_method (str, optional): SVD algorithm of the DMD, as in ``pyLOM.DMD.run`` (default: ``'svd'``).
 		dmd_kw (dict, optional): More arguments of ``DMD.run``, ``DMD.runOpt`` or ``DMD.runBOP``, e.g. ``eig_constraints`` or ``ntrials`` (default: ``None``).
 		forecast_kw (dict, optional): More arguments of ``DMD.forecastBOP``, e.g. ``ndraws`` or ``seed`` (default: ``None``).
+		batch_size (int, optional): Snapshots encoded per pass, to bound the memory on large datasets (default: ``None``, all at once).
 
 	Returns:
 		tuple[np.ndarray, dict]: Predicted latent vectors (Nt, latent_dim), and the results: ``method``, ``delays``, ``center``, ``X`` (embedded latent matrix), and ``muReal``, ``muImag``, ``Phi``, ``bJov`` and ``X_mean`` for the DMD methods, ``stats`` and ``variance`` (Nt, latent_dim) for ``'bop'``, ``A`` and ``c`` for ``'koopman'``.
@@ -508,7 +509,7 @@ def dmd_R(vae,data:Dataset,t:np.ndarray,*,method:str='dmd',r:int=None,delays:int
 		if center not in ('mean','affine','none'): raiseError(f'GAVI.dmd_R: unknown center <{center}>, use mean, affine or none')
 	t      = np.atleast_1d(np.asarray(t))
 	ldim   = vae.lat_dim
-	z      = vae.latent_space(data, sample=False).cpu().numpy()
+	z      = vae.latent_space(data, sample=False, batch_size=batch_size).cpu().numpy()
 	X      = _latent_snapshots(z, delays, center)
 	res    = dict(method=method, delays=delays, center=center, X=X)
 	if method == 'koopman':

@@ -89,6 +89,11 @@ def _message_ft(epoch, epochs, train, va_loss):
 
 
 ## Wrapper of a variational autoencoder
+
+def _loader_batch(n, batch_size):
+    r'''Batch of the passes over a dataset of n elements: all at once by default (batch_size None).'''
+    return n if batch_size is None else max(1, min(int(batch_size), n))
+
 class Autoencoder(nn.Module):
     r"""
     Autoencoder class for neural network module. The model is based on the PyTorch.
@@ -211,12 +216,13 @@ class Autoencoder(nn.Module):
         if self._save:
             torch.save(self.state_dict(), os.path.join(BASEDIR, 'model_state.pth'))
 
-    def reconstruct(self, dataset: torch.utils.data.Dataset):
+    def reconstruct(self, dataset: torch.utils.data.Dataset, batch_size: int = None):
         r"""
         Reconstruct the dataset using the trained autoencoder model. It prints the energy, mean, and fluctuation of the reconstructed dataset.
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to reconstruct.
+            batch_size (int, optional): Elements per pass, to bound the memory on large datasets (default: ``None``, all at once).
 
         Returns:
             np.ndarray: Reconstructed dataset.
@@ -228,24 +234,28 @@ class Autoencoder(nn.Module):
         si = np.zeros(num_samples)
         rec = torch.zeros((self.inp_chan, self.N, num_samples), device=self._device)
 
-        loader = torch.utils.data.DataLoader(dataset, batch_size=num_samples, shuffle=False)
+        loader = torch.utils.data.DataLoader(dataset, batch_size=_loader_batch(num_samples, batch_size), shuffle=False)
 
         with torch.no_grad():
             ## Energy recovered in reconstruction
+            i0 = 0
             for energy_batch in loader:
                 energy_batch = energy_batch.to(self._device, dtype=self._dtype)
                 x_recon,_ = self(energy_batch)
 
-                for i in range(num_samples):
-                    x_recchan = x_recon[i]
+                for j in range(energy_batch.shape[0]):
+                    i = i0 + j
+                    x_recchan = x_recon[j]
                     rec[:, :, i] = x_recchan.view(self.inp_chan, self.N)
 
-                    x = energy_batch[i].view(self.inp_chan * self.N)
+                    x = energy_batch[j].view(self.inp_chan * self.N)
                     xr = rec[:, :, i].view(self.inp_chan * self.N)
 
                     ek[i] = torch.sum((x - xr) ** 2) / torch.sum(x ** 2)
                     mu[i] = 2 * torch.mean(x) * torch.mean(xr) / (torch.mean(x) ** 2 + torch.mean(xr) ** 2)
                     si[i] = 2 * torch.std(x) * torch.std(xr) / (torch.std(x) ** 2 + torch.std(xr) ** 2)
+
+                i0 += energy_batch.shape[0]
 
         energy = (1 - np.mean(ek)) * 100
         pprint(0,'Recovered energy %.2f' % energy, flush=True)
@@ -254,23 +264,21 @@ class Autoencoder(nn.Module):
 
         return rec.cpu().numpy()
     
-    def latent_space(self, dataset: torch.utils.data.Dataset):
+    def latent_space(self, dataset: torch.utils.data.Dataset, batch_size: int = None):
         r"""
         Compute the latent space of the elements of a given dataset.
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to compute the latent space.
+            batch_size (int, optional): Elements per pass, to bound the memory on large datasets (default: ``None``, all at once).
 
         Returns:
             np.ndarray: Latent space of the dataset elements.
         """
         # Compute latent vectors
-        loader = torch.utils.data.DataLoader(dataset, batch_size=len(dataset), shuffle=False)
+        loader = torch.utils.data.DataLoader(dataset, batch_size=_loader_batch(len(dataset), batch_size), shuffle=False)
         with torch.no_grad():
-            instant  = iter(loader)
-            batch    = next(instant)
-            batch    = batch.to(self._device, dtype=self._dtype)
-            _,z = self(batch)
+            z = torch.cat([self(batch.to(self._device, dtype=self._dtype))[1] for batch in loader])
         return z
 
     def export(self,path:str,example_input:torch.Tensor=None,dynamic_batch:bool=True,aot:bool=True) -> str:
@@ -293,7 +301,7 @@ class Autoencoder(nn.Module):
             example_input = _random_input(self,(2,self.inp_chan,*self.in_shape))
         return export(self,path,example_input,dynamic_batch,aot)
 
-    def decode(self, z):
+    def decode(self, z, batch_size: int = None):
         r"""
         Decode the latent space to the original space.
         Output shape matches ``reconstruct``: (inp_chan, N, num_samples).
@@ -304,6 +312,7 @@ class Autoencoder(nn.Module):
 
         Args:
             z (np.ndarray or torch.Tensor): Element(s) of the latent space, shape (num_samples, latent_dim).
+            batch_size (int, optional): Elements per pass, to bound the memory on large datasets (default: ``None``, all at once).
 
         Returns:
             np.ndarray: Decoded data, shape (inp_chan, N, num_samples).
@@ -311,8 +320,9 @@ class Autoencoder(nn.Module):
         zt = torch.as_tensor(z, dtype=self._dtype, device=self._device)
         was_training = self.training
         self.eval()
+        nb = _loader_batch(zt.shape[0], batch_size)
         with torch.no_grad():
-            var = self.decoder(zt)
+            var = torch.cat([self.decoder(zt[i:i+nb]) for i in range(0, zt.shape[0], nb)])
         if was_training:
             self.train()
         var_np = var.cpu().numpy()
@@ -428,12 +438,13 @@ class FullyConnectedAutoencoder(nn.Module):
         writer.close()
         torch.save(self.state_dict(), os.path.join(BASEDIR, 'model_state.pth'))
 
-    def reconstruct(self, dataset: torch.utils.data.Dataset):
+    def reconstruct(self, dataset: torch.utils.data.Dataset, batch_size: int = None):
         r"""
         Reconstruct the dataset using the trained autoencoder model. It prints the energy, mean, and fluctuation of the reconstructed dataset.
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to reconstruct.
+            batch_size (int, optional): Elements per pass, to bound the memory on large datasets (default: ``None``, all at once).
 
         Returns:
             np.ndarray: Reconstructed dataset.
@@ -445,26 +456,30 @@ class FullyConnectedAutoencoder(nn.Module):
         si = np.zeros(num_samples)
         rec = torch.zeros((self.in_size, 1, num_samples), device=self._device)
 
-        loader = torch.utils.data.DataLoader(dataset, batch_size=num_samples, shuffle=False)
+        loader = torch.utils.data.DataLoader(dataset, batch_size=_loader_batch(num_samples, batch_size), shuffle=False)
 
         with torch.no_grad():
             ## Energy recovered in reconstruction
+            i0 = 0
             for energy_batch in loader:
                 energy_batch = energy_batch.to(self._device, dtype=self._dtype)
                 x_recon,_ = self(energy_batch)
 
-                for i in range(num_samples):
-                    x_recchan = x_recon[i]
+                for j in range(energy_batch.shape[0]):
+                    i = i0 + j
+                    x_recchan = x_recon[j]
                     
                     rec[:, :, i] = x_recchan.T
 
-                    x = energy_batch[i]
+                    x = energy_batch[j]
                     xr = rec[:, :, i].T
                     
                     ek[i] = torch.sum((x - xr) ** 2) / torch.sum(x ** 2)
                     mu[i] = 2 * torch.mean(x) * torch.mean(xr) / (torch.mean(x) ** 2 + torch.mean(xr) ** 2)
                     si[i] = 2 * torch.std(x) * torch.std(xr) / (torch.std(x) ** 2 + torch.std(xr) ** 2)
                     
+                i0 += energy_batch.shape[0]
+
         energy = (1 - np.mean(ek)) * 100
         pprint(0, 'Recovered energy %.2f' % energy)
         pprint(0, 'Recovered mean %.2f' % (np.mean(mu) * 100))
@@ -472,23 +487,21 @@ class FullyConnectedAutoencoder(nn.Module):
 
         return rec.cpu().numpy()
     
-    def latent_space(self, dataset: torch.utils.data.Dataset):
+    def latent_space(self, dataset: torch.utils.data.Dataset, batch_size: int = None):
         r"""
         Compute the latent space of the elements of a given dataset.
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to compute the latent space.
+            batch_size (int, optional): Elements per pass, to bound the memory on large datasets (default: ``None``, all at once).
 
         Returns:
             np.ndarray: Latent space of the dataset elements.
         """
         # Compute latent vectors
-        loader = torch.utils.data.DataLoader(dataset, batch_size=len(dataset), shuffle=False)
+        loader = torch.utils.data.DataLoader(dataset, batch_size=_loader_batch(len(dataset), batch_size), shuffle=False)
         with torch.no_grad():
-            instant  = iter(loader)
-            batch    = next(instant)
-            batch    = batch.to(self._device, dtype=self._dtype)
-            _,z = self(batch)
+            z = torch.cat([self(batch.to(self._device, dtype=self._dtype))[1] for batch in loader])
         return z
 
     def export(self,path:str,example_input:torch.Tensor=None,dynamic_batch:bool=True,aot:bool=True) -> str:
@@ -511,7 +524,7 @@ class FullyConnectedAutoencoder(nn.Module):
             example_input = _random_input(self,(2,self.in_size))
         return export(self,path,example_input,dynamic_batch,aot)
 
-    def decode(self, z):
+    def decode(self, z, batch_size: int = None):
         r"""
         Decode the latent space to the original space.
 
@@ -521,6 +534,7 @@ class FullyConnectedAutoencoder(nn.Module):
 
         Args:
             z (np.ndarray or torch.Tensor): Element(s) of the latent space, shape (num_samples, latent_dim).
+            batch_size (int, optional): Elements per pass, to bound the memory on large datasets (default: ``None``, all at once).
 
         Returns:
             np.ndarray: Decoded data, shape (num_samples, in_size).
@@ -528,8 +542,9 @@ class FullyConnectedAutoencoder(nn.Module):
         zt = torch.as_tensor(z, dtype=self._dtype, device=self._device)
         was_training = self.training
         self.eval()
+        nb = _loader_batch(zt.shape[0], batch_size)
         with torch.no_grad():
-            var = self.decoder(zt)
+            var = torch.cat([self.decoder(zt[i:i+nb]) for i in range(0, zt.shape[0], nb)])
         if was_training:
             self.train()
         return var.cpu().numpy()
@@ -645,12 +660,13 @@ class VariationalAutoencoder(Autoencoder):
         torch.save(self.state_dict(), os.path.join(BASEDIR, '%s.pth' % MODELSTR))
 
     @cr('VAE.reconstruct')
-    def reconstruct(self, dataset):
+    def reconstruct(self, dataset, batch_size: int = None):
         r"""
         Reconstruct the dataset using the trained variational autoencoder model. It prints the energy, mean, and fluctuation of the reconstructed dataset.
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to reconstruct.
+            batch_size (int, optional): Elements per pass, to bound the memory on large datasets (default: ``None``, all at once).
 
         Returns:
             np.ndarray: Reconstructed dataset.
@@ -662,24 +678,28 @@ class VariationalAutoencoder(Autoencoder):
         si = np.zeros(num_samples)
         rec = torch.zeros((self.inp_chan, self.N, num_samples), device=self._device)
 
-        loader = torch.utils.data.DataLoader(dataset, batch_size=num_samples, shuffle=False)
+        loader = torch.utils.data.DataLoader(dataset, batch_size=_loader_batch(num_samples, batch_size), shuffle=False)
 
         with torch.no_grad():
             ## Energy recovered in reconstruction
+            i0 = 0
             for energy_batch in loader:
                 energy_batch = energy_batch.to(self._device, dtype=self._dtype)
                 x_recon,_,_,_ = self(energy_batch)
 
-                for i in range(num_samples):
-                    x_recchan = x_recon[i]
+                for j in range(energy_batch.shape[0]):
+                    i = i0 + j
+                    x_recchan = x_recon[j]
                     rec[:, :, i] = x_recchan.view(self.inp_chan, self.N)
 
-                    x = energy_batch[i].view(self.inp_chan * self.N)
+                    x = energy_batch[j].view(self.inp_chan * self.N)
                     xr = rec[:, :, i].view(self.inp_chan * self.N)
 
                     ek[i] = torch.sum((x - xr) ** 2) / torch.sum(x ** 2)
                     mu[i] = 2 * torch.mean(x) * torch.mean(xr) / (torch.mean(x) ** 2 + torch.mean(xr) ** 2)
                     si[i] = 2 * torch.std(x) * torch.std(xr) / (torch.std(x) ** 2 + torch.std(xr) ** 2)
+
+                i0 += energy_batch.shape[0]
 
         energy = (1 - np.mean(ek)) * 100
         pprint(0,'Recovered energy %.2f' % energy, flush=True)
@@ -743,7 +763,7 @@ class VariationalAutoencoder(Autoencoder):
         dmod[:,1:] -= dmod[:,:1]
         return dmod.reshape((self.N*(self.lat_dim+1),), order='C')
 
-    def latent_space(self,dataset:torch.utils.data.Dataset,sample:bool=True):
+    def latent_space(self,dataset:torch.utils.data.Dataset,sample:bool=True,batch_size:int=None):
         r"""
         Compute the latent space of the elements of a given dataset.
 
@@ -753,20 +773,22 @@ class VariationalAutoencoder(Autoencoder):
                 draw ``mu + sigma*eps``; if ``False`` return the posterior mean ``mu``,
                 which is deterministic and is what downstream surrogates should be
                 trained against (default: ``True``).
+            batch_size (int, optional): Elements per pass, to bound the memory on large datasets (default: ``None``, all at once).
 
         Returns:
             torch.Tensor: Latent coordinates, shape (num_samples, latent_dim).
         """
-        loader = torch.utils.data.DataLoader(dataset, batch_size=len(dataset), shuffle=False)
+        loader = torch.utils.data.DataLoader(dataset, batch_size=_loader_batch(len(dataset), batch_size), shuffle=False)
         was_training = self.training
         self.eval()
+        zs = []
         with torch.no_grad():
-            batch      = next(iter(loader)).to(self._device, dtype=self._dtype)
-            mu, logvar = self.encoder(batch)
-            z          = self._reparameterize(mu, logvar) if sample else mu
+            for batch in loader:
+                mu, logvar = self.encoder(batch.to(self._device, dtype=self._dtype))
+                zs.append(self._reparameterize(mu, logvar) if sample else mu)
         if was_training:
             self.train()
-        return z
+        return torch.cat(zs)
 
     def fine_tune(self, train_dataset, shape_, eval_dataset=None, epochs=1000, callback=None, lr=1e-4, BASEDIR='./', **dataloader_params):
         r"""
@@ -828,6 +850,7 @@ KOOPMAN_DEFAULTS = dict(
     lr_schedule   = 'constant',
     seed          = None,
     eig_every     = 10,
+    latent_batch  = None,
 )
 
 def _koopman_settings(koopman):
@@ -943,6 +966,8 @@ class KoopmanVariationalAutoencoder(VariationalAutoencoder):
       (``VariationalAutoencoder.fit``).
     * ``seed`` (int, ``None``): seed of the batch order and the window draws.
     * ``eig_every`` (int, ``10``): epochs between records of the eigenvalues of A in the Koopman stage.
+    * ``latent_batch`` (int, ``None``): snapshots per pass when the whole training set is encoded (the
+      operator of ``'lstsq'``, the records of its eigenvalues, ``koopman_forecast``); ``None`` encodes it at once.
 
     Halder et al.'s setting is ``operator='trainable'``, ``target='z'``, ``horizon=1``,
     ``center='none'``, ``norm='halder'``, ``window='batch'``, with the default ``start``,
@@ -1119,7 +1144,7 @@ class KoopmanVariationalAutoencoder(VariationalAutoencoder):
             A, c = self.operator()
             return A.cpu().numpy(), (c.cpu().numpy() if c is not None else None)
         if dataset is None: raiseError('KoopmanVariationalAutoencoder.koopman_operator: operator=\'lstsq\' needs a dataset')
-        z = self.latent_space(dataset, sample=False).to(self._kdtype)
+        z = self.latent_space(dataset, sample=False, batch_size=s['latent_batch']).to(self._kdtype)
         Y0, Y1 = [], []
         for a, n in _runs_of(len(dataset), run_lengths):
             y = koopman_embed(z[a:a+n], s['delays'])
@@ -1148,7 +1173,7 @@ class KoopmanVariationalAutoencoder(VariationalAutoencoder):
         s, r   = self.koopman, self.lat_dim
         A, c   = self.koopman_operator(dataset, run_lengths)
         a, n   = _runs_of(len(dataset), run_lengths)[-1]
-        y      = koopman_embed(self.latent_space(dataset, sample=False)[a:a+n], s['delays']).cpu().numpy().astype(A.dtype)
+        y      = koopman_embed(self.latent_space(dataset, sample=False, batch_size=s['latent_batch'])[a:a+n], s['delays']).cpu().numpy().astype(A.dtype)
         offset = y.mean(axis=0) if s['center'] == 'mean' else np.zeros(y.shape[1], dtype=A.dtype)
         p, out = y[-1] - offset, []
         for _ in range(steps):
@@ -1386,12 +1411,13 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         torch.save(self.state_dict(), os.path.join(BASEDIR, 'model_state.pth'))
 
     @cr('VAEfc.reconstruct')
-    def reconstruct(self, dataset):
+    def reconstruct(self, dataset, batch_size: int = None):
         r"""
         Reconstruct the dataset using the trained variational autoencoder model. It prints the energy, mean, and fluctuation of the reconstructed dataset.
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to reconstruct.
+            batch_size (int, optional): Elements per pass, to bound the memory on large datasets (default: ``None``, all at once).
 
         Returns:
             np.ndarray: Reconstructed dataset.
@@ -1401,25 +1427,29 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         mu = np.zeros(num_samples)
         si = np.zeros(num_samples)
         rec = torch.zeros((self.in_size, 1, num_samples), device=self._device)
-        loader = torch.utils.data.DataLoader(dataset, batch_size=num_samples, shuffle=False)
+        loader = torch.utils.data.DataLoader(dataset, batch_size=_loader_batch(num_samples, batch_size), shuffle=False)
         with torch.no_grad():
             ## Energy recovered in reconstruction
+            i0 = 0
             for energy_batch in loader:
                 energy_batch = energy_batch.to(self._device, dtype=self._dtype)
                 x_recon,_,_,_ = self(energy_batch)
 
-                for i in range(num_samples):
-                    x_recchan = x_recon[i]
+                for j in range(energy_batch.shape[0]):
+                    i = i0 + j
+                    x_recchan = x_recon[j]
                     
                     rec[:, :, i] = x_recchan.T
 
-                    x = energy_batch[i]
+                    x = energy_batch[j]
                     xr = rec[:, :, i].T
                     
                     ek[i] = torch.sum((x - xr) ** 2) / torch.sum(x ** 2)
                     mu[i] = 2 * torch.mean(x) * torch.mean(xr) / (torch.mean(x) ** 2 + torch.mean(xr) ** 2)
                     si[i] = 2 * torch.std(x) * torch.std(xr) / (torch.std(x) ** 2 + torch.std(xr) ** 2)
                     
+                i0 += energy_batch.shape[0]
+
         energy = (1 - np.mean(ek)) * 100
         pprint(0, 'Recovered energy %.2f' % energy)
         pprint(0, 'Recovered mean %.2f' % (np.mean(mu) * 100))
@@ -1427,7 +1457,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
 
         return rec.cpu().numpy()
           
-    def latent_space(self,dataset:torch.utils.data.Dataset,sample:bool=True):
+    def latent_space(self,dataset:torch.utils.data.Dataset,sample:bool=True,batch_size:int=None):
         r"""
         Compute the latent space of the elements of a given dataset.
 
@@ -1437,20 +1467,22 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
                 draw ``mu + sigma*eps``; if ``False`` return the posterior mean ``mu``,
                 which is deterministic and is what downstream surrogates should be
                 trained against (default: ``True``).
+            batch_size (int, optional): Elements per pass, to bound the memory on large datasets (default: ``None``, all at once).
 
         Returns:
             torch.Tensor: Latent coordinates, shape (num_samples, latent_dim).
         """
-        loader = torch.utils.data.DataLoader(dataset, batch_size=len(dataset), shuffle=False)
+        loader = torch.utils.data.DataLoader(dataset, batch_size=_loader_batch(len(dataset), batch_size), shuffle=False)
         was_training = self.training
         self.eval()
+        zs = []
         with torch.no_grad():
-            batch      = next(iter(loader)).to(self._device, dtype=self._dtype)
-            mu, logvar = self.encoder(batch)
-            z          = self._reparameterize(mu, logvar) if sample else mu
+            for batch in loader:
+                mu, logvar = self.encoder(batch.to(self._device, dtype=self._dtype))
+                zs.append(self._reparameterize(mu, logvar) if sample else mu)
         if was_training:
             self.train()
-        return z
+        return torch.cat(zs)
 
     def fine_tune(self, train_dataset, shape_, eval_dataset=None, epochs=1000, callback=None, lr=1e-4, BASEDIR='./', **dataloader_params):
         r"""
