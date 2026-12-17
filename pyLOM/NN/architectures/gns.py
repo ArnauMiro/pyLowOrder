@@ -4,7 +4,7 @@
 #
 # Message passing graph neural network architecture for NN Module
 #
-# Last rev: 25/11/2026
+# Last rev: 17/12/2026
 #
 # Precision: the Graph keeps the precision of its mesh and is converted to the model's own
 # dtype when it is set; input and target batches are converted when they enter the model
@@ -162,7 +162,7 @@ class GNS(torch.nn.Module):
 
         # --- Seed & RNG generators ---
         if self.seed is not None:
-            set_seed(self.seed)  # global determinism
+            set_seed(self.seed)  # global generators (bitwise reproducible runs also need pyLOM.NN.set_deterministic)
 
             # Runtime generators (CPU), decoupled streams
             self._generator = torch.Generator(device="cpu").manual_seed(self.seed)         # train inputs
