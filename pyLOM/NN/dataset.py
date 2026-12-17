@@ -4,7 +4,7 @@
 #
 # NN datasets.
 #
-# Last rev: 11/12/2026
+# Last rev: 17/12/2026
 
 import numpy as np
 import torch
@@ -18,6 +18,7 @@ from typing import List, Optional, Tuple, Union, Callable, Sequence, cast
 from sklearn.neighbors  import NearestNeighbors
 
 from .utils.scalers import ScalerProtocol
+from .utils.samplers import IndexBatchSampler
 
 from ..utils.cr       import cr
 from ..utils.errors   import raiseWarning, raiseError
@@ -29,35 +30,62 @@ from ..               import pprint
 _EVAL_BATCH_SIZE = 8192
 
 
-def _create_dataloader(dataset, batch_size, shuffle, drop_last=False, generator=None, **kwargs):
+def _create_dataloader(dataset, batch_size, shuffle, drop_last=False, generator=None, sampler=None, **kwargs):
     r"""
-    ``DataLoader`` that reads each batch with a single ``dataset[indices]`` call when the dataset supports it, as
-    ``pyLOM.NN.Dataset``, ``Subset`` and ``TensorDataset`` do, instead of one ``__getitem__`` per sample and a collate.
+    ``DataLoader`` that reads each batch with a single ``dataset[indices]`` call when the dataset supports it, as ``pyLOM.NN.Dataset``, ``NeighborhoodDataset``, ``Subset`` and ``TensorDataset`` do, instead of one ``__getitem__`` per sample and a collate.
     The batches and their order are the same as with ``DataLoader(dataset, batch_size, shuffle, ...)``.
+    The indices of each batch are computed when it is read (see ``pyLOM.NN.utils.samplers.IndexBatchSampler``), without a list of the indices of the whole epoch, so that datasets of billions of samples can be used.
 
     Args:
-        dataset (torch.utils.data.Dataset): Dataset to load, returning ``(x, y)`` pairs.
+        dataset (torch.utils.data.Dataset): Dataset to load, returning a tensor or a tuple of tensors (e.g. ``(x, y)``).
         batch_size (int): Number of samples per batch.
-        shuffle (bool): Whether to shuffle the samples every epoch.
+        shuffle (bool): Whether to shuffle the samples every epoch (ignored if ``sampler`` is given).
         drop_last (bool, optional): Whether to drop the last incomplete batch (default: ``False``).
         generator (torch.Generator, optional): Generator of the shuffling, the global one if ``None`` (default: ``None``).
+        sampler (torch.utils.data.Sampler or range, optional): Order of the samples, e.g. a ``DistributedSampler`` (default: ``None``).
         **kwargs: Other arguments of ``DataLoader`` (e.g. ``num_workers``, ``pin_memory``).
     """
-    # Batched reading needs our own sampler and the default collate, and a dataset that returns (x, y) tensors for a list of indices
-    batched = not any(key in kwargs for key in ("sampler", "batch_sampler", "collate_fn"))
-    if batched:
-        try:
-            x, y = dataset[[0, 1]] if len(dataset) > 1 else dataset[[0]]
-            batched = torch.is_tensor(x) and torch.is_tensor(y) and len(x) == len(y) == min(len(dataset), 2)
-        except Exception:
-            batched = False
+    # Batched reading needs our own batch sampler and the default collate, and a dataset that returns tensors for a batch of indices
+    index_type = None if any(key in kwargs for key in ("batch_sampler", "collate_fn")) else _batch_index_type(dataset)
 
-    # Plain DataLoader, one sample at a time: e.g. a dataset that only takes a single index
-    if not batched:
-        return DataLoader(dataset, batch_size=batch_size, shuffle=shuffle, drop_last=drop_last, generator=generator, **kwargs)
-    # Batched DataLoader: each index of the BatchSampler is a list of batch_size indices
-    sampler = RandomSampler(dataset, generator=generator) if shuffle else SequentialSampler(dataset)
-    return DataLoader(dataset, sampler=BatchSampler(sampler, batch_size, drop_last), batch_size=None, generator=generator, **kwargs)
+    # Plain DataLoader, one sample at a time: e.g. a dataset that only takes a single index, or a given collate_fn
+    if index_type is None:
+        return DataLoader(dataset, batch_size=batch_size, shuffle=shuffle and sampler is None, sampler=sampler, drop_last=drop_last, generator=generator, **kwargs)
+    if sampler is None:
+        sampler = RandomSampler(dataset, generator=generator) if shuffle else SequentialSampler(dataset)
+
+    # Batched DataLoader with the BatchSampler of PyTorch, for the orders that IndexBatchSampler cannot give: e.g. a WeightedRandomSampler
+    if not IndexBatchSampler.supports(sampler):
+        return DataLoader(dataset, sampler=BatchSampler(sampler, batch_size, drop_last), batch_size=None, generator=generator, **kwargs)
+
+    # Batched DataLoader with IndexBatchSampler: each index of the batch sampler is a batch of indices, e.g. tensor([4, 0, 7]) for batch_size=3
+    batch_sampler = IndexBatchSampler(sampler, batch_size, drop_last, as_list=index_type == "list")
+    return DataLoader(dataset, sampler=batch_sampler, batch_size=None, generator=generator, **kwargs)
+
+
+def _batch_index_type(dataset):
+    r"""
+    How ``dataset[indices]`` returns the batch of those samples (a tensor, or a tuple of tensors, with one row per index).
+    ``"tensor"`` if ``indices`` can be an int64 tensor, ``"list"`` if it must be a list (e.g. ``Subset``), or ``None`` if the dataset can only be read sample by sample.
+
+    Args:
+        dataset (torch.utils.data.Dataset): Dataset to load.
+    """
+    # Two indices also for a dataset of one sample ([0, 0]): a tensor with a single index can be taken as a scalar (e.g. by Subset)
+    n = 2
+    indices = [0, min(len(dataset), 2) - 1]
+    for index_type, batch_indices in (("tensor", torch.tensor(indices)), ("list", indices)):
+        try:
+            batch = dataset[batch_indices]
+        except Exception:
+            continue
+        tensors = batch if isinstance(batch, (tuple, list)) else (batch,)
+        # A tensor with one row per index, e.g. "tensor" for pyLOM.NN.Dataset and "list" for a Subset of it
+        if len(tensors) > 0 and all(torch.is_tensor(t) and t.dim() > 0 and len(t) == n for t in tensors):
+            return index_type
+
+    # No batch of samples at once, e.g. a dataset whose __getitem__ only takes an integer
+    return None
 
 
 def _filter_outputs_by_spatial_mask(target, mask_flat: torch.Tensor, size_to_match: int) -> None:
@@ -1182,6 +1210,9 @@ class NeighborhoodDataset(Dataset):
         Returns:
             tuple: Inputs of the samples, inputs of their neighbors (..., n_neighbors, n_inputs), outputs of the samples and outputs of their neighbors.
         '''
+        # A scalar index gives one sample without the batch dimension, as in Dataset; a list or slice gives a batch, also of one sample
+        single_index = not isinstance(idx, (slice, list, tuple)) and (idx.dim() == 0 if torch.is_tensor(idx) else np.ndim(idx) == 0)
+
         if isinstance(idx, slice):
             idx = torch.arange(
                 idx.start if idx.start is not None else 0,
@@ -1200,8 +1231,6 @@ class NeighborhoodDataset(Dataset):
 
         if idx.dim() == 0:
             idx = idx.unsqueeze(0)
-
-        single_index = idx.numel() == 1
 
         # Obtain center data (vectorized)
         center_input, center_output = super().__getitem__(idx)
