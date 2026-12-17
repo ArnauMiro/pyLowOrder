@@ -30,7 +30,7 @@ from ..               import pprint
 _EVAL_BATCH_SIZE = 8192
 
 
-def _create_dataloader(dataset, batch_size, shuffle, drop_last=False, generator=None, sampler=None, index_device=None, **kwargs):
+def _create_dataloader(dataset, batch_size, shuffle, drop_last=False, generator=None, sampler=None, **kwargs):
     r"""
     ``DataLoader`` that reads each batch with a single ``dataset[indices]`` call when the dataset supports it, as ``pyLOM.NN.Dataset``, ``NeighborhoodDataset``, ``Subset`` and ``TensorDataset`` do, instead of one ``__getitem__`` per sample and a collate.
     The batches and their order are the same as with ``DataLoader(dataset, batch_size, shuffle, ...)``.
@@ -43,7 +43,6 @@ def _create_dataloader(dataset, batch_size, shuffle, drop_last=False, generator=
         drop_last (bool, optional): Whether to drop the last incomplete batch (default: ``False``).
         generator (torch.Generator, optional): Generator of the shuffling, the global one if ``None`` (default: ``None``).
         sampler (torch.utils.data.Sampler or range, optional): Order of the samples, e.g. a ``DistributedSampler`` (default: ``None``).
-        index_device (torch.device or str, optional): CUDA device where the indices of the batches are computed and given to ``dataset[indices]``, for datasets whose samples are on that GPU; not with ``num_workers`` (default: ``None``, the CPU).
         **kwargs: Other arguments of ``DataLoader`` (e.g. ``num_workers``, ``pin_memory``).
     """
     # Batched reading needs our own batch sampler and the default collate, and a dataset that returns tensors for a batch of indices
@@ -60,10 +59,7 @@ def _create_dataloader(dataset, batch_size, shuffle, drop_last=False, generator=
         return DataLoader(dataset, sampler=BatchSampler(sampler, batch_size, drop_last), batch_size=None, generator=generator, **kwargs)
 
     # Batched DataLoader with IndexBatchSampler: each index of the batch sampler is a batch of indices, e.g. tensor([4, 0, 7]) for batch_size=3
-    # The worker processes cannot read indices that are on the GPU
-    if index_device is not None and torch.device(index_device).type == "cuda" and kwargs.get("num_workers", 0) > 0:
-        raiseError("<index_device> cannot be a GPU with <num_workers> > 0: the indices would be read by the worker processes")
-    batch_sampler = IndexBatchSampler(sampler, batch_size, drop_last, as_list=index_type == "list", device=index_device if index_type == "tensor" else None)
+    batch_sampler = IndexBatchSampler(sampler, batch_size, drop_last, as_list=index_type == "list")
     return DataLoader(dataset, sampler=batch_sampler, batch_size=None, generator=generator, **kwargs)
 
 
