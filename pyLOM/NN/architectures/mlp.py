@@ -4,7 +4,7 @@
 #
 # MLP (Multilayer Perceptron) class.
 #
-# Last rev: 15/12/2026
+# Last rev: 17/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -207,8 +207,8 @@ class MLP(nn.Module):
 
         With ``ddp=True`` the training is distributed over all the MPI processes, one GPU each, with ``torch.nn.parallel.DistributedDataParallel`` (data parallelism):
             
-            - Launch the script as any parallel pyLOM script, with one process per GPU (e.g. ``srun python script.py`` with ``--ntasks-per-node=4 --gres=gpu:4``). Every process runs the whole script: it builds the same model and calls ``fit`` with the same arguments and the whole datasets. Note that ``pyLOM.Dataset.load`` of an HDF5 file gives each MPI process only a part of the points: read the datasets from pickle files instead (``.pkl``, written by ``pyLOM.Dataset.save`` from a single process), which every process reads whole.
-            - In each epoch, every process trains on a different part of the training set (1/N of it with N processes), reshuffled every epoch. After each batch the gradients are averaged over the processes, so all of them keep the same model.
+            - Launch the script as any parallel pyLOM script, with one process per GPU (e.g. ``srun python script.py`` with ``--ntasks-per-node=4 --gres=gpu:4``). Every process runs the whole script: it builds the same model and calls ``fit`` with the same arguments and the whole datasets. Note that ``pyLOM.Dataset.load`` of an HDF5 file gives each MPI process only a part of the points: gather them with ``pyLOM.utils.mpi_gather(...,all=True)`` before building the ``pyLOM.NN.Dataset`` (see ``Examples/NN/example_MLP_DDP_DLR_airfoil.py``).
+            - In each epoch, every process trains on a different part of the training set (1/N of it with N processes), reshuffled every epoch (a ``sampler`` in ``dataloader_kwargs`` is not used). After each batch the gradients are averaged over the processes, so all of them keep the same model.
             - ``batch_size`` is the batch size **per process**: each optimizer step uses ``batch_size * N`` samples (the effective batch size), and an epoch has N times fewer steps than with a single process. The learning rate is not rescaled: to reproduce a single-process training with batch size B, use ``batch_size=B // N``; larger effective batches usually need a larger learning rate.
             - The loss and its gradient are those of the effective batch, also for the loss functions of pyLOM that use statistics of the batch (e.g. the normalization of the weights of ``GradientWeightedMSE``) or sums over it, which are reduced over all the processes. Custom loss functions must follow the rules of ``BaseLossFunction`` for this.
             - The evaluation set is split among the processes too, and ``test_loss`` is the loss over the whole set. ``save_best`` and ``early_stopping_patience`` use it, so all the processes stop at the same epoch.
@@ -264,14 +264,14 @@ class MLP(nn.Module):
 
         # The loaders are built on every call, so that a continued training uses the datasets and batch size it is given.
         # With ddp, each process loads its part of the datasets
-        train_sampler = distributed_train_sampler(train_dataset, _dataloader_kwargs["shuffle"]) if ddp else None
-        self.train_dataloader = _create_dataloader(train_dataset, sampler=train_sampler, **_dataloader_kwargs)
+        train_sampler = distributed_train_sampler(train_dataset, _dataloader_kwargs["shuffle"]) if ddp else _dataloader_kwargs.get("sampler")
+        self.train_dataloader = _create_dataloader(train_dataset, **{**_dataloader_kwargs, "sampler": train_sampler})
         if eval_dataset is not None:
-            # The evaluation does not depend on the training batch size nor on the order of the samples
+            # The evaluation does not depend on the training batch size nor on the order (or sampler) of the training samples
+            eval_sampler = distributed_eval_sampler(eval_dataset) if ddp else None
             self.eval_dataloader = _create_dataloader(
                 eval_dataset,
-                sampler=distributed_eval_sampler(eval_dataset) if ddp else None,
-                **{**_dataloader_kwargs, "batch_size": max(_dataloader_kwargs["batch_size"], _EVAL_BATCH_SIZE), "shuffle": False, "drop_last": False},
+                **{**_dataloader_kwargs, "sampler": eval_sampler, "batch_size": max(_dataloader_kwargs["batch_size"], _EVAL_BATCH_SIZE), "shuffle": False, "drop_last": False},
             )
 
         # save_best and early stopping compare evaluation losses: without an eval_dataset they are switched off
@@ -349,6 +349,7 @@ class MLP(nn.Module):
         # With ddp, the training forward passes go through the DDP wrapper, whose backward averages the gradients over the processes
         model = self
         if ddp:
+            # Each process would stop its line search at a different evaluation, and wait for the others forever
             if isinstance(self.optimizer, torch.optim.LBFGS):
                 raiseError("<ddp=True> does not support optimizers that evaluate the closure several times per step, such as LBFGS")
             model = DistributedDataParallel(self, device_ids=[device] if device.type == "cuda" else None)
@@ -611,8 +612,10 @@ class MLP(nn.Module):
 
             In distributed training, only rank 0 writes the file.
         """
+        # In distributed training all the processes hold the same model: rank 0 writes it and the others return
         if not is_main_process():
             return
+
         checkpoint = self._define_checkpoint()
 
         if not save_only_model:
@@ -745,6 +748,7 @@ class MLP(nn.Module):
             >>> model.fit(train_dataset, eval_dataset, **optimization_params)
         """
         optimization_params = optuna_optimizer.optimization_params
+        # Optuna samples the parameters in each process on its own, but ddp needs the same model in all of them
         if optimization_params.get("ddp", False):
             raiseError("<create_optimized_model> does not support <ddp=True>: each process would run a different study")
         input_dim, output_dim = train_dataset[0][0].shape[0], train_dataset[0][1].shape[0]

@@ -4,7 +4,7 @@
 #
 # NN datasets.
 #
-# Last rev: 14/12/2026
+# Last rev: 17/12/2026
 
 import numpy as np
 import torch
@@ -49,15 +49,18 @@ def _create_dataloader(dataset, batch_size, shuffle, drop_last=False, generator=
     # Batched reading needs our own batch sampler and the default collate, and a dataset that returns tensors for a batch of indices
     index_type = None if any(key in kwargs for key in ("batch_sampler", "collate_fn")) else _batch_index_type(dataset)
 
-    # Plain DataLoader, one sample at a time: e.g. a dataset that only takes a single index
+    # Plain DataLoader, one sample at a time: e.g. a dataset that only takes a single index, or a given collate_fn
     if index_type is None:
         return DataLoader(dataset, batch_size=batch_size, shuffle=shuffle and sampler is None, sampler=sampler, drop_last=drop_last, generator=generator, **kwargs)
     if sampler is None:
         sampler = RandomSampler(dataset, generator=generator) if shuffle else SequentialSampler(dataset)
-    
-    # Batched DataLoader: each index of the batch sampler is a batch of indices
+
+    # Batched DataLoader with the BatchSampler of PyTorch, for the orders that IndexBatchSampler cannot give: e.g. a WeightedRandomSampler
     if not IndexBatchSampler.supports(sampler):
         return DataLoader(dataset, sampler=BatchSampler(sampler, batch_size, drop_last), batch_size=None, generator=generator, **kwargs)
+
+    # Batched DataLoader with IndexBatchSampler: each index of the batch sampler is a batch of indices, e.g. tensor([4, 0, 7]) for batch_size=3
+    # The worker processes cannot read indices that are on the GPU
     if index_device is not None and torch.device(index_device).type == "cuda" and kwargs.get("num_workers", 0) > 0:
         raiseError("<index_device> cannot be a GPU with <num_workers> > 0: the indices would be read by the worker processes")
     batch_sampler = IndexBatchSampler(sampler, batch_size, drop_last, as_list=index_type == "list", device=index_device if index_type == "tensor" else None)
@@ -72,15 +75,20 @@ def _batch_index_type(dataset):
     Args:
         dataset (torch.utils.data.Dataset): Dataset to load.
     """
-    n = min(len(dataset), 2)
-    for index_type, indices in (("tensor", torch.arange(n)), ("list", list(range(n)))):
+    # Two indices also for a dataset of one sample ([0, 0]): a tensor with a single index can be taken as a scalar (e.g. by Subset)
+    n = 2
+    indices = [0, min(len(dataset), 2) - 1]
+    for index_type, batch_indices in (("tensor", torch.tensor(indices)), ("list", indices)):
         try:
-            batch = dataset[indices]
+            batch = dataset[batch_indices]
         except Exception:
             continue
         tensors = batch if isinstance(batch, (tuple, list)) else (batch,)
+        # A tensor with one row per index, e.g. "tensor" for pyLOM.NN.Dataset and "list" for a Subset of it
         if len(tensors) > 0 and all(torch.is_tensor(t) and t.dim() > 0 and len(t) == n for t in tensors):
             return index_type
+
+    # No batch of samples at once, e.g. a dataset whose __getitem__ only takes an integer
     return None
 
 

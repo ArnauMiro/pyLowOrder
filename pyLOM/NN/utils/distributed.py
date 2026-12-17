@@ -4,7 +4,7 @@
 #
 # Utilities for distributed (multi-GPU) training with torch.distributed.
 #
-# Last rev: 14/12/2026
+# Last rev: 17/12/2026
 
 import os, socket, atexit, torch, torch.distributed as dist
 
@@ -34,8 +34,8 @@ def _destroy_process_group() -> None:
 
 def init_distributed(backend: str = None) -> Tuple[int, int]:
     r"""
-    Initialize the default ``torch.distributed`` process group, if it is not initialized yet, with one process per MPI rank: the rank and the number of processes are those of ``MPI.COMM_WORLD``. 
-    The script is launched as any other  parallel pyLOM script (``srun python script.py`` or ``mpirun -np N python script.py``), not with ``torchrun``.
+    Initialize the default ``torch.distributed`` process group, if it is not initialized yet, with one process per MPI rank: the rank and the number of processes are those of ``MPI.COMM_WORLD``.
+    The script is launched as any other parallel pyLOM script (``srun python script.py`` or ``mpirun -np N python script.py``), not with ``torchrun``.
     Rank 0 hosts the rendezvous, at its host name and a free port unless the ``MASTER_ADDR`` and ``MASTER_PORT`` environment variables are set. The process group is destroyed at exit.
 
     Args:
@@ -45,9 +45,11 @@ def init_distributed(backend: str = None) -> Tuple[int, int]:
         Tuple[int, int]: Rank of this process and number of processes.
     """
     if not dist.is_initialized():
+        # torchrun sets WORLD_SIZE but does not start MPI: each process would train alone, without any error
         world_size = int(os.environ.get("WORLD_SIZE", MPI_SIZE))
         if world_size != MPI_SIZE:
-            raiseError(f"WORLD_SIZE={world_size} but there are {MPI_SIZE} MPI processes: launch the script with srun or mpirun, not with torchrun")
+            raiseError(f"<WORLD_SIZE={world_size}> but there are <{MPI_SIZE}> MPI processes: launch the script with srun or mpirun, not with torchrun")
+
         if backend is None:
             backend = "nccl" if torch.cuda.is_available() else "gloo"
         address = None
@@ -114,6 +116,37 @@ def distributed_eval_sampler(dataset) -> range:
     return range(dist.get_rank(), len(dataset), dist.get_world_size())
 
 
+class _AllReduceSum(torch.autograd.Function):
+    r"""
+    Differentiable sum of a tensor over all the processes: the backward pass sums the gradients over the processes too.
+    """
+    @staticmethod
+    def forward(ctx, tensor):
+        r"""
+        Sum of ``tensor`` over the processes.
+
+        Args:
+            ctx: Context of ``torch.autograd.Function``, not used.
+            tensor (torch.Tensor): Values of this process.
+        """
+        tensor = tensor.clone() # dist.all_reduce works in place
+        dist.all_reduce(tensor)
+        return tensor
+
+    @staticmethod
+    def backward(ctx, grad):
+        r"""
+        Sum of ``grad`` over the processes.
+
+        Args:
+            ctx: Context of ``torch.autograd.Function``, not used.
+            grad (torch.Tensor): Gradient of the loss of this process with respect to the sum.
+        """
+        grad = grad.clone()
+        dist.all_reduce(grad)
+        return grad
+
+
 def _sum_and_count(tensor: torch.Tensor) -> torch.Tensor:
     r"""
     Sum and number of the elements of ``tensor`` over all the processes, in a single differentiable collective call: its backward pass sums the gradients of all the processes, so each one gets the gradient of the losses of all of them.
@@ -121,10 +154,9 @@ def _sum_and_count(tensor: torch.Tensor) -> torch.Tensor:
     Args:
         tensor (torch.Tensor): Values of this process.
     """
-    from torch.distributed.nn.functional import all_reduce
     dtype = torch.promote_types(tensor.dtype, torch.float32)
     local = torch.stack([tensor.sum().to(dtype), torch.full((), tensor.numel(), dtype=dtype, device=tensor.device)])
-    return all_reduce(local)
+    return _AllReduceSum.apply(local)
 
 
 def batch_mean(tensor: torch.Tensor, model: torch.nn.Module) -> torch.Tensor:
@@ -140,8 +172,11 @@ def batch_mean(tensor: torch.Tensor, model: torch.nn.Module) -> torch.Tensor:
     Returns:
         torch.Tensor: Scalar with the mean.
     """
+    # Without DDP, the mean of the batch, e.g. [1., 3.] gives 2.
     if not isinstance(model, DistributedDataParallel):
         return tensor.mean()
+
+    # With DDP, the mean over the processes, e.g. [1., 3.] in rank 0 and [5., 7.] in rank 1 give 4. in both
     total, count = _sum_and_count(tensor)
     return total / count
 
@@ -157,7 +192,10 @@ def batch_sum(tensor: torch.Tensor, model: torch.nn.Module) -> torch.Tensor:
     Returns:
         torch.Tensor: Scalar with the sum.
     """
+    # Without DDP, the sum of the batch, e.g. [1., 3.] gives 4.
     if not isinstance(model, DistributedDataParallel):
         return tensor.sum()
+
+    # With DDP, the sum over the processes, e.g. [1., 3.] in rank 0 and [5., 7.] in rank 1 give 16. in both
     total, _ = _sum_and_count(tensor)
     return total

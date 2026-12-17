@@ -1,4 +1,11 @@
-# --- batchers used by gns.py ---
+#!/usr/bin/env python
+#
+# pyLOM - Python Low Order Modeling.
+#
+# Batchers and helpers of the GNS model.
+#
+# Last rev: 17/12/2026
+
 import json
 from pathlib import Path
 from typing import Optional, Union, Sequence

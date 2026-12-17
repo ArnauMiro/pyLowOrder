@@ -4,7 +4,7 @@
 #
 # Batch samplers for datasets of billions of samples.
 #
-# Last rev: 14/12/2026
+# Last rev: 17/12/2026
 
 import math, torch
 
@@ -33,6 +33,7 @@ def _feistel(x, half_bits, keys):
     mask = (1 << half_bits) - 1
     left, right = x >> half_bits, x & mask
     for key in keys:
+        # Integer hash of the right half: 0x45D9F3B is an odd multiplier that mixes the bits well, and the products fit in 64 bits
         h = (right ^ key) * 0x45D9F3B
         h = (h ^ (h >> 16)) & 0x7FFFFFFF
         h = h * 0x45D9F3B
@@ -66,7 +67,7 @@ class IndexBatchSampler(Sampler):
     Batches of indices of a dataset as int64 tensors (or lists), in the order of ``sampler``, to read each batch with a single ``dataset[indices]``.
     The same batches as ``BatchSampler(sampler, batch_size, drop_last)``, without building a Python list of the indices of an epoch, so that it also works for datasets of billions of samples.
 
-    ``sampler`` is a ``SequentialSampler``, a ``RandomSampler`` without replacement, a ``DistributedSampler`` or a ``range`` (see :meth:`supports`)
+    ``sampler`` is a ``SequentialSampler``, a ``RandomSampler`` without replacement, a ``DistributedSampler`` or a ``range`` (see :meth:`supports`).
     Its options and state are read at the start of each epoch. The shuffled orders are those of ``torch.randperm`` with the same generator and seed, as in the samplers of PyTorch, up to ``MAX_EXACT_PERMUTATION`` samples.
     For larger datasets they are pseudo-random permutations (a Feistel network keyed by the same generator), computed batch by batch.
 
@@ -86,8 +87,9 @@ class IndexBatchSampler(Sampler):
         if device is not None and device.type == "cuda" and device.index is None:
             device = torch.device("cuda", torch.cuda.current_device())
         self.device = device if device is not None and device.type == "cuda" else None
+        # A list of indices is always on the CPU
         if self.device is not None and as_list:
-            raiseError("IndexBatchSampler cannot give the batches as lists on a device")
+            raiseError("<IndexBatchSampler> cannot give the batches as lists on a device")
         self._stream = None
 
     @staticmethod
@@ -98,8 +100,11 @@ class IndexBatchSampler(Sampler):
         Args:
             sampler: Order of the samples.
         """
+        # A RandomSampler only if it gives each sample once, e.g. False for RandomSampler(dataset, replacement=True)
         if isinstance(sampler, RandomSampler):
             return not sampler.replacement and sampler.num_samples == len(sampler.data_source)
+
+        # The other samplers by their type, e.g. True for range(0, 10, 2) and False for a WeightedRandomSampler
         return isinstance(sampler, (SequentialSampler, DistributedSampler, range))
 
     def __len__(self) -> int:
@@ -115,9 +120,12 @@ class IndexBatchSampler(Sampler):
             n (int): Number of samples.
             generator (torch.Generator): Random generator of the order.
         """
+        # Exact permutation, drawn whole on the CPU, e.g. tensor([2, 0, 1]) for n=3
         if n <= MAX_EXACT_PERMUTATION:
             permutation = torch.randperm(n, generator=generator)
             return (lambda positions: permutation[positions]), True
+
+        # Pseudo-random permutation, computed only at the positions asked for, e.g. for n=10**9
         keys = torch.randint(0, 2**31 - 1, (_FEISTEL_ROUNDS,), generator=generator).tolist()
         return (lambda positions: _pseudo_random_permutation(positions, n, keys)), False
 
@@ -167,11 +175,15 @@ class IndexBatchSampler(Sampler):
             stop (int): Position after the last one.
             on_cpu (bool): Whether the order is a permutation drawn on the CPU: it is applied there, and the indices copied.
         """
+        # On the CPU, e.g. tensor([0, 1, 2]) for the positions 0 to 3 of a SequentialSampler
         if self.device is None:
             return order(torch.arange(start, stop, dtype=torch.int64))
+
+        # Permutation drawn on the CPU: the same indices, copied to the GPU
         if on_cpu:
             return order(torch.arange(start, stop, dtype=torch.int64)).to(self.device, non_blocking=True)
-        # On a stream of their own: the synchronizations of the cycle walking (_pseudo_random_permutation) only wait for these few kernels. The stream of the batches waits for them, and the memory is kept until it uses it
+
+        # Computed on the GPU, on a stream of their own: the synchronizations of the cycle walking (_pseudo_random_permutation) only wait for these few kernels. The stream of the batches waits for them, and the memory is kept until it uses it
         if self._stream is None:
             self._stream = torch.cuda.Stream(self.device)
         with torch.cuda.stream(self._stream):

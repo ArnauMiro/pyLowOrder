@@ -3,7 +3,7 @@
 # PYLOM Testsuite
 # Run the MLP with DistributedDataParallel (ddp=True) on the airfoil dataset
 #
-# Last revision: 16/12/2026
+# Last revision: 17/12/2026
 from __future__ import print_function, division
 
 import sys, os, numpy as np, torch
@@ -87,7 +87,9 @@ training_logs = pipeline.run()
 weights = torch.cat([p.detach().flatten() for p in pipeline.model.parameters()]).cpu().numpy()
 weights = pyLOM.utils.mpi_gather(weights[None,:],all=True)
 weights_diff = np.abs(weights - weights[0]).max()
-if weights_diff > 0: pyLOM.utils.raiseError(f'The weights differ between processes (max difference {weights_diff})')
+# The gradients are averaged over the processes, so the weights must be bitwise equal
+if weights_diff > 0:
+    pyLOM.utils.raiseError(f'The weights differ between processes (max difference <{weights_diff}>)')
 
 
 ## check saving (rank 0) and loading the model (all the processes)
