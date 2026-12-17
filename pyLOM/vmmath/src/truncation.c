@@ -10,6 +10,8 @@
 
 #define AC_MAT(A,n,i,j) *((A)+(n)*(i)+(j))
 #define POW2(x)         ((x)*(x))
+#define CABS2F(z)       (POW2(crealf(z))+POW2(cimagf(z)))
+#define CABS2(z)        (POW2(creal(z))+POW2(cimag(z)))
 
 int scompute_truncation_residual(float *S, float res, const int n){
 	/*
@@ -237,6 +239,100 @@ double dlocal_energy(double *A, double *B, const int m, const int n) {
 		}
 		sum1 += norm1;
 		sum2 += norm2;
+	}
+	// Return
+	return 1 - sum1/sum2;
+}
+
+float cenergy(float _Complex *A, float _Complex *B, const int m, const int n) {
+	/*
+		Compute the reconstruction energy 1 - sum(|A-B|^2)/sum(|A|^2) between
+		two complex matrices, reduced over the MPI ranks
+
+		A(m,n), B(m,n)
+	*/
+	int ii, jj;
+	float sum1 = 0., sum1g = 0., sum2 = 0., sum2g = 0.;
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n) reduction(+:sum1,sum2)
+	#endif
+	for(ii = 0; ii < m; ++ii) {
+		for(jj = 0; jj < n; ++jj){
+			sum1 += CABS2F(AC_MAT(A,n,ii,jj) - AC_MAT(B,n,ii,jj));
+			sum2 += CABS2F(AC_MAT(A,n,ii,jj));
+		}
+	}
+	// Reduce MPI parallel run
+	MPI_Allreduce(&sum1,&sum1g,1,MPI_FLOAT,MPI_SUM,MPI_COMM_WORLD);
+	MPI_Allreduce(&sum2,&sum2g,1,MPI_FLOAT,MPI_SUM,MPI_COMM_WORLD);
+	// Return
+	return 1 - sum1g/sum2g;
+}
+
+float clocal_energy(float _Complex *A, float _Complex *B, const int m, const int n) {
+	/*
+		Compute the reconstruction energy 1 - sum(|A-B|^2)/sum(|A|^2) between
+		two complex matrices with the data of this rank alone
+
+		A(m,n), B(m,n)
+	*/
+	int ii, jj;
+	float sum1 = 0., sum2 = 0.;
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n) reduction(+:sum1,sum2)
+	#endif
+	for(ii = 0; ii < m; ++ii) {
+		for(jj = 0; jj < n; ++jj){
+			sum1 += CABS2F(AC_MAT(A,n,ii,jj) - AC_MAT(B,n,ii,jj));
+			sum2 += CABS2F(AC_MAT(A,n,ii,jj));
+		}
+	}
+	// Return
+	return 1 - sum1/sum2;
+}
+
+double zenergy(double _Complex *A, double _Complex *B, const int m, const int n) {
+	/*
+		Compute the reconstruction energy 1 - sum(|A-B|^2)/sum(|A|^2) between
+		two complex matrices, reduced over the MPI ranks
+
+		A(m,n), B(m,n)
+	*/
+	int ii, jj;
+	double sum1 = 0., sum1g = 0., sum2 = 0., sum2g = 0.;
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n) reduction(+:sum1,sum2)
+	#endif
+	for(ii = 0; ii < m; ++ii) {
+		for(jj = 0; jj < n; ++jj){
+			sum1 += CABS2(AC_MAT(A,n,ii,jj) - AC_MAT(B,n,ii,jj));
+			sum2 += CABS2(AC_MAT(A,n,ii,jj));
+		}
+	}
+	// Reduce MPI parallel run
+	MPI_Allreduce(&sum1,&sum1g,1,MPI_DOUBLE,MPI_SUM,MPI_COMM_WORLD);
+	MPI_Allreduce(&sum2,&sum2g,1,MPI_DOUBLE,MPI_SUM,MPI_COMM_WORLD);
+	// Return
+	return 1 - sum1g/sum2g;
+}
+
+double zlocal_energy(double _Complex *A, double _Complex *B, const int m, const int n) {
+	/*
+		Compute the reconstruction energy 1 - sum(|A-B|^2)/sum(|A|^2) between
+		two complex matrices with the data of this rank alone
+
+		A(m,n), B(m,n)
+	*/
+	int ii, jj;
+	double sum1 = 0., sum2 = 0.;
+	#ifdef USE_OMP
+	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n) reduction(+:sum1,sum2)
+	#endif
+	for(ii = 0; ii < m; ++ii) {
+		for(jj = 0; jj < n; ++jj){
+			sum1 += CABS2(AC_MAT(A,n,ii,jj) - AC_MAT(B,n,ii,jj));
+			sum2 += CABS2(AC_MAT(A,n,ii,jj));
+		}
 	}
 	// Return
 	return 1 - sum1/sum2;

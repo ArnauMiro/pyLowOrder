@@ -4,7 +4,7 @@
 #
 # Math operations module - exporting of C functions.
 #
-# Last rev: 27/10/2021
+# Last rev: 17/12/2026
 
 cimport numpy as np
 
@@ -110,6 +110,16 @@ cdef extern from "averaging.h" nogil:
 	cdef void c_dsubtract_mean       "dsubtract_mean"(double *out, double *X, double *X_mean, const int m, const int n)
 	cdef void c_dtemporal_variance   "dtemporal_variance"(double *out, double *X, double *X_mean, const int m, const int n)
 	cdef void c_dnorm_variance       "dnorm_variance"(double *out, double *Xnomean, double *X_var, const int m, const int n)
+	# Single precision complex
+	cdef void c_ctemporal_mean       "ctemporal_mean"(np.complex64_t *out, np.complex64_t *X, const int m, const int n)
+	cdef void c_csubtract_mean       "csubtract_mean"(np.complex64_t *out, np.complex64_t *X, np.complex64_t *X_mean, const int m, const int n)
+	cdef void c_ctemporal_variance   "ctemporal_variance"(float *out, np.complex64_t *X, np.complex64_t *X_mean, const int m, const int n)
+	cdef void c_cnorm_variance       "cnorm_variance"(np.complex64_t *out, np.complex64_t *Xnomean, float *X_var, const int m, const int n)
+	# Double precision complex
+	cdef void c_ztemporal_mean       "ztemporal_mean"(np.complex128_t *out, np.complex128_t *X, const int m, const int n)
+	cdef void c_zsubtract_mean       "zsubtract_mean"(np.complex128_t *out, np.complex128_t *X, np.complex128_t *X_mean, const int m, const int n)
+	cdef void c_ztemporal_variance   "ztemporal_variance"(double *out, np.complex128_t *X, np.complex128_t *X_mean, const int m, const int n)
+	cdef void c_znorm_variance       "znorm_variance"(np.complex128_t *out, np.complex128_t *Xnomean, double *X_var, const int m, const int n)
 cdef extern from "qr.h" nogil:
 	# Single precision
 	cdef int c_sqr                   "sqr"(float *Q, float *R, float *A,  const int m, const int n)
@@ -169,6 +179,18 @@ cdef extern from "stats.h" nogil:
 	cdef double c_dMAE               "dMAE"(double *A, double *B, const int m, const int n)
 	cdef double c_dr2                "dr2"(double *A, double *B, const int m, const int n)
 	cdef void   c_dMRE_array         "dMRE_array"(double *MRE, double *A, double *B, const int m, const int n, const int axis)
+	# Single precision complex
+	cdef float  c_cRMSE              "cRMSE"(np.complex64_t *A, np.complex64_t *B, const int m, const int n)
+	cdef float  c_cRMSE_relative     "cRMSE_relative"(np.complex64_t *A, np.complex64_t *B, const int m, const int n)
+	cdef float  c_cMAE               "cMAE"(np.complex64_t *A, np.complex64_t *B, const int m, const int n)
+	cdef float  c_cr2                "cr2"(np.complex64_t *A, np.complex64_t *B, const int m, const int n)
+	cdef void   c_cMRE_array         "cMRE_array"(float *MRE, np.complex64_t *A, np.complex64_t *B, const int m, const int n, const int axis)
+	# Double precision complex
+	cdef double c_zRMSE              "zRMSE"(np.complex128_t *A, np.complex128_t *B, const int m, const int n)
+	cdef double c_zRMSE_relative     "zRMSE_relative"(np.complex128_t *A, np.complex128_t *B, const int m, const int n)
+	cdef double c_zMAE               "zMAE"(np.complex128_t *A, np.complex128_t *B, const int m, const int n)
+	cdef double c_zr2                "zr2"(np.complex128_t *A, np.complex128_t *B, const int m, const int n)
+	cdef void   c_zMRE_array         "zMRE_array"(double *MRE, np.complex128_t *A, np.complex128_t *B, const int m, const int n, const int axis)
 cdef extern from "fft.h" nogil:
 	cdef int USE_FFTW3               "_USE_FFTW3"
 	# Single precision
@@ -207,6 +229,12 @@ cdef extern from "truncation.h" nogil:
 	cdef void   c_dcompute_truncation          "dcompute_truncation"(double *Ur, double *Sr, double *VTr, double *U, double *S, double *VT, const int m, const int n, const int nmod, const int N)
 	cdef double c_denergy                      "denergy"(double *A, double *B, const int m, const int n)
 	cdef double c_dlocal_energy                "dlocal_energy"(double *A, double *B, const int m, const int n)
+	# Single precision complex
+	cdef float  c_cenergy                      "cenergy"(np.complex64_t *A, np.complex64_t *B, const int m, const int n)
+	cdef float  c_clocal_energy                "clocal_energy"(np.complex64_t *A, np.complex64_t *B, const int m, const int n)
+	# Double precision complex
+	cdef double c_zenergy                      "zenergy"(np.complex128_t *A, np.complex128_t *B, const int m, const int n)
+	cdef double c_zlocal_energy                "zlocal_energy"(np.complex128_t *A, np.complex128_t *B, const int m, const int n)
 cdef extern from "regression.h" nogil:
 	# Float version
 	cdef int c_sleast_squares    "sleast_squares"(float *out, float *A, float *b, const int m, const int n)

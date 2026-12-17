@@ -4,13 +4,13 @@
 #
 # Math operations module - averaging.
 #
-# Last rev: 15/12/2026
+# Last rev: 17/12/2026
 from __future__ import print_function, division
 
 import numpy as np
 
 from ..utils.gpu import cp
-from ..utils     import cr_nvtx as cr
+from ..utils     import cr_nvtx as cr, raiseError
 
 
 ## Python functions
@@ -53,11 +53,12 @@ def temporal_variance(X:np.ndarray, X_mean:np.ndarray) -> np.ndarray:
 		X_mean (np.ndarray): Temporal mean (m,).
 
 	Returns:
-		np.ndarray: Mean of (X - X_mean)^2 over the snapshots (m,).
+		np.ndarray: Mean of |X - X_mean|^2 over the snapshots (m,), real also for a complex X.
 	'''
 	p = cp if type(X) is cp.ndarray else np
 	# Use the given mean and return shape (m,), as the compiled version does
-	return p.mean((X - X_mean[:,None])**2,axis=1)
+	# Squared moduli, so a complex X gives a real variance
+	return p.mean(p.abs(X - X_mean[:,None])**2,axis=1)
 
 @cr('math.norm_variance')
 def norm_variance(X:np.ndarray,X_mean:np.ndarray,X_var:np.ndarray) -> np.ndarray:
@@ -67,10 +68,12 @@ def norm_variance(X:np.ndarray,X_mean:np.ndarray,X_var:np.ndarray) -> np.ndarray
 	Args:
 		X (np.ndarray): Snapshot matrix (m,n).
 		X_mean (np.ndarray): Temporal mean (m,).
-		X_var (np.ndarray): Scale of each row (m,): its temporal variance, or its square root (the standard deviation).
+		X_var (np.ndarray): Real scale of each row (m,): its temporal variance, or its square root (the standard deviation).
 
 	Returns:
 		np.ndarray: (X - X_mean)/X_var for every snapshot (m,n).
 	'''
+	p = cp if type(X) is cp.ndarray else np
+	if p.iscomplexobj(X_var): raiseError('Scale <X_var> must be real')
 	Xnm = subtract_mean(X, X_mean)
 	return Xnm/X_var[:,None]

@@ -4,7 +4,7 @@
 #
 # Math operations module - statistics.
 #
-# Last rev: 27/10/2021
+# Last rev: 17/12/2026
 from __future__ import print_function, division
 
 import numpy as np
@@ -24,12 +24,12 @@ def RMSE(A:np.ndarray,B:np.ndarray,relative:bool=True) -> float:
 		relative (bool, optional): Divide by the norm of A instead of the number of entries (default: ``True``).
 
 	Returns:
-		float: sqrt(sum((A-B)^2)/sum(A^2)) if relative, else the root mean square of A-B; the same on every rank.
+		float: sqrt(sum(|A-B|^2)/sum(|A|^2)) if relative, else the root mean square of |A-B|; the same on every rank.
 	'''
 	p = cp if type(A) is cp.ndarray else np
-	diff  = (A-B)
-	sum1g = mpi_reduce(p.sum(diff*diff),op='sum',all=True)
-	sum2g = mpi_reduce(p.sum(A*A),op='sum',all=True) if relative else mpi_reduce(A.size,op='sum',all=True)
+	# Squared moduli, so complex arrays give |A-B|^2
+	sum1g = mpi_reduce(p.sum(p.abs(A-B)**2),op='sum',all=True)
+	sum2g = mpi_reduce(p.sum(p.abs(A)**2),op='sum',all=True) if relative else mpi_reduce(A.size,op='sum',all=True)
 	rmse  = np.sqrt(sum1g/sum2g)
 	return float(rmse) # python float, as the compiled build
 
@@ -62,15 +62,14 @@ def r2(A:np.ndarray,B:np.ndarray) -> float:
 		B (np.ndarray): Local part of the approximation, with the shape of A.
 
 	Returns:
-		float: 1 - sum((A-B)^2)/sum((A-mean(A))^2), the same on every rank.
+		float: 1 - sum(|A-B|^2)/sum(|A-mean(A)|^2), the same on every rank.
 	'''
 	p = cp if type(A) is cp.ndarray else np
-	num  = (A-B)
-	numg = mpi_reduce(p.sum(num*num),op='sum',all=True)
+	# Squared moduli, so complex arrays give |A-B|^2 and |A-mean(A)|^2
+	numg = mpi_reduce(p.sum(p.abs(A-B)**2),op='sum',all=True)
 	sumg = mpi_reduce(p.sum(A),op='sum',all=True)
 	sum2g = mpi_reduce(A.size,op='sum',all=True)
-	den  = A - sumg/sum2g
-	deng = mpi_reduce(p.sum(den*den),op='sum',all=True)
+	deng = mpi_reduce(p.sum(p.abs(A - sumg/sum2g)**2),op='sum',all=True)
 	r2   = 1. - numg/deng
 	return float(r2) # python float, as the compiled build
 
@@ -80,17 +79,19 @@ def MRE_array(A:np.ndarray, B:np.ndarray, axis:int=1) -> np.ndarray:
 	Mean relative error computed along a certain axis of the array.
 
 	Args:
-		A (np.ndarray): original field.
+		A (np.ndarray): original field, real or complex, distributed by rows.
 		B (np.ndarray): field which we want to compute the MRE of.
 		axis (int, optional): along which axis the MRE will be computed (default: ``1``).
 
 	Returns:
-		np.ndarray: Mean relative error.
+		np.ndarray: sum(|A-B|^2)/sum(|B|^2) along the axis: one value per local row for axis 1, one value per column, the same on every rank, for axis 0.
 	'''
 	p = cp if type(A) is cp.ndarray else np
-	# Compute local sums
-	num  = (A-B)
-	numg = p.sum(num*num,axis=axis)
-	deng = p.sum(B*B,axis=axis)
-	# Compute Mean Relative Error (this will be identical on all ranks)
+	# Local sums of squared moduli, so complex arrays give |A-B|^2 and |B|^2
+	numg = p.sum(p.abs(A-B)**2,axis=axis)
+	deng = p.sum(p.abs(B)**2,axis=axis)
+	# Along axis 0 the sums run over the rows, distributed over the ranks
+	if axis == 0:
+		numg = mpi_reduce(numg,op='sum',all=True)
+		deng = mpi_reduce(deng,op='sum',all=True)
 	return numg/deng
