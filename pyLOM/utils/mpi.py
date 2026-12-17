@@ -4,7 +4,7 @@
 #
 # Parallel MPI routines
 #
-# Last rev: 14/02/2025
+# Last rev: 17/12/2026
 from __future__ import print_function, division
 
 import mpi4py, numpy as np
@@ -31,9 +31,13 @@ mpi_create_op = MPI.Op.Create
 mpi_wtime     = MPI.Wtime
 mpi_file_open = MPI.File.Open
 
-mpi_nanmin = mpi_create_op(lambda v1,v2,dtype : np.nanmin([v1,v2]),commute=True)
-mpi_nanmax = mpi_create_op(lambda v1,v2,dtype : np.nanmax([v1,v2]),commute=True)
-mpi_nansum = mpi_create_op(lambda v1,v2,dtype : np.nansum([v1,v2]),commute=True)
+# Element by element, ignoring NaN: the result is NaN only where all the values are NaN
+mpi_nanmin = mpi_create_op(lambda v1,v2,dtype : np.fmin(v1,v2),commute=True)
+mpi_nanmax = mpi_create_op(lambda v1,v2,dtype : np.fmax(v1,v2),commute=True)
+mpi_nansum = mpi_create_op(lambda v1,v2,dtype : np.where(np.isnan(v1),v2,np.where(np.isnan(v2),v1,v1+v2)),commute=True)
+
+# Reduction operations by name
+MPI_OPS = {'sum':MPI.SUM,'max':MPI.MAX,'min':MPI.MIN,'nansum':mpi_nansum,'nanmax':mpi_nanmax,'nanmin':mpi_nanmin,'argmin':MPI.MINLOC,'argmax':MPI.MAXLOC}
 
 
 def mpi_barrier():
@@ -94,11 +98,11 @@ def mpi_scatter(sendbuff,root=0,do_split=False):
 		do_split (bool, optional): Split an array by rows with worksplit before scattering it (default: ``False``).
 
 	Returns:
-		object: The object of this rank; sendbuff itself in serial.
+		object: The object of this rank; in serial the whole array when do_split is True, else the only object of the list.
 	'''
 	if MPI_SIZE > 1:
 		return MPI_COMM.scatter(split(sendbuff,root=root),root=root) if do_split else MPI_COMM.scatter(sendbuff,root=root)
-	return sendbuff
+	return sendbuff if do_split else sendbuff[0]
 
 
 @nvtxp('mpi_gather',color='red')
@@ -112,17 +116,18 @@ def mpi_gather(sendbuff,root=0,all=False):
 		all (bool, optional): Give the result to every rank (default: ``False``).
 
 	Returns:
-		np.ndarray: The joined arrays on root (or on every rank when all is True), None on the other ranks; sendbuff itself in serial.
+		np.ndarray: The joined arrays on root (or on every rank when all is True), None on the other ranks; in serial an array is returned as it is, and a value or list as an array, as in parallel.
 	'''
+	if not isinstance(sendbuff,np.ndarray) and not isinstance(sendbuff,list): sendbuff = [sendbuff]
 	if MPI_SIZE > 1:
-		if not isinstance(sendbuff,np.ndarray) and not isinstance(sendbuff,list): sendbuff = [sendbuff]
 		if all:
 			out = MPI_COMM.allgather(sendbuff)
 			return np.concatenate(out,axis=0)
 		else:
 			out = MPI_COMM.gather(sendbuff,root=root)
 			return np.concatenate(out,axis=0) if MPI_RANK == root else None
-	return sendbuff
+	# As in parallel with one rank: values and lists are joined into an array
+	return sendbuff if isinstance(sendbuff,np.ndarray) else np.concatenate([sendbuff],axis=0)
 
 
 @nvtxp('mpi_alltoallv',color='red')
@@ -157,24 +162,17 @@ def mpi_reduce(sendbuff,root=0,op='sum',all=False):
 	Args:
 		sendbuff (object): Local value or array.
 		root (int, optional): Rank that receives (default: ``0``).
-		op (str or MPI.Op, optional): Operation: ``'sum'``, ``'max'``, ``'min'``, ``'nansum'``, ``'nanmax'``, ``'nanmin'``, ``'argmax'``, ``'argmin'`` (on (value, rank) pairs) or an MPI operation (default: ``'sum'``).
+		op (str or MPI.Op, optional): Operation: ``'sum'``, ``'max'``, ``'min'``, ``'nansum'``, ``'nanmax'``, ``'nanmin'`` (element by element, ignoring NaN), ``'argmax'``, ``'argmin'`` (on (value, rank) pairs) or an MPI operation (default: ``'sum'``).
 		all (bool, optional): Give the result to every rank (default: ``False``).
 
 	Returns:
 		object: The reduced value on root (or on every rank when all is True); the local value on the other ranks and in serial.
 	'''
+	if isinstance(op,str) and op not in MPI_OPS:
+		from .errors import raiseError # errors imports this module
+		raiseError(f'Reduction operation <{op}> not available, use one of {list(MPI_OPS.keys())}')
 	if MPI_SIZE > 1:
-		if isinstance(op,str):
-			if 'sum'    in op: opf = MPI.SUM
-			if 'max'    in op: opf = MPI.MAX
-			if 'min'    in op: opf = MPI.MIN
-			if 'nanmin' in op: opf = mpi_nanmin
-			if 'nanmax' in op: opf = mpi_nanmax
-			if 'argmin' in op: opf = MPI.MINLOC
-			if 'argmax' in op: opf = MPI.MAXLOC
-			if 'nansum' in op: opf = mpi_nansum
-		else:
-			opf = op
+		opf = MPI_OPS[op] if isinstance(op,str) else op
 		if all:
 			return MPI_COMM.allreduce(sendbuff,op=opf)
 		else:
