@@ -255,7 +255,8 @@ double dr2(double *A, double *B, const int m, const int n) {
 
 void sMRE_array(float *MRE, float *A, float *B, const int m, const int n, const int axis) {
 	/*
-		Compute the MRE of an array along a certain axis.
+		Compute the relative error of an array along a certain axis,
+		sqrt(sum(|A-B|^2)/sum(|A|^2)), with A the reference.
 
 		A(m,n), B(m,n) -> MRE(m or n depending on axis)
 	*/
@@ -275,9 +276,9 @@ void sMRE_array(float *MRE, float *A, float *B, const int m, const int n, const 
 			MRE[jj] = 0.;
 			aux[jj] = 0.;
 			for(ii = 0; ii < m; ++ii) {
-				// Store numerator in MRE
+				// Store the numerator in MRE and the denominator (reference A) in aux
 				MRE[jj] += POW2(AC_MAT(A,n,ii,jj) - AC_MAT(B,n,ii,jj));
-				aux[jj] += POW2(AC_MAT(B,n,ii,jj));
+				aux[jj] += POW2(AC_MAT(A,n,ii,jj));
 			}
 		}
 		break;
@@ -290,9 +291,9 @@ void sMRE_array(float *MRE, float *A, float *B, const int m, const int n, const 
 			MRE[ii] = 0.;
 			aux[ii] = 0.;
 			for(jj = 0; jj < n; ++jj) {
-				// Store numerator in MRE
+				// Store the numerator in MRE and the denominator (reference A) in aux
 				MRE[ii] += POW2(AC_MAT(A,n,ii,jj) - AC_MAT(B,n,ii,jj));
-				aux[ii] += POW2(AC_MAT(B,n,ii,jj));
+				aux[ii] += POW2(AC_MAT(A,n,ii,jj));
 			}
 		}
 		break;
@@ -309,14 +310,15 @@ void sMRE_array(float *MRE, float *A, float *B, const int m, const int n, const 
 	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
 	#endif
 	for(ii = 0; ii < ldim; ++ii)
-		MRE[ii] /= aux[ii];
+		MRE[ii] = sqrtf(MRE[ii]/aux[ii]);
 	// Free aux
 	free(aux);
 }
 
 void dMRE_array(double *MRE, double *A, double *B, const int m, const int n, const int axis) {
 	/*
-		Compute the MRE of an array along a certain axis.
+		Compute the relative error of an array along a certain axis,
+		sqrt(sum(|A-B|^2)/sum(|A|^2)), with A the reference.
 
 		A(m,n), B(m,n) -> MRE(m or n depending on axis)
 	*/
@@ -336,9 +338,9 @@ void dMRE_array(double *MRE, double *A, double *B, const int m, const int n, con
 			MRE[jj] = 0.;
 			aux[jj] = 0.;
 			for(ii = 0; ii < m; ++ii) {
-				// Store numerator in MRE
+				// Store the numerator in MRE and the denominator (reference A) in aux
 				MRE[jj] += POW2(AC_MAT(A,n,ii,jj) - AC_MAT(B,n,ii,jj));
-				aux[jj] += POW2(AC_MAT(B,n,ii,jj));
+				aux[jj] += POW2(AC_MAT(A,n,ii,jj));
 			}
 		}
 		break;
@@ -351,9 +353,9 @@ void dMRE_array(double *MRE, double *A, double *B, const int m, const int n, con
 			MRE[ii] = 0.;
 			aux[ii] = 0.;
 			for(jj = 0; jj < n; ++jj) {
-				// Store numerator in MRE
+				// Store the numerator in MRE and the denominator (reference A) in aux
 				MRE[ii] += POW2(AC_MAT(A,n,ii,jj) - AC_MAT(B,n,ii,jj));
-				aux[ii] += POW2(AC_MAT(B,n,ii,jj));
+				aux[ii] += POW2(AC_MAT(A,n,ii,jj));
 			}
 		}
 		break;
@@ -370,7 +372,7 @@ void dMRE_array(double *MRE, double *A, double *B, const int m, const int n, con
 	#pragma omp parallel for private(ii,jj) shared(A,B) firstprivate(m,n)
 	#endif
 	for(ii = 0; ii < ldim; ++ii)
-		MRE[ii] /= aux[ii];
+		MRE[ii] = sqrt(MRE[ii]/aux[ii]);
 	// Free aux
 	free(aux);
 }
@@ -489,7 +491,8 @@ float cr2(float _Complex *A, float _Complex *B, const int m, const int n) {
 
 void cMRE_array(float *MRE, float _Complex *A, float _Complex *B, const int m, const int n, const int axis) {
 	/*
-		Compute the MRE of a complex array along a certain axis.
+		Compute the relative error of a complex array along a certain axis,
+		sqrt(sum(|A-B|^2)/sum(|A|^2)), with A the reference.
 
 		A(m,n), B(m,n) -> MRE(m or n depending on axis)
 	*/
@@ -509,9 +512,9 @@ void cMRE_array(float *MRE, float _Complex *A, float _Complex *B, const int m, c
 			MRE[jj] = 0.;
 			aux[jj] = 0.;
 			for(ii = 0; ii < m; ++ii) {
-				// Store numerator in MRE
+				// Store the numerator in MRE and the denominator (reference A) in aux
 				MRE[jj] += CABS2F(AC_MAT(A,n,ii,jj) - AC_MAT(B,n,ii,jj));
-				aux[jj] += CABS2F(AC_MAT(B,n,ii,jj));
+				aux[jj] += CABS2F(AC_MAT(A,n,ii,jj));
 			}
 		}
 		// The sums run over the rows, distributed over the ranks
@@ -527,9 +530,9 @@ void cMRE_array(float *MRE, float _Complex *A, float _Complex *B, const int m, c
 			MRE[ii] = 0.;
 			aux[ii] = 0.;
 			for(jj = 0; jj < n; ++jj) {
-				// Store numerator in MRE
+				// Store the numerator in MRE and the denominator (reference A) in aux
 				MRE[ii] += CABS2F(AC_MAT(A,n,ii,jj) - AC_MAT(B,n,ii,jj));
-				aux[ii] += CABS2F(AC_MAT(B,n,ii,jj));
+				aux[ii] += CABS2F(AC_MAT(A,n,ii,jj));
 			}
 		}
 		break;
@@ -541,7 +544,7 @@ void cMRE_array(float *MRE, float _Complex *A, float _Complex *B, const int m, c
 	#pragma omp parallel for private(ii) shared(MRE,aux) firstprivate(ldim)
 	#endif
 	for(ii = 0; ii < ldim; ++ii)
-		MRE[ii] /= aux[ii];
+		MRE[ii] = sqrtf(MRE[ii]/aux[ii]);
 	// Free aux
 	free(aux);
 }
@@ -660,7 +663,8 @@ double zr2(double _Complex *A, double _Complex *B, const int m, const int n) {
 
 void zMRE_array(double *MRE, double _Complex *A, double _Complex *B, const int m, const int n, const int axis) {
 	/*
-		Compute the MRE of a complex array along a certain axis.
+		Compute the relative error of a complex array along a certain axis,
+		sqrt(sum(|A-B|^2)/sum(|A|^2)), with A the reference.
 
 		A(m,n), B(m,n) -> MRE(m or n depending on axis)
 	*/
@@ -680,9 +684,9 @@ void zMRE_array(double *MRE, double _Complex *A, double _Complex *B, const int m
 			MRE[jj] = 0.;
 			aux[jj] = 0.;
 			for(ii = 0; ii < m; ++ii) {
-				// Store numerator in MRE
+				// Store the numerator in MRE and the denominator (reference A) in aux
 				MRE[jj] += CABS2(AC_MAT(A,n,ii,jj) - AC_MAT(B,n,ii,jj));
-				aux[jj] += CABS2(AC_MAT(B,n,ii,jj));
+				aux[jj] += CABS2(AC_MAT(A,n,ii,jj));
 			}
 		}
 		// The sums run over the rows, distributed over the ranks
@@ -698,9 +702,9 @@ void zMRE_array(double *MRE, double _Complex *A, double _Complex *B, const int m
 			MRE[ii] = 0.;
 			aux[ii] = 0.;
 			for(jj = 0; jj < n; ++jj) {
-				// Store numerator in MRE
+				// Store the numerator in MRE and the denominator (reference A) in aux
 				MRE[ii] += CABS2(AC_MAT(A,n,ii,jj) - AC_MAT(B,n,ii,jj));
-				aux[ii] += CABS2(AC_MAT(B,n,ii,jj));
+				aux[ii] += CABS2(AC_MAT(A,n,ii,jj));
 			}
 		}
 		break;
@@ -712,7 +716,7 @@ void zMRE_array(double *MRE, double _Complex *A, double _Complex *B, const int m
 	#pragma omp parallel for private(ii) shared(MRE,aux) firstprivate(ldim)
 	#endif
 	for(ii = 0; ii < ldim; ++ii)
-		MRE[ii] /= aux[ii];
+		MRE[ii] = sqrt(MRE[ii]/aux[ii]);
 	// Free aux
 	free(aux);
 }

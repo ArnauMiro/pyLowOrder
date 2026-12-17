@@ -193,15 +193,15 @@ def _zMRE_array(np.complex128_t[:,::1] A, np.complex128_t[:,::1] B, int axis=1):
 @cython.cdivision(True)    # turn off zero division check
 def MRE_array(real_full[:,::1] A, real_full[:,::1] B, int axis=1):
 	r'''
-	Mean relative error computed along a certain axis of the array.
+	Relative root mean square error computed along a certain axis of the array.
 
 	Args:
-		A (np.ndarray): original field, real or complex, distributed by rows.
-		B (np.ndarray): field which we want to compute the MRE of.
+		A (np.ndarray): reference field, real or complex, distributed by rows.
+		B (np.ndarray): approximation of A, with the same shape.
 		axis (int, optional): along which axis the MRE will be computed (default: ``1``).
 
 	Returns:
-		np.ndarray: sum(|A-B|^2)/sum(|B|^2) along the axis: one value per local row for axis 1, one value per column, the same on every rank, for axis 0.
+		np.ndarray: Relative error sqrt(sum(|A-B|^2)/sum(|A|^2)) along the axis, with A the reference: one value per local row for axis 1, one value per column, the same on every rank, for axis 0.
 	'''
 	if real_full is np.complex128_t:
 		return _zMRE_array(A,B,axis)
