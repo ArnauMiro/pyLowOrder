@@ -48,10 +48,9 @@ Neural network models.
 
    notebook_examples/NN/example_NN_basic_tools
    notebook_examples/NN/example_NN_regression_models
+   notebook_examples/NN/example_NN_optuna
    notebook_examples/NN/SHRED/step_01_SVD_and_sensor_cylinder.ipynb
    notebook_examples/NN/PINNs/burgers_PINN_training_pipeline.ipynb
-   notebook_examples/NN/MLP_training
-   notebook_examples/NN/KAN_training
    notebook_examples/NN/GNS_training
 
 RL examples
