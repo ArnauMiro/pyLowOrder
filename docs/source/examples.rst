@@ -46,6 +46,7 @@ Neural network models.
    :maxdepth: 2
    :glob:
 
+   notebook_examples/NN/example_NN_basic_tools
    notebook_examples/NN/SHRED/step_01_SVD_and_sensor_cylinder.ipynb
    notebook_examples/NN/PINNs/burgers_PINN_training_pipeline.ipynb
    notebook_examples/NN/MLP_training
