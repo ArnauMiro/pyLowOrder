@@ -494,6 +494,58 @@ def h5_load_dset_size(file):
 	point   = int(file['pointData'][0])
 	return npoints, point
 
+# Most bytes a rank reads or writes in one HDF5 call. MPI-IO counts bytes in an int, so through
+# the mpio driver a single call of 2 GiB or more fails ("can't convert from size to size_i")
+H5_IO_BLOCK_BYTES = 2**30
+
+def h5_read_rows(dset,rows,cols=()):
+	r'''
+	Read rows of an HDF5 dataset in blocks of at most H5_IO_BLOCK_BYTES, so that no single call
+	exceeds the size MPI-IO can handle. Gives the same array as ``dset[(rows,)+cols]``.
+
+	Args:
+		dset (h5py.Dataset): Dataset to read.
+		rows (slice or np.ndarray): Rows to read, a slice with unit step or increasing indices (as from h5_rows).
+		cols (tuple, optional): Selections of the other axes, as slices with unit step (default: all).
+
+	Returns:
+		np.ndarray: The rows read.
+	'''
+	cols  = tuple(cols) + tuple(np.s_[:] for _ in range(len(dset.shape) - 1 - len(cols)))
+	rest  = tuple(len(range(*c.indices(n))) for c, n in zip(cols,dset.shape[1:]))
+	if isinstance(rows,slice):
+		r0, r1, _ = rows.indices(dset.shape[0])
+		nrows     = max(r1 - r0,0)
+		sub       = lambda i0, i1: np.s_[r0+i0:r0+i1]
+	else:
+		nrows = rows.shape[0]
+		sub   = lambda i0, i1: rows[i0:i1]
+	out   = np.empty((nrows,)+rest,dtype=dset.dtype)
+	nblk  = max(1,H5_IO_BLOCK_BYTES//max(1,int(np.prod(rest,dtype=np.int64))*out.itemsize))
+	for i0 in range(0,nrows,nblk):
+		i1 = min(i0 + nblk,nrows)
+		out[i0:i1] = dset[(sub(i0,i1),)+cols]
+	return out
+
+def h5_write_rows(dset,istart,value,cols=()):
+	r'''
+	Write ``value`` in the rows of an HDF5 dataset that start at ``istart``, in blocks of at most
+	H5_IO_BLOCK_BYTES, so that no single call exceeds the size MPI-IO can handle. Does the same as
+	``dset[(np.s_[istart:istart+len(value)],)+cols] = value``.
+
+	Args:
+		dset (h5py.Dataset): Dataset to write.
+		istart (int): First row to write.
+		value (np.ndarray): Rows to write.
+		cols (tuple, optional): Selections of the other axes, as slices (default: all).
+	'''
+	value = np.asarray(value)
+	nrows = value.shape[0]
+	nblk  = max(1,H5_IO_BLOCK_BYTES//max(1,int(np.prod(value.shape[1:],dtype=np.int64))*max(1,value.itemsize)))
+	for i0 in range(0,nrows,nblk):
+		i1 = min(i0 + nblk,nrows)
+		dset[(np.s_[istart+i0:istart+i1],)+tuple(cols)] = value[i0:i1]
+
 def h5_rows(rows):
 	r'''
 	Rows to read from an HDF5 dataset: a slice when they are a contiguous increasing range, which h5py reads much faster than an index array.
@@ -668,7 +720,7 @@ def h5_fill_field_datasets(dsetDict,fieldDict,ptable,point,plan=None):
 		if plan is None:
 			# Compute start and end bounds for the variable
 			istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=point)
-			dsetDict[var]['value'][istart:iend,:] = value
+			h5_write_rows(dsetDict[var]['value'],istart,value)
 		else:
 			# Every rank sends its points and writes its range, in rounds;
 			# point p stores its ndim components in rows ndim*p, ..., ndim*p + ndim-1
@@ -920,8 +972,7 @@ def h5_load_fields_single(file,npoints,ptable,point):
 			istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=False)
 			inods = np.s_[istart:iend]
 		# Read only the committed part of a preallocated append dataset
-		sliced = tuple([inods] + [np.s_[:dim] for dim in dims[1:]])
-		value  = fieldgroup['value'][sliced]
+		value  = h5_read_rows(fieldgroup['value'],inods,tuple(np.s_[:dim] for dim in dims[1:]))
 		# Generate dictionary
 		fieldDict[v] = {'ndim':ndim,'value':value}
 	# Return
@@ -976,7 +1027,7 @@ def h5_load_fields_multi(file,npoints,ptable,point,npart):
 				istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=False)
 				inods = np.s_[istart:iend]
 			# Read the values
-			fieldDict[v]['value'][sliced] = fieldgroup['value'][inods]
+			fieldDict[v]['value'][sliced] = h5_read_rows(fieldgroup['value'],inods)
 		pstart = pend
 	# Return
 	return fieldDict
@@ -1509,8 +1560,8 @@ def h5_save_QR(fname,Q,Y,B,ptable,nvars=1,pointData=True,mode='w'):
 		if dsetB is not None: dsetB[:] = B 
 	# Store U in parallel
 	istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars,points=pointData)
-	if dsetQ is not None: dsetQ[istart:iend,:] = Q
-	if dsetY is not None: dsetY[istart:iend,:] = Y
+	if dsetQ is not None: h5_write_rows(dsetQ,istart,Q)
+	if dsetY is not None: h5_write_rows(dsetY,istart,Y)
 	file.close()
 
 @cr('h5IO.load_QR')
@@ -1540,7 +1591,7 @@ def h5_load_QR(fname,vars,ptable=None):
 		nvars = int(file['QR']['n_variables'][0])
 		point = bool(file['QR']['pointData'][0])
 		istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars,points=point)
-		varList.append(file['QR']['Q'][istart:iend,:])
+		varList.append(h5_read_rows(file['QR']['Q'],np.s_[istart:iend]))
 	if 'Y' in vars:
 		# Check if we need to read the partition table
 		if ptable is None: ptable = h5_load_partition(file)
@@ -1548,7 +1599,7 @@ def h5_load_QR(fname,vars,ptable=None):
 		nvars = int(file['QR']['n_variables'][0])
 		point = bool(file['QR']['pointData'][0])
 		istart, iend = ptable.partition_bounds(MPI_RANK,ndim=nvars,points=point)
-		varList.append(file['QR']['Y'][istart:iend,:])
+		varList.append(h5_read_rows(file['QR']['Y'],np.s_[istart:iend]))
 	if 'B' in vars: varList.append( file['QR']['B'][:,:])
 	# Return
 	file.close()
