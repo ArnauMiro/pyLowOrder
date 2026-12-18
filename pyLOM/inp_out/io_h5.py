@@ -409,15 +409,17 @@ def h5_nopartition_plan(order,npointG,ptable):
 		ptable (PartitionTable): Partition table of the data.
 
 	Returns:
-		dict: Local points to send (``src``), points sent to each rank (``counts``), rows of the range of this rank where the received points go (``rows``) and the range of this rank (``start``, ``end``).
+		dict: Local points to send (``src``), points sent to each rank (``counts``), rows of the range of this rank where the received points go (``rows``), the range of this rank (``start``, ``end``), and for :func:`h5_nopartition_write` the global index and destination rank of each point sent (``gids``, ``dest``) and the first global point of every rank (``bounds``).
 	'''
 	istart, iend = worksplit(0,npointG,MPI_RANK,nWorkers=MPI_SIZE)
 	bounds = np.array([worksplit(0,npointG,irank,nWorkers=MPI_SIZE)[0] for irank in range(MPI_SIZE)] + [npointG],np.int64)
 	# Sorted global indices are already grouped by destination rank
 	gids,src = np.unique(order,return_index=True)
-	counts   = np.bincount(np.searchsorted(bounds,gids,side='right') - 1,minlength=MPI_SIZE)
-	rows     = mpi_alltoallv(gids.astype(np.int64),counts) - istart
-	return {'src':src,'counts':counts,'rows':rows,'start':istart,'end':iend}
+	gids     = gids.astype(np.int64)
+	dest     = np.searchsorted(bounds,gids,side='right') - 1
+	counts   = np.bincount(dest,minlength=MPI_SIZE)
+	rows     = mpi_alltoallv(gids,counts) - istart
+	return {'src':src,'counts':counts,'rows':rows,'start':istart,'end':iend,'gids':gids,'dest':dest,'bounds':bounds}
 
 def h5_nopartition_send(value,plan):
 	r'''
@@ -434,6 +436,45 @@ def h5_nopartition_send(value,plan):
 	out  = np.zeros((plan['end']-plan['start'],)+value.shape[1:],dtype=value.dtype)
 	out[plan['rows']] = recv
 	return out
+
+# Most bytes a rank sends in one round of h5_nopartition_write
+H5_NOPARTITION_BLOCK_BYTES = 2**30
+
+def h5_nopartition_write(dset,value,ndim,plan,cols=None):
+	r'''
+	Send the rows of the local points to the rank that writes them and write them, following
+	h5_nopartition_plan, in rounds of rows so that no rank holds more than a block at a time.
+
+	In round k every rank writes rows k*n to (k+1)*n of its range, and every rank sends the points
+	that fall there. n is set so that a rank sends at most H5_NOPARTITION_BLOCK_BYTES in a round;
+	every rank makes the same number of rounds. Without rounds a rank would hold, on top of its
+	data, a copy of the points it sends, the points it receives and its whole range.
+
+	Args:
+		dset (h5py.Dataset): Dataset with ndim rows per global point.
+		value (np.ndarray): ndim rows per local point (ndim*npoints,...).
+		ndim (int): Rows per point.
+		plan (dict): Plan from h5_nopartition_plan.
+		cols (slice, optional): Columns of dset to write; None for all (default: ``None``).
+	'''
+	value    = np.asarray(value)
+	v        = value.reshape((-1,ndim)+value.shape[1:])     # one row per point holding its ndim components
+	rowbytes = max(1,int(np.prod(v.shape[1:],dtype=np.int64))*v.itemsize)
+	nrows    = max(1,H5_NOPARTITION_BLOCK_BYTES//(MPI_SIZE*rowbytes))
+	nmax     = int(np.max(np.diff(plan['bounds'])))         # largest range, the same on every rank
+	offs     = plan['gids'] - plan['bounds'][plan['dest']]  # row of each point sent in the range of its rank
+	for r0 in range(0,max(nmax,1),nrows):
+		mask   = (offs >= r0) & (offs < r0 + nrows)
+		counts = np.bincount(plan['dest'][mask],minlength=MPI_SIZE)
+		rows   = mpi_alltoallv(offs[mask],counts) - r0
+		recv   = mpi_alltoallv(v[plan['src'][mask]],counts)
+		w0, w1 = plan['start'] + r0, min(plan['start'] + r0 + nrows,plan['end'])
+		if w1 > w0:
+			out = np.zeros((w1-w0,)+v.shape[1:],dtype=v.dtype)  # zero for a global index that no rank has
+			out[rows] = recv
+			out = out.reshape((-1,)+value.shape[1:])
+			if cols is None: dset[ndim*w0:ndim*w1] = out
+			else:            dset[ndim*w0:ndim*w1,cols] = out
 
 def h5_load_dset_size(file):
 	r'''
@@ -629,11 +670,9 @@ def h5_fill_field_datasets(dsetDict,fieldDict,ptable,point,plan=None):
 			istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=point)
 			dsetDict[var]['value'][istart:iend,:] = value
 		else:
-			# Every rank sends its points and writes its range;
+			# Every rank sends its points and writes its range, in rounds;
 			# point p stores its ndim components in rows ndim*p, ..., ndim*p + ndim-1
-			out = h5_nopartition_send(value.reshape((-1,ndim)+value.shape[1:]),plan)
-			if plan['end'] > plan['start']:
-				dsetDict[var]['value'][ndim*plan['start']:ndim*plan['end']] = out.reshape((-1,)+value.shape[1:])
+			h5_nopartition_write(dsetDict[var]['value'],value,ndim,plan)
 
 
 def h5_create_resizable_variable_datasets(file,varDict,capacity,block_size):
@@ -840,11 +879,8 @@ def h5_fill_resizable_append_datasets(file,varDict,fieldDict,ordering,point,ptab
 		plan = h5_nopartition_plan(np.asarray(ordering),int(file['npoints'][0]),ptable)
 		for var in sorted(fieldDict.keys()):
 			ndim  = int(fieldDict[var]['ndim'])
-			value = np.asarray(fieldDict[var]['value'])
-			# One row per point holding its ndim components
-			value = h5_nopartition_send(value.reshape(-1,ndim,end-cursor),plan)
-			if plan['end'] > plan['start']:
-				file['FIELDS'][var]['value'][ndim*plan['start']:ndim*plan['end'],cursor:end] = value.reshape(-1,end-cursor)
+			value = np.asarray(fieldDict[var]['value']).reshape(-1,end-cursor)
+			h5_nopartition_write(file['FIELDS'][var]['value'],value,ndim,plan,cols=slice(cursor,end))
 		return
 	for var in sorted(fieldDict.keys()):
 		value = np.asarray(fieldDict[var]['value'])
