@@ -15,6 +15,8 @@ from .parall import split, worksplit
 from .nvtxp  import nvtxp
 
 MPI_COMM = MPI.COMM_WORLD
+# Largest message, in bytes, of one mpi_alltoallv call on a rank: MPI counts are C ints
+ALLTOALLV_MAX_BYTES = 2**31 - 1
 MPI_RANK = MPI_COMM.Get_rank()
 MPI_SIZE = MPI_COMM.Get_size()
 MPI_Status = MPI.Status
@@ -149,7 +151,21 @@ def mpi_alltoallv(sendbuff,sendcounts):
 		recvcounts = np.empty_like(sendcounts)
 		MPI_COMM.Alltoall(sendcounts,recvcounts)
 		recvbuff   = np.empty((int(recvcounts.sum()),)+sendbuff.shape[1:],dtype=sendbuff.dtype)
-		MPI_COMM.Alltoallv([sendbuff,sendcounts*rowsize],[recvbuff,recvcounts*rowsize])
+		# MPI counts and displacements are C ints: above 2**31-1 elements on any rank Alltoallv
+		# fails (MPI_ERR_ARG). Every rank then sends the rows in blocks of columns small enough
+		# for all ranks; every rank must make the same number of calls, hence the maximum.
+		maxrows = MPI_COMM.allreduce(max(int(sendcounts.sum()),int(recvcounts.sum()),1),op=MPI.MAX)
+		ncols   = max(1,ALLTOALLV_MAX_BYTES//(maxrows*sendbuff.itemsize))
+		if ncols >= rowsize:
+			MPI_COMM.Alltoallv([sendbuff,sendcounts*rowsize],[recvbuff,recvcounts*rowsize])
+		else:
+			send2d = sendbuff.reshape((sendbuff.shape[0],rowsize))
+			recv2d = recvbuff.reshape((recvbuff.shape[0],rowsize))
+			for c0 in range(0,rowsize,ncols):
+				c1    = min(c0+ncols,rowsize)
+				block = np.empty((recv2d.shape[0],c1-c0),dtype=sendbuff.dtype)
+				MPI_COMM.Alltoallv([np.ascontiguousarray(send2d[:,c0:c1]),sendcounts*(c1-c0)],[block,recvcounts*(c1-c0)])
+				recv2d[:,c0:c1] = block
 		return recvbuff
 	return sendbuff
 
