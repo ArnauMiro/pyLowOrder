@@ -4,7 +4,7 @@
 #
 # NN datasets.
 #
-# Last rev: 17/12/2026
+# Last rev: 18/12/2026
 
 import numpy as np
 import torch
@@ -811,15 +811,18 @@ class Dataset(torch.utils.data.Dataset):
             batch_size = 1
         indices = []
         for i in range(0, len(self), batch_size):
-            batch = self[i:i + batch_size]
+            iend  = min(i + batch_size, len(self)) # the last batch can be shorter
+            batch = self[i:iend]
             if self.variables_in is not None:
                 inputs, outputs = batch
                 function_outputs = function(inputs, outputs, **fn_kwargs)
             else:
                 outputs = batch
                 function_outputs = function(outputs, **fn_kwargs)
-            indices.extend(filter(lambda x: function_outputs[x], range(i, i + batch_size)))
-        
+            # One boolean per sample of the batch; a single one when not batched
+            keep = function_outputs if batched else [function_outputs]
+            indices.extend(idx for idx, ok in zip(range(i, iend), keep) if bool(ok))
+
         return self._create_subset_from_indices(indices, return_views)
 
     def _split_channels(self,out):
