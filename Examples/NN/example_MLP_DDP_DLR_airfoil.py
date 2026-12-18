@@ -66,7 +66,7 @@ def plot_train_test_loss(train_loss, test_loss, path):
 
 ## Load datasets and set up the results output
 BASEDIR = './DATA'
-CASESTR = 'NRL7301'
+CASESTR = 'NLR7301'
 RESUDIR = 'MLP_DDP_DLR_airfoil'
 pyLOM.NN.create_results_folder(RESUDIR)
 

@@ -67,7 +67,7 @@ device = pyLOM.NN.select_device("cpu") # Force CPU for this example, if left in 
 
 ## Load datasets and set up the results output
 BASEDIR = './DATA'
-CASESTR = 'NRL7301'
+CASESTR = 'NLR7301'
 RESUDIR = 'MLP_DLR_airfoil'
 pyLOM.NN.create_results_folder(RESUDIR)
 
