@@ -13,7 +13,7 @@
 # agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
 # https://doi.org/10.1088/1742-6596/3230/1/012016
 #
-# Last rev: 10/12/2026
+# Last rev: 18/12/2026
 #
 # Precision: the data keeps the precision it was given (create_dataset computes the
 # scaling statistics in it) and is converted to the network's own dtype when it enters a
@@ -31,6 +31,7 @@ from .utils                            import create_dataset, _same_precision
 from ..                                import get_device
 from ..architectures.encoders_decoders import Encoder1D, Decoder1D, Encoder1DNoLatent, Decoder1DNoLatent
 from ..architectures.autoencoders      import Autoencoder, VariationalAutoencoder, KoopmanVariationalAutoencoder
+from ..architectures.jepa              import JEPA, KoopmanJEPA, LatentPredictor, JEPA_DEFAULTS, KOOPMAN_JEPA_DEFAULTS
 from ..loss                            import koopman_embed
 from ...DMD                            import run as dmd_run, runOpt as dmd_runOpt, runBOP as dmd_runBOP, forecast as dmd_forecast, forecastBOP as dmd_forecastBOP
 from ..utils                           import betaLinearScheduler
@@ -407,6 +408,8 @@ def load_vae_R(latent_dim:int,*,nlayers:int=None,conv_chan:int=None,hid_dim:int=
 
 	with open(cfgfile, 'r') as f:
 		cfg = json.load(f)
+	if cfg.get('model') in ('jepa','kjepa'):
+		return load_jepa_R(latent_dim, BASEDIR=BASEDIR, modelstr=modelstr, strict=strict, device=device)
 	given = dict(nlayers=nlayers, conv_chan=conv_chan, hid_dim=hid_dim, kernel=kernel, padding=padding,
 	             activation=_activation_to_str(func) if func is not None else None)
 	keys  = ('latent_dim','nmod','input_chan','nlayers','conv_chan','hid_dim','kernel','padding','activation')
@@ -475,12 +478,15 @@ def dmd_R(vae,data:Dataset,t:np.ndarray,*,method:str='dmd',r:int=None,delays:int
 	* ``'dmd'``: exact DMD, ``pyLOM.DMD.run``.
 	* ``'opt'``: optDMD, ``pyLOM.DMD.runOpt`` (``proj=False`` unless ``dmd_kw`` says otherwise).
 	* ``'bop'``: BOP-DMD, ``pyLOM.DMD.runBOP`` and ``pyLOM.DMD.forecastBOP``; the mean is returned and the variance goes in the results.
-	* ``'koopman'``: the operator learned by a KoopmanVariationalAutoencoder (fitted on ``data`` for ``operator='lstsq'``), rolled out from the last snapshot of ``data``; only forecasts (integer t of N or more).
+	* ``'koopman'``: the operator learned by a KoopmanVariationalAutoencoder or a KoopmanJEPA (fitted on ``data`` for ``operator='lstsq'``), rolled out from the last snapshot of ``data``; only forecasts (integer t of N or more).
+
+	A KoopmanJEPA is embedded with its own ``delays`` and ``center``, as a Koopman VAE; a nonlinear JEPA
+	as a plain VAE. To forecast with the predictor of a nonlinear JEPA, use :func:`forecast_R`.
 
 	The latent space is small and the same on every rank, so this runs on a single rank.
 
 	Args:
-		vae (VariationalAutoencoder): Trained GAVI R autoencoder, plain or KoopmanVariationalAutoencoder.
+		vae (VariationalAutoencoder): Trained GAVI R model: a plain or Koopman VAE, or a JEPA or Koopman JEPA (``jepa_R``).
 		data (Dataset): Ordered snapshots the DMD is fitted on (usually the training data of ``vae_R``).
 		t (np.ndarray): Instants to predict, in time steps from the first snapshot of ``data`` (Nt,).
 		method (str, optional): ``'dmd'``, ``'opt'``, ``'bop'`` or ``'koopman'`` (default: ``'dmd'``).
@@ -503,7 +509,7 @@ def dmd_R(vae,data:Dataset,t:np.ndarray,*,method:str='dmd',r:int=None,delays:int
 			if value is not None and value != koop[name]: raiseError(f'GAVI.dmd_R: {name}={value!r} differs from the {name}={koop[name]!r} the Koopman autoencoder was trained with')
 		delays, center = koop['delays'], koop['center']
 	else:
-		if method == 'koopman': raiseError('GAVI.dmd_R: method koopman needs a KoopmanVariationalAutoencoder')
+		if method == 'koopman': raiseError('GAVI.dmd_R: method koopman needs a KoopmanVariationalAutoencoder or a KoopmanJEPA')
 		delays = 1 if delays is None else int(delays)
 		center = 'mean' if center is None else center
 		if center not in ('mean','affine','none'): raiseError(f'GAVI.dmd_R: unknown center <{center}>, use mean, affine or none')
@@ -538,3 +544,211 @@ def dmd_R(vae,data:Dataset,t:np.ndarray,*,method:str='dmd',r:int=None,delays:int
 		return np.ascontiguousarray(mean[:ldim].real.T), res
 	Z = dmd_forecast(Phi, muReal, muImag, bJov, t, X_mean=X_mean)
 	return np.ascontiguousarray(Z[:ldim].real.T), res
+
+
+## GAVI-JEPA: a JEPA in place of the VAE on R
+JEPA_SETTINGS         = tuple(JEPA_DEFAULTS)
+KOOPMAN_JEPA_SETTINGS = tuple(KOOPMAN_JEPA_DEFAULTS)
+
+def _build_jepa_R(arch:dict,jepa:dict,koopman:dict,device:str=None):
+	r'''
+	JEPA or Koopman JEPA of the GAVI R matrix from its architecture: the encoder and the
+	decoder of the GAVI R-VAE (the encoder returns the latent vector) and, for the nonlinear
+	JEPA, a LatentPredictor.
+	'''
+	activ      = _activation_from_str(arch['activation'])
+	activation = [activ for _ in range(arch['nlayers'] + 2)]
+	encoder    = Encoder1D(arch['nlayers'], arch['latent_dim'], arch['nmod'], arch['input_chan'], arch['conv_chan'], arch['kernel'],
+	                       arch['padding'], activation, arch['hid_dim'], batch_norm=arch['batch_norm'], vae=False)
+	decoder    = Decoder1D(arch['nlayers'], arch['latent_dim'], arch['nmod'], arch['input_chan'], arch['conv_chan'], arch['kernel'],
+	                       arch['padding'], activation, arch['hid_dim'], batch_norm=arch['batch_norm'])
+	if koopman is not None:
+		return KoopmanJEPA(arch['latent_dim'], (arch['nmod'],), arch['input_chan'], encoder, decoder, jepa=jepa, koopman=koopman, device=device)
+	delays     = int((jepa or {}).get('delays', 1))
+	predictor  = LatentPredictor(arch['latent_dim'], delays, arch['pred_layers'], arch['pred_hidden'], activation=_activation_from_str(arch['activation']),
+	                             residual=arch['pred_residual'], device=device)
+	return JEPA(arch['latent_dim'], (arch['nmod'],), arch['input_chan'], encoder, decoder, predictor=predictor, jepa=jepa, device=device)
+
+
+@cr('GAVI.jepa_R')
+def jepa_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,nlayers:int=3,conv_chan:int=64,hid_dim:int=32,kernel:int=4,padding:int=1,func:object=silu(),
+		pred_layers:int=1,pred_hidden:int=64,pred_residual:bool=True,lr:float=5e-4,decoder_epochs:int=None,decoder_lr:float=None,batch_size:int=64,
+		seed:int=None,BASEDIR:str='./',modelstr:str='gavi_R_jepa',jepa:dict=None,koopman:dict=None,device:str=None):
+	r"""
+	GAVI-JEPA: a joint embedding predictive architecture on the B matrix of the randomized
+	QR factorization, in place of the GAVI R-VAE.
+
+	The encoder and the decoder are those of :func:`vae_R` (the encoder returns the latent
+	vector). Without ``koopman`` the model is a :class:`pyLOM.NN.JEPA`, whose latent space is
+	advanced by a :class:`pyLOM.NN.LatentPredictor` (forecast with :func:`forecast_R`). With
+	``koopman`` it is a :class:`pyLOM.NN.KoopmanJEPA`, whose latent space is advanced by a linear
+	operator (forecast with :func:`dmd_R`, or :func:`forecast_R`, which calls it).
+
+	The snapshots of ``data`` (and ``eval_data``) must be ordered in time and equispaced. With
+	``rec_weight = 0`` in the JEPA settings (a pure JEPA, the default) the decoder is fitted
+	afterwards on the frozen encoder, for ``decoder_epochs`` with ``decoder_lr`` and batches of
+	``batch_size``. With ``rec_weight > 0`` it is trained with the JEPA. Both stages write the
+	same checkpoint, and the configuration is written at the end.
+
+	Args:
+		data (Dataset): R matrix, snapshots ordered in time.
+		latent_dim (int): Number of latent vectors.
+		eval_data (Dataset, optional): Held out snapshots, ordered in time, for the validation loss (default: ``None``).
+		nepochs (int, optional): Number of training epochs of the JEPA (default: ``2500``).
+		nlayers (int, optional): Number of convolutional layers in the encoder and the decoder (default: ``3``).
+		conv_chan (int, optional): Filter channels of the first convolutional layer, doubled at each following layer (default: ``64``).
+		hid_dim (int, optional): Neurons of the linear layer between the convolutions and the latent space (default: ``32``).
+		kernel (int, optional): Kernel size of the convolutional layers (default: ``4``).
+		padding (int, optional): Padding of the convolutional layers (default: ``1``).
+		func (object, optional): Activation function of the encoder, the decoder and the predictor (default: ``silu()``).
+		pred_layers (int, optional): ``n_layers`` of the predictor MLP, which has ``pred_layers + 1`` hidden layers (default: ``1``).
+		pred_hidden (int, optional): Neurons of each hidden layer of the predictor (default: ``64``).
+		pred_residual (bool, optional): The predictor predicts the increment of the last latent vector (default: ``True``).
+		lr (float, optional): Learning rate of the JEPA (default: ``5e-4``).
+		decoder_epochs (int, optional): Epochs of the decoder fit when ``rec_weight = 0`` (default: ``None``, ``nepochs``).
+		decoder_lr (float, optional): Learning rate of the decoder fit (default: ``None``, ``lr``).
+		batch_size (int, optional): Batch size of the decoder fit (default: ``64``).
+		seed (int, optional): Seed of the weight initialization and, unless the settings give their own, of the window draws (default: ``None``, unseeded).
+		BASEDIR (str, optional): Folder where the checkpoint (``.pth``) and the configuration (``.json``) are written (default: ``'./'``).
+		modelstr (str, optional): File stem of the checkpoint and the configuration, ``latent_dim`` is appended to it (default: ``'gavi_R_jepa'``).
+		jepa (dict, optional): JEPA settings (see :class:`pyLOM.NN.JEPA`) (default: ``None``, all defaults).
+		koopman (dict, optional): Koopman settings (see :class:`pyLOM.NN.KoopmanJEPA`); an empty dict takes all the defaults (default: ``None``, nonlinear JEPA).
+		device (str, optional): Device of the model (default: ``None``, the device of ``select_device``).
+
+	Returns:
+		JEPA: The trained model (a KoopmanJEPA with ``koopman``).
+	"""
+	if seed is not None:
+		torch.manual_seed(seed)
+		if torch.cuda.is_available():
+			torch.cuda.manual_seed_all(seed)
+	arch  = dict(latent_dim=latent_dim, nmod=data.shape[2], input_chan=data.shape[1], nlayers=nlayers, conv_chan=conv_chan, hid_dim=hid_dim,
+	             kernel=kernel, padding=padding, batch_norm=False, activation=_activation_to_str(func),
+	             pred_layers=pred_layers, pred_hidden=pred_hidden, pred_residual=pred_residual)
+	model = _build_jepa_R(arch, {'seed': seed, **(jepa or {})}, koopman, device=device)
+	s     = model.jepa
+	dep   = decoder_epochs if decoder_epochs is not None else nepochs
+	dlr   = decoder_lr if decoder_lr is not None else lr
+	model.gavi_config = dict(
+		model    = 'kjepa' if koopman is not None else 'jepa',
+		**arch,
+		jepa     = {k: v for k, v in s.items() if k in JEPA_SETTINGS},
+		koopman  = {k: v for k, v in s.items() if k in KOOPMAN_JEPA_SETTINGS} if koopman is not None else None,
+		training = dict(nepochs=nepochs, lr=lr, decoder_epochs=dep if s['rec_weight'] == 0 else 0, decoder_lr=dlr, batch_size=batch_size,
+		                seed=seed, validated=eval_data is not None),
+	)
+	MODELSTR = "%s_%i" % (modelstr, latent_dim)
+	model.fit(data, eval_dataset=eval_data, epochs=nepochs, lr=lr, BASEDIR=BASEDIR, MODELSTR=MODELSTR)
+	if s['rec_weight'] == 0:
+		model.fit_decoder(data, eval_dataset=eval_data, epochs=dep, lr=dlr, batch_size=batch_size, pin_memory=False, BASEDIR=BASEDIR, MODELSTR=MODELSTR)
+	save_jepa_R(model, BASEDIR=BASEDIR, modelstr=modelstr, save_weights=False)
+	return model
+
+
+@cr('GAVI.save_jepa_R')
+def save_jepa_R(model,BASEDIR:str='./',modelstr:str='gavi_R_jepa',save_weights:bool=False,**extra):
+	r"""
+	Save a GAVI-JEPA configuration so it can be reloaded with :func:`load_jepa_R` (or
+	:func:`load_vae_R`, which recognizes it). Same as :func:`save_vae_R` with the JEPA file stem.
+
+	Args:
+		model (JEPA): model returned by :func:`jepa_R`.
+		BASEDIR (str, optional): output folder (default: ``"./"``).
+		modelstr (str, optional): file stem (default: ``"gavi_R_jepa"``).
+		save_weights (bool, optional): also write the ``.pth`` (default: ``False``, ``jepa_R`` already writes it).
+		**extra: extra JSON-serializable provenance stored under ``"extra"``.
+
+	Returns:
+		str: path to the JSON file written.
+	"""
+	return save_vae_R(model, BASEDIR=BASEDIR, modelstr=modelstr, save_weights=save_weights, **extra)
+
+
+@cr('GAVI.load_jepa_R')
+def load_jepa_R(latent_dim:int,*,BASEDIR:str='./',modelstr:str='gavi_R_jepa',strict:bool=True,device:str=None):
+	r"""
+	Load a trained GAVI-JEPA (no training), from ``<BASEDIR>/<modelstr>_<latent_dim>.json``
+	and the ``.pth`` with the same stem, both written by :func:`jepa_R`.
+
+	Args:
+		latent_dim (int): Number of latent vectors.
+		BASEDIR (str, optional): Folder holding the ``.pth`` and ``.json`` (default: ``'./'``).
+		modelstr (str, optional): File stem (default: ``'gavi_R_jepa'``).
+		strict (bool, optional): Passed to ``load_state_dict`` (default: ``True``).
+		device (str, optional): Device of the model (default: ``None``, the device of ``select_device``).
+
+	Returns:
+		JEPA: Model with the weights loaded, in eval mode, with ``model.gavi_config`` reattached; a KoopmanJEPA when the configuration holds Koopman settings.
+	"""
+	pthfile, cfgfile = _gavi_paths(BASEDIR, modelstr, latent_dim)
+	for fname in (cfgfile, pthfile):
+		if not os.path.isfile(fname):
+			raiseError('GAVI.load_jepa_R: file <%s> not found' % fname)
+	with open(cfgfile, 'r') as f:
+		cfg = json.load(f)
+	if cfg.get('model') not in ('jepa','kjepa'): raiseError('GAVI.load_jepa_R: <%s> is not a GAVI-JEPA configuration' % cfgfile)
+	model = _build_jepa_R(cfg, cfg.get('jepa'), cfg.get('koopman') if cfg['model'] == 'kjepa' else None, device=device)
+	state = torch.load(pthfile, map_location=model._device, weights_only=True)
+	# Use the precision the weights were saved with
+	model.to(next(iter(state.values())).dtype)
+	model.load_state_dict(state, strict=strict)
+	model.eval()
+	model.gavi_config = cfg
+	return model
+
+
+@cr('GAVI.forecast_R')
+def forecast_R(model,data:Dataset,t:np.ndarray,*,method:str=None,start:str='last',batch_size:int=None,**dmd_args):
+	r"""
+	Latent forecast of any GAVI R model (plain or Koopman VAE, JEPA or Koopman JEPA), to decode
+	with ``model.decode``::
+
+		lat, res   = pyLOM.NN.GAVI.forecast_R(model, train, np.arange(ntrain, ntrain+nforecast))
+		R_forecast = model.decode(lat)
+
+	The time counts steps from the first snapshot of ``data``, as in :func:`dmd_R`.
+
+	Methods:
+
+	* ``'predictor'``: the predictor of a nonlinear JEPA, rolled out from an embedded state of
+	  ``data``: the last one (``start='last'``, a forecast, integer t of N or more) or the first
+	  one (``start='first'``, a free rollout through the instants of ``data`` and beyond, any
+	  integer t of 0 or more; the first ``delays`` instants are the encoded latent vectors).
+	* ``'dmd'``, ``'opt'``, ``'bop'`` and ``'koopman'``: :func:`dmd_R`, with ``dmd_args``.
+
+	The default method is ``'predictor'`` for a nonlinear JEPA and ``'dmd'`` otherwise.
+
+	Args:
+		model (object): Trained GAVI R model.
+		data (Dataset): Ordered snapshots the forecast starts from (usually the training data).
+		t (np.ndarray): Instants to predict, in time steps from the first snapshot of ``data`` (Nt,).
+		method (str, optional): ``'predictor'``, ``'dmd'``, ``'opt'``, ``'bop'`` or ``'koopman'`` (default: ``None``, see above).
+		start (str, optional): Start of the predictor rollout, ``'last'`` or ``'first'`` (default: ``'last'``).
+		batch_size (int, optional): Snapshots encoded per pass (default: ``None``, all at once).
+		**dmd_args: Arguments of :func:`dmd_R` (``r``, ``delays``, ``center``, ``svd_method``, ``dmd_kw``, ``forecast_kw``).
+
+	Returns:
+		tuple[np.ndarray, dict]: Predicted latent vectors (Nt, latent_dim), and the results (those of :func:`dmd_R`, or ``method``, ``start`` and ``delays`` for the predictor).
+	"""
+	is_nl = isinstance(model, JEPA) and not isinstance(model, KoopmanJEPA)
+	if method is None: method = 'predictor' if is_nl else 'dmd'
+	if method != 'predictor':
+		return dmd_R(model, data, t, method=method, batch_size=batch_size, **dmd_args)
+	if MPI_SIZE > 1: raiseError('GAVI.forecast_R: the latent space is the same on every rank and its forecast is serial; run on a single rank')
+	if not is_nl: raiseError('GAVI.forecast_R: method predictor needs a nonlinear JEPA')
+	if dmd_args: raiseError('GAVI.forecast_R: method predictor takes no DMD arguments, got %s' % sorted(dmd_args))
+	if start not in ('last','first'): raiseError(f'GAVI.forecast_R: unknown start <{start}>, use last or first')
+	t = np.atleast_1d(np.asarray(t))
+	if np.any(t != np.round(t)): raiseError('GAVI.forecast_R: method predictor needs integer instants')
+	t = t.astype(int)
+	d = model.jepa['delays']
+	z = model.latent_space(data, batch_size=batch_size).cpu().numpy()
+	n = z.shape[0]
+	s0 = n - d if start == 'last' else 0
+	if start == 'last' and t.min() < n: raiseError(f'GAVI.forecast_R: start last only forecasts, at integer t of {n} or more')
+	if t.min() < 0: raiseError('GAVI.forecast_R: negative instants')
+	state = koopman_embed(torch.as_tensor(z[s0:s0+d]), d)[0]
+	last  = s0 + d - 1
+	pred  = model.rollout(state, max(0, int(t.max()) - last))
+	full  = np.concatenate([z[:last+1], pred], axis=0).astype(z.dtype)
+	return np.ascontiguousarray(full[t]), dict(method='predictor', start=start, delays=d)

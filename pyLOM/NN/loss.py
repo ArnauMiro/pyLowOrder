@@ -4,7 +4,7 @@
 #
 # NN loss functions.
 #
-# Last rev: 11/12/2026
+# Last rev: 18/12/2026
 
 import torch 
 
@@ -460,27 +460,62 @@ def _koopman_err(pred, target, norm, eps):
     den = target.pow(2).mean(dim=0) if norm == 'halder' else target.var(dim=0, unbiased=False)
     return (d2/(den + eps)).mean()
 
-def _koopman_rollout(y, step, horizon, decay, norm, eps):
+def _koopman_rollout(y, step, horizon, decay, norm, eps, target=None):
     r"""
     Weighted multistep error of ``step`` applied to the rows of y, and the predictions.
-    Prediction k starts from every row that has a target k steps later.
+    Prediction k starts from every row that has a target k steps later. The targets are
+    the rows of y, or of ``target`` when given (same shape as y).
     """
     n, preds = y.shape[0], []
+    tgt = y if target is None else target
     w   = decay**torch.arange(horizon, dtype=y.dtype, device=y.device)
     w   = w/w.sum()
     p   = y[:-1]
     err = 0.
     for k in range(1, horizon+1):
         p   = step(p)
-        err = err + w[k-1]*_koopman_err(p, y[k:k+p.shape[0]], norm, eps)
+        err = err + w[k-1]*_koopman_err(p, tgt[k:k+p.shape[0]], norm, eps)
         preds.append(p)
         p   = p[:n-k-1]
     return err, preds
 
+def latent_rollout_loss(z, step, *, target=None, delays=1, horizon=1, decay=1., norm='fluct', eps=1e-6):
+    r"""
+    Multistep loss of a latent window advanced by any step function, linear or not.
+
+    The window is embedded with ``delays`` (layout of ``pyLOM.DMD.hankel``) and ``step``
+    is rolled out ``horizon`` steps from every instant, as in :func:`koopman_loss`, with
+    the same weights and normalization. The predictions are compared with the embedded
+    window itself or, when given, with the embedded ``target`` (e.g. the latent vectors of
+    the target encoder of a JEPA).
+
+    Args:
+        z (torch.Tensor): Latent window, one row per instant, shape (n, r).
+        step (callable): Maps a batch of embedded states, shape (p, r*d), to the next ones.
+        target (torch.Tensor, optional): Target window, shape (n, r) (default: ``None``, the window itself).
+        delays (int, optional): Number of delays d (default: ``1``).
+        horizon (int, optional): Number of rollout steps (default: ``1``).
+        decay (float, optional): Weight ratio between consecutive steps (default: ``1.``).
+        norm (str, optional): ``'fluct'``, ``'halder'`` or ``'mse'`` (default: ``'fluct'``).
+        eps (float, optional): Floor of the normalizing energy (default: ``1e-6``).
+
+    Returns:
+        tuple[torch.Tensor, list]: The loss and the list of the predictions of each step.
+    """
+    y  = koopman_embed(z, delays)
+    yt = koopman_embed(target, delays) if target is not None else None
+    return _koopman_rollout(y, step, horizon, decay, norm, eps, target=yt)
+
 def koopman_loss(z, A=None, c=None, *, delays=1, center='affine', horizon=1, decay=1., norm='fluct',
-                 ridge=1e-6, fit_fraction=1., eps=1e-6, B=None):
+                 ridge=1e-6, fit_fraction=1., eps=1e-6, B=None, target=None):
     r"""
     Koopman loss of an ordered latent window: how well a linear operator advances it.
+
+    With ``target`` (a JEPA), the operator advances the window ``z`` of the online encoder
+    and the predictions are compared with the window ``target`` of the target encoder,
+    embedded and centered in the same way (each window with its own mean for
+    ``center='mean'``). The least squares fit then maps each state of ``z`` to the next
+    state of ``target``.
 
     The window is embedded with ``delays`` (layout of ``pyLOM.DMD.hankel``) and centered:
     ``'affine'`` fits y_{t+1} = A y_t + c, ``'mean'`` removes the mean of the window
@@ -507,28 +542,58 @@ def koopman_loss(z, A=None, c=None, *, delays=1, center='affine', horizon=1, dec
         fit_fraction (float, optional): Share of the window used to fit A by least squares (default: ``1.``).
         eps (float, optional): Floor of the normalizing energy (default: ``1e-6``).
         B (torch.Tensor, optional): Backward operator; when given, the same rollout backward in time is also returned (default: ``None``).
+        target (torch.Tensor, optional): Target window, shape (n, r); ``None`` compares with ``z`` itself (default: ``None``).
 
     Returns:
-        dict: ``'loss'`` (scalar), ``'A'`` and ``'c'`` (the operator used), ``'preds'`` (list of the predictions of each step, in the centered embedded space), ``'offset'`` (mean removed with ``'mean'``, else ``None``) and, with B, ``'backward'``.
+        dict: ``'loss'`` (scalar), ``'A'`` and ``'c'`` (the operator used), ``'preds'`` (list of the predictions of each step, in the centered embedded space), ``'offset'`` (mean of ``z`` removed with ``'mean'``, else ``None``) and, with B, ``'backward'``.
     """
     y      = koopman_embed(z, delays)
+    yt     = koopman_embed(target, delays) if target is not None else y
     n      = y.shape[0]
+    nfit   = max(2, int(fit_fraction*n))
     offset = None
     if center == 'mean':
-        nfit   = max(2, int(fit_fraction*n))
         offset = y[:nfit].mean(dim=0, keepdim=True)
+        yt     = yt - yt[:nfit].mean(dim=0, keepdim=True) if target is not None else yt - offset
         y      = y - offset
     if A is None:
-        nfit = max(2, int(fit_fraction*n))
-        A, c = koopman_lstsq(y[:nfit-1], y[1:nfit], affine=center=='affine', ridge=ridge)
+        A, c = koopman_lstsq(y[:nfit-1], yt[1:nfit], affine=center=='affine', ridge=ridge)
     if center != 'affine': c = None
     fwd         = (lambda p: p @ A.T + c) if c is not None else (lambda p: p @ A.T)
-    loss, preds = _koopman_rollout(y, fwd, horizon, decay, norm, eps)
+    loss, preds = _koopman_rollout(y, fwd, horizon, decay, norm, eps, target=yt if target is not None else None)
     out = {'loss': loss, 'A': A, 'c': c, 'preds': preds, 'offset': offset}
     if B is not None:
         bwd = (lambda p: (p - c) @ B.T) if c is not None else (lambda p: p @ B.T)
-        out['backward'], _ = _koopman_rollout(torch.flip(y, dims=(0,)), bwd, horizon, decay, norm, eps)
+        out['backward'], _ = _koopman_rollout(torch.flip(y, dims=(0,)), bwd, horizon, decay, norm, eps,
+                                              target=torch.flip(yt, dims=(0,)) if target is not None else None)
     return out
+
+def vicreg_reg(z, gamma=1., eps=1e-4):
+    r"""
+    Variance and covariance terms of VICReg (Bardes, Ponce and LeCun 2022, ICLR), which
+    keep a reconstruction free latent space from collapsing.
+
+    * variance: mean over the latent dimensions of max(0, gamma - std), so every dimension
+      keeps a standard deviation of at least ``gamma`` over the batch.
+    * covariance: sum of the squared off diagonal entries of the covariance matrix, divided
+      by the latent dimension, so the dimensions carry different information.
+
+    Args:
+        z (torch.Tensor): Latent vectors, one row per sample, shape (n, r) with n of 2 or more.
+        gamma (float, optional): Target standard deviation (default: ``1.``).
+        eps (float, optional): Added to the variance before the square root (default: ``1e-4``).
+
+    Returns:
+        tuple[torch.Tensor, torch.Tensor]: The variance and the covariance terms.
+    """
+    n, r = z.shape
+    if n < 2: raise ValueError('vicreg_reg: at least two latent vectors are needed')
+    c   = z - z.mean(dim=0)
+    var = c.pow(2).sum(dim=0)/(n - 1)
+    std = torch.sqrt(var + eps)
+    cov = c.T @ c/(n - 1)
+    off = cov - torch.diag(torch.diag(cov))
+    return torch.relu(gamma - std).mean(), off.pow(2).sum()/r
 
 def koopman_reg(kind, A, B=None, target=1., gap=1e-6):
     r"""

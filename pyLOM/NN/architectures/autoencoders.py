@@ -4,7 +4,7 @@
 #
 # Autoencoder architecture for NN Module
 #
-# Last rev: 10/12/2026
+# Last rev: 18/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -903,7 +903,141 @@ def _message_kvae(epoch, epochs, train, va_loss):
         epoch+1, epochs, train['loss'], train['mse'], train['kld'], train['koop'], train['weight'], va_loss)
 
 
-class KoopmanVariationalAutoencoder(VariationalAutoencoder):
+class KoopmanOperatorMixin:
+    r"""
+    Koopman operator of a model whose latent space evolves linearly in time: shared by
+    :class:`KoopmanVariationalAutoencoder` and :class:`pyLOM.NN.KoopmanJEPA`.
+
+    The model must hold the Koopman settings in ``self.koopman`` (``operator``, ``delays``,
+    ``center``, ``ridge``, ``reg``, ``run_lengths``, ``latent_batch``), its latent dimension in
+    ``self.lat_dim`` and a ``latent_space(dataset, sample=False, batch_size=None)`` method.
+    """
+    def _koopman_parameters(self, m):
+        r'''
+        Parameters of the learned operator of size m: A for ``'trainable'``, sigma and zeta for
+        ``'stable'``, c for an affine learned operator and B for ``reg='consistency'``.
+        '''
+        s, dtype = self.koopman, self._dtype
+        if s['operator'] == 'trainable':
+            self.koopman_A = nn.Parameter(torch.eye(m, dtype=dtype))
+        if s['operator'] == 'stable':
+            # A nonzero damping, since the gradient of -sigma**2 vanishes at 0
+            self.koopman_sigma = nn.Parameter(torch.full((m,), 1e-2, dtype=dtype))
+            self.koopman_zeta  = nn.Parameter(torch.zeros((m-1,), dtype=dtype))
+        if s['operator'] != 'lstsq' and s['center'] == 'affine':
+            self.koopman_c = nn.Parameter(torch.zeros((m,), dtype=dtype))
+        if s.get('reg') == 'consistency':
+            self.koopman_B = nn.Parameter(torch.eye(m, dtype=dtype))
+
+    @property
+    def _kdtype(self):
+        r'''
+        Precision of the Koopman term: double for a double precision model, single otherwise.
+        '''
+        return torch.float64 if self._dtype == torch.float64 else torch.float32
+
+    def operator(self):
+        r"""
+        Learned operator of ``'trainable'`` and ``'stable'``.
+
+        Returns:
+            tuple[torch.Tensor, torch.Tensor]: A and c (``None`` unless ``center='affine'``); both ``None`` for ``'lstsq'``, whose operator depends on the data (see ``koopman_operator``).
+        """
+        op = self.koopman['operator']
+        if op == 'lstsq': return None, None
+        A  = self.koopman_A if op == 'trainable' else koopman_stable(self.koopman_sigma, self.koopman_zeta)
+        return A, getattr(self, 'koopman_c', None)
+
+    @torch.no_grad()
+    def koopman_operator(self, dataset=None, run_lengths=None):
+        r"""
+        Koopman operator, as numpy arrays.
+
+        For ``'trainable'`` and ``'stable'`` it is the learned one. For ``'lstsq'`` it is fitted
+        on the latent means of ``dataset`` (each run on its own) with the delays, centering and
+        ridge of the training: the exact DMD operator of the latent space.
+
+        Args:
+            dataset (torch.utils.data.Dataset, optional): Ordered snapshots, needed by ``'lstsq'`` (default: ``None``).
+            run_lengths (list, optional): Lengths of the runs of ``dataset`` (default: ``None``, one run).
+
+        Returns:
+            tuple[np.ndarray, np.ndarray]: A, shape (m, m) with m = latent_dim*delays, and c, shape (m,), or ``None`` unless ``center='affine'``.
+        """
+        s = self.koopman
+        if s['operator'] != 'lstsq':
+            A, c = self.operator()
+            return A.cpu().numpy(), (c.cpu().numpy() if c is not None else None)
+        if dataset is None: raiseError('%s.koopman_operator: operator=\'lstsq\' needs a dataset' % type(self).__name__)
+        z = self.latent_space(dataset, sample=False, batch_size=s['latent_batch']).to(self._kdtype)
+        Y0, Y1 = [], []
+        for a, n in _runs_of(len(dataset), run_lengths):
+            y = koopman_embed(z[a:a+n], s['delays'])
+            if s['center'] == 'mean': y = y - y.mean(dim=0, keepdim=True)
+            Y0.append(y[:-1])
+            Y1.append(y[1:])
+        A, c = koopman_lstsq(torch.cat(Y0), torch.cat(Y1), affine=s['center'] == 'affine', ridge=s['ridge'])
+        return A.cpu().numpy(), (c.cpu().numpy() if c is not None else None)
+
+    @torch.no_grad()
+    def koopman_forecast(self, dataset, steps, run_lengths=None):
+        r"""
+        Forecast the latent means past the end of a dataset with the Koopman operator.
+
+        The rollout starts from the last embedded state of the dataset (of its last run).
+        For ``'lstsq'`` the operator is fitted on the dataset (``koopman_operator``).
+
+        Args:
+            dataset (torch.utils.data.Dataset): Ordered snapshots.
+            steps (int): Number of steps to forecast.
+            run_lengths (list, optional): Lengths of the runs of ``dataset`` (default: ``None``, one run).
+
+        Returns:
+            np.ndarray: Forecast latent means, shape (steps, latent_dim).
+        """
+        s, r   = self.koopman, self.lat_dim
+        A, c   = self.koopman_operator(dataset, run_lengths)
+        a, n   = _runs_of(len(dataset), run_lengths)[-1]
+        y      = koopman_embed(self.latent_space(dataset, sample=False, batch_size=s['latent_batch'])[a:a+n], s['delays']).cpu().numpy().astype(A.dtype)
+        offset = y.mean(axis=0) if s['center'] == 'mean' else np.zeros(y.shape[1], dtype=A.dtype)
+        p, out = y[-1] - offset, []
+        for _ in range(steps):
+            p = A @ p + (c if c is not None else 0)
+            out.append((p + offset)[(s['delays']-1)*r:])
+        return np.array(out)
+
+    def koopman_snapshots(self, latent):
+        r"""
+        Snapshot matrix of a latent sequence for ``pyLOM.DMD.run``, embedded as in the training.
+
+        The rows are the embedded state (layout of ``pyLOM.DMD.hankel``) plus, with
+        ``center='affine'``, a row of ones, which DMD carries as a mode of eigenvalue 1.
+        Run DMD with ``remove_mean=True`` for ``center='mean'`` and ``remove_mean=False``
+        otherwise; the first latent_dim rows of a DMD reconstruction are the latent vectors.
+
+        Args:
+            latent (torch.Tensor or np.ndarray): Latent means, one row per instant, shape (n, latent_dim).
+
+        Returns:
+            np.ndarray: Snapshot matrix, shape (latent_dim*delays (+1), n-delays+1).
+        """
+        z = torch.as_tensor(np.asarray(latent.cpu() if torch.is_tensor(latent) else latent))
+        X = koopman_embed(z, self.koopman['delays']).T.numpy()
+        if self.koopman['center'] == 'affine': X = np.vstack([X, np.ones((1, X.shape[1]), dtype=X.dtype)])
+        return np.ascontiguousarray(X)
+
+    def _record_eigs(self, epoch, writer=None):
+        r'''
+        Store the eigenvalues of the operator in ``koopman_history`` and write the largest modulus.
+        '''
+        A, _ = self.koopman_operator(self._train_ref, self.koopman['run_lengths'])
+        lam  = np.linalg.eigvals(A)
+        self.koopman_history.append({'epoch': int(epoch), 'eigenvalues': lam})
+        if writer is not None: writer.add_scalar("Koopman/max_abs_eig", float(np.abs(lam).max()), epoch)
+
+
+
+class KoopmanVariationalAutoencoder(KoopmanOperatorMixin, VariationalAutoencoder):
     r"""
     Variational autoencoder whose latent space is trained to evolve linearly in time,
     so that DMD of the latent space can forecast it.
@@ -986,38 +1120,9 @@ class KoopmanVariationalAutoencoder(VariationalAutoencoder):
     def __init__(self, latent_dim, in_shape, input_channels, encoder, decoder, koopman=None, device=None):
         super(KoopmanVariationalAutoencoder, self).__init__(latent_dim, in_shape, input_channels, encoder, decoder, device)
         self.koopman = _koopman_settings(koopman)
-        s, m, dtype  = self.koopman, latent_dim*self.koopman['delays'], self._dtype
-        if s['operator'] == 'trainable':
-            self.koopman_A = nn.Parameter(torch.eye(m, dtype=dtype))
-        if s['operator'] == 'stable':
-            # A nonzero damping, since the gradient of -sigma**2 vanishes at 0
-            self.koopman_sigma = nn.Parameter(torch.full((m,), 1e-2, dtype=dtype))
-            self.koopman_zeta  = nn.Parameter(torch.zeros((m-1,), dtype=dtype))
-        if s['operator'] != 'lstsq' and s['center'] == 'affine':
-            self.koopman_c = nn.Parameter(torch.zeros((m,), dtype=dtype))
-        if s['reg'] == 'consistency':
-            self.koopman_B = nn.Parameter(torch.eye(m, dtype=dtype))
+        self._koopman_parameters(latent_dim*self.koopman['delays'])
         self.koopman_history = []
         self.to(self._device)
-
-    @property
-    def _kdtype(self):
-        r'''
-        Precision of the Koopman term: double for a double precision model, single otherwise.
-        '''
-        return torch.float64 if self._dtype == torch.float64 else torch.float32
-
-    def operator(self):
-        r"""
-        Learned operator of ``'trainable'`` and ``'stable'``.
-
-        Returns:
-            tuple[torch.Tensor, torch.Tensor]: A and c (``None`` unless ``center='affine'``); both ``None`` for ``'lstsq'``, whose operator depends on the data (see ``koopman_operator``).
-        """
-        op = self.koopman['operator']
-        if op == 'lstsq': return None, None
-        A  = self.koopman_A if op == 'trainable' else koopman_stable(self.koopman_sigma, self.koopman_zeta)
-        return A, getattr(self, 'koopman_c', None)
 
     def _window_ok(self, n):
         r'''
@@ -1122,93 +1227,6 @@ class KoopmanVariationalAutoencoder(VariationalAutoencoder):
             loss = loss + wa*koop + wr*reg + wd*dec
         weight = torch.tensor(wk if wk is not None else 0.)
         return {'loss': loss, 'mse': mse, 'kld': kld, 'koop': koop, 'reg': reg, 'dec': dec, 'weight': weight}
-
-    @torch.no_grad()
-    def koopman_operator(self, dataset=None, run_lengths=None):
-        r"""
-        Koopman operator, as numpy arrays.
-
-        For ``'trainable'`` and ``'stable'`` it is the learned one. For ``'lstsq'`` it is fitted
-        on the latent means of ``dataset`` (each run on its own) with the delays, centering and
-        ridge of the training: the exact DMD operator of the latent space.
-
-        Args:
-            dataset (torch.utils.data.Dataset, optional): Ordered snapshots, needed by ``'lstsq'`` (default: ``None``).
-            run_lengths (list, optional): Lengths of the runs of ``dataset`` (default: ``None``, one run).
-
-        Returns:
-            tuple[np.ndarray, np.ndarray]: A, shape (m, m) with m = latent_dim*delays, and c, shape (m,), or ``None`` unless ``center='affine'``.
-        """
-        s = self.koopman
-        if s['operator'] != 'lstsq':
-            A, c = self.operator()
-            return A.cpu().numpy(), (c.cpu().numpy() if c is not None else None)
-        if dataset is None: raiseError('KoopmanVariationalAutoencoder.koopman_operator: operator=\'lstsq\' needs a dataset')
-        z = self.latent_space(dataset, sample=False, batch_size=s['latent_batch']).to(self._kdtype)
-        Y0, Y1 = [], []
-        for a, n in _runs_of(len(dataset), run_lengths):
-            y = koopman_embed(z[a:a+n], s['delays'])
-            if s['center'] == 'mean': y = y - y.mean(dim=0, keepdim=True)
-            Y0.append(y[:-1])
-            Y1.append(y[1:])
-        A, c = koopman_lstsq(torch.cat(Y0), torch.cat(Y1), affine=s['center'] == 'affine', ridge=s['ridge'])
-        return A.cpu().numpy(), (c.cpu().numpy() if c is not None else None)
-
-    @torch.no_grad()
-    def koopman_forecast(self, dataset, steps, run_lengths=None):
-        r"""
-        Forecast the latent means past the end of a dataset with the Koopman operator.
-
-        The rollout starts from the last embedded state of the dataset (of its last run).
-        For ``'lstsq'`` the operator is fitted on the dataset (``koopman_operator``).
-
-        Args:
-            dataset (torch.utils.data.Dataset): Ordered snapshots.
-            steps (int): Number of steps to forecast.
-            run_lengths (list, optional): Lengths of the runs of ``dataset`` (default: ``None``, one run).
-
-        Returns:
-            np.ndarray: Forecast latent means, shape (steps, latent_dim).
-        """
-        s, r   = self.koopman, self.lat_dim
-        A, c   = self.koopman_operator(dataset, run_lengths)
-        a, n   = _runs_of(len(dataset), run_lengths)[-1]
-        y      = koopman_embed(self.latent_space(dataset, sample=False, batch_size=s['latent_batch'])[a:a+n], s['delays']).cpu().numpy().astype(A.dtype)
-        offset = y.mean(axis=0) if s['center'] == 'mean' else np.zeros(y.shape[1], dtype=A.dtype)
-        p, out = y[-1] - offset, []
-        for _ in range(steps):
-            p = A @ p + (c if c is not None else 0)
-            out.append((p + offset)[(s['delays']-1)*r:])
-        return np.array(out)
-
-    def koopman_snapshots(self, latent):
-        r"""
-        Snapshot matrix of a latent sequence for ``pyLOM.DMD.run``, embedded as in the training.
-
-        The rows are the embedded state (layout of ``pyLOM.DMD.hankel``) plus, with
-        ``center='affine'``, a row of ones, which DMD carries as a mode of eigenvalue 1.
-        Run DMD with ``remove_mean=True`` for ``center='mean'`` and ``remove_mean=False``
-        otherwise; the first latent_dim rows of a DMD reconstruction are the latent vectors.
-
-        Args:
-            latent (torch.Tensor or np.ndarray): Latent means, one row per instant, shape (n, latent_dim).
-
-        Returns:
-            np.ndarray: Snapshot matrix, shape (latent_dim*delays (+1), n-delays+1).
-        """
-        z = torch.as_tensor(np.asarray(latent.cpu() if torch.is_tensor(latent) else latent))
-        X = koopman_embed(z, self.koopman['delays']).T.numpy()
-        if self.koopman['center'] == 'affine': X = np.vstack([X, np.ones((1, X.shape[1]), dtype=X.dtype)])
-        return np.ascontiguousarray(X)
-
-    def _record_eigs(self, epoch, writer=None):
-        r'''
-        Store the eigenvalues of the operator in ``koopman_history`` and write the largest modulus.
-        '''
-        A, _ = self.koopman_operator(self._train_ref, self.koopman['run_lengths'])
-        lam  = np.linalg.eigvals(A)
-        self.koopman_history.append({'epoch': int(epoch), 'eigenvalues': lam})
-        if writer is not None: writer.add_scalar("Koopman/max_abs_eig", float(np.abs(lam).max()), epoch)
 
     @cr('KVAE.fit')
     def fit(
