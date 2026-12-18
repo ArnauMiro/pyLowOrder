@@ -4,12 +4,12 @@
 #
 # Dataset class, reader and reduction routines.
 #
-# Last rev: 30/07/2021
+# Last rev: 17/12/2026
 from __future__ import print_function, division
 
 import numpy as np
 
-from .utils import cr, mem, MPI_SIZE, worksplit, mpi_gather, raiseError
+from .utils import cr, mem, MPI_SIZE, worksplit, mpi_gather, mpi_multiplicity, mpi_unmask, raiseError
 
 
 class PartitionTable(object):
@@ -156,6 +156,49 @@ class PartitionTable(object):
 		# Deal with master and serial
 		offst = 1 if self._master and not MPI_SIZE == 1 else 0
 		return self._nparts + offst == MPI_SIZE
+
+	@cr('PartTable.shared_points')
+	def shared_points(self,order,ndim=1):
+		r'''
+		Weights and owned rows of point data whose points can be repeated on several ranks.
+
+		Data on the points of a mesh repeats the points on the boundaries between
+		partitions on every rank that holds them (finite element convention), so sums over
+		the ranks count them more than once. A point held by k ranks gets the weight 1/k on
+		each of them, and is owned by the lowest one. Passing the weights as W to the
+		reduced order models, or keeping only the owned rows, counts every point once.
+		Collective: every rank must call it.
+
+		Args:
+			order (np.ndarray): Global index of each local point (npoints,).
+			ndim (int, optional): Rows per point; the rows of point p are ndim*p, ..., ndim*p + ndim - 1 (default: ``1``).
+
+		Returns:
+			tuple[np.ndarray, np.ndarray]: Weight 1/k of each local row (npoints*ndim,), and whether this rank owns it (npoints*ndim,).
+		'''
+		k, owned = mpi_multiplicity(order)
+		return np.repeat(1./k,ndim), np.repeat(owned,ndim)
+
+	@cr('PartTable.unmask_points')
+	def unmask_points(self,values,order,ndim=1):
+		r'''
+		Rows of all the local points from the rows of the owned points: the inverse of keeping the owned rows.
+
+		Each repeated point gets the rows of the rank that owns it (see shared_points).
+		Collective: every rank must call it.
+
+		Args:
+			values (np.ndarray): Rows of the owned points, in local order (nowned*ndim,...).
+			order (np.ndarray): Global index of each local point (npoints,).
+			ndim (int, optional): Rows per point (default: ``1``).
+
+		Returns:
+			np.ndarray: Rows of all the local points (npoints*ndim,...).
+		'''
+		k, owned = mpi_multiplicity(order)
+		# The ndim rows of a point are consecutive: move them as one row per point
+		vals = values.reshape((values.shape[0]//ndim,ndim)+values.shape[1:])
+		return mpi_unmask(vals,order,owned,nranks=k).reshape((owned.shape[0]*ndim,)+values.shape[1:])
 
 	@classmethod
 	@cr('PartTable.new')

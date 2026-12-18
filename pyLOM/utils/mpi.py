@@ -11,7 +11,7 @@ import mpi4py, numpy as np
 mpi4py.rc.recv_mprobe = False
 from mpi4py import MPI
 
-from .parall import split
+from .parall import split, worksplit
 from .nvtxp  import nvtxp
 
 MPI_COMM = MPI.COMM_WORLD
@@ -152,6 +152,107 @@ def mpi_alltoallv(sendbuff,sendcounts):
 		MPI_COMM.Alltoallv([sendbuff,sendcounts*rowsize],[recvbuff,recvcounts*rowsize])
 		return recvbuff
 	return sendbuff
+
+
+def _mpi_index_ranges(gids):
+	r'''
+	Ranges of global indices of the ranks: the indices 0 to npointG-1 are split over the ranks with worksplit.
+
+	Collective: every rank must call it.
+
+	Args:
+		gids (np.ndarray): Local global indices (n,).
+
+	Returns:
+		np.ndarray: First index of the range of each rank, and npointG at the end (MPI_SIZE+1,).
+	'''
+	npointG = int(mpi_reduce(int(gids.max())+1 if gids.shape[0] > 0 else 0,op='max',all=True))
+	return np.array([worksplit(0,npointG,irank,nWorkers=MPI_SIZE)[0] for irank in range(MPI_SIZE)]+[npointG],np.int64)
+
+def _mpi_index_rank(gids,bounds):
+	r'''Rank whose range holds each global index, for the ranges of _mpi_index_ranges.'''
+	return np.searchsorted(bounds,gids,side='right') - 1
+
+
+@nvtxp('mpi_multiplicity',color='red')
+def mpi_multiplicity(gids):
+	r'''
+	Number of ranks that hold each entry, and whether this rank owns it, from the global index of each local entry.
+
+	Entries with the same global index on several ranks, such as the points on the
+	boundaries between partitions, are shared: the owner is the lowest rank that holds
+	the entry. Each global index is sent to the rank responsible for a range of
+	indices, which counts them and sends the counts back, so no rank holds an array
+	of all the global indices. Collective: every rank must call it.
+
+	Args:
+		gids (np.ndarray): Global index of each local entry, each one at most once per rank (n,).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Number of ranks that hold each local entry (n,), and whether this rank owns it (n,).
+	'''
+	gids = np.asarray(gids,dtype=np.int64)
+	if MPI_SIZE == 1: return np.ones(gids.shape,np.int64), np.ones(gids.shape,bool)
+	# Send (index, rank) to the rank responsible for each index; the sorted indices are grouped by destination
+	ug, inv = np.unique(gids,return_inverse=True)
+	bounds  = _mpi_index_ranges(gids)
+	istart, iend = int(bounds[MPI_RANK]), int(bounds[MPI_RANK+1])
+	dest    = _mpi_index_rank(ug,bounds)
+	recv = mpi_alltoallv(np.column_stack((ug,np.full(ug.shape,MPI_RANK,np.int64))),np.bincount(dest,minlength=MPI_SIZE))
+	# Count the ranks of each index of the range and find the lowest one
+	g, r  = recv[:,0] - istart, recv[:,1]
+	count = np.bincount(g,minlength=iend-istart)
+	owner = np.full((iend-istart,),MPI_SIZE,np.int64)
+	np.minimum.at(owner,g,r)
+	# Answer each rank, in the order it sent its indices (received grouped by source rank)
+	back = mpi_alltoallv(np.column_stack((count[g],owner[g] == r)).astype(np.int64),np.bincount(r,minlength=MPI_SIZE))
+	return back[inv,0], back[inv,1].astype(bool)
+
+
+@nvtxp('mpi_unmask',color='red')
+def mpi_unmask(values, gids, owned, nranks=None):
+	r'''
+	Rows of all the local entries from the rows of the entries owned by this rank: the inverse of selecting the owned entries.
+
+	Each shared entry gets the row of the rank that owns it (see mpi_multiplicity).
+	Collective: every rank must call it.
+
+	Args:
+		values (np.ndarray): Rows of the owned entries, in local order (nowned,...).
+		gids (np.ndarray): Global index of each local entry (n,).
+		owned (np.ndarray): Whether this rank owns each local entry (n,), as given by mpi_multiplicity.
+		nranks (np.ndarray, optional): Number of ranks that hold each local entry (n,), as given by mpi_multiplicity; with it only the rows of the shared entries are sent (default: ``None``, all the owned rows are sent).
+
+	Returns:
+		np.ndarray: Rows of all the local entries (n,...).
+	'''
+	gids  = np.asarray(gids,dtype=np.int64)
+	owned = np.asarray(owned,dtype=bool)
+	out   = np.empty((gids.shape[0],)+values.shape[1:],dtype=values.dtype)
+	out[owned] = values
+	if MPI_SIZE == 1: return out
+	values = np.ascontiguousarray(values).reshape(values.shape[0],int(np.prod(values.shape[1:],dtype=np.int64)))
+	# Owners send their rows, and the others the indices they need, to the rank responsible for each index
+	bounds   = _mpi_index_ranges(gids)
+	istart, iend = int(bounds[MPI_RANK]), int(bounds[MPI_RANK+1])
+	# Only shared entries are requested: their owners send them (all the owned ones without nranks)
+	osel     = np.ones((int(owned.sum()),),bool) if nranks is None else (np.asarray(nranks) > 1)[owned]
+	og, oidx = np.unique(gids[owned][osel],return_index=True)
+	oidx     = np.flatnonzero(osel)[oidx]
+	odest    = _mpi_index_rank(og,bounds)
+	ng, ninv = np.unique(gids[~owned],return_inverse=True)
+	ndest    = _mpi_index_rank(ng,bounds)
+	rows  = mpi_alltoallv(values[oidx],np.bincount(odest,minlength=MPI_SIZE))
+	rg    = mpi_alltoallv(og,np.bincount(odest,minlength=MPI_SIZE)) - istart
+	table = np.zeros((iend-istart,values.shape[1]),dtype=values.dtype)
+	table[rg] = rows
+	# Requests: indices grouped by source rank; answer each one with the stored row
+	nsend = np.bincount(ndest,minlength=MPI_SIZE)
+	req   = mpi_alltoallv(ng,nsend) - istart
+	rsrc  = mpi_alltoallv(np.full(ng.shape,MPI_RANK,np.int64),nsend)
+	back  = mpi_alltoallv(table[req],np.bincount(rsrc,minlength=MPI_SIZE))
+	out[~owned] = back[ninv].reshape((ninv.shape[0],)+out.shape[1:])
+	return out
 
 
 @nvtxp('mpi_reduce',color='red')

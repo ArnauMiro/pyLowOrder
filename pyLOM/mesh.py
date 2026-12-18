@@ -4,7 +4,7 @@
 #
 # Mesh class, to organize data.
 #
-# Last rev: 26/01/2023
+# Last rev: 17/12/2026
 from __future__ import print_function, division
 
 import os, numpy as np
@@ -217,6 +217,56 @@ class Mesh(object):
 
 		# All the cells at once. Assumes every cell has the same number of edges.
 		return mesh_wall_normals(self._xyz,self._conec,self.normal)
+
+	def point_weights(self,ndim:int=1,dtype=np.double) -> np.ndarray:
+		r'''
+		Weight 1/k of each row of point data, with k the number of ranks that hold the point.
+
+		The points on the boundaries between partitions are repeated on every rank that
+		holds them; pass these weights as W to the reduced order models (times any other
+		weight) to count every point once. All ones in serial. Collective: every rank must
+		call it.
+
+		Args:
+			ndim (int, optional): Rows per point, the components of the field (default: ``1``).
+			dtype (np.dtype, optional): Data type of the weights, that of the data (default: ``np.double``).
+
+		Returns:
+			np.ndarray: Weight of each local row (npoints*ndim,).
+		'''
+		return self.partition_table.shared_points(self.pointOrder,ndim)[0].astype(dtype)
+
+	def owned_points(self,ndim:int=1) -> np.ndarray:
+		r'''
+		Rows of point data owned by this rank: a point repeated on several ranks is owned by the lowest one.
+
+		Keeping the owned rows counts every point once in the error metrics, the gathers
+		and the reduced order models. All true in serial. Collective: every rank must call it.
+
+		Args:
+			ndim (int, optional): Rows per point, the components of the field (default: ``1``).
+
+		Returns:
+			np.ndarray: Whether this rank owns each local row (npoints*ndim,).
+		'''
+		return self.partition_table.shared_points(self.pointOrder,ndim)[1]
+
+	def unmask_points(self,values:np.ndarray,ndim:int=1) -> np.ndarray:
+		r'''
+		Rows of all the local points from the rows of the owned points: the inverse of keeping the owned rows.
+
+		Each repeated point gets the rows of the rank that owns it, for example to turn
+		modes computed on the owned rows into a field of all the local points. Collective:
+		every rank must call it.
+
+		Args:
+			values (np.ndarray): Rows of the owned points, in local order (nowned*ndim,...).
+			ndim (int, optional): Rows per point, the components of the field (default: ``1``).
+
+		Returns:
+			np.ndarray: Rows of all the local points (npoints*ndim,...).
+		'''
+		return self.partition_table.unmask_points(values,self.pointOrder,ndim)
 
 	@cr('Mesh.reshape')
 	def reshape_var(self,var:str,info:dict):
