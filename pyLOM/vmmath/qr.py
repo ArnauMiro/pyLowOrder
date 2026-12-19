@@ -4,7 +4,7 @@
 #
 # Math operations module - QR.
 #
-# Last rev: 27/10/2021
+# Last rev: 18/12/2026
 from __future__ import print_function, division
 
 import numpy as np
@@ -148,6 +148,142 @@ def tsqr(Ai):
 	# Multiply Q1i and QW to obtain Qi
 	Qi = matmul(Q1i, QW)
 	return Qi,R
+
+# Bytes of the row blocks that tsqr_inplace factorizes and multiplies one at a time
+QR_INPLACE_BLOCK_BYTES = 2**27
+
+def tsqr_inplace_blocks(m, n, itemsize, block_rows=0):
+	r'''
+	Row bounds of the blocks that tsqr_inplace works on, the same in the Python and the compiled versions.
+
+	The m rows are split as evenly as possible into blocks of at least block_rows rows,
+	and at least n rows. A single block holds all the rows when there are fewer than
+	twice that many.
+
+	Args:
+		m (int): Number of local rows.
+		n (int): Number of columns.
+		itemsize (int): Bytes of an element.
+		block_rows (int, optional): Rows of a block; 0 picks the rows of QR_INPLACE_BLOCK_BYTES (default: ``0``).
+
+	Returns:
+		np.ndarray: Bounds of the blocks (nblocks+1,), from 0 to m.
+	'''
+	if block_rows <= 0: block_rows = -(-QR_INPLACE_BLOCK_BYTES//max(n*itemsize,1))
+	block_rows = max(block_rows,n,1)
+	nblocks    = max(1,m//block_rows)
+	return np.array([(k*m)//nblocks for k in range(nblocks+1)],dtype=np.int64)
+
+@cr('math.tsqr_inplace')
+def tsqr_inplace(Ai, block_rows=0):
+	r'''
+	Parallel tall and skinny QR factorization that writes Q over A.
+
+	The factorization of tsqr (Algorithm 1 of Demmel et al., 2012, with the same
+	reduction tree over the ranks, the same handling of empty partitions and the
+	same signs), for matrices too large to keep A and Q at the same time. Each rank
+	factorizes its rows in blocks (a sequential TSQR inside the rank: the QR of every
+	block, then the QR of their stacked R) and writes Q over A, block by block, so
+	besides A it needs about three blocks and some small matrices, where tsqr needs
+	about four times A.
+
+	With a single block on each rank (up to QR_INPLACE_BLOCK_BYTES of data, 128 MiB,
+	or less than twice that) Q and R are bitwise those of tsqr. With several blocks
+	the local factorization runs the same operations in another order, so Q and R
+	match those of tsqr to rounding.
+
+	Args:
+		Ai (np.ndarray): Local rows of matrix A (Mi,N), C contiguous, with Mi >= N or Mi = 0 on every rank. Overwritten with Q.
+		block_rows (int, optional): Rows of a block (at least N); 0 picks the rows of QR_INPLACE_BLOCK_BYTES (default: ``0``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local rows of Q (Mi,N), stored in Ai, and the matrix R (N,N), the same on every rank.
+	'''
+	m, n = Ai.shape
+	if 0 < m < n: raiseError(f'TSQR needs at least as many rows as columns on each rank with rows, but this rank has {m} rows and {n} columns. Use svd instead, or fewer ranks.')
+	if not Ai.flags['C_CONTIGUOUS']: raiseError('tsqr_inplace needs a C contiguous matrix, as it writes Q over it')
+	p = cp if type(Ai) is cp.ndarray else np
+	# 1: QR factorization of the rows of this rank, block by block, written over Ai
+	bounds  = tsqr_inplace_blocks(m,n,Ai.dtype.itemsize,block_rows)
+	nblocks = bounds.shape[0] - 1
+	if nblocks == 1:
+		Q1i, R = qr(Ai)
+		Ai[:]  = Q1i
+		del Q1i
+	else:
+		Rs = p.zeros((nblocks*n,n),Ai.dtype)
+		for k in range(nblocks):
+			Q1b, Rb = qr(Ai[bounds[k]:bounds[k+1]])
+			Ai[bounds[k]:bounds[k+1]] = Q1b
+			Rs[k*n:(k+1)*n,:] = Rb
+			del Q1b
+		# QR of the stacked R of the blocks: the R of this rank and a factor for each block
+		Q2s, R = qr(Rs)
+		del Rs
+	# 2: reduction of the R of the ranks along the binary tree, as in tsqr
+	nextPower = next_power_of_2(MPI_SIZE)
+	nlevels   = int(np.log2(nextPower))
+	QW        = p.eye(n, dtype = Ai.dtype)
+	C         = p.zeros((2*n, n), Ai.dtype)
+	Q2l       = p.zeros((2*n*nlevels, n), Ai.dtype)
+	blevel    = 1
+	for ilevel in range(nlevels):
+		# Store R in the upper part of the C matrix
+		C[:n, :] = R
+		# Decide who sends and who receives, use R as buffer
+		prank = MPI_RANK ^ blevel
+		if MPI_RANK & blevel:
+			if prank < MPI_SIZE:
+				mpi_send(R, prank)
+		else:
+			if prank < MPI_SIZE:
+				R = mpi_recv(source = prank)
+				if C[:n, :].any():
+					# Store R in the lower part of the C matrix
+					C[n:, :] = R
+					# QR from the C matrix, reuse C and R
+					Q2i, R = qr(C)
+					# Store Q2i from this level
+					Q2l[2*n*ilevel:2*n*ilevel+2*n, :] = Q2i
+				else:
+					# This rank and the ranks it received from hold no rows (empty partitions, zero R):
+					# keep the partner's R and pass all of Q to it, Q2i = [0; I]
+					Q2l[2*n*ilevel+n:2*n*ilevel+2*n, :] = p.eye(n, dtype = Ai.dtype)
+		blevel <<= 1
+	# Broadcast R and the part of Q of each rank
+	if MPI_SIZE > 1:
+		blevel = 1 << (nlevels - 1)
+		mask   = blevel - 1
+	for ilevel in reversed(range(nlevels)):
+		if MPI_RANK & mask == 0:
+			# Obtain Q2i for this level - use C as buffer
+			C   = Q2l[2*n*ilevel:2*n*ilevel+2*n, :]
+			Q2i = matmul(C, QW)
+			prank = MPI_RANK^blevel
+			if MPI_RANK & blevel:
+				if prank < MPI_SIZE:
+					C = mpi_recv(source = prank)
+					# Recover R from the upper part of C and QW from the lower part
+					R  = C[:n, :]
+					QW = C[n:, :]
+			else:
+				if prank < MPI_SIZE:
+					# Store R in the upper part and Q2i on the lower part, Q2i of this rank to QW
+					C[:n, :] = R
+					C[n:, :] = Q2i[n:, :]
+					QW       = Q2i[:n, :]
+					mpi_send(C, prank)
+		blevel >>= 1
+		mask   >>= 1
+	# 3: Q of this rank, Qi = Q1i QW, written over Ai block by block. With several blocks
+	# the factor of block k is its part of the QR of the stacked R, times QW
+	if nblocks == 1:
+		if MPI_SIZE > 1: Ai[:] = matmul(Ai, p.ascontiguousarray(QW))
+	else:
+		for k in range(nblocks):
+			Wk = matmul(p.ascontiguousarray(Q2s[k*n:(k+1)*n,:]), p.ascontiguousarray(QW))
+			Ai[bounds[k]:bounds[k+1]] = matmul(Ai[bounds[k]:bounds[k+1]], Wk)
+	return Ai, R
 
 def qr_streaming(Ai, r, q, seed, local):
 	r'''

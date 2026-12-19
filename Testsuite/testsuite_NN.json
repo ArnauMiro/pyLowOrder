@@ -202,6 +202,17 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"GAVI_QR_Cylinder": {
+		"name"   : "GAVI exact QR methods Cylinder 2D",
+		"module" : "NN",
+		"file"   : "runs/tsuite_tsqr.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"block_rows":5000,"gavi":true},
+		"nprocs" : 2,
+		"reset"  : false,
+		"active" : true
+	},
 	"JEPA_Rotation": {
 		"name"   : "GAVI-JEPA synthetic rotation",
 		"module" : "NN",

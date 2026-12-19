@@ -103,9 +103,12 @@ cdef extern from "averaging.h" nogil:
 	cdef void c_dtemporal_variance   "dtemporal_variance"(double *out, double *X, double *X_mean, const int m, const int n)
 	cdef void c_dnorm_variance       "dnorm_variance"(double *out, double *Xnomean, double *X_var, const int m, const int n)
 cdef extern from "qr.h" nogil:
+	# Row blocks of the in-place TSQR
+	cdef int c_tsqr_inplace_nblocks  "tsqr_inplace_nblocks"(const int m, const int n, const int itemsize, int block_rows)
 	# Single precision
 	cdef int c_sqr                   "sqr"(float *Q, float *R, float *A,  const int m, const int n)
 	cdef int c_stsqr                 "stsqr"(float *Qi, float *R, float *Ai, const int m, const int n)
+	cdef int c_stsqr_inplace         "stsqr_inplace"(float *Ai, float *R, const int m, const int n, const int block_rows)
 	cdef int c_srandomized_qr        "srandomized_qr"(float *Qi, float *B, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
 	cdef int c_slocal_randomized_qr  "slocal_randomized_qr"(float *Qi, float *B, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
 	cdef int c_sinit_randomized_qr   "sinit_randomized_qr"(float *Qi, float *B, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
@@ -113,6 +116,7 @@ cdef extern from "qr.h" nogil:
 	# Double precision
 	cdef int c_dqr                   "dqr"(double *Q, double *R, double *A, const int m, const int n)
 	cdef int c_dtsqr                 "dtsqr"(double *Qi, double *R, double *Ai, const int m, const int n)
+	cdef int c_dtsqr_inplace         "dtsqr_inplace"(double *Ai, double *R, const int m, const int n, const int block_rows)
 	cdef int c_drandomized_qr        "drandomized_qr" (double *Qi, double *R, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
 	cdef int c_dlocal_randomized_qr  "dlocal_randomized_qr" (double *Qi, double *R, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
 	cdef int c_dinit_randomized_qr   "dinit_randomized_qr"(double *Qi, double *B, double *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
@@ -120,9 +124,11 @@ cdef extern from "qr.h" nogil:
 	# Single complex precision
 	cdef int c_cqr                   "cqr"(np.complex64_t *Q, np.complex64_t *R, np.complex64_t *A, const int m, const int n)
 	cdef int c_ctsqr                 "ctsqr"(np.complex64_t *Qi, np.complex64_t *R, np.complex64_t *Ai, const int m, const int n)
+	cdef int c_ctsqr_inplace         "ctsqr_inplace"(np.complex64_t *Ai, np.complex64_t *R, const int m, const int n, const int block_rows)
 	# Double complex precision
 	cdef int c_zqr                   "zqr"(np.complex128_t *Q,  np.complex128_t *R, np.complex128_t *A,  const int m, const int n)
 	cdef int c_ztsqr                 "ztsqr"(np.complex128_t *Qi, np.complex128_t *R, np.complex128_t *Ai, const int m, const int n)
+	cdef int c_ztsqr_inplace         "ztsqr_inplace"(np.complex128_t *Ai, np.complex128_t *R, const int m, const int n, const int block_rows)
 cdef extern from "svd.h" nogil:
 	# Single precision
 	cdef int c_ssvd                  "ssvd"(float *U, float *S, float *V, float *Y, const int m, const int n)

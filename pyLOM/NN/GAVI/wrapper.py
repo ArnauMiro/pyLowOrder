@@ -38,8 +38,9 @@ from ..utils                           import betaLinearScheduler
 from ..utils.activations 			   import silu
 from ..dataset						   import Dataset
 from ...mesh                           import Mesh
-from ...vmmath                         import temporal_mean, subtract_mean, randomized_qr, matmul, local_energy
+from ...vmmath                         import temporal_mean, subtract_mean, randomized_qr, tsqr, tsqr_inplace, matmul, local_energy
 from ...utils.cr                       import cr, cr_block
+from ...utils.checks                   import check_qr_method
 from ...utils.parall                   import pprint
 from ...utils.mpi                      import mpi_reduce, mpi_barrier, MPI_RANK, MPI_SIZE
 from ...utils.gpu                      import cpu_to_gpu, gpu_to_cpu, from_dlpack
@@ -73,28 +74,42 @@ def _gavi_paths(BASEDIR:str,modelstr:str,latent_dim:int):
 
 ## Compute the randomized QR factorization
 @cr('GAVI.QR')
-def QR(X:np.ndarray,k:int,q:int=1,osampl:int=10,seed:int=-1):
+def QR(X:np.ndarray,k:int,q:int=1,osampl:int=10,seed:int=-1,method:str='randomized'):
 	r"""
-	Compute the randomized QR factorization.
+	Compute the QR factorization of the fluctuations of the data (the temporal mean is removed).
 
-	The wrapped algorithm is the hybrid CPU-GPU one from:
+	The randomized method wraps the hybrid CPU-GPU algorithm from:
 
 	Arnau Miró, Benet Eiximeno, Lucas Gasparino et al. Towards a GPU-enabled billionare SVD in pyLOM, 10 October 2025, PREPRINT (Version 1) available at Research Square [https://doi.org/10.21203/rs.3.rs-7678279/v1]
+
+	The exact methods factorize all the columns with the parallel TSQR and keep the
+	first k: Q holds the first k columns of Q and B the first k rows of R, so that
+	B = Q^T (X - mean). ``'tsqr_inplace'`` writes Q over the fluctuations instead of
+	allocating it (pyLOM.math.tsqr_inplace), for data too large to hold several copies;
+	X itself is left as it was.
 
 	Args:
 		X (np.ndarray): Data matrix to factorize.
 		k (int): Number of modes to retain.
-		q (int, optional): Number of power iterations (default: ``1``).
-		osampl (int, optional): Number of oversampled modes (default: ``10``).
-		seed (int, optional): Seed of the random sketch, -1 for a random seed and 0 or above for a fixed one (default: ``-1``). A fixed seed gives the same factorization on every run of the same build, but the Python and the compiled builds draw different random matrices, so their Q and B differ.
+		q (int, optional): Number of power iterations of the randomized method (default: ``1``).
+		osampl (int, optional): Number of oversampled modes of the randomized method (default: ``10``).
+		seed (int, optional): Seed of the random sketch of the randomized method, -1 for a random seed and 0 or above for a fixed one (default: ``-1``). A fixed seed gives the same factorization on every run of the same build, but the Python and the compiled builds draw different random matrices, so their Q and B differ.
+		method (str, optional): QR algorithm: ``'randomized'`` (randomized QR of k modes), ``'tsqr'`` (exact TSQR, at least as many rows as columns on each rank with rows) or ``'tsqr_inplace'`` (the same exact TSQR with Q written over the fluctuations) (default: ``'randomized'``).
 
 	Returns:
 		tuple[np.ndarray, np.ndarray]: The Q and B matrices with k modes each.
 	"""
-	r   = k+osampl if k+osampl < X.shape[1] else X.shape[1]
+	check_qr_method(method,X.shape[0],X.shape[1],k,caller='GAVI.QR')
 	Xm  = temporal_mean(X)
 	X   = subtract_mean(X, Xm)
-	Q,B = randomized_qr(X,r,q,seed=seed,hybrid=True)
+	if method == 'randomized':
+		r   = k+osampl if k+osampl < X.shape[1] else X.shape[1]
+		Q,B = randomized_qr(X,r,q,seed=seed,hybrid=True)
+	else:
+		# Exact QR of all the columns: Q^T (X - mean) = R. The in-place method writes Q over
+		# the fluctuations, a new array, so X is not changed
+		Q,B = tsqr(X) if method == 'tsqr' else tsqr_inplace(X)
+		if k == X.shape[1]: return Q, B
 	
 	return Q[:,:k].copy(), B[:k,:].copy()
 

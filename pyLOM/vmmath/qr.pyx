@@ -4,7 +4,7 @@
 #
 # Math operations module.
 #
-# Last rev: 27/10/2021
+# Last rev: 18/12/2026
 
 cimport cython
 cimport numpy as np
@@ -14,10 +14,11 @@ import numpy as np
 from libc.stdlib   cimport malloc, free
 from libc.string   cimport memcpy, memset
 from .cfuncs       cimport real, real_complex, real_full
-from .cfuncs       cimport c_sqr, c_stsqr, c_srandomized_qr, c_slocal_randomized_qr, c_sinit_randomized_qr, c_supdate_randomized_qr
-from .cfuncs       cimport c_dqr, c_dtsqr, c_drandomized_qr, c_dlocal_randomized_qr, c_dinit_randomized_qr, c_dupdate_randomized_qr
-from .cfuncs       cimport c_cqr, c_ctsqr 
-from .cfuncs       cimport c_zqr, c_ztsqr 
+from .cfuncs       cimport c_tsqr_inplace_nblocks
+from .cfuncs       cimport c_sqr, c_stsqr, c_stsqr_inplace, c_srandomized_qr, c_slocal_randomized_qr, c_sinit_randomized_qr, c_supdate_randomized_qr
+from .cfuncs       cimport c_dqr, c_dtsqr, c_dtsqr_inplace, c_drandomized_qr, c_dlocal_randomized_qr, c_dinit_randomized_qr, c_dupdate_randomized_qr
+from .cfuncs       cimport c_cqr, c_ctsqr, c_ctsqr_inplace
+from .cfuncs       cimport c_zqr, c_ztsqr, c_ztsqr_inplace
 from ..utils.cr     import cr
 from ..utils.errors import raiseError
 from ..utils.mpi    import mpi_bcast
@@ -235,6 +236,140 @@ def tsqr(real_full[:,::1] Ai):
 		return _dtsqr(Ai)
 	else:
 		return _stsqr(Ai)
+
+# Bytes of the row blocks that tsqr_inplace factorizes and multiplies one at a time
+QR_INPLACE_BLOCK_BYTES = 2**27
+
+def tsqr_inplace_blocks(int m, int n, int itemsize, int block_rows=0):
+	r'''
+	Row bounds of the blocks that tsqr_inplace works on, the same in the Python and the compiled versions.
+
+	The m rows are split as evenly as possible into blocks of at least block_rows rows,
+	and at least n rows. A single block holds all the rows when there are fewer than
+	twice that many.
+
+	Args:
+		m (int): Number of local rows.
+		n (int): Number of columns.
+		itemsize (int): Bytes of an element.
+		block_rows (int, optional): Rows of a block; 0 picks the rows of QR_INPLACE_BLOCK_BYTES (default: ``0``).
+
+	Returns:
+		np.ndarray: Bounds of the blocks (nblocks+1,), from 0 to m.
+	'''
+	cdef int nblocks = c_tsqr_inplace_nblocks(m,n,itemsize,block_rows)
+	return np.array([(k*m)//nblocks for k in range(nblocks+1)],dtype=np.int64)
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _stsqr_inplace(float[:,::1] A, int block_rows):
+	'''
+	Parallel QR factorization using Lapack, Q written over A
+		R(n,n) is the R matrix
+	'''
+	cdef int retval
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.float32_t,ndim=2] R = np.zeros((n,n),dtype=np.float32)
+	retval = c_stsqr_inplace(&A[0,0],&R[0,0],m,n,block_rows)
+	if not retval == 0: raiseError('Problems computing TSQR!')
+	return R
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _dtsqr_inplace(double[:,::1] A, int block_rows):
+	'''
+	Parallel QR factorization using Lapack, Q written over A
+		R(n,n) is the R matrix
+	'''
+	cdef int retval
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.double_t,ndim=2] R = np.zeros((n,n),dtype=np.double)
+	retval = c_dtsqr_inplace(&A[0,0],&R[0,0],m,n,block_rows)
+	if not retval == 0: raiseError('Problems computing TSQR!')
+	return R
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _ctsqr_inplace(np.complex64_t[:,::1] A, int block_rows):
+	'''
+	Parallel QR factorization using Lapack, Q written over A
+		R(n,n) is the R matrix
+	'''
+	cdef int retval
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.complex64_t,ndim=2] R = np.zeros((n,n),dtype=np.complex64)
+	retval = c_ctsqr_inplace(&A[0,0],&R[0,0],m,n,block_rows)
+	if not retval == 0: raiseError('Problems computing TSQR!')
+	return R
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _ztsqr_inplace(np.complex128_t[:,::1] A, int block_rows):
+	'''
+	Parallel QR factorization using Lapack, Q written over A
+		R(n,n) is the R matrix
+	'''
+	cdef int retval
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.complex128_t,ndim=2] R = np.zeros((n,n),dtype=np.complex128)
+	retval = c_ztsqr_inplace(&A[0,0],&R[0,0],m,n,block_rows)
+	if not retval == 0: raiseError('Problems computing TSQR!')
+	return R
+
+@cr('math.tsqr_inplace')
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def tsqr_inplace(real_full[:,::1] Ai, int block_rows=0):
+	r'''
+	Parallel tall and skinny QR factorization that writes Q over A.
+
+	The factorization of tsqr (Algorithm 1 of Demmel et al., 2012, with the same
+	reduction tree over the ranks, the same handling of empty partitions and the
+	same signs), for matrices too large to keep A and Q at the same time. Each rank
+	factorizes its rows in blocks (a sequential TSQR inside the rank: the QR of every
+	block, then the QR of their stacked R) and writes Q over A, block by block, so
+	besides A it needs about three blocks and some small matrices, where tsqr needs
+	about four times A.
+
+	With a single block on each rank (up to QR_INPLACE_BLOCK_BYTES of data, 128 MiB,
+	or less than twice that) Q and R are bitwise those of tsqr. With several blocks
+	the local factorization runs the same operations in another order, so Q and R
+	match those of tsqr to rounding.
+
+	Args:
+		Ai (np.ndarray): Local rows of matrix A (Mi,N), C contiguous, with Mi >= N or Mi = 0 on every rank. Overwritten with Q.
+		block_rows (int, optional): Rows of a block (at least N); 0 picks the rows of QR_INPLACE_BLOCK_BYTES (default: ``0``).
+
+	Returns:
+		tuple[np.ndarray, np.ndarray]: Local rows of Q (Mi,N), stored in Ai, and the matrix R (N,N), the same on every rank.
+	'''
+	if 0 < Ai.shape[0] < Ai.shape[1]: raiseError(f'TSQR needs at least as many rows as columns on each rank with rows, but this rank has {Ai.shape[0]} rows and {Ai.shape[1]} columns. Use svd instead, or fewer ranks.')
+	if real_full is np.complex128_t:
+		R = _ztsqr_inplace(Ai,block_rows)
+	elif real_full is np.complex64_t:
+		R = _ctsqr_inplace(Ai,block_rows)
+	elif real_full is double:
+		R = _dtsqr_inplace(Ai,block_rows)
+	else:
+		R = _stsqr_inplace(Ai,block_rows)
+	# Q is the memory of Ai: give back the array that was passed in
+	Q = Ai.base if isinstance(Ai.base,np.ndarray) else np.asarray(Ai)
+	return Q, R
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function

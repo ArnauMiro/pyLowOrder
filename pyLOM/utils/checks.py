@@ -4,7 +4,7 @@
 #
 # Utils - Input checks shared by the modules.
 #
-# Last rev: 03/12/2026
+# Last rev: 18/12/2026
 from __future__ import print_function, division
 
 from .mpi    import MPI_SIZE
@@ -12,6 +12,7 @@ from .errors import raiseError
 
 
 SVD_METHODS = ('tsqr_svd', 'svd', 'randomized')
+QR_METHODS  = ('randomized', 'tsqr', 'tsqr_inplace')
 
 
 def check_svd_method(method:str, m:int, n:int, r:int=0, caller:str='SVD'):
@@ -42,3 +43,31 @@ def check_svd_method(method:str, m:int, n:int, r:int=0, caller:str='SVD'):
 		raiseError(f'{caller}: method="tsqr_svd" needs at least as many rows as columns on each rank with rows, but this rank has {m} rows and {n} columns. Use method="svd" for wide matrices, e.g. a latent space, or fewer ranks.')
 	if method == 'randomized' and 0 < m < r:
 		raiseError(f'{caller}: method="randomized" needs at least r rows on each rank with rows, but this rank has {m} rows and r = {r}. Use a smaller r, method="svd" for wide matrices, or fewer ranks.')
+
+
+def check_qr_method(method:str, m:int, n:int, k:int=0, caller:str='QR'):
+	r'''
+	Check the QR method of a run and the shape of the local block.
+
+	The methods are ``'randomized'`` (parallel randomized QR of k modes),
+	``'tsqr'`` (exact parallel TSQR) and ``'tsqr_inplace'`` (the same exact TSQR,
+	written over its input to save memory). Both TSQR methods need at least as
+	many rows as columns on each rank; a rank with no rows (an empty partition)
+	is accepted.
+
+	Args:
+		method (str): QR method, one of ``'randomized'``, ``'tsqr'`` or ``'tsqr_inplace'``.
+		m (int): Number of rows on this rank.
+		n (int): Number of columns.
+		k (int, optional): Number of modes to keep; the exact methods give at most n (default: ``0``).
+		caller (str, optional): Name shown in the error message (default: ``'QR'``).
+
+	Note:
+		Calls raiseError if the method is unknown, if the local block is too small for an exact method, or if k is larger than n for an exact method.
+	'''
+	if method not in QR_METHODS:
+		raiseError(f'{caller}: unknown QR method "{method}". Available methods are {QR_METHODS}.')
+	if method in ('tsqr','tsqr_inplace') and 0 < m < n:
+		raiseError(f'{caller}: method="{method}" needs at least as many rows as columns on each rank with rows, but this rank has {m} rows and {n} columns. Use method="randomized", or fewer ranks.')
+	if method in ('tsqr','tsqr_inplace') and k > n:
+		raiseError(f'{caller}: method="{method}" gives at most {n} modes (the number of columns), but k = {k}.')

@@ -45,6 +45,52 @@
 		"active" : true
 	},
 
+	"comment": "In-place TSQR tests",
+	"TSQR_Cylinder": {
+		"name"   : "In-place TSQR Cylinder 2D",
+		"module" : "STANDARDS",
+		"file"   : "runs/tsuite_tsqr.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"block_rows":5000},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"TSQR_Cylinder1": {
+		"name"   : "In-place TSQR Cylinder 2D (parallel)",
+		"module" : "STANDARDS",
+		"file"   : "runs/tsuite_tsqr.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"block_rows":5000},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"TSQR_Cylinder_float": {
+		"name"   : "In-place TSQR Cylinder 2D float32",
+		"module" : "STANDARDS",
+		"file"   : "runs/tsuite_tsqr.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"block_rows":5000,"dtype":"float32"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"TSQR_master": {
+		"name"   : "In-place TSQR Cylinder 2D, empty partition (master)",
+		"module" : "STANDARDS",
+		"file"   : "runs/tsuite_tsqr.py",
+		"data"   : "DATA/CYLINDER.h5",
+		"var"    : ["VELOX"],
+		"params" : {"block_rows":5000,"master":true},
+		"nprocs" : 3,
+		"reset"  : false,
+		"active" : true
+	},
+
 	"comment": "POD tests",
 	"POD_Cylinder": {
 		"name"   : "POD Cylinder 2D",

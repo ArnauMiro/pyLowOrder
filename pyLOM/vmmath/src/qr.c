@@ -743,6 +743,690 @@ int ztsqr(dcomplex_t *Qi, dcomplex_t *R, dcomplex_t *Ai, const int m, const int 
 	return info;
 }
 
+// Bytes of the row blocks that the in-place TSQR factorizes and multiplies one at a time,
+// QR_INPLACE_BLOCK_BYTES of the Python version (128 MiB)
+#define QR_INPLACE_BLOCK_BYTES 134217728L
+// Row bound k of the blocks of the in-place TSQR: the m rows split as evenly as possible
+#define TSQR_BLOCK_BOUND(k,m,nb) (((long)(k)*(long)(m))/(long)(nb))
+
+int tsqr_inplace_nblocks(const int m, const int n, const int itemsize, int block_rows) {
+	/*
+		Number of row blocks of the in-place TSQR, the same as tsqr_inplace_blocks of the
+		Python version: the m rows split into blocks of at least block_rows rows, and at
+		least n rows; 0 picks the rows of QR_INPLACE_BLOCK_BYTES.
+	*/
+	long rowbytes = (long)n*itemsize;
+	if (rowbytes < 1) rowbytes = 1;
+	if (block_rows <= 0) block_rows = (int)((QR_INPLACE_BLOCK_BYTES + rowbytes - 1)/rowbytes);
+	if (block_rows < n)  block_rows = n;
+	if (block_rows < 1)  block_rows = 1;
+	return (m/block_rows > 1) ? m/block_rows : 1;
+}
+
+int stsqr_inplace(float *Ai, float *R, const int m, const int n, const int block_rows) {
+	/*
+		Parallel tall and skinny QR factorization that writes Q over A: the TSQR of
+		stsqr (Algorithm 1 of Demmel et al. 2012, same reduction tree, empty
+		partitions and signs), where each rank factorizes its rows in blocks
+		(the QR of every block, then the QR of their stacked R) and writes Q over A,
+		block by block. Besides A it needs about three blocks and some small matrices.
+
+		With a single block on each rank, Q and R are bitwise those of stsqr.
+
+		Ai(m,n)     data matrix dispersed on each processor, overwritten with Q.
+		R(n,n)      R matrix.
+		block_rows  rows of a block (at least n); 0 picks the rows of QR_INPLACE_BLOCK_BYTES.
+	*/
+	int info = 0, ii, jj, kk, n2 = n*2, ilevel, blevel, mask, empty;
+	int mpi_rank, mpi_size, nblocks, mb, mbmax;
+	long b0, b1;
+	size_t nn = (size_t)n*n;
+	float *Q1b, *Rs, *Q2s = NULL, *Q2i, *Q2l, *QW, *C, *W, *T;
+	// Recover rank and size
+	MPI_Comm_rank(MPI_COMM_WORLD,&mpi_rank);
+	MPI_Comm_size(MPI_COMM_WORLD,&mpi_size);
+	// Blocks of rows of this rank
+	nblocks = tsqr_inplace_nblocks(m,n,(int)sizeof(float),block_rows);
+	for (kk=0,mbmax=0; kk<nblocks; ++kk) {
+		b0 = TSQR_BLOCK_BOUND(kk,m,nblocks); b1 = TSQR_BLOCK_BOUND(kk+1,m,nblocks);
+		if ((int)(b1-b0) > mbmax) mbmax = (int)(b1-b0);
+	}
+	// Memory allocation
+	Q2i = (float*)malloc((size_t)n2*n*sizeof(float));
+	QW  = (float*)malloc(nn*sizeof(float));
+	C   = (float*)malloc((size_t)n2*n*sizeof(float));
+	// Preallocate QW to identity
+	memset(QW,0.,nn*sizeof(float));
+	for (ii=0; ii<n; ++ii)
+		AC_MAT(QW,n,ii,ii) = 1.;
+	// 1: QR factorization of the rows of this rank, block by block, written over Ai
+	if (nblocks == 1) {
+		if (m > 0) {
+			Q1b  = (float*)malloc((size_t)m*n*sizeof(float));
+			info = sqr(Q1b,R,Ai,m,n); if (!(info==0)) {free(Q1b); return info;}
+			memcpy(Ai,Q1b,(size_t)m*n*sizeof(float));
+			free(Q1b);
+		} else {
+			memset(R,0,nn*sizeof(float));
+		}
+	} else {
+		Rs  = (float*)malloc((size_t)nblocks*nn*sizeof(float));
+		Q1b = (float*)malloc((size_t)mbmax*n*sizeof(float));
+		W   = (float*)malloc(nn*sizeof(float));
+		for (kk=0; kk<nblocks; ++kk) {
+			b0 = TSQR_BLOCK_BOUND(kk,m,nblocks); b1 = TSQR_BLOCK_BOUND(kk+1,m,nblocks); mb = (int)(b1-b0);
+			info = sqr(Q1b,W,Ai+(size_t)b0*n,mb,n); if (!(info==0)) {free(Rs); free(Q1b); free(W); return info;}
+			memcpy(Ai+(size_t)b0*n,Q1b,(size_t)mb*n*sizeof(float));
+			memcpy(Rs+(size_t)kk*nn,W,nn*sizeof(float));
+		}
+		free(Q1b); free(W);
+		// QR of the stacked R of the blocks: the R of this rank and a factor for each block
+		Q2s  = (float*)malloc((size_t)nblocks*nn*sizeof(float));
+		info = sqr(Q2s,R,Rs,nblocks*n,n); free(Rs); if (!(info==0)) {free(Q2s); return info;}
+	}
+	// 2: reduction of the R of the ranks along the binary tree, as in stsqr
+	int next_power = nextPowerOf2(mpi_size);
+	int nlevels    = (int)(log2(next_power));
+	int prank;
+	Q2l = (float*)malloc((size_t)nlevels*n2*n*sizeof(float));
+	for (blevel=1,ilevel=0; blevel < next_power; blevel<<=1,++ilevel) {
+		// Store R in the upper part of the C matrix
+		for (ii=0; ii<n; ++ii)
+			for (jj=0; jj<n; ++jj)
+				AC_MAT(C,n,ii,jj) = AC_MAT(R,n,ii,jj);
+		// Decide who sends and who receives, use R as buffer
+		prank = mpi_rank^blevel;
+		if (mpi_rank&blevel) {
+			if (prank < mpi_size) MPI_Send(R,n*n,MPI_FLOAT,prank,0,MPI_COMM_WORLD);
+		} else {
+			// Receive R
+			if (prank < mpi_size) {
+				// Check whether this rank and the ranks it received from hold no rows (empty partitions, zero R)
+				for (ii=0,empty=1; ii<n*n && empty; ++ii) empty = (R[ii] == 0.);
+				MPI_Recv(R,n*n,MPI_FLOAT,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
+				if (!empty) {
+					// Store R in the lower part of the C matrix
+					for (ii=0; ii<n; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
+					// QR from the C matrix, reuse C and R
+					info = sqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
+					// Store Q2i from this level
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				} else {
+					// Keep the partner's R and pass all of Q to it, Q2i = [0; I]
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = (ii-n == jj) ? 1. : 0.;
+				}
+			}
+		}
+	}
+	// At this point R is correct on processor 0
+	// Broadcast R and its part of the Q matrix
+	if (mpi_size > 1) {
+		for (blevel = 1 << (nlevels-1),mask=blevel-1,ilevel=nlevels-1; blevel >= 1; blevel>>=1,mask>>=1,--ilevel) {
+			if ( ((mpi_rank^0)&mask) == 0 ) {
+				// Obtain Q2i for this level - use C as buffer
+				for (ii=0; ii<n2; ++ii)
+					for (jj=0; jj<n; ++jj)
+						AC_MAT(C,n,ii,jj) = AC_MAT(Q2l,n,ii+ilevel*n2,jj);
+				// Multiply by QW either set to identity or allocated to a value
+				// Store into Q2i
+				smatmul(Q2i,C,QW,n2,n,n);
+				// Communications scheme
+				prank = mpi_rank^blevel;
+				if ( ((mpi_rank^0)&blevel)) {
+					if (prank < mpi_size) { // Receive
+						MPI_Recv(C,n2*n,MPI_FLOAT,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
+						// Recover R from the upper part of C and QW from the lower part
+						for (ii=0; ii<n; ++ii)
+							for (jj=0; jj<n; ++jj) {
+								AC_MAT(R,n,ii,jj)  = AC_MAT(C,n,ii,jj);
+								AC_MAT(QW,n,ii,jj) = AC_MAT(C,n,ii+n,jj);
+							}
+					}
+				} else {
+					if (prank < mpi_size) { // Send C
+						// Store R in the upper part and Q2i on the lower part
+						// Store Q2i of this rank to QW
+						for(ii=0;ii<n;++ii)
+							for(jj=ii;jj<n;++jj) {
+								AC_MAT(C,n,ii,jj)   = AC_MAT(R,n,ii,jj);
+								AC_MAT(C,n,ii+n,jj) = AC_MAT(Q2i,n,ii+n,jj);
+								AC_MAT(QW,n,ii,jj)  = AC_MAT(Q2i,n,ii,jj);
+							}
+						MPI_Send(C,n2*n,MPI_FLOAT,prank,0,MPI_COMM_WORLD);
+					}
+				}
+			}
+		}
+	}
+	free(Q2i); free(Q2l); free(C);
+	// 3: Q of this rank, Qi = Q1i QW, written over Ai block by block. With several blocks
+	// the factor of block k is its part of the QR of the stacked R, times QW
+	if (nblocks == 1) {
+		if (mpi_size > 1 && m > 0) {
+			T = (float*)malloc((size_t)m*n*sizeof(float));
+			smatmul(T,Ai,QW,m,n,n);
+			memcpy(Ai,T,(size_t)m*n*sizeof(float));
+			free(T);
+		}
+	} else {
+		W = (float*)malloc(nn*sizeof(float));
+		T = (float*)malloc((size_t)mbmax*n*sizeof(float));
+		for (kk=0; kk<nblocks; ++kk) {
+			b0 = TSQR_BLOCK_BOUND(kk,m,nblocks); b1 = TSQR_BLOCK_BOUND(kk+1,m,nblocks); mb = (int)(b1-b0);
+			smatmul(W,Q2s+(size_t)kk*nn,QW,n,n,n);
+			smatmul(T,Ai+(size_t)b0*n,W,mb,n,n);
+			memcpy(Ai+(size_t)b0*n,T,(size_t)mb*n*sizeof(float));
+		}
+		free(W); free(T); free(Q2s);
+	}
+	free(QW);
+	return info;
+}
+
+int dtsqr_inplace(double *Ai, double *R, const int m, const int n, const int block_rows) {
+	/*
+		Parallel tall and skinny QR factorization that writes Q over A: the TSQR of
+		dtsqr (Algorithm 1 of Demmel et al. 2012, same reduction tree, empty
+		partitions and signs), where each rank factorizes its rows in blocks
+		(the QR of every block, then the QR of their stacked R) and writes Q over A,
+		block by block. Besides A it needs about three blocks and some small matrices.
+
+		With a single block on each rank, Q and R are bitwise those of dtsqr.
+
+		Ai(m,n)     data matrix dispersed on each processor, overwritten with Q.
+		R(n,n)      R matrix.
+		block_rows  rows of a block (at least n); 0 picks the rows of QR_INPLACE_BLOCK_BYTES.
+	*/
+	int info = 0, ii, jj, kk, n2 = n*2, ilevel, blevel, mask, empty;
+	int mpi_rank, mpi_size, nblocks, mb, mbmax;
+	long b0, b1;
+	size_t nn = (size_t)n*n;
+	double *Q1b, *Rs, *Q2s = NULL, *Q2i, *Q2l, *QW, *C, *W, *T;
+	// Recover rank and size
+	MPI_Comm_rank(MPI_COMM_WORLD,&mpi_rank);
+	MPI_Comm_size(MPI_COMM_WORLD,&mpi_size);
+	// Blocks of rows of this rank
+	nblocks = tsqr_inplace_nblocks(m,n,(int)sizeof(double),block_rows);
+	for (kk=0,mbmax=0; kk<nblocks; ++kk) {
+		b0 = TSQR_BLOCK_BOUND(kk,m,nblocks); b1 = TSQR_BLOCK_BOUND(kk+1,m,nblocks);
+		if ((int)(b1-b0) > mbmax) mbmax = (int)(b1-b0);
+	}
+	// Memory allocation
+	Q2i = (double*)malloc((size_t)n2*n*sizeof(double));
+	QW  = (double*)malloc(nn*sizeof(double));
+	C   = (double*)malloc((size_t)n2*n*sizeof(double));
+	// Preallocate QW to identity
+	memset(QW,0.,nn*sizeof(double));
+	for (ii=0; ii<n; ++ii)
+		AC_MAT(QW,n,ii,ii) = 1.;
+	// 1: QR factorization of the rows of this rank, block by block, written over Ai
+	if (nblocks == 1) {
+		if (m > 0) {
+			Q1b  = (double*)malloc((size_t)m*n*sizeof(double));
+			info = dqr(Q1b,R,Ai,m,n); if (!(info==0)) {free(Q1b); return info;}
+			memcpy(Ai,Q1b,(size_t)m*n*sizeof(double));
+			free(Q1b);
+		} else {
+			memset(R,0,nn*sizeof(double));
+		}
+	} else {
+		Rs  = (double*)malloc((size_t)nblocks*nn*sizeof(double));
+		Q1b = (double*)malloc((size_t)mbmax*n*sizeof(double));
+		W   = (double*)malloc(nn*sizeof(double));
+		for (kk=0; kk<nblocks; ++kk) {
+			b0 = TSQR_BLOCK_BOUND(kk,m,nblocks); b1 = TSQR_BLOCK_BOUND(kk+1,m,nblocks); mb = (int)(b1-b0);
+			info = dqr(Q1b,W,Ai+(size_t)b0*n,mb,n); if (!(info==0)) {free(Rs); free(Q1b); free(W); return info;}
+			memcpy(Ai+(size_t)b0*n,Q1b,(size_t)mb*n*sizeof(double));
+			memcpy(Rs+(size_t)kk*nn,W,nn*sizeof(double));
+		}
+		free(Q1b); free(W);
+		// QR of the stacked R of the blocks: the R of this rank and a factor for each block
+		Q2s  = (double*)malloc((size_t)nblocks*nn*sizeof(double));
+		info = dqr(Q2s,R,Rs,nblocks*n,n); free(Rs); if (!(info==0)) {free(Q2s); return info;}
+	}
+	// 2: reduction of the R of the ranks along the binary tree, as in dtsqr
+	int next_power = nextPowerOf2(mpi_size);
+	int nlevels    = (int)(log2(next_power));
+	int prank;
+	Q2l = (double*)malloc((size_t)nlevels*n2*n*sizeof(double));
+	for (blevel=1,ilevel=0; blevel < next_power; blevel<<=1,++ilevel) {
+		// Store R in the upper part of the C matrix
+		for (ii=0; ii<n; ++ii)
+			for (jj=0; jj<n; ++jj)
+				AC_MAT(C,n,ii,jj) = AC_MAT(R,n,ii,jj);
+		// Decide who sends and who receives, use R as buffer
+		prank = mpi_rank^blevel;
+		if (mpi_rank&blevel) {
+			if (prank < mpi_size) MPI_Send(R,n*n,MPI_DOUBLE,prank,0,MPI_COMM_WORLD);
+		} else {
+			// Receive R
+			if (prank < mpi_size) {
+				// Check whether this rank and the ranks it received from hold no rows (empty partitions, zero R)
+				for (ii=0,empty=1; ii<n*n && empty; ++ii) empty = (R[ii] == 0.);
+				MPI_Recv(R,n*n,MPI_DOUBLE,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
+				if (!empty) {
+					// Store R in the lower part of the C matrix
+					for (ii=0; ii<n; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
+					// QR from the C matrix, reuse C and R
+					info = dqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
+					// Store Q2i from this level
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				} else {
+					// Keep the partner's R and pass all of Q to it, Q2i = [0; I]
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = (ii-n == jj) ? 1. : 0.;
+				}
+			}
+		}
+	}
+	// At this point R is correct on processor 0
+	// Broadcast R and its part of the Q matrix
+	if (mpi_size > 1) {
+		for (blevel = 1 << (nlevels-1),mask=blevel-1,ilevel=nlevels-1; blevel >= 1; blevel>>=1,mask>>=1,--ilevel) {
+			if ( ((mpi_rank^0)&mask) == 0 ) {
+				// Obtain Q2i for this level - use C as buffer
+				for (ii=0; ii<n2; ++ii)
+					for (jj=0; jj<n; ++jj)
+						AC_MAT(C,n,ii,jj) = AC_MAT(Q2l,n,ii+ilevel*n2,jj);
+				// Multiply by QW either set to identity or allocated to a value
+				// Store into Q2i
+				dmatmul(Q2i,C,QW,n2,n,n);
+				// Communications scheme
+				prank = mpi_rank^blevel;
+				if ( ((mpi_rank^0)&blevel)) {
+					if (prank < mpi_size) { // Receive
+						MPI_Recv(C,n2*n,MPI_DOUBLE,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
+						// Recover R from the upper part of C and QW from the lower part
+						for (ii=0; ii<n; ++ii)
+							for (jj=0; jj<n; ++jj) {
+								AC_MAT(R,n,ii,jj)  = AC_MAT(C,n,ii,jj);
+								AC_MAT(QW,n,ii,jj) = AC_MAT(C,n,ii+n,jj);
+							}
+					}
+				} else {
+					if (prank < mpi_size) { // Send C
+						// Store R in the upper part and Q2i on the lower part
+						// Store Q2i of this rank to QW
+						for(ii=0;ii<n;++ii)
+							for(jj=ii;jj<n;++jj) {
+								AC_MAT(C,n,ii,jj)   = AC_MAT(R,n,ii,jj);
+								AC_MAT(C,n,ii+n,jj) = AC_MAT(Q2i,n,ii+n,jj);
+								AC_MAT(QW,n,ii,jj)  = AC_MAT(Q2i,n,ii,jj);
+							}
+						MPI_Send(C,n2*n,MPI_DOUBLE,prank,0,MPI_COMM_WORLD);
+					}
+				}
+			}
+		}
+	}
+	free(Q2i); free(Q2l); free(C);
+	// 3: Q of this rank, Qi = Q1i QW, written over Ai block by block. With several blocks
+	// the factor of block k is its part of the QR of the stacked R, times QW
+	if (nblocks == 1) {
+		if (mpi_size > 1 && m > 0) {
+			T = (double*)malloc((size_t)m*n*sizeof(double));
+			dmatmul(T,Ai,QW,m,n,n);
+			memcpy(Ai,T,(size_t)m*n*sizeof(double));
+			free(T);
+		}
+	} else {
+		W = (double*)malloc(nn*sizeof(double));
+		T = (double*)malloc((size_t)mbmax*n*sizeof(double));
+		for (kk=0; kk<nblocks; ++kk) {
+			b0 = TSQR_BLOCK_BOUND(kk,m,nblocks); b1 = TSQR_BLOCK_BOUND(kk+1,m,nblocks); mb = (int)(b1-b0);
+			dmatmul(W,Q2s+(size_t)kk*nn,QW,n,n,n);
+			dmatmul(T,Ai+(size_t)b0*n,W,mb,n,n);
+			memcpy(Ai+(size_t)b0*n,T,(size_t)mb*n*sizeof(double));
+		}
+		free(W); free(T); free(Q2s);
+	}
+	free(QW);
+	return info;
+}
+
+int ctsqr_inplace(scomplex_t *Ai, scomplex_t *R, const int m, const int n, const int block_rows) {
+	/*
+		Parallel tall and skinny QR factorization that writes Q over A: the TSQR of
+		ctsqr (Algorithm 1 of Demmel et al. 2012, same reduction tree, empty
+		partitions and signs), where each rank factorizes its rows in blocks
+		(the QR of every block, then the QR of their stacked R) and writes Q over A,
+		block by block. Besides A it needs about three blocks and some small matrices.
+
+		With a single block on each rank, Q and R are bitwise those of ctsqr.
+
+		Ai(m,n)     data matrix dispersed on each processor, overwritten with Q.
+		R(n,n)      R matrix.
+		block_rows  rows of a block (at least n); 0 picks the rows of QR_INPLACE_BLOCK_BYTES.
+	*/
+	int info = 0, ii, jj, kk, n2 = n*2, ilevel, blevel, mask, empty;
+	int mpi_rank, mpi_size, nblocks, mb, mbmax;
+	long b0, b1;
+	size_t nn = (size_t)n*n;
+	scomplex_t *Q1b, *Rs, *Q2s = NULL, *Q2i, *Q2l, *QW, *C, *W, *T;
+	// Recover rank and size
+	MPI_Comm_rank(MPI_COMM_WORLD,&mpi_rank);
+	MPI_Comm_size(MPI_COMM_WORLD,&mpi_size);
+	// Blocks of rows of this rank
+	nblocks = tsqr_inplace_nblocks(m,n,(int)sizeof(scomplex_t),block_rows);
+	for (kk=0,mbmax=0; kk<nblocks; ++kk) {
+		b0 = TSQR_BLOCK_BOUND(kk,m,nblocks); b1 = TSQR_BLOCK_BOUND(kk+1,m,nblocks);
+		if ((int)(b1-b0) > mbmax) mbmax = (int)(b1-b0);
+	}
+	// Memory allocation
+	Q2i = (scomplex_t*)malloc((size_t)n2*n*sizeof(scomplex_t));
+	QW  = (scomplex_t*)malloc(nn*sizeof(scomplex_t));
+	C   = (scomplex_t*)malloc((size_t)n2*n*sizeof(scomplex_t));
+	// Preallocate QW to identity
+	memset(QW,0.,nn*sizeof(scomplex_t));
+	for (ii=0; ii<n; ++ii)
+		AC_MAT(QW,n,ii,ii) = 1. + 0.*I;
+	// 1: QR factorization of the rows of this rank, block by block, written over Ai
+	if (nblocks == 1) {
+		if (m > 0) {
+			Q1b  = (scomplex_t*)malloc((size_t)m*n*sizeof(scomplex_t));
+			info = cqr(Q1b,R,Ai,m,n); if (!(info==0)) {free(Q1b); return info;}
+			memcpy(Ai,Q1b,(size_t)m*n*sizeof(scomplex_t));
+			free(Q1b);
+		} else {
+			memset(R,0,nn*sizeof(scomplex_t));
+		}
+	} else {
+		Rs  = (scomplex_t*)malloc((size_t)nblocks*nn*sizeof(scomplex_t));
+		Q1b = (scomplex_t*)malloc((size_t)mbmax*n*sizeof(scomplex_t));
+		W   = (scomplex_t*)malloc(nn*sizeof(scomplex_t));
+		for (kk=0; kk<nblocks; ++kk) {
+			b0 = TSQR_BLOCK_BOUND(kk,m,nblocks); b1 = TSQR_BLOCK_BOUND(kk+1,m,nblocks); mb = (int)(b1-b0);
+			info = cqr(Q1b,W,Ai+(size_t)b0*n,mb,n); if (!(info==0)) {free(Rs); free(Q1b); free(W); return info;}
+			memcpy(Ai+(size_t)b0*n,Q1b,(size_t)mb*n*sizeof(scomplex_t));
+			memcpy(Rs+(size_t)kk*nn,W,nn*sizeof(scomplex_t));
+		}
+		free(Q1b); free(W);
+		// QR of the stacked R of the blocks: the R of this rank and a factor for each block
+		Q2s  = (scomplex_t*)malloc((size_t)nblocks*nn*sizeof(scomplex_t));
+		info = cqr(Q2s,R,Rs,nblocks*n,n); free(Rs); if (!(info==0)) {free(Q2s); return info;}
+	}
+	// 2: reduction of the R of the ranks along the binary tree, as in ctsqr
+	int next_power = nextPowerOf2(mpi_size);
+	int nlevels    = (int)(log2(next_power));
+	int prank;
+	Q2l = (scomplex_t*)malloc((size_t)nlevels*n2*n*sizeof(scomplex_t));
+	for (blevel=1,ilevel=0; blevel < next_power; blevel<<=1,++ilevel) {
+		// Store R in the upper part of the C matrix
+		for (ii=0; ii<n; ++ii)
+			for (jj=0; jj<n; ++jj)
+				AC_MAT(C,n,ii,jj) = AC_MAT(R,n,ii,jj);
+		// Decide who sends and who receives, use R as buffer
+		prank = mpi_rank^blevel;
+		if (mpi_rank&blevel) {
+			if (prank < mpi_size) MPI_Send(R,n*n,MPI_C_FLOAT_COMPLEX,prank,0,MPI_COMM_WORLD);
+		} else {
+			// Receive R
+			if (prank < mpi_size) {
+				// Check whether this rank and the ranks it received from hold no rows (empty partitions, zero R)
+				for (ii=0,empty=1; ii<n*n && empty; ++ii) empty = (R[ii] == 0.);
+				MPI_Recv(R,n*n,MPI_C_FLOAT_COMPLEX,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
+				if (!empty) {
+					// Store R in the lower part of the C matrix
+					for (ii=0; ii<n; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
+					// QR from the C matrix, reuse C and R
+					info = cqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
+					// Store Q2i from this level
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				} else {
+					// Keep the partner's R and pass all of Q to it, Q2i = [0; I]
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = (ii-n == jj) ? 1. : 0.;
+				}
+			}
+		}
+	}
+	// At this point R is correct on processor 0
+	// Broadcast R and its part of the Q matrix
+	if (mpi_size > 1) {
+		for (blevel = 1 << (nlevels-1),mask=blevel-1,ilevel=nlevels-1; blevel >= 1; blevel>>=1,mask>>=1,--ilevel) {
+			if ( ((mpi_rank^0)&mask) == 0 ) {
+				// Obtain Q2i for this level - use C as buffer
+				for (ii=0; ii<n2; ++ii)
+					for (jj=0; jj<n; ++jj)
+						AC_MAT(C,n,ii,jj) = AC_MAT(Q2l,n,ii+ilevel*n2,jj);
+				// Multiply by QW either set to identity or allocated to a value
+				// Store into Q2i
+				cmatmul(Q2i,C,QW,n2,n,n);
+				// Communications scheme
+				prank = mpi_rank^blevel;
+				if ( ((mpi_rank^0)&blevel)) {
+					if (prank < mpi_size) { // Receive
+						MPI_Recv(C,n2*n,MPI_C_FLOAT_COMPLEX,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
+						// Recover R from the upper part of C and QW from the lower part
+						for (ii=0; ii<n; ++ii)
+							for (jj=0; jj<n; ++jj) {
+								AC_MAT(R,n,ii,jj)  = AC_MAT(C,n,ii,jj);
+								AC_MAT(QW,n,ii,jj) = AC_MAT(C,n,ii+n,jj);
+							}
+					}
+				} else {
+					if (prank < mpi_size) { // Send C
+						// Store R in the upper part and Q2i on the lower part
+						// Store Q2i of this rank to QW
+						for(ii=0;ii<n;++ii)
+							for(jj=ii;jj<n;++jj) {
+								AC_MAT(C,n,ii,jj)   = AC_MAT(R,n,ii,jj);
+								AC_MAT(C,n,ii+n,jj) = AC_MAT(Q2i,n,ii+n,jj);
+								AC_MAT(QW,n,ii,jj)  = AC_MAT(Q2i,n,ii,jj);
+							}
+						MPI_Send(C,n2*n,MPI_C_FLOAT_COMPLEX,prank,0,MPI_COMM_WORLD);
+					}
+				}
+			}
+		}
+	}
+	free(Q2i); free(Q2l); free(C);
+	// 3: Q of this rank, Qi = Q1i QW, written over Ai block by block. With several blocks
+	// the factor of block k is its part of the QR of the stacked R, times QW
+	if (nblocks == 1) {
+		if (mpi_size > 1 && m > 0) {
+			T = (scomplex_t*)malloc((size_t)m*n*sizeof(scomplex_t));
+			cmatmul(T,Ai,QW,m,n,n);
+			memcpy(Ai,T,(size_t)m*n*sizeof(scomplex_t));
+			free(T);
+		}
+	} else {
+		W = (scomplex_t*)malloc(nn*sizeof(scomplex_t));
+		T = (scomplex_t*)malloc((size_t)mbmax*n*sizeof(scomplex_t));
+		for (kk=0; kk<nblocks; ++kk) {
+			b0 = TSQR_BLOCK_BOUND(kk,m,nblocks); b1 = TSQR_BLOCK_BOUND(kk+1,m,nblocks); mb = (int)(b1-b0);
+			cmatmul(W,Q2s+(size_t)kk*nn,QW,n,n,n);
+			cmatmul(T,Ai+(size_t)b0*n,W,mb,n,n);
+			memcpy(Ai+(size_t)b0*n,T,(size_t)mb*n*sizeof(scomplex_t));
+		}
+		free(W); free(T); free(Q2s);
+	}
+	free(QW);
+	return info;
+}
+
+int ztsqr_inplace(dcomplex_t *Ai, dcomplex_t *R, const int m, const int n, const int block_rows) {
+	/*
+		Parallel tall and skinny QR factorization that writes Q over A: the TSQR of
+		ztsqr (Algorithm 1 of Demmel et al. 2012, same reduction tree, empty
+		partitions and signs), where each rank factorizes its rows in blocks
+		(the QR of every block, then the QR of their stacked R) and writes Q over A,
+		block by block. Besides A it needs about three blocks and some small matrices.
+
+		With a single block on each rank, Q and R are bitwise those of ztsqr.
+
+		Ai(m,n)     data matrix dispersed on each processor, overwritten with Q.
+		R(n,n)      R matrix.
+		block_rows  rows of a block (at least n); 0 picks the rows of QR_INPLACE_BLOCK_BYTES.
+	*/
+	int info = 0, ii, jj, kk, n2 = n*2, ilevel, blevel, mask, empty;
+	int mpi_rank, mpi_size, nblocks, mb, mbmax;
+	long b0, b1;
+	size_t nn = (size_t)n*n;
+	dcomplex_t *Q1b, *Rs, *Q2s = NULL, *Q2i, *Q2l, *QW, *C, *W, *T;
+	// Recover rank and size
+	MPI_Comm_rank(MPI_COMM_WORLD,&mpi_rank);
+	MPI_Comm_size(MPI_COMM_WORLD,&mpi_size);
+	// Blocks of rows of this rank
+	nblocks = tsqr_inplace_nblocks(m,n,(int)sizeof(dcomplex_t),block_rows);
+	for (kk=0,mbmax=0; kk<nblocks; ++kk) {
+		b0 = TSQR_BLOCK_BOUND(kk,m,nblocks); b1 = TSQR_BLOCK_BOUND(kk+1,m,nblocks);
+		if ((int)(b1-b0) > mbmax) mbmax = (int)(b1-b0);
+	}
+	// Memory allocation
+	Q2i = (dcomplex_t*)malloc((size_t)n2*n*sizeof(dcomplex_t));
+	QW  = (dcomplex_t*)malloc(nn*sizeof(dcomplex_t));
+	C   = (dcomplex_t*)malloc((size_t)n2*n*sizeof(dcomplex_t));
+	// Preallocate QW to identity
+	memset(QW,0.,nn*sizeof(dcomplex_t));
+	for (ii=0; ii<n; ++ii)
+		AC_MAT(QW,n,ii,ii) = 1. + 0.*I;
+	// 1: QR factorization of the rows of this rank, block by block, written over Ai
+	if (nblocks == 1) {
+		if (m > 0) {
+			Q1b  = (dcomplex_t*)malloc((size_t)m*n*sizeof(dcomplex_t));
+			info = zqr(Q1b,R,Ai,m,n); if (!(info==0)) {free(Q1b); return info;}
+			memcpy(Ai,Q1b,(size_t)m*n*sizeof(dcomplex_t));
+			free(Q1b);
+		} else {
+			memset(R,0,nn*sizeof(dcomplex_t));
+		}
+	} else {
+		Rs  = (dcomplex_t*)malloc((size_t)nblocks*nn*sizeof(dcomplex_t));
+		Q1b = (dcomplex_t*)malloc((size_t)mbmax*n*sizeof(dcomplex_t));
+		W   = (dcomplex_t*)malloc(nn*sizeof(dcomplex_t));
+		for (kk=0; kk<nblocks; ++kk) {
+			b0 = TSQR_BLOCK_BOUND(kk,m,nblocks); b1 = TSQR_BLOCK_BOUND(kk+1,m,nblocks); mb = (int)(b1-b0);
+			info = zqr(Q1b,W,Ai+(size_t)b0*n,mb,n); if (!(info==0)) {free(Rs); free(Q1b); free(W); return info;}
+			memcpy(Ai+(size_t)b0*n,Q1b,(size_t)mb*n*sizeof(dcomplex_t));
+			memcpy(Rs+(size_t)kk*nn,W,nn*sizeof(dcomplex_t));
+		}
+		free(Q1b); free(W);
+		// QR of the stacked R of the blocks: the R of this rank and a factor for each block
+		Q2s  = (dcomplex_t*)malloc((size_t)nblocks*nn*sizeof(dcomplex_t));
+		info = zqr(Q2s,R,Rs,nblocks*n,n); free(Rs); if (!(info==0)) {free(Q2s); return info;}
+	}
+	// 2: reduction of the R of the ranks along the binary tree, as in ztsqr
+	int next_power = nextPowerOf2(mpi_size);
+	int nlevels    = (int)(log2(next_power));
+	int prank;
+	Q2l = (dcomplex_t*)malloc((size_t)nlevels*n2*n*sizeof(dcomplex_t));
+	for (blevel=1,ilevel=0; blevel < next_power; blevel<<=1,++ilevel) {
+		// Store R in the upper part of the C matrix
+		for (ii=0; ii<n; ++ii)
+			for (jj=0; jj<n; ++jj)
+				AC_MAT(C,n,ii,jj) = AC_MAT(R,n,ii,jj);
+		// Decide who sends and who receives, use R as buffer
+		prank = mpi_rank^blevel;
+		if (mpi_rank&blevel) {
+			if (prank < mpi_size) MPI_Send(R,n*n,MPI_C_DOUBLE_COMPLEX,prank,0,MPI_COMM_WORLD);
+		} else {
+			// Receive R
+			if (prank < mpi_size) {
+				// Check whether this rank and the ranks it received from hold no rows (empty partitions, zero R)
+				for (ii=0,empty=1; ii<n*n && empty; ++ii) empty = (R[ii] == 0.);
+				MPI_Recv(R,n*n,MPI_C_DOUBLE_COMPLEX,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
+				if (!empty) {
+					// Store R in the lower part of the C matrix
+					for (ii=0; ii<n; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(C,n,ii+n,jj) = AC_MAT(R,n,ii,jj);
+					// QR from the C matrix, reuse C and R
+					info = zqr(Q2i,R,C,n2,n); if (!(info==0)) return info;
+					// Store Q2i from this level
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = AC_MAT(Q2i,n,ii,jj);
+				} else {
+					// Keep the partner's R and pass all of Q to it, Q2i = [0; I]
+					for (ii=0; ii<n2; ++ii)
+						for (jj=0; jj<n; ++jj)
+							AC_MAT(Q2l,n,ii+ilevel*n2,jj) = (ii-n == jj) ? 1. : 0.;
+				}
+			}
+		}
+	}
+	// At this point R is correct on processor 0
+	// Broadcast R and its part of the Q matrix
+	if (mpi_size > 1) {
+		for (blevel = 1 << (nlevels-1),mask=blevel-1,ilevel=nlevels-1; blevel >= 1; blevel>>=1,mask>>=1,--ilevel) {
+			if ( ((mpi_rank^0)&mask) == 0 ) {
+				// Obtain Q2i for this level - use C as buffer
+				for (ii=0; ii<n2; ++ii)
+					for (jj=0; jj<n; ++jj)
+						AC_MAT(C,n,ii,jj) = AC_MAT(Q2l,n,ii+ilevel*n2,jj);
+				// Multiply by QW either set to identity or allocated to a value
+				// Store into Q2i
+				zmatmul(Q2i,C,QW,n2,n,n);
+				// Communications scheme
+				prank = mpi_rank^blevel;
+				if ( ((mpi_rank^0)&blevel)) {
+					if (prank < mpi_size) { // Receive
+						MPI_Recv(C,n2*n,MPI_C_DOUBLE_COMPLEX,prank,0,MPI_COMM_WORLD,MPI_STATUS_IGNORE);
+						// Recover R from the upper part of C and QW from the lower part
+						for (ii=0; ii<n; ++ii)
+							for (jj=0; jj<n; ++jj) {
+								AC_MAT(R,n,ii,jj)  = AC_MAT(C,n,ii,jj);
+								AC_MAT(QW,n,ii,jj) = AC_MAT(C,n,ii+n,jj);
+							}
+					}
+				} else {
+					if (prank < mpi_size) { // Send C
+						// Store R in the upper part and Q2i on the lower part
+						// Store Q2i of this rank to QW
+						for(ii=0;ii<n;++ii)
+							for(jj=ii;jj<n;++jj) {
+								AC_MAT(C,n,ii,jj)   = AC_MAT(R,n,ii,jj);
+								AC_MAT(C,n,ii+n,jj) = AC_MAT(Q2i,n,ii+n,jj);
+								AC_MAT(QW,n,ii,jj)  = AC_MAT(Q2i,n,ii,jj);
+							}
+						MPI_Send(C,n2*n,MPI_C_DOUBLE_COMPLEX,prank,0,MPI_COMM_WORLD);
+					}
+				}
+			}
+		}
+	}
+	free(Q2i); free(Q2l); free(C);
+	// 3: Q of this rank, Qi = Q1i QW, written over Ai block by block. With several blocks
+	// the factor of block k is its part of the QR of the stacked R, times QW
+	if (nblocks == 1) {
+		if (mpi_size > 1 && m > 0) {
+			T = (dcomplex_t*)malloc((size_t)m*n*sizeof(dcomplex_t));
+			zmatmul(T,Ai,QW,m,n,n);
+			memcpy(Ai,T,(size_t)m*n*sizeof(dcomplex_t));
+			free(T);
+		}
+	} else {
+		W = (dcomplex_t*)malloc(nn*sizeof(dcomplex_t));
+		T = (dcomplex_t*)malloc((size_t)mbmax*n*sizeof(dcomplex_t));
+		for (kk=0; kk<nblocks; ++kk) {
+			b0 = TSQR_BLOCK_BOUND(kk,m,nblocks); b1 = TSQR_BLOCK_BOUND(kk+1,m,nblocks); mb = (int)(b1-b0);
+			zmatmul(W,Q2s+(size_t)kk*nn,QW,n,n,n);
+			zmatmul(T,Ai+(size_t)b0*n,W,mb,n,n);
+			memcpy(Ai+(size_t)b0*n,T,(size_t)mb*n*sizeof(dcomplex_t));
+		}
+		free(W); free(T); free(Q2s);
+	}
+	free(QW);
+	return info;
+}
+
 int sqr_streaming(float *Qi, float *B, float *Y, float *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
 	/*
 		Randomized QR factorization with oversampling and power iterations with the algorithm from 
