@@ -46,7 +46,14 @@ def make_adam(parameters, lr, device):
 	'''
 	return torch.optim.Adam(parameters, lr=lr, weight_decay=0, amsgrad=False if device == "cpu" else True, fused=False if device == "cpu" else True)
 
-def train_epoch(loader, step, optimizer, device, dtype, scaler=None):
+def _clip(optimizer, max_norm):
+	r'''
+	Scale the gradients of the parameters of ``optimizer`` down to a total norm of ``max_norm``.
+	'''
+	params = [p for g in optimizer.param_groups for p in g['params'] if p.grad is not None]
+	torch.nn.utils.clip_grad_norm_(params, max_norm, error_if_nonfinite=False)
+
+def train_epoch(loader, step, optimizer, device, dtype, scaler=None, grad_clip=None):
 	r'''
 	One pass over the training batches.
 
@@ -57,6 +64,7 @@ def train_epoch(loader, step, optimizer, device, dtype, scaler=None):
 		device (torch.device or str): Device the batches are moved to.
 		dtype (torch.dtype): Precision the batches are converted to.
 		scaler (torch.amp.GradScaler, optional): Gradient scaler for mixed precision; ``None`` steps the optimizer directly (default: ``None``).
+		grad_clip (float, optional): Largest norm of the gradients of the parameters of ``optimizer``; larger gradients are scaled down to it (``None``, no clipping) (default: ``None``).
 
 	Returns:
 		dict: Mean of each entry of the step over the batches.
@@ -68,9 +76,13 @@ def train_epoch(loader, step, optimizer, device, dtype, scaler=None):
 		terms = step(batch)
 		if scaler is None:
 			terms['loss'].backward()
+			if grad_clip is not None: _clip(optimizer, grad_clip)
 			optimizer.step()
 		else:
 			scaler.scale(terms['loss']).backward()
+			if grad_clip is not None:
+				scaler.unscale_(optimizer)   # clip the true gradients; the step is still skipped on inf or NaN
+				_clip(optimizer, grad_clip)
 			scaler.step(optimizer)
 			scaler.update()
 		for k, v in terms.items(): sums[k] = sums.get(k, 0) + v.item()
@@ -99,7 +111,7 @@ def eval_epoch(loader, step, device, dtype):
 	return {k: v/nbatch for k, v in sums.items()}
 
 def fit_loop(module, epochs, train_data, train_step, optimizer, scheduler, device, dtype, eval_data=None, eval_step=None,
-			 scaler=None, on_epoch=None, writer=None, log=None, message=None, callback=None, eval_mode=True, conv_loss=None, verbose=True):
+			 scaler=None, on_epoch=None, writer=None, log=None, message=None, callback=None, eval_mode=True, conv_loss=None, verbose=True, grad_clip=None):
 	r'''
 	Training loop shared by the NN models.
 
@@ -130,6 +142,7 @@ def fit_loop(module, epochs, train_data, train_step, optimizer, scheduler, devic
 		eval_mode (bool, optional): Set the module to evaluation mode for validation (default: ``True``).
 		conv_loss (float, optional): Stop when the training loss falls below it, before validation (default: ``None``, never).
 		verbose (bool, optional): Print the line of each epoch (default: ``True``).
+		grad_clip (float, optional): Largest norm of the gradients at each step (see ``train_epoch``) (default: ``None``, no clipping).
 	'''
 	eval_step = train_step if eval_step is None else eval_step
 	prev_train_loss = 1e99
@@ -138,7 +151,7 @@ def fit_loop(module, epochs, train_data, train_step, optimizer, scheduler, devic
 		## Training
 		module.train()
 		loader = train_data(epoch) if callable(train_data) else train_data
-		train  = train_epoch(loader, lambda batch: train_step(batch, value), optimizer, device, dtype, scaler)
+		train  = train_epoch(loader, lambda batch: train_step(batch, value), optimizer, device, dtype, scaler, grad_clip)
 		if conv_loss is not None and train['loss'] < conv_loss:
 			break
 		## Validation

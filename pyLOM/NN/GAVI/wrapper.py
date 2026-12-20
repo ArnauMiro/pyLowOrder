@@ -267,7 +267,7 @@ def reconstruct_Q(mesh:Mesh,nelxAE:int,nmod:int,Qmeans:np.ndarray,Qstds:np.ndarr
 @cr('GAVI.vae_R')
 def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,nlayers:int=3,conv_chan:int=64,hid_dim:int=32,kernel:int=4,padding:int=1,func:object=silu(),
 		batch_size:int=64,lr:float=5e-4,beta_start:float=0.,beta_end:float=1.25e-2,beta_first:int=500,beta_last:int=1000,seed:int=None,BASEDIR:str='./',modelstr='gavi_R_latent',
-		koopman:dict=None,device:str=None):
+		koopman:dict=None,device:str=None,grad_clip:float=None):
 	r"""
 	Get a disentangled latent representation of the B matrix of the randomized QR factorization.
 
@@ -307,6 +307,7 @@ def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,
 		modelstr (str, optional): File stem of the checkpoint and the configuration, ``latent_dim`` is appended to it (default: ``'gavi_R_latent'``).
 		koopman (dict, optional): Koopman settings (see :class:`KoopmanVariationalAutoencoder`); an empty dict takes all the defaults (default: ``None``, plain VAE).
 		device (str, optional): Device of the model (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).
+		grad_clip (float, optional): Largest norm of the gradients at each training step, larger ones are scaled down to it (default: ``None``, no clipping).
 
 	Returns:
 		VariationalAutoencoder: The trained model (a KoopmanVariationalAutoencoder with ``koopman``).
@@ -338,12 +339,12 @@ def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,
 		training   = dict(nepochs=nepochs, lr=lr, batch_size=batch_size,
 		                  beta_start=beta_start, beta_end=beta_end,
 		                  beta_first=beta_first, beta_last=beta_last,
-		                  seed=seed, validated=eval_data is not None),
+		                  seed=seed, validated=eval_data is not None, grad_clip=grad_clip),
 	)
 	if koopman is not None: vae.gavi_config['koopman'] = dict(vae.koopman)
 
 	betasch    = betaLinearScheduler(beta_start, beta_end, beta_first, beta_last)
-	vae.fit(data, eval_dataset=eval_data, betasch=betasch, batch_size=batch_size, epochs=nepochs, lr=lr, BASEDIR=BASEDIR, pin_memory=False, MODELSTR="%s_%i" % (modelstr, latent_dim))
+	vae.fit(data, eval_dataset=eval_data, betasch=betasch, batch_size=batch_size, epochs=nepochs, lr=lr, BASEDIR=BASEDIR, pin_memory=False, MODELSTR="%s_%i" % (modelstr, latent_dim), grad_clip=grad_clip)
 	save_vae_R(vae, BASEDIR=BASEDIR, modelstr=modelstr, save_weights=False)
 	return vae
 
@@ -588,7 +589,7 @@ def _build_jepa_R(arch:dict,jepa:dict,koopman:dict,device:str=None):
 @cr('GAVI.jepa_R')
 def jepa_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,nlayers:int=3,conv_chan:int=64,hid_dim:int=32,kernel:int=4,padding:int=1,func:object=silu(),
 		pred_layers:int=1,pred_hidden:int=64,pred_residual:bool=True,lr:float=5e-4,decoder_epochs:int=None,decoder_lr:float=None,batch_size:int=64,
-		seed:int=None,BASEDIR:str='./',modelstr:str='gavi_R_jepa',jepa:dict=None,koopman:dict=None,device:str=None):
+		seed:int=None,BASEDIR:str='./',modelstr:str='gavi_R_jepa',jepa:dict=None,koopman:dict=None,device:str=None,grad_clip:float=None):
 	r"""
 	GAVI-JEPA: a joint embedding predictive architecture on the B matrix of the randomized
 	QR factorization, in place of the GAVI R-VAE.
@@ -629,6 +630,7 @@ def jepa_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500
 		jepa (dict, optional): JEPA settings (see :class:`pyLOM.NN.JEPA`) (default: ``None``, all defaults).
 		koopman (dict, optional): Koopman settings (see :class:`pyLOM.NN.KoopmanJEPA`); an empty dict takes all the defaults (default: ``None``, nonlinear JEPA).
 		device (str, optional): Device of the model (default: ``None``, the device of ``select_device``).
+		grad_clip (float, optional): Largest norm of the gradients at each training step of the JEPA and of the decoder fit (default: ``None``, no clipping).
 
 	Returns:
 		JEPA: The trained model (a KoopmanJEPA with ``koopman``).
@@ -650,12 +652,12 @@ def jepa_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500
 		jepa     = {k: v for k, v in s.items() if k in JEPA_SETTINGS},
 		koopman  = {k: v for k, v in s.items() if k in KOOPMAN_JEPA_SETTINGS} if koopman is not None else None,
 		training = dict(nepochs=nepochs, lr=lr, decoder_epochs=dep if s['rec_weight'] == 0 else 0, decoder_lr=dlr, batch_size=batch_size,
-		                seed=seed, validated=eval_data is not None),
+		                seed=seed, validated=eval_data is not None, grad_clip=grad_clip),
 	)
 	MODELSTR = "%s_%i" % (modelstr, latent_dim)
-	model.fit(data, eval_dataset=eval_data, epochs=nepochs, lr=lr, BASEDIR=BASEDIR, MODELSTR=MODELSTR)
+	model.fit(data, eval_dataset=eval_data, epochs=nepochs, lr=lr, BASEDIR=BASEDIR, MODELSTR=MODELSTR, grad_clip=grad_clip)
 	if s['rec_weight'] == 0:
-		model.fit_decoder(data, eval_dataset=eval_data, epochs=dep, lr=dlr, batch_size=batch_size, pin_memory=False, BASEDIR=BASEDIR, MODELSTR=MODELSTR)
+		model.fit_decoder(data, eval_dataset=eval_data, epochs=dep, lr=dlr, batch_size=batch_size, pin_memory=False, BASEDIR=BASEDIR, MODELSTR=MODELSTR, grad_clip=grad_clip)
 	save_jepa_R(model, BASEDIR=BASEDIR, modelstr=modelstr, save_weights=False)
 	return model
 

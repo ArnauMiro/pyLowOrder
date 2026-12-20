@@ -625,6 +625,7 @@ class VariationalAutoencoder(Autoencoder):
         shuffle=True,
         num_workers=0,
         pin_memory=PIN_MEMORY,
+        grad_clip=None,
     ):
         r"""
         Train the variational autoencoder model. The logs are stored in the directory specified by BASEDIR with tensorboard format.
@@ -644,6 +645,7 @@ class VariationalAutoencoder(Autoencoder):
             shuffle (bool, optional): Whether to shuffle the dataset or not (default: ``True``).
             num_workers (int, optional): Number of workers for the Dataloader (default: ``0``).
             pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
+            grad_clip (float, optional): Largest norm of the gradients at each step, larger ones are scaled down to it (default: ``None``, no clipping).
         """
 
         train_data, eval_data = make_loaders(train_dataset, eval_dataset, batch_size=batch_size, shuffle=shuffle, num_workers=num_workers, pin_memory=pin_memory)
@@ -654,7 +656,7 @@ class VariationalAutoencoder(Autoencoder):
         # beta is the same for every batch of an epoch
         fit_loop(self, epochs, train_data, lambda batch, beta: _vae_step(self, batch, beta), optimizer, scheduler, self._device, self._dtype,
                  eval_data=eval_data, scaler=scaler, on_epoch=lambda epoch: betasch.getBeta(epoch) if betasch is not None else 1,
-                 writer=writer, log=_log_vae, message=_message_vae, callback=callback)
+                 writer=writer, log=_log_vae, message=_message_vae, callback=callback, grad_clip=grad_clip)
         writer.flush()
         writer.close()
         torch.save(self.state_dict(), os.path.join(BASEDIR, '%s.pth' % MODELSTR))
@@ -1243,6 +1245,7 @@ class KoopmanVariationalAutoencoder(KoopmanOperatorMixin, VariationalAutoencoder
         shuffle=True,
         num_workers=0,
         pin_memory=PIN_MEMORY,
+        grad_clip=None,
     ):
         r"""
         Train the Koopman variational autoencoder. The logs are stored in BASEDIR with tensorboard format.
@@ -1267,6 +1270,7 @@ class KoopmanVariationalAutoencoder(KoopmanOperatorMixin, VariationalAutoencoder
             shuffle (bool, optional): Whether to shuffle the batches of the VAE loss or not (default: ``True``).
             num_workers (int, optional): Number of workers for the Dataloader (default: ``0``).
             pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
+            grad_clip (float, optional): Largest norm of the gradients at each step, larger ones are scaled down to it (default: ``None``, no clipping).
         """
         s        = self.koopman
         start    = int(s['start']*epochs)
@@ -1316,7 +1320,7 @@ class KoopmanVariationalAutoencoder(KoopmanOperatorMixin, VariationalAutoencoder
             va_koop.clear()
             return _log_kvae(train, va_loss, vk)
         fit_loop(self, epochs, train_data, lambda batch, values: self._koopman_step(batch, values), optimizer, scheduler, self._device, self._dtype,
-                 eval_data=eval_data, eval_step=eval_step, scaler=scaler, on_epoch=on_epoch, writer=writer, log=log, message=_message_kvae, callback=callback)
+                 eval_data=eval_data, eval_step=eval_step, scaler=scaler, on_epoch=on_epoch, writer=writer, log=log, message=_message_kvae, callback=callback, grad_clip=grad_clip)
         if epochs > start: self._record_eigs(epochs, writer)
         writer.flush()
         writer.close()

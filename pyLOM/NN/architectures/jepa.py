@@ -431,6 +431,7 @@ class JEPA(Autoencoder):
 		lr=1e-4,
 		BASEDIR="./",
 		MODELSTR="model_state",
+		grad_clip=None,
 	):
 		r"""
 		Train the JEPA (encoder and predictor, and the decoder with ``rec_weight > 0``). The
@@ -450,6 +451,7 @@ class JEPA(Autoencoder):
 			lr (float, optional): Learning rate (default: ``1e-4``).
 			BASEDIR (str, optional): Directory to save the model (default: ``"./"``).
 			MODELSTR (str, optional): File name, without extension, of the saved model state (default: ``"model_state"``).
+			grad_clip (float, optional): Largest norm of the gradients at each step, larger ones are scaled down to it (default: ``None``, no clipping).
 		"""
 		s = self.jepa
 		self._runs      = _runs_of(len(train_dataset), s['run_lengths'])
@@ -468,7 +470,7 @@ class JEPA(Autoencoder):
 			if epoch % s['stat_every'] == 0: self._record_stats(epoch, writer)
 			return None
 		fit_loop(self, epochs, self._train_windows, self._jepa_step, optimizer, scheduler, self._device, self._dtype,
-				 eval_data=eval_data, on_epoch=on_epoch, writer=writer, log=_log_jepa, message=_message_jepa, callback=callback)
+				 eval_data=eval_data, on_epoch=on_epoch, writer=writer, log=_log_jepa, message=_message_jepa, callback=callback, grad_clip=grad_clip)
 		self._record_stats(epochs, writer)
 		writer.flush()
 		writer.close()
@@ -489,6 +491,7 @@ class JEPA(Autoencoder):
 		pin_memory=PIN_MEMORY,
 		BASEDIR="./",
 		MODELSTR="model_state",
+		grad_clip=None,
 	):
 		r"""
 		Fit the decoder on the frozen online encoder: the loss is the relative squared error
@@ -507,6 +510,7 @@ class JEPA(Autoencoder):
 			pin_memory (bool, optional): Pin memory for the Dataloader (default: ``True`` if CUDA is available, ``False`` otherwise).
 			BASEDIR (str, optional): Directory to save the model (default: ``"./"``).
 			MODELSTR (str, optional): File name, without extension, of the saved model state (default: ``"model_state"``).
+			grad_clip (float, optional): Largest norm of the gradients at each step, larger ones are scaled down to it (default: ``None``, no clipping).
 		"""
 		train_data, eval_data = make_loaders(train_dataset, eval_dataset, batch_size=batch_size, shuffle=shuffle, num_workers=num_workers, pin_memory=pin_memory)
 		writer    = SummaryWriter(BASEDIR)
@@ -518,7 +522,7 @@ class JEPA(Autoencoder):
 				z = self.encoder(batch)
 			return {'loss': _rel_error(batch, self.decoder(z))}
 		fit_loop(self.decoder, epochs, train_data, step, optimizer, scheduler, self._device, self._dtype,
-				 eval_data=eval_data, writer=writer, log=_log_dec, message=_message_dec, callback=callback)
+				 eval_data=eval_data, writer=writer, log=_log_dec, message=_message_dec, callback=callback, grad_clip=grad_clip)
 		writer.flush()
 		writer.close()
 		self.eval()
