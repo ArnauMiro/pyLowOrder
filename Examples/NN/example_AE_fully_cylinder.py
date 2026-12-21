@@ -40,7 +40,7 @@ m    = pyLOM.Mesh.load(DSETDIR)
 d    = pyLOM.Dataset.load(DSETDIR,ptable=m.partition_table)
 u    = d['VELOX']
 um   = pyLOM.math.temporal_mean(u)
-u_x  = pyLOM.math.subtract_mean(u, um).T
+u_x  = pyLOM.math.subtract_mean(u, um)
 
 td   = pyLOM.NN.Dataset((u_x,), (in_size,), squeeze_last_dim=False)  # Flat the data
 

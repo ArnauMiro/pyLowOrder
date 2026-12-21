@@ -18,6 +18,7 @@ from typing import List, Optional, Tuple, Union, Callable, Sequence, cast
 from sklearn.neighbors  import NearestNeighbors
 
 from .utils.scalers import ScalerProtocol
+from ..utils.errors     import raiseError
 from .utils.samplers import IndexBatchSampler
 
 from ..utils.cr       import cr
@@ -169,6 +170,15 @@ class Dataset(torch.utils.data.Dataset):
         # --- outputs ---
         if snapshots_by_column:
             variables_out = [variable.T for variable in variables_out]
+        # Each sample must hold one value per point of the mesh; otherwise the reshape would mix
+        # values of different snapshots (e.g. a (snapshots, points) array with snapshots_by_column=True)
+        if tuple(mesh_shape) != (1,):
+            npoints = int(np.prod(mesh_shape))
+            for ivar, variable in enumerate(variables_out):
+                nvalues = int(np.prod(variable.shape[1:])) if variable.ndim > 1 else int(variable.shape[0]) # a 1D array is a single snapshot
+                if nvalues != npoints:
+                    raiseError(f'<Dataset> output variable {ivar} has {nvalues} values per sample but mesh_shape {tuple(mesh_shape)} has {npoints} points: '
+                               f'with snapshots_by_column={snapshots_by_column} the array must be ' + ('(points, snapshots)' if snapshots_by_column else '(snapshots, points)'))
 
         self.variables_out = self._process_variables_out(
             variables_out, self.outputs_scaler, squeeze_last_dim, channels_last
