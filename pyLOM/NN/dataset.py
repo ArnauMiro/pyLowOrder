@@ -1029,7 +1029,8 @@ class Dataset(torch.utils.data.Dataset):
         Undo the scaling of a tensor of outputs.
 
         Accepts channels first ``(N, C, *mesh_shape)``, channels last
-        ``(N, *mesh_shape, C)`` or no channel axis ``(N, *mesh_shape)``.
+        ``(N, *mesh_shape, C)``, no channel axis ``(N, *mesh_shape)``, or
+        ``(N, C)`` with one column per channel when the mesh is the dummy ``(1,)``.
 
         Args:
             y (np.ndarray or torch.Tensor): Scaled outputs.
@@ -1049,7 +1050,11 @@ class Dataset(torch.utils.data.Dataset):
         ndim_expected_no_channel = len(mshape) + 1
         ndim_expected_with_channel = len(mshape) + 2
 
-        if t.ndim == ndim_expected_no_channel:
+        if tuple(mshape) == (1,) and t.ndim == 2:
+            # (N, C): the dummy mesh axis and the channel axis were squeezed, so each column is a channel
+            inv_list = sc.inverse_transform([t[:, i:i+1] for i in range(t.shape[1])])
+            out = torch.cat([torch.as_tensor(inv).reshape(-1, 1) for inv in inv_list], dim=1)
+        elif t.ndim == ndim_expected_no_channel:
             # (N, *mesh_shape)
             flat_list = [t.reshape(-1, 1)]
             inv_list = sc.inverse_transform(flat_list)

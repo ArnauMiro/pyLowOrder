@@ -10,6 +10,7 @@ import numpy as np, copy, torch
 
 from typing         import List, Dict, Any, Tuple
 from .optimizer     import OptunaOptimizer
+from .dataset       import Dataset
 from ..utils.errors import raiseWarning, raiseError
 from ..             import pprint
 
@@ -143,11 +144,20 @@ class Pipeline:
         def _evaluate_model(model, training_params, dataset, evaluators, inputs_scaler, outputs_scaler, verbose=True, kwargs={}):
             y_pred = model.predict(dataset, **training_params)
             x_true, y_true = dataset[:]
+            # A pyLOM dataset (possibly inside subsets) knows the layout of its outputs, such as a whole field
+            # per row, which the scaler alone would read as one variable per column
+            base = dataset
+            while isinstance(base, torch.utils.data.Subset):
+                base = base.dataset
             if inputs_scaler is not None:
                 x_true = inputs_scaler.inverse_transform(x_true)
             if outputs_scaler is not None:
-                y_true = outputs_scaler.inverse_transform(y_true)
-                y_pred = outputs_scaler.inverse_transform(y_pred)
+                if isinstance(base, Dataset):
+                    y_true = base.inverse_scale_outputs(y_true, scaler=outputs_scaler)
+                    y_pred = base.inverse_scale_outputs(y_pred, scaler=outputs_scaler)
+                else:
+                    y_true = outputs_scaler.inverse_transform(y_true)
+                    y_pred = outputs_scaler.inverse_transform(y_pred)
             metrics = {}
             for evaluator in evaluators:
                 metrics.update(evaluator(y_true, y_pred, **kwargs))
