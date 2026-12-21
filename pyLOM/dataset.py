@@ -68,7 +68,7 @@ class Dataset(object):
 			var    = self.vars[key]['value']
 			nanstr = ' (has NaNs) ' if np.any(np.isnan(var)) else ' '
 			s     += '  > ' + key + nanstr + ' - max = ' + str(np.nanmax(var)) + ', min = ' + str(np.nanmin(var)) + '\n'
-		s += 'and %d fields with %d points:\n' % (len(self.fieldnames),len(self))
+		s += 'and %d fields with %d %s:\n' % (len(self.fieldnames),len(self),'points' if self.point else 'cells')
 		for key in self.fieldnames:
 			field  = self.fields[key]['value']
 			nanstr = ' (has NaNs) ' if np.any(np.isnan(field)) else ' '
