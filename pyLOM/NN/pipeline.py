@@ -433,7 +433,7 @@ class ClusteredPipeline:
                 self._models["classifier"] = model_classifier
                 self.training_params_dict["classifier"] = training_params_classifier
             
-            pprint(0, "Training the classifier with optimized parameters")
+            pprint(0, "Training the classifier" + (" with optimized parameters" if self.optimizers_dict["classifier"] is not None else ""))
             model_output_classifier = self._models["classifier"].fit(
                 self.train_dataset_dict["classifier"], 
                 eval_dataset=self.valid_dataset_dict["classifier"], 
@@ -463,7 +463,7 @@ class ClusteredPipeline:
                     self._models[f"regressor_{cid}"] = model_c
                     self.training_params_dict[f"regressor_{cid}"] = training_params_c
 
-                pprint(0, "Training a model with optimized parameters")
+                pprint(0, "Training the model" + (" with optimized parameters" if self.optimizers_dict[f"regressor_{cid}"] is not None else ""))
                 model_output_c = self._models[f"regressor_{cid}"].fit(
                     train_dataset=self.train_dataset_dict[f"regressor_{cid}"], 
                     eval_dataset=self.valid_dataset_dict[f"regressor_{cid}"], 
