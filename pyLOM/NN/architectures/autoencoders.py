@@ -130,7 +130,7 @@ class Autoencoder(nn.Module):
             epochs (int, optional): Number of epochs to train the model (default: ``100``).
             callback (object, optional): Early stopping object, its ``early_stop`` method decides when to stop training (default: ``None``).
             lr (float, optional): Learning rate (default: ``1e-3``).
-            BASEDIR (str, optional): Directory to save the model (default: ``"./"``).
+            BASEDIR (str, optional): Directory where the model state and the TensorBoard logs are written. It must exist, ``fit`` does not create it (use ``pyLOM.NN.create_results_folder``) (default: ``"./"``).
             reduction (str, optional): Reduction method for the loss function (default: ``"mean"``).
             lr_decay (float, optional): Learning rate decay (default: ``0.999``).
             batch_size (int, optional): Batch size (default: ``32``).
@@ -210,7 +210,7 @@ class Autoencoder(nn.Module):
             dataset (torch.utils.data.Dataset): Dataset to reconstruct.
 
         Returns:
-            np.ndarray: Reconstructed dataset.
+            np.ndarray: Reconstructed dataset, shape (inp_chan, N, num_samples).
         """
         ## Compute reconstruction and its accuracy
         num_samples = len(dataset)
@@ -399,7 +399,7 @@ class FullyConnectedAutoencoder(nn.Module):
             epochs (int, optional): Number of epochs to train the model (default: ``100``).
             callback (object, optional): Early stopping object, its ``early_stop`` method decides when to stop training (default: ``None``).
             lr (float, optional): Learning rate (default: ``1e-3``).
-            BASEDIR (str, optional): Directory to save the model (default: ``"./"``).
+            BASEDIR (str, optional): Directory where the model state and the TensorBoard logs are written. It must exist, ``fit`` does not create it (use ``pyLOM.NN.create_results_folder``) (default: ``"./"``).
             reduction (str, optional): Reduction method for the loss function (default: ``"mean"``).
             lr_decay (float, optional): Learning rate decay (default: ``0.999``).
             batch_size (int, optional): Batch size (default: ``32``).
@@ -472,14 +472,14 @@ class FullyConnectedAutoencoder(nn.Module):
             dataset (torch.utils.data.Dataset): Dataset to reconstruct.
 
         Returns:
-            np.ndarray: Reconstructed dataset.
+            np.ndarray: Reconstructed dataset, shape (1, in_size, num_samples), as the convolutional autoencoders (channels, points, samples).
         """
         ## Compute reconstruction and its accuracy
         num_samples = len(dataset)
         ek = np.zeros(num_samples)
         mu = np.zeros(num_samples)
         si = np.zeros(num_samples)
-        rec = torch.zeros((self.in_size, 1, num_samples), device=self._device)
+        rec = torch.zeros((1, self.in_size, num_samples), device=self._device) # (channels, points, samples), as the convolutional autoencoders
 
         loader = torch.utils.data.DataLoader(dataset, batch_size=num_samples, shuffle=False)
 
@@ -492,10 +492,10 @@ class FullyConnectedAutoencoder(nn.Module):
                 for i in range(num_samples):
                     x_recchan = x_recon[i]
                     
-                    rec[:, :, i] = x_recchan.T
+                    rec[0, :, i] = x_recchan.reshape(-1)
 
-                    x = energy_batch[i]
-                    xr = rec[:, :, i].T
+                    x = energy_batch[i].reshape(-1)
+                    xr = rec[0, :, i]
                     
                     ek[i] = torch.sum((x - xr) ** 2) / torch.sum(x ** 2)
                     mu[i] = 2 * torch.mean(x) * torch.mean(xr) / (torch.mean(x) ** 2 + torch.mean(xr) ** 2)
@@ -559,7 +559,7 @@ class FullyConnectedAutoencoder(nn.Module):
             z (np.ndarray or torch.Tensor): Element(s) of the latent space, shape (num_samples, latent_dim).
 
         Returns:
-            np.ndarray: Decoded data, shape (num_samples, in_size).
+            np.ndarray: Decoded data, shape (1, in_size, num_samples), as ``reconstruct`` and the convolutional autoencoders.
         """
         zt = torch.as_tensor(z, dtype=self._dtype, device=self._device)
         was_training = self.training
@@ -568,7 +568,8 @@ class FullyConnectedAutoencoder(nn.Module):
             var = self.decoder(zt)
         if was_training:
             self.train()
-        return var.cpu().numpy()
+        var_np = var.cpu().numpy().reshape(-1, self.in_size)
+        return np.ascontiguousarray(var_np.T[np.newaxis])
 
 
 ## Wrapper of a variational autoencoder
@@ -659,7 +660,7 @@ class VariationalAutoencoder(Autoencoder):
             epochs (int, optional): Number of epochs to train the model (default: ``1000``).
             callback (object, optional): Early stopping object, its ``early_stop`` method decides when to stop training (default: ``None``).
             lr (float, optional): Learning rate (default: ``1e-4``).
-            BASEDIR (str, optional): Directory to save the model (default: ``"./"``).
+            BASEDIR (str, optional): Directory where the model state and the TensorBoard logs are written. It must exist, ``fit`` does not create it (use ``pyLOM.NN.create_results_folder``) (default: ``"./"``).
             MODELSTR (str, optional): File name, without extension, of the saved model state (default: ``"model_state"``).
             batch_size (int, optional): Batch size (default: ``32``).
             shuffle (bool, optional): Whether to shuffle the dataset or not (default: ``True``).
@@ -679,7 +680,7 @@ class VariationalAutoencoder(Autoencoder):
         writer    = SummaryWriter(BASEDIR)
         optimizer = torch.optim.Adam(self.parameters(), lr=lr, weight_decay=0, amsgrad=False if self._device == "cpu" else True, fused=False if self._device == "cpu" else True)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs, eta_min=lr*1e-3)
-        scaler    = GradScaler()
+        scaler    = GradScaler(enabled=torch.device(self._device).type == "cuda") # loss scaling is only for CUDA float16
         for epoch in range(epochs):
             ## Training
             self.train()
@@ -749,7 +750,7 @@ class VariationalAutoencoder(Autoencoder):
             dataset (torch.utils.data.Dataset): Dataset to reconstruct.
 
         Returns:
-            np.ndarray: Reconstructed dataset.
+            np.ndarray: Reconstructed dataset, shape (inp_chan, N, num_samples).
         """
         ## Compute reconstruction and its accuracy
         num_samples = len(dataset)
@@ -875,7 +876,7 @@ class VariationalAutoencoder(Autoencoder):
             epochs (int, optional): Number of training epochs (default: ``1000``).
             callback (object, optional): Early stopping callback (default: ``None``).
             lr (float, optional): Learning rate (default: ``1e-4``).
-            BASEDIR (str, optional): Folder for the TensorBoard logs and ``decoder_state.pth`` (default: ``'./'``).
+            BASEDIR (str, optional): Folder for the TensorBoard logs and ``decoder_state.pth``. It must exist, it is not created (use ``pyLOM.NN.create_results_folder``) (default: ``'./'``).
             **dataloader_params: Arguments passed to the DataLoaders.
 
         Returns:
@@ -888,7 +889,7 @@ class VariationalAutoencoder(Autoencoder):
         decoder_model = self.decoder
         optimizer = torch.optim.Adam(decoder_model.parameters(), lr=lr, weight_decay=0, amsgrad=False if self._device == "cpu" else True, fused=False if self._device == "cpu" else True)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs, eta_min=lr*1e-3)
-        scaler    = GradScaler()
+        scaler    = GradScaler(enabled=torch.device(self._device).type == "cuda") # loss scaling is only for CUDA float16
         
         for epoch in range(epochs):
             ## Training
@@ -1031,7 +1032,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
             epochs (int, optional): Number of epochs to train the model (default: ``1000``).
             callback (object, optional): Early stopping object, its ``early_stop`` method decides when to stop training (default: ``None``).
             lr (float, optional): Learning rate (default: ``1e-4``).
-            BASEDIR (str, optional): Directory to save the model (default: ``"./"``).
+            BASEDIR (str, optional): Directory where the model state and the TensorBoard logs are written. It must exist, ``fit`` does not create it (use ``pyLOM.NN.create_results_folder``) (default: ``"./"``).
             batch_size (int, optional): Batch size (default: ``32``).
             shuffle (bool, optional): Whether to shuffle the dataset or not (default: ``True``).
             num_workers (int, optional): Number of workers for the Dataloader (default: ``0``).
@@ -1050,7 +1051,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         writer    = SummaryWriter(BASEDIR)
         optimizer = torch.optim.Adam(self.parameters(), lr=lr, weight_decay=0, amsgrad=False if self._device == "cpu" else True, fused=False if self._device == "cpu" else True)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs, eta_min=lr*1e-3)
-        scaler    = GradScaler()
+        scaler    = GradScaler(enabled=torch.device(self._device).type == "cuda") # loss scaling is only for CUDA float16
         for epoch in range(epochs):
             ## Training
             self.train()
@@ -1120,13 +1121,13 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
             dataset (torch.utils.data.Dataset): Dataset to reconstruct.
 
         Returns:
-            np.ndarray: Reconstructed dataset.
+            np.ndarray: Reconstructed dataset, shape (1, in_size, num_samples), as the convolutional autoencoders (channels, points, samples).
         """
         num_samples = len(dataset)
         ek = np.zeros(num_samples)
         mu = np.zeros(num_samples)
         si = np.zeros(num_samples)
-        rec = torch.zeros((self.in_size, 1, num_samples), device=self._device)
+        rec = torch.zeros((1, self.in_size, num_samples), device=self._device) # (channels, points, samples), as the convolutional autoencoders
         loader = torch.utils.data.DataLoader(dataset, batch_size=num_samples, shuffle=False)
         with torch.no_grad():
             ## Energy recovered in reconstruction
@@ -1137,10 +1138,10 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
                 for i in range(num_samples):
                     x_recchan = x_recon[i]
                     
-                    rec[:, :, i] = x_recchan.T
+                    rec[0, :, i] = x_recchan.reshape(-1)
 
-                    x = energy_batch[i]
-                    xr = rec[:, :, i].T
+                    x = energy_batch[i].reshape(-1)
+                    xr = rec[0, :, i]
                     
                     ek[i] = torch.sum((x - xr) ** 2) / torch.sum(x ** 2)
                     mu[i] = 2 * torch.mean(x) * torch.mean(xr) / (torch.mean(x) ** 2 + torch.mean(xr) ** 2)
@@ -1189,7 +1190,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
             epochs (int, optional): Number of training epochs (default: ``1000``).
             callback (object, optional): Early stopping callback (default: ``None``).
             lr (float, optional): Learning rate (default: ``1e-4``).
-            BASEDIR (str, optional): Folder for the TensorBoard logs and ``decoder_state.pth`` (default: ``'./'``).
+            BASEDIR (str, optional): Folder for the TensorBoard logs and ``decoder_state.pth``. It must exist, it is not created (use ``pyLOM.NN.create_results_folder``) (default: ``'./'``).
             **dataloader_params: Arguments passed to the DataLoaders.
 
         Returns:
@@ -1202,7 +1203,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         decoder_model = self.decoder
         optimizer = torch.optim.Adam(decoder_model.parameters(), lr=lr, weight_decay=0, amsgrad=False if self._device == "cpu" else True, fused=False if self._device == "cpu" else True)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs, eta_min=lr*1e-3)
-        scaler    = GradScaler()
+        scaler    = GradScaler(enabled=torch.device(self._device).type == "cuda") # loss scaling is only for CUDA float16
         
         for epoch in range(epochs):
             ## Training

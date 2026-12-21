@@ -97,7 +97,7 @@ model.fine_tune(train_dataset=dataset_train, eval_dataset=dataset_train, epochs=
 ls = model.latent_space(td)
 rec_ft = model.decode(ls)
 
-pyLOM.pprint(0, np.abs(td[0].numpy()-rec[:, :, 0].T).mean())
-pyLOM.pprint(0, np.abs(td[0].numpy()-rec_ft[0]).mean())
+pyLOM.pprint(0, np.abs(td[0].numpy()-rec[:, :, 0]).mean())
+pyLOM.pprint(0, np.abs(td[0].numpy()-rec_ft[:, :, 0]).mean())
 
 pyLOM.cr_info()
