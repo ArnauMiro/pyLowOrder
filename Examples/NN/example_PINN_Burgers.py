@@ -1,6 +1,6 @@
 # Example of PINN on Burgers equation.
 # The PDE is:
-#   u_t + u * u_x - 0.01 * u_xx = 0, x in [-1, 1], t in [0, 1]
+#   u_t + u * u_x - (0.01/pi) * u_xx = 0, x in [-1, 1], t in [0, 1]
 # with initial condition:
 #   u(0, x) = -sin(pi * x), x in [-1, 1]
 # and boundary conditions:
@@ -78,7 +78,7 @@ net = pyLOM.NN.MLP(
 )
 
 burgers_pinn = pyLOM.NN.BurgersPINN(
-    viscosity=0.01,
+    viscosity=0.01/np.pi,
     neural_net=net,
     device=device,
 )

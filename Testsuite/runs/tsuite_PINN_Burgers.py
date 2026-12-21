@@ -83,7 +83,7 @@ net = pyLOM.NN.MLP(
 )
 
 burgers_pinn = pyLOM.NN.BurgersPINN(
-    viscosity=0.01,
+    viscosity=0.01/np.pi,
     neural_net=net,
     device=device,
 )
