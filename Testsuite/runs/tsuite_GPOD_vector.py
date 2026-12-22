@@ -2,7 +2,7 @@
 #
 # PYLOM Testsuite GPOD.
 #
-# Last revision: 14/12/2026
+# Last revision: 15/12/2026
 from __future__ import print_function, division
 import mpi4py
 import pyLOM.GPOD
@@ -36,9 +36,8 @@ if PARAMS.get('weights',False):
 ##########################################
 # Select snapshot and create gappy vector
 snap = PARAMS['snap']
-np.random.seed(5)
 snapshot_POD = np.delete(X, snap, axis=1)  # Remove snapshot from training data
-velox_gappy = pyLOM.GPOD.utils.set_random_elements_to_zero(X[:, snap], 99.9)
+velox_gappy = pyLOM.GPOD.utils.set_random_elements_to_zero(X[:, snap], 99.9, seed=5)
 
 # Perform Gappy POD
 gappy_model = pyLOM.GPOD.GappyPOD(W=W,**PARAMS['gpod'])

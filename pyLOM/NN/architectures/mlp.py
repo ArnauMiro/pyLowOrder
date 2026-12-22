@@ -4,7 +4,7 @@
 #
 # MLP (Multilayer Perceptron) class.
 #
-# Last rev: 11/12/2026
+# Last rev: 17/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -15,6 +15,7 @@
 import os, math, inspect, numpy as np, torch, torch.nn as nn
 
 from typing                 import Dict, List, Tuple, Callable
+from torch.nn.parallel      import DistributedDataParallel
 
 from ..                     import get_device, PIN_MEMORY, set_seed
 from ..optimizer            import OptunaOptimizer, run_trial
@@ -24,6 +25,7 @@ from ..utils.optuna_utils   import trial_params as _trial_params, _flatten_param
 from ..loss                 import BaseLossFunction, TorchLossAdapter
 from ..utils.callbacks      import EarlyStopper
 from ..utils.deploy         import export, _random_input
+from ..utils.distributed    import init_distributed, is_main_process, sum_over_ranks, distributed_train_sampler, distributed_eval_sampler
 from ...                    import pprint, cr
 from ...utils.errors        import raiseWarning, raiseError
 
@@ -197,10 +199,20 @@ class MLP(nn.Module):
         print_rate_epoch: int = 1,
         save_best: bool = False,
         early_stopping_patience: int = None,
+        ddp: bool = False,
         **kwargs,
     )-> Dict[str, List[float]]:
         r"""
         Fit the model to the training data. If eval_set is provided, the model will be evaluated on this set after each epoch. Calling ``fit`` again continues the training with the same optimizer and scheduler.
+
+        With ``ddp=True`` the training is distributed over all the MPI processes, one GPU each, with ``torch.nn.parallel.DistributedDataParallel`` (data parallelism):
+            
+            - Launch the script as any parallel pyLOM script, with one process per GPU (e.g. ``srun python script.py`` with ``--ntasks-per-node=4 --gres=gpu:4``). Every process runs the whole script: it builds the same model and calls ``fit`` with the same arguments and the whole datasets. Note that ``pyLOM.Dataset.load`` of an HDF5 file gives each MPI process only a part of the points: gather them with ``pyLOM.utils.mpi_gather(...,all=True)`` before building the ``pyLOM.NN.Dataset`` (see ``Examples/NN/example_MLP_DDP_DLR_airfoil.py``).
+            - In each epoch, every process trains on a different part of the training set (1/N of it with N processes), reshuffled every epoch (a ``sampler`` in ``dataloader_kwargs`` is not used). After each batch the gradients are averaged over the processes, so all of them keep the same model.
+            - ``batch_size`` is the batch size **per process**: each optimizer step uses ``batch_size * N`` samples (the effective batch size), and an epoch has N times fewer steps than with a single process. The learning rate is not rescaled: to reproduce a single-process training with batch size B, use ``batch_size=B // N``; larger effective batches usually need a larger learning rate.
+            - The loss and its gradient are those of the effective batch, also for the loss functions of pyLOM that use statistics of the batch (e.g. the normalization of the weights of ``GradientWeightedMSE``) or sums over it, which are reduced over all the processes. Custom loss functions must follow the rules of ``BaseLossFunction`` for this.
+            - The evaluation set is split among the processes too, and ``test_loss`` is the loss over the whole set. ``save_best`` and ``early_stopping_patience`` use it, so all the processes stop at the same epoch.
+            - Only rank 0 prints and writes files (``save_logs_path``, ``save_best``). Optimizers that evaluate the closure several times per step, such as LBFGS, are not supported.
         
         Args:
             train_dataset (torch.utils.data.Dataset): Training dataset to fit the model.
@@ -220,6 +232,7 @@ class MLP(nn.Module):
             print_rate_epoch (int, optional): Print loss every ``print_rate_epoch`` epochs (default: ``1``). If set to ``0``, no print will be done.
             save_best (bool, optional): Whether to save the model of the epoch with the lowest evaluation loss of this call to ``fit``, as ``best_model_<model_name>.pth`` in the folder of ``save_logs_path`` (the folder itself, or the one of the ``.npy`` file). The file is written each time the evaluation loss improves, with the optimizer and scheduler states of that epoch. The model in memory is the one of the last epoch (default: ``False``).
             early_stopping_patience (int, optional): Stop the training when the evaluation loss has not improved for this number of epochs, with ``pyLOM.NN.EarlyStopper(patience=early_stopping_patience)`` (an epoch whose evaluation loss equals the best one exactly only counts if the training loss increased). ``None`` disables it (default: ``None``).
+            ddp (bool, optional): If ``True``, distribute the training over the MPI processes with ``DistributedDataParallel``, as explained above (default: ``False``).
             **kwargs: Not used.
 
             The model is evaluated on ``eval_dataset`` every epoch, in batches of at least ``8192`` samples and without shuffling; the evaluation loss is the mean squared error over all its samples.
@@ -232,8 +245,8 @@ class MLP(nn.Module):
                 - "train_loss": List of training losses for each epoch.
                 - "test_loss": List of evaluation losses for each epoch (if eval_dataset is provided).
                 - "lr": List of learning rates for each epoch.
-                - "loss_iterations_train": List of training losses for each iteration.
-                - "loss_iterations_test": List of evaluation losses for each iteration (if eval_dataset is provided).
+                - "loss_iterations_train": List of training losses for each iteration. With ``ddp=True``, the loss of the effective batch (mean over the processes).
+                - "loss_iterations_test": List of evaluation losses for each iteration (if eval_dataset is provided). With ``ddp=True``, those of the batches of this process (they may differ between processes).
                 - "grad_norms": List of gradient norms for each iteration.
                 - "check": List with a single boolean indicating successful training.
         """
@@ -245,13 +258,20 @@ class MLP(nn.Module):
             **dataloader_kwargs,
         }
 
-        # The loaders are built on every call, so that a continued training uses the datasets and batch size it is given
-        self.train_dataloader = _create_dataloader(train_dataset, **_dataloader_kwargs)
+        # With ddp, NCCL for a model on the GPU and Gloo for a model on the CPU
+        device = next(self.parameters()).device
+        world_size = init_distributed("nccl" if device.type == "cuda" else "gloo")[1] if ddp else 1
+
+        # The loaders are built on every call, so that a continued training uses the datasets and batch size it is given.
+        # With ddp, each process loads its part of the datasets
+        train_sampler = distributed_train_sampler(train_dataset, _dataloader_kwargs["shuffle"]) if ddp else _dataloader_kwargs.get("sampler")
+        self.train_dataloader = _create_dataloader(train_dataset, **{**_dataloader_kwargs, "sampler": train_sampler})
         if eval_dataset is not None:
-            # The evaluation does not depend on the training batch size nor on the order of the samples
+            # The evaluation does not depend on the training batch size nor on the order (or sampler) of the training samples
+            eval_sampler = distributed_eval_sampler(eval_dataset) if ddp else None
             self.eval_dataloader = _create_dataloader(
                 eval_dataset,
-                **{**_dataloader_kwargs, "batch_size": max(_dataloader_kwargs["batch_size"], _EVAL_BATCH_SIZE), "shuffle": False, "drop_last": False},
+                **{**_dataloader_kwargs, "sampler": eval_sampler, "batch_size": max(_dataloader_kwargs["batch_size"], _EVAL_BATCH_SIZE), "shuffle": False, "drop_last": False},
             )
 
         # save_best and early stopping compare evaluation losses: without an eval_dataset they are switched off
@@ -326,10 +346,18 @@ class MLP(nn.Module):
         else:
             raiseError("loss_fn must be either a BaseLossFunction, a torch.nn.Module, or a BaseLossFunction callable class")
 
+        # With ddp, the training forward passes go through the DDP wrapper, whose backward averages the gradients over the processes
+        model = self
+        if ddp:
+            # Each process would stop its line search at a different evaluation, and wait for the others forever
+            if isinstance(self.optimizer, torch.optim.LBFGS):
+                raiseError("<ddp=True> does not support optimizers that evaluate the closure several times per step, such as LBFGS")
+            model = DistributedDataParallel(self, device_ids=[device] if device.type == "cuda" else None)
+
         def compute_loss(batch, mode="train"):
             batch = self.unpack_batch(batch)
             if mode == "train":
-                return loss_fn(self, batch)
+                return loss_fn(model, batch)
             elif mode == "eval":
                 preds = self(batch["x"])
                 return torch.nn.functional.mse_loss(preds, batch["y"])
@@ -344,10 +372,14 @@ class MLP(nn.Module):
         prev_train_loss = math.inf
 
         for epoch in range(1+epochs_done, 1+total_epochs):
-            train_loss = 0.0
-            self.train()
+            model.train()
             if hasattr(self.train_dataloader.dataset, "train"):
                 self.train_dataloader.dataset.train()
+            if ddp:
+                train_sampler.set_epoch(epoch)
+
+            # The losses and gradient norms of the steps stay on the device during the epoch: one synchronization per epoch
+            closure_losses, step_losses, step_norms = [], [], []
 
             def closure():
                 r"""
@@ -356,29 +388,38 @@ class MLP(nn.Module):
                 self.optimizer.zero_grad()
                 loss_val = compute_loss(batch, mode="train")
                 loss_val.backward()
-                loss_iterations_train.append(loss_val.item())
+                closure_losses.append(loss_val.detach())
                 return loss_val
 
             for b_idx, batch in enumerate(self.train_dataloader):
                 batch = tuple(b.to(self.device, dtype=dtype) for b in batch)
-                batch_loss = self.optimizer.step(closure).item()
-                train_loss += batch_loss
-                total_norm = torch.norm(torch.stack([p.grad.norm() for p in self.parameters() if p.grad is not None]))
-                grad_norms.append(total_norm.item())
-        
+                batch_loss = self.optimizer.step(closure)
+                step_losses.append(batch_loss.detach())
+                step_norms.append(torch.norm(torch.stack([p.grad.norm() for p in self.parameters() if p.grad is not None])))
+
                 if print_rate_batch != 0 and (b_idx % print_rate_batch) == 0:
                     pprint(
                         0,
-                        f"\tBatch {b_idx+1}/{len(self.train_dataloader)}, Train Loss: {batch_loss:.4e}",
+                        f"\tBatch {b_idx+1}/{len(self.train_dataloader)}, Train Loss: {float(batch_loss):.4e}",
                         flush=True
                     )
-                    
-            train_loss = train_loss / (b_idx + 1)
+
+            # The losses of every evaluation of the closure (several per step with optimizers such as LBFGS) and of each step
+            n_iterations = b_idx + 1
+            losses = torch.stack(closure_losses).double().cpu().tolist()
+            grad_norms.extend(torch.stack(step_norms).double().cpu().tolist())
+            if ddp:
+                # The loss of each step is that of the effective batch: the mean over the processes
+                losses = [loss / world_size for loss in sum_over_ranks(losses, self.device)]
+                train_loss = sum(losses) / n_iterations
+            else:
+                train_loss = sum(torch.stack(step_losses).double().cpu().tolist()) / n_iterations
+            loss_iterations_train.extend(losses)
             train_losses.append(train_loss)
 
             if self.scheduler is not None:
                 self.scheduler.step()
-            
+
             diverged = not math.isfinite(train_loss)
 
             test_loss = 0.0
@@ -392,14 +433,19 @@ class MLP(nn.Module):
                         sample = tuple(s.to(self.device, dtype=dtype) for s in sample)
                         eval_losses.append(compute_loss(sample, mode="eval").detach())
                         eval_sizes.append(len(sample[0]))
-                # One synchronization per evaluation; the loss is the mean over all the samples
+                # One synchronization per evaluation; the loss is the mean over all the samples (of all the processes, with ddp)
                 eval_losses = torch.stack(eval_losses).double().cpu().numpy()
                 loss_iterations_test.extend(eval_losses.tolist())
-                test_loss = float(np.average(eval_losses, weights=eval_sizes))
+                if ddp:
+                    test_loss_sum, n_test = sum_over_ranks([float(np.dot(eval_losses, eval_sizes)), sum(eval_sizes)], self.device)
+                    test_loss = test_loss_sum / n_test
+                else:
+                    test_loss = float(np.average(eval_losses, weights=eval_sizes))
                 test_losses.append(test_loss)
                 diverged = diverged or not math.isfinite(test_loss)
 
             # Saved after the scheduler step, so that a training resumed from this file continues with the next epoch
+            # (with ddp, only rank 0 writes it; the losses, and so the decisions, are the same in all the processes)
             if eval_dataset is not None and test_loss < best_loss:
                 best_loss, best_epoch = test_loss, epoch
                 if best_model_file is not None:
@@ -435,7 +481,7 @@ class MLP(nn.Module):
             pprint(0, f"Model of the best epoch ({best_epoch}, evaluation loss {best_loss:.4e}) saved at {best_model_file}")
 
         if hasattr(self.train_dataloader.dataset, "eval"):
-                self.train_dataloader.dataset.eval()
+            self.train_dataloader.dataset.eval()
 
         results = {
             "train_loss": np.array(train_losses),
@@ -447,7 +493,7 @@ class MLP(nn.Module):
             "check": [True],
         }
 
-        if results_fn is not None:
+        if results_fn is not None and is_main_process():
             pprint(0, f"\nPrinting losses on path: {results_fn}")
             os.makedirs(os.path.dirname(results_fn) or ".", exist_ok=True)
             # Only a continued training extends the previous results; the file of any other run is overwritten
@@ -563,7 +609,13 @@ class MLP(nn.Module):
         Args:
             path (str): Path to save the model. It can be either a path to a directory or a file name. If it is a directory, the model is saved in it as ``<model_name>_<epochs>.pth`` after fit and as ``<model_name>.pth`` before.
             save_only_model (bool, optional): If ``True``, only the model state will be saved. If ``False``, the optimizer and scheduler states will also be saved, if the model has them (after ``fit``, or loaded from a checkpoint) (default: ``False``).
+
+            In distributed training, only rank 0 writes the file.
         """
+        # In distributed training all the processes hold the same model: rank 0 writes it and the others return
+        if not is_main_process():
+            return
+
         checkpoint = self._define_checkpoint()
 
         if not save_only_model:
@@ -697,6 +749,9 @@ class MLP(nn.Module):
             >>> model.fit(train_dataset, eval_dataset, **optimization_params)
         """
         optimization_params = optuna_optimizer.optimization_params
+        # Optuna samples the parameters in each process on its own, but ddp needs the same model in all of them
+        if optimization_params.get("ddp", False):
+            raiseError("<create_optimized_model> does not support <ddp=True>: each process would run a different study")
         input_dim, output_dim = train_dataset[0][0].shape[0], train_dataset[0][1].shape[0]
         # The metric of each trial is an evaluation loss
         if eval_dataset is None:

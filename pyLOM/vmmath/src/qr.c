@@ -1958,3 +1958,537 @@ int dupdate_randomized_qr(double *Q2, double *B2, double *Q1, double *B1, double
 
 	return info;
 }
+
+// Complex versions: the transposes of the real algorithm become conjugate transposes
+// and the random sketch is real
+int cqr_streaming(scomplex_t *Qi, scomplex_t *B, scomplex_t *Y, scomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+	/*
+		Randomized QR factorization with oversampling and power iterations with the algorithm from
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
+		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
+
+		Ai(m,n)  data matrix dispersed on each processor.
+		Qi(m,r)
+		B (r,n)
+
+		Y(m,r) must be preallocated
+	*/
+	int info = 0;
+	int ii   = 0;
+	// Multiply per a random matrix
+	scomplex_t *omega;
+	omega = (scomplex_t*)malloc(n*r*sizeof(scomplex_t));
+	crandom_matrix(omega,n,r,seed);
+	cmatmul(Y,Ai,omega,m,r,n);
+	free(omega);
+
+	// Transpose A
+	scomplex_t *At;
+	At = (scomplex_t*)malloc(n*m*sizeof(scomplex_t));
+	cdagger(Ai,At,m,n);
+
+	// Do power iterations
+	scomplex_t *R, *Q2;
+	R  = (scomplex_t*)malloc(r*r*sizeof(scomplex_t));
+	Q2 = (scomplex_t*)malloc(n*r*sizeof(scomplex_t));
+	for(ii=0;ii<q;++ii){
+		info = ctsqr(Qi,R,Y,m,r);
+		if (!(info==0)) {free(At); free(Q2); free(R); return info;}
+		cmatmulp(Q2,At,Qi,n,r,m);
+		cmatmul(Y,Ai,Q2,m,r,n);
+	}
+	free(At); free(Q2);
+
+	// Call TSQR routine with the results from the power iterations
+	info = ctsqr(Qi,R,Y,m,r);
+	free(R);
+	if (!(info==0)) return info;
+
+	// Transpose Q
+	scomplex_t *Qt;
+	Qt = (scomplex_t*)malloc(r*m*sizeof(scomplex_t));
+	cdagger(Qi,Qt,m,r);
+
+	// Compute B = Q.T x A
+	cmatmulp(B,Qt,Ai,r,n,m);
+	free(Qt);
+
+	return info;
+}
+
+int clocal_qr_streaming(scomplex_t *Qi, scomplex_t *B, scomplex_t *Y, scomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+	/*
+		Randomized QR factorization with oversampling and power iterations with the algorithm from
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
+		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
+
+		Ai(m,n)  data matrix dispersed on each processor.
+		Qi(m,r)
+		B (r,n)
+
+		Y(m,r) must be preallocated
+	*/
+	int info = 0;
+	int ii   = 0;
+	// Multiply per a random matrix
+	scomplex_t *omega;
+	omega = (scomplex_t*)malloc(n*r*sizeof(scomplex_t));
+	crandom_matrix(omega,n,r,seed);
+	cmatmul(Y,Ai,omega,m,r,n);
+	free(omega);
+
+	// Transpose A
+	scomplex_t *At;
+	At = (scomplex_t*)malloc(n*m*sizeof(scomplex_t));
+	cdagger(Ai,At,m,n);
+
+	// Do power iterations
+	scomplex_t *R, *Q2;
+	R  = (scomplex_t*)malloc(r*r*sizeof(scomplex_t));
+	Q2 = (scomplex_t*)malloc(n*r*sizeof(scomplex_t));
+	for(ii=0;ii<q;++ii){
+		info = cqr(Qi,R,Y,m,r);
+		if (!(info==0)) {free(At); free(Q2); free(R); return info;}
+		cmatmul(Q2,At,Qi,n,r,m);
+		cmatmul(Y,Ai,Q2,m,r,n);
+	}
+	free(At); free(Q2);
+
+	// Call QR routine with the results from the power iterations
+	info = cqr(Qi,R,Y,m,r);
+	free(R);
+	if (!(info==0)) return info;
+
+	// Transpose Q
+	scomplex_t *Qt;
+	Qt = (scomplex_t*)malloc(r*m*sizeof(scomplex_t));
+	cdagger(Qi,Qt,m,r);
+
+	// Compute B = Q.T x A
+	cmatmul(B,Qt,Ai,r,n,m);
+	free(Qt);
+
+	return info;
+}
+
+int crandomized_qr(scomplex_t *Qi, scomplex_t *B, scomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+	/*
+		Randomized QR factorization with oversampling and power iterations with the algorithm from
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
+		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
+
+		Ai(m,n)  data matrix dispersed on each processor.
+		Qi(m,r)
+		B (r,n)
+	*/
+	int info = 0;
+	scomplex_t *Y;
+	Y = (scomplex_t*)malloc(m*r*sizeof(scomplex_t));
+
+	// Call qr_streaming routine
+	info = cqr_streaming(Qi,B,Y,Ai,m,n,r,q,seed);
+	free(Y);
+
+	return info;
+}
+
+int clocal_randomized_qr(scomplex_t *Qi, scomplex_t *B, scomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+	/*
+		Randomized QR factorization with oversampling and power iterations with the algorithm from
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
+		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
+
+		Ai(m,n)  data matrix dispersed on each processor.
+		Qi(m,r)
+		B (r,n)
+	*/
+	int info = 0;
+	scomplex_t *Y;
+	Y = (scomplex_t*)malloc(m*r*sizeof(scomplex_t));
+
+	// Call qr_streaming routine
+	info = clocal_qr_streaming(Qi,B,Y,Ai,m,n,r,q,seed);
+	free(Y);
+
+	return info;
+}
+
+int cinit_randomized_qr(scomplex_t *Qi, scomplex_t *B, scomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+	/*
+		First block of a streaming randomized QR factorization: a randomized QR of the block, from
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
+		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
+
+		Ai(m,n)  data matrix dispersed on each processor.
+		Qi(m,r)
+		B (r,n)
+	*/
+	return crandomized_qr(Qi,B,Ai,m,n,r,q,seed);
+}
+
+int cupdate_randomized_qr(scomplex_t *Q2, scomplex_t *B2, scomplex_t *Q1, scomplex_t *B1, scomplex_t *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed) {
+	/*
+		Update a streaming randomized QR factorization with a new block of columns, based on
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
+		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
+
+		The old data is only known through its projection Q1*B1, so the power iterations
+		use A = [Q1*B1 | Ai], which stands for all the data so far:
+			Y <- A*A^T*Y = Q1*(B1*B1^T)*(Q1^T*Y) + Ai*(Ai^T*Y)
+		Iterating with Ai alone would converge to the modes of the new block, not of all the data.
+
+		Ai(m,n)   new block of the data matrix dispersed on each processor.
+		Q1(m,r)   current base dispersed on each processor.
+		B1(r,n1)  current projection of the old data (the same on every processor).
+		Q2(m,r)   new base.
+		B2(r,n2)  projection of all the data, n2 = n1 + n.
+	*/
+	int info = 0;
+	int ii   = 0;
+	// Sketch Y = A*Omega = Q1*(B1*Omega_1) + Ai*Omega_2, with Omega(n2,r) split by rows
+	scomplex_t *omega, *Br, *Y, *aux;
+	omega = (scomplex_t*)malloc(n2*r*sizeof(scomplex_t));
+	Br    = (scomplex_t*)malloc(r*r*sizeof(scomplex_t));
+	Y     = (scomplex_t*)malloc(m*r*sizeof(scomplex_t));
+	aux   = (scomplex_t*)malloc(m*r*sizeof(scomplex_t));
+	crandom_matrix(omega,n2,r,seed);
+	cmatmul(Br,B1,omega,r,r,n1);
+	cmatmul(Y,Q1,Br,m,r,r);
+	cmatmul(aux,Ai,omega+n1*r,m,r,n);
+	for (ii = 0; ii < m*r; ++ii) Y[ii] += aux[ii];
+	free(omega);
+
+	// Power iterations on A*A^T
+	scomplex_t *R;
+	R = (scomplex_t*)malloc(r*r*sizeof(scomplex_t));
+	if (q > 0) {
+		scomplex_t *B1t, *BBt, *Q1t, *At, *Qy, *C, *O2;
+		B1t = (scomplex_t*)malloc(n1*r*sizeof(scomplex_t));
+		BBt = (scomplex_t*)malloc(r*r*sizeof(scomplex_t));
+		Q1t = (scomplex_t*)malloc(r*m*sizeof(scomplex_t));
+		At  = (scomplex_t*)malloc(n*m*sizeof(scomplex_t));
+		Qy  = (scomplex_t*)malloc(m*r*sizeof(scomplex_t));
+		C   = (scomplex_t*)malloc(r*r*sizeof(scomplex_t));
+		O2  = (scomplex_t*)malloc(n*r*sizeof(scomplex_t));
+		cdagger(B1,B1t,r,n1);
+		cmatmul(BBt,B1,B1t,r,r,n1);
+		free(B1t);
+		cdagger(Q1,Q1t,m,r);
+		cdagger(Ai,At,m,n);
+		for (ii = 0; ii < q && info == 0; ++ii) {
+			info = ctsqr(Qy,R,Y,m,r);
+			// Old data: Q1*(B1*B1^T)*(Q1^T*Qy)
+			cmatmulp(C,Q1t,Qy,r,r,m);
+			cmatmul(Br,BBt,C,r,r,r);
+			cmatmul(Y,Q1,Br,m,r,r);
+			// New block: Ai*(Ai^T*Qy)
+			cmatmulp(O2,At,Qy,n,r,m);
+			cmatmul(aux,Ai,O2,m,r,n);
+			for (int jj = 0; jj < m*r; ++jj) Y[jj] += aux[jj];
+		}
+		free(BBt); free(Q1t); free(At); free(Qy); free(C); free(O2);
+	}
+	free(Br); free(aux);
+
+	// New base
+	if (info == 0) info = ctsqr(Q2,R,Y,m,r);
+	free(R); free(Y);
+	if (!(info==0)) return info;
+
+	// Transpose Q2t
+	scomplex_t *Q2t;
+	Q2t = (scomplex_t*)malloc(r*m*sizeof(scomplex_t));
+	cdagger(Q2,Q2t,m,r);
+
+	//Compute B modifier Q2.T*Q1
+	scomplex_t *Q2Q1;
+	Q2Q1 = (scomplex_t*)malloc(r*r*sizeof(scomplex_t));
+	cmatmulp(Q2Q1,Q2t,Q1,r,r,m);
+
+	// Modify current B
+	scomplex_t *B2o;
+	B2o = (scomplex_t*)malloc(r*n1*sizeof(scomplex_t));
+	cmatmul(B2o,Q2Q1,B1,r,n1,r);
+	free(Q2Q1);
+
+	// Compute new chunk of B = Q2.T x A
+	scomplex_t *B2n;
+	B2n = (scomplex_t*)malloc(r*n*sizeof(scomplex_t));
+	cmatmulp(B2n,Q2t,Ai,r,n,m);
+	free(Q2t);
+
+	// Concatenate B2o and B2n
+	for (int i = 0; i < r; ++i) {
+		memcpy(B2+i*n2, B2o+i*n1, n1*sizeof(scomplex_t));
+		memcpy(B2+i*n2+n1, B2n+i*n, n*sizeof(scomplex_t));
+	}
+	free(B2n); free(B2o);
+
+	return info;
+}
+
+int zqr_streaming(dcomplex_t *Qi, dcomplex_t *B, dcomplex_t *Y, dcomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+	/*
+		Randomized QR factorization with oversampling and power iterations with the algorithm from
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
+		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
+
+		Ai(m,n)  data matrix dispersed on each processor.
+		Qi(m,r)
+		B (r,n)
+
+		Y(m,r) must be preallocated
+	*/
+	int info = 0;
+	int ii   = 0;
+	// Multiply per a random matrix
+	dcomplex_t *omega;
+	omega = (dcomplex_t*)malloc(n*r*sizeof(dcomplex_t));
+	zrandom_matrix(omega,n,r,seed);
+	zmatmul(Y,Ai,omega,m,r,n);
+	free(omega);
+
+	// Transpose A
+	dcomplex_t *At;
+	At = (dcomplex_t*)malloc(n*m*sizeof(dcomplex_t));
+	zdagger(Ai,At,m,n);
+
+	// Do power iterations
+	dcomplex_t *R, *Q2;
+	R  = (dcomplex_t*)malloc(r*r*sizeof(dcomplex_t));
+	Q2 = (dcomplex_t*)malloc(n*r*sizeof(dcomplex_t));
+	for(ii=0;ii<q;++ii){
+		info = ztsqr(Qi,R,Y,m,r);
+		if (!(info==0)) {free(At); free(Q2); free(R); return info;}
+		zmatmulp(Q2,At,Qi,n,r,m);
+		zmatmul(Y,Ai,Q2,m,r,n);
+	}
+	free(At); free(Q2);
+
+	// Call TSQR routine with the results from the power iterations
+	info = ztsqr(Qi,R,Y,m,r);
+	free(R);
+	if (!(info==0)) return info;
+
+	// Transpose Q
+	dcomplex_t *Qt;
+	Qt = (dcomplex_t*)malloc(r*m*sizeof(dcomplex_t));
+	zdagger(Qi,Qt,m,r);
+
+	// Compute B = Q.T x A
+	zmatmulp(B,Qt,Ai,r,n,m);
+	free(Qt);
+
+	return info;
+}
+
+int zlocal_qr_streaming(dcomplex_t *Qi, dcomplex_t *B, dcomplex_t *Y, dcomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+	/*
+		Randomized QR factorization with oversampling and power iterations with the algorithm from
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
+		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
+
+		Ai(m,n)  data matrix dispersed on each processor.
+		Qi(m,r)
+		B (r,n)
+
+		Y(m,r) must be preallocated
+	*/
+	int info = 0;
+	int ii   = 0;
+	// Multiply per a random matrix
+	dcomplex_t *omega;
+	omega = (dcomplex_t*)malloc(n*r*sizeof(dcomplex_t));
+	zrandom_matrix(omega,n,r,seed);
+	zmatmul(Y,Ai,omega,m,r,n);
+	free(omega);
+
+	// Transpose A
+	dcomplex_t *At;
+	At = (dcomplex_t*)malloc(n*m*sizeof(dcomplex_t));
+	zdagger(Ai,At,m,n);
+
+	// Do power iterations
+	dcomplex_t *R, *Q2;
+	R  = (dcomplex_t*)malloc(r*r*sizeof(dcomplex_t));
+	Q2 = (dcomplex_t*)malloc(n*r*sizeof(dcomplex_t));
+	for(ii=0;ii<q;++ii){
+		info = zqr(Qi,R,Y,m,r);
+		if (!(info==0)) {free(At); free(Q2); free(R); return info;}
+		zmatmul(Q2,At,Qi,n,r,m);
+		zmatmul(Y,Ai,Q2,m,r,n);
+	}
+	free(At); free(Q2);
+
+	// Call QR routine with the results from the power iterations
+	info = zqr(Qi,R,Y,m,r);
+	free(R);
+	if (!(info==0)) return info;
+
+	// Transpose Q
+	dcomplex_t *Qt;
+	Qt = (dcomplex_t*)malloc(r*m*sizeof(dcomplex_t));
+	zdagger(Qi,Qt,m,r);
+
+	// Compute B = Q.T x A
+	zmatmul(B,Qt,Ai,r,n,m);
+	free(Qt);
+
+	return info;
+}
+
+int zrandomized_qr(dcomplex_t *Qi, dcomplex_t *B, dcomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+	/*
+		Randomized QR factorization with oversampling and power iterations with the algorithm from
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
+		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
+
+		Ai(m,n)  data matrix dispersed on each processor.
+		Qi(m,r)
+		B (r,n)
+	*/
+	int info = 0;
+	dcomplex_t *Y;
+	Y = (dcomplex_t*)malloc(m*r*sizeof(dcomplex_t));
+
+	// Call qr_streaming routine
+	info = zqr_streaming(Qi,B,Y,Ai,m,n,r,q,seed);
+	free(Y);
+
+	return info;
+}
+
+int zlocal_randomized_qr(dcomplex_t *Qi, dcomplex_t *B, dcomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+	/*
+		Randomized QR factorization with oversampling and power iterations with the algorithm from
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
+		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
+
+		Ai(m,n)  data matrix dispersed on each processor.
+		Qi(m,r)
+		B (r,n)
+	*/
+	int info = 0;
+	dcomplex_t *Y;
+	Y = (dcomplex_t*)malloc(m*r*sizeof(dcomplex_t));
+
+	// Call qr_streaming routine
+	info = zlocal_qr_streaming(Qi,B,Y,Ai,m,n,r,q,seed);
+	free(Y);
+
+	return info;
+}
+
+int zinit_randomized_qr(dcomplex_t *Qi, dcomplex_t *B, dcomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed) {
+	/*
+		First block of a streaming randomized QR factorization: a randomized QR of the block, from
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
+		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
+
+		Ai(m,n)  data matrix dispersed on each processor.
+		Qi(m,r)
+		B (r,n)
+	*/
+	return zrandomized_qr(Qi,B,Ai,m,n,r,q,seed);
+}
+
+int zupdate_randomized_qr(dcomplex_t *Q2, dcomplex_t *B2, dcomplex_t *Q1, dcomplex_t *B1, dcomplex_t *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed) {
+	/*
+		Update a streaming randomized QR factorization with a new block of columns, based on
+		Erichson, N. B., Voronin, S., Brunton, S. L., & Kutz, J. N. (2016).
+		Randomized matrix decompositions using R. arXiv preprint arXiv:1608.02148.
+
+		The old data is only known through its projection Q1*B1, so the power iterations
+		use A = [Q1*B1 | Ai], which stands for all the data so far:
+			Y <- A*A^T*Y = Q1*(B1*B1^T)*(Q1^T*Y) + Ai*(Ai^T*Y)
+		Iterating with Ai alone would converge to the modes of the new block, not of all the data.
+
+		Ai(m,n)   new block of the data matrix dispersed on each processor.
+		Q1(m,r)   current base dispersed on each processor.
+		B1(r,n1)  current projection of the old data (the same on every processor).
+		Q2(m,r)   new base.
+		B2(r,n2)  projection of all the data, n2 = n1 + n.
+	*/
+	int info = 0;
+	int ii   = 0;
+	// Sketch Y = A*Omega = Q1*(B1*Omega_1) + Ai*Omega_2, with Omega(n2,r) split by rows
+	dcomplex_t *omega, *Br, *Y, *aux;
+	omega = (dcomplex_t*)malloc(n2*r*sizeof(dcomplex_t));
+	Br    = (dcomplex_t*)malloc(r*r*sizeof(dcomplex_t));
+	Y     = (dcomplex_t*)malloc(m*r*sizeof(dcomplex_t));
+	aux   = (dcomplex_t*)malloc(m*r*sizeof(dcomplex_t));
+	zrandom_matrix(omega,n2,r,seed);
+	zmatmul(Br,B1,omega,r,r,n1);
+	zmatmul(Y,Q1,Br,m,r,r);
+	zmatmul(aux,Ai,omega+n1*r,m,r,n);
+	for (ii = 0; ii < m*r; ++ii) Y[ii] += aux[ii];
+	free(omega);
+
+	// Power iterations on A*A^T
+	dcomplex_t *R;
+	R = (dcomplex_t*)malloc(r*r*sizeof(dcomplex_t));
+	if (q > 0) {
+		dcomplex_t *B1t, *BBt, *Q1t, *At, *Qy, *C, *O2;
+		B1t = (dcomplex_t*)malloc(n1*r*sizeof(dcomplex_t));
+		BBt = (dcomplex_t*)malloc(r*r*sizeof(dcomplex_t));
+		Q1t = (dcomplex_t*)malloc(r*m*sizeof(dcomplex_t));
+		At  = (dcomplex_t*)malloc(n*m*sizeof(dcomplex_t));
+		Qy  = (dcomplex_t*)malloc(m*r*sizeof(dcomplex_t));
+		C   = (dcomplex_t*)malloc(r*r*sizeof(dcomplex_t));
+		O2  = (dcomplex_t*)malloc(n*r*sizeof(dcomplex_t));
+		zdagger(B1,B1t,r,n1);
+		zmatmul(BBt,B1,B1t,r,r,n1);
+		free(B1t);
+		zdagger(Q1,Q1t,m,r);
+		zdagger(Ai,At,m,n);
+		for (ii = 0; ii < q && info == 0; ++ii) {
+			info = ztsqr(Qy,R,Y,m,r);
+			// Old data: Q1*(B1*B1^T)*(Q1^T*Qy)
+			zmatmulp(C,Q1t,Qy,r,r,m);
+			zmatmul(Br,BBt,C,r,r,r);
+			zmatmul(Y,Q1,Br,m,r,r);
+			// New block: Ai*(Ai^T*Qy)
+			zmatmulp(O2,At,Qy,n,r,m);
+			zmatmul(aux,Ai,O2,m,r,n);
+			for (int jj = 0; jj < m*r; ++jj) Y[jj] += aux[jj];
+		}
+		free(BBt); free(Q1t); free(At); free(Qy); free(C); free(O2);
+	}
+	free(Br); free(aux);
+
+	// New base
+	if (info == 0) info = ztsqr(Q2,R,Y,m,r);
+	free(R); free(Y);
+	if (!(info==0)) return info;
+
+	// Transpose Q2t
+	dcomplex_t *Q2t;
+	Q2t = (dcomplex_t*)malloc(r*m*sizeof(dcomplex_t));
+	zdagger(Q2,Q2t,m,r);
+
+	//Compute B modifier Q2.T*Q1
+	dcomplex_t *Q2Q1;
+	Q2Q1 = (dcomplex_t*)malloc(r*r*sizeof(dcomplex_t));
+	zmatmulp(Q2Q1,Q2t,Q1,r,r,m);
+
+	// Modify current B
+	dcomplex_t *B2o;
+	B2o = (dcomplex_t*)malloc(r*n1*sizeof(dcomplex_t));
+	zmatmul(B2o,Q2Q1,B1,r,n1,r);
+	free(Q2Q1);
+
+	// Compute new chunk of B = Q2.T x A
+	dcomplex_t *B2n;
+	B2n = (dcomplex_t*)malloc(r*n*sizeof(dcomplex_t));
+	zmatmulp(B2n,Q2t,Ai,r,n,m);
+	free(Q2t);
+
+	// Concatenate B2o and B2n
+	for (int i = 0; i < r; ++i) {
+		memcpy(B2+i*n2, B2o+i*n1, n1*sizeof(dcomplex_t));
+		memcpy(B2+i*n2+n1, B2n+i*n, n*sizeof(dcomplex_t));
+	}
+	free(B2n); free(B2o);
+
+	return info;
+}

@@ -56,7 +56,7 @@ in_size = n0w*n0h
 ## Create a torch dataset
 u    = d.X(*VARIABLES)
 um   = pyLOM.math.temporal_mean(u)
-u_x  = pyLOM.math.subtract_mean(u, um).T
+u_x  = pyLOM.math.subtract_mean(u, um)
 td   = pyLOM.NN.Dataset((u_x,), (in_size,), squeeze_last_dim=False)  # Flat the data
 
 

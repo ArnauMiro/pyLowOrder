@@ -441,7 +441,7 @@
 		"file"   : "runs/tsuite_PCA.py",
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],
-		"params" : {"run":{"divide_variance":true}},
+		"params" : {"run":{"divide_variance":"std"}},
 		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true
@@ -452,7 +452,7 @@
 		"file"   : "runs/tsuite_PCA.py",
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],
-		"params" : {"run":{"divide_variance":true}},
+		"params" : {"run":{"divide_variance":"std"}},
 		"nprocs" : 4,
 		"reset"  : false,
 		"active" : true
@@ -463,7 +463,7 @@
 		"file"   : "runs/tsuite_PCA.py",
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],
-		"params" : {"run":{"divide_variance":true},"dtype":"float32"},
+		"params" : {"run":{"divide_variance":"std"},"dtype":"float32"},
 		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true
@@ -474,7 +474,7 @@
 		"file"   : "runs/tsuite_PCA.py",
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],
-		"params" : {"run":{"divide_variance":true},"dtype":"float32"},
+		"params" : {"run":{"divide_variance":"std"},"dtype":"float32"},
 		"nprocs" : 4,
 		"reset"  : false,
 		"active" : true
@@ -485,7 +485,7 @@
 		"file"   : "runs/tsuite_PCA.py",
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],
-		"params" : {"run":{"divide_variance":true},"weights":true},
+		"params" : {"run":{"divide_variance":"std"},"weights":true},
 		"nprocs" : 1,
 		"reset"  : false,
 		"active" : true
@@ -496,7 +496,7 @@
 		"file"   : "runs/tsuite_PCA.py",
 		"data"   : "DATA/CYLINDER.h5",
 		"var"    : ["VELOX"],
-		"params" : {"run":{"divide_variance":true},"weights":true},
+		"params" : {"run":{"divide_variance":"std"},"weights":true},
 		"nprocs" : 4,
 		"reset"  : false,
 		"active" : true

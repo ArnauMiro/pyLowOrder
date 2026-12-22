@@ -23,7 +23,7 @@ from .fft            import hammwin, fft
 # Geometry and mesh routines
 from .geometric      import cellCenters, normals, euclidean_d, wall_normals, mesh_wall_normals, edge_to_cells, cell_adjacency, fix_normals_coherence
 # Regression routines
-from .regression     import least_squares, ridge_regresion
+from .regression     import least_squares, ridge_regression
 # Data processing module
 from .dataprocessing import data_splitting, time_delay_embedding, find_random_sensors
 # Multi-dataset QR and SVD

@@ -2,16 +2,18 @@
 #
 # Conversor of MAT file to HDF5 file.
 #
-# Last revision: 03/08/2021
-from __future__ import print_function, division
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
 import numpy as np, h5py
 import pyLOM
 
 
 ## Parameters
-MATFILE = './DATA/Tensor_re280.mat'
-OUTFILE = './DATA/Tensor_re280.h5'
+MATFILE = os.path.join('DATA','Tensor_re280.mat')
+OUTFILE = os.path.join('DATA','Tensor_re280.h5')
 DT      = 1.
 DIMSX   = 0., 10.
 DIMSY   = -2., 2.
@@ -28,14 +30,14 @@ tensor = np.ascontiguousarray(np.transpose(mat['Tensor'],(4,3,2,1,0)))
 
 
 ## Build mesh information dictionary
-mesh = pyLOM.Mesh.new_struct3D(nx+1,ny+1,nz+1,None,None,None,DIMSX,DIMSY,DIMSZ) 
-print(mesh)
+mesh = pyLOM.Mesh.new_struct3D(nx+1,ny+1,nz+1,None,None,None,DIMSX,DIMSY,DIMSZ)
+pyLOM.pprint(0,mesh)
 
 
 ## Create partition table
 ptable = pyLOM.PartitionTable.new(1,mesh.ncells,mesh.npoints)
 mesh.partition_table = ptable
-print(ptable)
+pyLOM.pprint(0,ptable)
 
 
 ## Build time instants
@@ -60,7 +62,7 @@ d = pyLOM.Dataset(xyz=mesh.xyzc, ptable=ptable, order=mesh.cellOrder, point=Fals
 	# It is important to convert them as C contiguous arrays
 	VELOC = {'ndim':3,'value':VELOC},
 )
-print(d)
+pyLOM.pprint(0,d)
 
 mesh.save(OUTFILE,mode='w') # Store the mesh, overwrite
 d.save(OUTFILE)             # Store dataset, append

@@ -3,11 +3,9 @@
 # PYLOM Testsuite
 # Build channel dataset for the testsuite
 #
-# Last revision: 03/08/2021
-from __future__ import print_function, division
-
+# Last revision: 16/12/2026
 import numpy as np
-import pyAlya, pyLOM
+import pyQvarsi, pyLOM
 
 
 BASEDIR        = '../'
@@ -21,9 +19,9 @@ listOfInstants = [ii for ii in range(START,END,DT)]
 ni = len(listOfInstants)
 
 
-## Load pyAlya mesh
-mesh = pyAlya.Mesh.read(CASESTR,basedir=BASEDIR,read_commu=False,read_massm=False)
-pyAlya.pprint(0,'Run (%d instants)...' % len(listOfInstants),flush=True)
+## Read the Alya mesh with pyQvarsi
+mesh = pyQvarsi.MeshAlya.read(CASESTR,basedir=BASEDIR,read_commu=False,read_massm=False)
+pyQvarsi.pprint(0,'Run (%d instants)...' % len(listOfInstants),flush=True)
 
 
 ## Create POD dataset
@@ -38,9 +36,9 @@ X_VELOX = np.zeros((mesh.nnod,ni),dtype=np.double) # POD matrix, VELOC and PRESS
 X_VELOY = np.zeros((mesh.nnod,ni),dtype=np.double) # POD matrix, VELOC and PRESS
 X_VELOZ = np.zeros((mesh.nnod,ni),dtype=np.double) # POD matrix, VELOC and PRESS
 for ii,instant in enumerate(listOfInstants):
-	if ii%100 == 0: pyAlya.pprint(1,'Processing instant %d...'%instant,flush=True)
+	if ii%100 == 0: pyQvarsi.pprint(1,'Processing instant %d...'%instant,flush=True)
 	# Read data
-	field, header = pyAlya.Field.read(CASESTR,VARLIST,instant,mesh.xyz,basedir=BASEDIR)
+	field, header = pyQvarsi.FieldAlya.read(CASESTR,VARLIST,instant,mesh.xyz,basedir=BASEDIR)
 	# Store time
 	time[ii] = header.time
 	# Store the POD matrix
@@ -71,5 +69,5 @@ m.save('%s.h5'%CASESTR.upper(),nopartition=True)
 d.save('%s.h5'%CASESTR.upper(),nopartition=True) 
 
 
-pyAlya.cr_info()
+pyQvarsi.cr_info()
 pyLOM.cr_info()

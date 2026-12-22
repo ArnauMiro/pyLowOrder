@@ -2,10 +2,9 @@
 #
 # pyLOM - Python Low Order Modeling.
 #
+# GPOD utilities.
 #
-# Last rev: 29/04/2025
-
-from __future__ import print_function, division
+# Last rev: 15/12/2026
 
 import numpy as np
 
@@ -28,20 +27,22 @@ def delete_snapshot(X, snap, axis=1):
 	return p.delete(X, snap, axis=axis)
 
 
-def set_random_elements_to_zero(vector, percentage):
+def set_random_elements_to_zero(vector, percentage, seed=-1):
 	"""
 	Randomly zero out a specified percentage of elements in a vector.
 
 	Args:
 		vector (np.ndarray or cp.ndarray): 1D input array whose elements will be modified.
 		percentage (float): Percentage (0 to 100) of elements to set to zero.
+		seed (int, optional): Seed of the random choice; -1 picks a random seed (default: ``-1``).
 
 	Returns:
 		np.ndarray or cp.ndarray: Copy of the input vector with the specified fraction of elements set to zero.
 	"""
-	p = cp if type(vector) is cp.ndarray else np
 	modified_vector = vector.copy()
 	num_zeros = int(len(vector) * percentage / 100)
-	indices = p.random.choice(len(vector), num_zeros, replace=False)
-	modified_vector[indices] = 0
+	# A local generator, so that the global random state is not changed
+	rng     = np.random.default_rng(None if seed < 0 else seed)
+	indices = rng.choice(len(vector), num_zeros, replace=False)
+	modified_vector[cp.asarray(indices) if type(vector) is cp.ndarray else indices] = 0
 	return modified_vector

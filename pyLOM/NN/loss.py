@@ -4,16 +4,29 @@
 #
 # NN loss functions.
 #
+<<<<<<< HEAD
 # Last rev: 18/12/2026
+=======
+# Last rev: 14/12/2026
+>>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
 
 import torch 
 
-from abc            import ABC, abstractmethod
+from abc                import ABC, abstractmethod
+
+from .utils.distributed import batch_mean, batch_sum
 
 class BaseLossFunction(torch.nn.Module, ABC):
     r"""
     Base abstract class for loss functions. 
     All loss functions must inherit from this class and implement the forward method, which computes the loss given a model and a batch of data.
+
+    In distributed training, ``model`` is wrapped in ``DistributedDataParallel``, the batch is the part of the effective batch of this process, and the gradients are averaged over the processes.
+    To get the loss and the gradient of the effective batch:
+
+        - The forward passes must call ``model``, not ``model.module``, or the gradients are not averaged.
+        - A mean over the samples of the batch (e.g. the MSE) needs nothing else.
+        - Any other statistic of the batch or a sum over it must be computed with ``batch_mean(tensor, model)`` or ``batch_sum(tensor, model)`` (from ``pyLOM.NN.utils.distributed``). They reduce it over all the processes with DDP, and are ``tensor.mean()`` and ``tensor.sum()`` otherwise.
     """
     def __init__(self):
         super().__init__()
@@ -56,13 +69,18 @@ class TorchLossAdapter(BaseLossFunction):
         """
         x, y = batch["x"], batch["y"]
         pred = model(x)
-        return self.torch_loss(pred, y)
+        loss = self.torch_loss(pred, y)
+        # A sum over the batch is a sum over the effective batch in distributed training
+        if getattr(self.torch_loss, "reduction", None) == "sum":
+            loss = batch_sum(loss, model)
+        return loss
 
 class GradientWeightedMSE(BaseLossFunction):
     r"""
     Gradient-weighted Mean Squared Error loss function.
     The loss computes the standard MSE between predictions and targets, but weights it by the magnitude of the gradient of the predictions with respect to the input features. 
     This gives more importance to points where the model output changes rapidly with respect to the input, which can help in learning sharper features in the data.
+    The weights are normalized with their mean over the batch (over the effective batch in distributed training).
     
     Args:
         alpha (float, optional): Weighting factor for the gradient term. Higher values give more importance to the gradient weighting (default: ``1.0``).
@@ -92,7 +110,8 @@ class GradientWeightedMSE(BaseLossFunction):
     def _shared_grad_weight(
         self,
         pred,
-        x
+        x,
+        model
     ) -> torch.Tensor:
         r"""
         Compute scalar weight per point, shared across all outputs.
@@ -102,6 +121,7 @@ class GradientWeightedMSE(BaseLossFunction):
         Args:
             pred (torch.Tensor): Predictions, shape (N, n_outputs).
             x (torch.Tensor): Inputs, with ``requires_grad``, shape (N, input_dim).
+            model (torch.nn.Module): Model received by the loss, for the mean over the batch.
         """
         grads_full = torch.autograd.grad(
             outputs=pred,
@@ -112,7 +132,7 @@ class GradientWeightedMSE(BaseLossFunction):
         )[0]                                                        # [N, input_dim]
         grads_geom = grads_full[:, 0:self.geom_dim]                 # [N, geom_dim]
         grad_norm = torch.norm(grads_geom, dim=1)                   # [N]
-        grad_weight = grad_norm / (grad_norm.mean() + self.eps)     # [N]
+        grad_weight = grad_norm / (batch_mean(grad_norm, model) + self.eps)     # [N]
         if self.max_weight is not None:
             grad_weight = grad_weight.clamp(max=self.max_weight)    # [N]
         if self.detach_weight:
@@ -122,7 +142,8 @@ class GradientWeightedMSE(BaseLossFunction):
     def _per_output_grad_weight(
         self, 
         pred, 
-        x
+        x,
+        model
     ) -> torch.Tensor:
         r"""
         Compute one scalar weight per (point, output) pair.
@@ -132,6 +153,7 @@ class GradientWeightedMSE(BaseLossFunction):
         Args:
             pred (torch.Tensor): Predictions, shape (N, n_outputs).
             x (torch.Tensor): Inputs, with ``requires_grad``, shape (N, input_dim).
+            model (torch.nn.Module): Model received by the loss, for the mean over the batch.
         """
         grad_weights = []
         for j in range(pred.shape[1]):
@@ -143,7 +165,7 @@ class GradientWeightedMSE(BaseLossFunction):
             )[0]                                                        # [N, input_dim]
             geom_grad_j = grad_j[:, 0:self.geom_dim]                    # [N, geom_dim]
             norm_j = torch.norm(geom_grad_j, dim=1)                     # [N]
-            weight_j = norm_j / (norm_j.mean() + self.eps)              # [N]
+            weight_j = norm_j / (batch_mean(norm_j, model) + self.eps)  # [N]
             if self.max_weight is not None:
                 weight_j = weight_j.clamp(max=self.max_weight)          # [N]
             grad_weights.append(weight_j)                               # [N]
@@ -177,9 +199,9 @@ class GradientWeightedMSE(BaseLossFunction):
 
         # Gradient-based weights [N, 1] or [N, M]
         if self.per_output:
-            grad_weight = self._per_output_grad_weight(pred, x)
+            grad_weight = self._per_output_grad_weight(pred, x, model)
         else:
-            grad_weight = self._shared_grad_weight(pred, x)
+            grad_weight = self._shared_grad_weight(pred, x, model)
 
         # Weighted MSE
         weighted_mse = (1.0 + self.alpha * grad_weight) * mse_pointwise
@@ -190,6 +212,7 @@ class NeighborDifferenceMSELoss(BaseLossFunction):
     Neighbor Difference Mean Squared Error loss function.
     The loss computes the standard MSE between predictions and targets, but also considers the differences between neighboring points.
     This encourages the model to not only fit the target values at each point but also to match the differences between neighboring points, which can help in learning smoother and more physically consistent models.
+    The weights of the differences are normalized with their mean over the batch (over the effective batch in distributed training).
 
     Args:
         alpha (float, optional): Weighting factor for the neighbor difference term. Higher values give more importance to matching the differences between neighbors (default: ``1.0``).
@@ -237,7 +260,7 @@ class NeighborDifferenceMSELoss(BaseLossFunction):
         diff_pred = pred_neighbors - pred_center.unsqueeze(1)
 
         diff_weight = torch.norm(diff_true, dim=-1)
-        diff_weight = diff_weight / (diff_weight.mean() + self.eps)
+        diff_weight = diff_weight / (batch_mean(diff_weight, model) + self.eps)
 
         loss_diff = torch.mean(diff_weight.unsqueeze(-1) * (diff_pred - diff_true) ** 2)
 
@@ -249,6 +272,7 @@ class HybridGradientNeighborMSELoss(BaseLossFunction):
     Hybrid Gradient and Neighbor Mean Squared Error loss function.
     The loss combines the gradient-weighted MSE with the neighbor difference term.
     This encourages the model to fit the target values at each point while also considering the importance of gradients and the consistency of differences between neighboring points.
+    Both kinds of weights are normalized with their mean over the batch (over the effective batch in distributed training).
 
     Args:
         alpha (float, optional): Weighting factor for the gradient term (default: ``1.0``).
@@ -313,7 +337,7 @@ class HybridGradientNeighborMSELoss(BaseLossFunction):
 
         grads_geom = grads_full[:, :self.geom_dim]
         grad_norm = torch.norm(grads_geom, dim=1)
-        grad_weight = grad_norm / (grad_norm.mean() + self.eps)
+        grad_weight = grad_norm / (batch_mean(grad_norm, model) + self.eps)
         if self.max_weight is not None:
             grad_weight = grad_weight.clamp(max=self.max_weight)
         if self.detach_weight:
@@ -326,7 +350,7 @@ class HybridGradientNeighborMSELoss(BaseLossFunction):
         diff_pred = pred_neighbors - pred_center.unsqueeze(1)
 
         diff_weight_neighbors = torch.norm(diff_true, dim=-1)
-        diff_weight_neighbors = diff_weight_neighbors / (diff_weight_neighbors.mean() + self.eps)
+        diff_weight_neighbors = diff_weight_neighbors / (batch_mean(diff_weight_neighbors, model) + self.eps)
 
         loss_neighbor = torch.mean(diff_weight_neighbors.unsqueeze(-1) * (diff_pred - diff_true) ** 2)
 
@@ -368,14 +392,14 @@ class FocalMSELoss(BaseLossFunction):
             x, y = batch["x"], batch["y"]
             pred = model(x)
         else:
-            pred, y = a, b
+            model, pred, y = None, a, b
 
         diff = pred - y
         mse = diff.pow(2)
         weights = (diff.abs() + self.eps).pow(self.gamma)
         loss = weights * mse
         if self.reduction == 'sum':
-            return loss.sum()
+            return batch_sum(loss, model)
         return loss.mean()
 
 

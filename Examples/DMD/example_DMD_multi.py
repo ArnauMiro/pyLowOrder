@@ -6,8 +6,8 @@
 # different lengths, which share the mesh and the time step. The datasets
 # share the eigenvalues and the modes, and each one gets its own amplitudes.
 #
-# Last revision: 01/12/2026
-from __future__ import print_function, division
+# Last revision: 14/12/2026
+import os
 
 import mpi4py
 mpi4py.rc.recv_mprobe = False
@@ -17,8 +17,9 @@ import pyLOM
 
 
 ## Parameters
-DATAFILE = './DATA/jetLES.h5'
+DATAFILE = os.path.join('DATA','jetLES.h5') # set the path to jetLES.h5
 VARIABLE = 'PRESS'
+OUTDIR   = 'out'
 
 
 ## Data loading
@@ -47,10 +48,10 @@ amp = np.sqrt(sum(np.abs(bi)**2 for bi in bJov))
 
 
 ## Reconstruct each dataset from its own amplitudes
-# The eigenvalues are raised to the power of the time, so the time goes in steps
+# The time counts steps from the first snapshot of each dataset
 for ii, (Xi, bi) in enumerate(zip(Xs,bJov)):
-	X_DMD = pyLOM.DMD.reconstruction_jovanovic(Phi,muReal,muImag,np.arange(Xi.shape[1],dtype=np.double),bi)
-	pyLOM.pprint(0,'Dataset %d: RMSE = %e' % (ii,pyLOM.math.RMSE(np.ascontiguousarray(X_DMD),Xi)))
+	X_DMD = pyLOM.DMD.forecast(Phi,muReal,muImag,bi,np.arange(Xi.shape[1],dtype=np.double))
+	pyLOM.pprint(0,'Dataset %d: RMSE = %e' % (ii,pyLOM.math.RMSE(X_DMD,Xi)))
 
 
 ## DMD plots
@@ -63,9 +64,9 @@ if pyLOM.utils.is_rank_or_serial(0):
 
 ## Dump to ParaView
 # Spatial modes
-d.add_field('P_MODES_REAL',6,pyLOM.DMD.extract_modes(Phi,1,len(d),real=True,modes=[1,2,3,4,5,6]))
-d.add_field('P_MODES_IMAG',6,pyLOM.DMD.extract_modes(Phi,1,len(d),real=False,modes=[1,2,3,4,5,6]))
-pyLOM.io.pv_writer(m,d,'modes',basedir='out/modes',instants=[0],times=[0.],vars=['P_MODES_REAL','P_MODES_IMAG'],fmt='vtkh5')
+d.add_field('MODES_P_REAL',6,pyLOM.DMD.extract_modes(Phi,1,len(d),real=True,modes=[1,2,3,4,5,6]))
+d.add_field('MODES_P_IMAG',6,pyLOM.DMD.extract_modes(Phi,1,len(d),real=False,modes=[1,2,3,4,5,6]))
+pyLOM.io.pv_writer(m,d,'modes',basedir=os.path.join(OUTDIR,'modes'),instants=[0],times=[0.],vars=['MODES_P_REAL','MODES_P_IMAG'],fmt='vtkh5')
 
 
 ## Show and print timings

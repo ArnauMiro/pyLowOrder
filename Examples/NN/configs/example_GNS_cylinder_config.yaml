@@ -1,12 +1,12 @@
 experiment:
   name: "gns_cylinder_dataset"
-  results_path: "./GNS_cylinder_dataset"
+  results_path: "./out/GNS_cylinder"
   show_plots: true
 
 datasets:
-  train_ds: "./DATA/CYLINDER_TRAIN.h5"
-  test_ds: "./DATA/CYLINDER_TEST.h5"
-  val_ds: null
+  dataset: "./DATA/CYLINDER.h5"
+  splits: [0.7, 0.15, 0.15] # training, validation and test
+  seed: 0
 
 dataset_config:
   field_names: ["VELOX"]
@@ -20,7 +20,8 @@ dataset_config:
   output_scaler_type: "none"
 
 model:
-  graph_path: "./DATA/CYLINDER_TRAIN.h5"
+  # The script builds the graph of the mesh and saves it here
+  graph_path: "./out/GNS_cylinder/CYLINDER_GRAPH.h5"
   config:
     input_dim: 1
     output_dim: 1

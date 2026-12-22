@@ -4,7 +4,7 @@
 #
 # Python interface for SPOD.
 #
-# Last rev: 02/09/2022
+# Last rev: 15/12/2026
 from __future__ import print_function
 
 import numpy as np
@@ -126,10 +126,12 @@ def run(X:np.ndarray, t:np.ndarray, nDFT:int=0, nolap:int=0, remove_mean:bool=Tr
 
 	with cr_nvtx_block('SPOD.sort'):
 		order = cnp.argsort(L[:,0],kind='stable')[::-1] # stable, as the compiled version
-		P = P[:, order]
+		# Picking columns returns a Fortran ordered array: copy P and A to
+		# C order, as the compiled version returns them
+		P = cnp.ascontiguousarray(P[:, order])
 		f = f[order]
 		L = L[order,:]
-		A = A[:, order]
+		A = cnp.ascontiguousarray(A[:, order])
 	  
 	return L, P, f, A
 

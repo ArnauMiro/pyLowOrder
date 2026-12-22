@@ -295,6 +295,7 @@ class _GNSTrainingLoop:
                     (f", targets.shape={targets_batch.shape}" if targets_batch is not None else ", no targets")
                 )
 
+                pred_batch = None  # predictions of this input batch, (B, num_nodes, output_dim)
                 for seed_batch in subgraph_loader:
                     seed_batches_total += 1
                     if isinstance(seed_batch, Data):
@@ -326,7 +327,12 @@ class _GNSTrainingLoop:
                             targets_batch=targets_batch,
                             loss_fn=None,
                         )
-                        outputs.append(out)
+                        # out holds the seed nodes of every input of the batch, input by input:
+                        # place them at their global node ids
+                        B = 1 if inputs_batch.ndim == 1 else int(inputs_batch.size(0))
+                        if pred_batch is None:
+                            pred_batch = torch.full((B, model.graph.num_nodes, out.size(-1)), float('nan'), dtype=out.dtype, device=out.device)
+                        pred_batch[:, self._seed_global_ids(subgraph).to(out.device)] = out.view(B, -1, out.size(-1))
                         continue  # Skip loss-related code
 
                     if return_loss:
@@ -341,6 +347,9 @@ class _GNSTrainingLoop:
                         last_loss = loss
 
                     num_losses += 1
+
+                if pred_batch is not None:
+                    outputs.append(pred_batch)
 
             if is_train and model.scheduler is not None:
                 model.scheduler.step()
@@ -358,9 +367,27 @@ class _GNSTrainingLoop:
                 return avg_loss, avg_metric
             return avg_loss
 
-        outputs_numpy = torch.cat(outputs, dim=0).cpu().numpy()
-        outputs_numpy = outputs_numpy.reshape(-1, model.graph.num_nodes, model.model_config.output_dim)
+        outputs_numpy = torch.cat(outputs, dim=0).cpu().numpy()  # (inputs, num_nodes, output_dim)
         return outputs_numpy
+
+    @staticmethod
+    def _seed_global_ids(subgraph: Data) -> Tensor:
+        r"""
+        Global node ids of the seed nodes of a subgraph, in the order of its seeded outputs.
+
+        Args:
+            subgraph (Data): Subgraph, with the optional ``seed_mask`` (local seeds) and ``subset`` (global id of each local node).
+        """
+        seed_mask = getattr(subgraph, "seed_mask", None)
+        if seed_mask is None:
+            seed_idx = torch.arange(int(subgraph.num_nodes))
+        else:
+            seed_idx = torch.nonzero(seed_mask.reshape(-1).to(torch.bool), as_tuple=False).reshape(-1)
+        subset = getattr(subgraph, "subset", None)
+        if subset is None:
+            return seed_idx
+        subset = subset.to(dtype=torch.long)
+        return subset[seed_idx.to(subset.device)]
 
     def _to_metric_space(self, tensor: Tensor) -> Tensor:
         r"""

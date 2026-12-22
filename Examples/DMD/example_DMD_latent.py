@@ -6,6 +6,7 @@
 # embedding (DMD.hankel) adds rows, so DMD can find more frequencies than half
 # the number of latent variables, and DMD.forecast predicts the next snapshots.
 #
+<<<<<<< HEAD
 # The temporal mean is not removed: the training window does not hold a whole
 # number of periods, so removing its mean would leave a constant offset in the
 # signal, and a wide matrix has no spare rank for the mode that would carry it.
@@ -13,6 +14,9 @@
 #
 # Last revision: 10/12/2026
 from __future__ import print_function, division
+=======
+# Last revision: 14/12/2026
+>>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -40,13 +44,22 @@ H = pyLOM.DMD.hankel(Ltrain,DELAYS)
 
 
 ## Run DMD with the LAPACK SVD, since H is wide
+<<<<<<< HEAD
+=======
+# The mean is kept: removing it reduces DMD to a temporal DFT, which cannot
+# represent the oscillations exactly over a window that is not a whole number of periods
+>>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
 muReal,muImag,Phi,bJov = pyLOM.DMD.run(H,NMODES,remove_mean=False,method='svd')
 delta, omega = pyLOM.DMD.frequency_damping(muReal,muImag,DT)
 pyLOM.pprint(0,'Strouhal numbers:',np.sort(omega[omega > 0])/(2*np.pi))
 
 
 ## Reconstruction and forecast
+<<<<<<< HEAD
 # The time counts steps from the first training snapshot; no mean to add back
+=======
+# The time counts steps from the first training snapshot
+>>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
 L_rec  = pyLOM.DMD.forecast(Phi,muReal,muImag,bJov,np.arange(NTRAIN),d=DELAYS)
 L_fore = pyLOM.DMD.forecast(Phi,muReal,muImag,bJov,np.arange(NTRAIN,NTRAIN+NFORE),d=DELAYS)
 err = lambda A,B: np.linalg.norm(A-B)/np.linalg.norm(B)

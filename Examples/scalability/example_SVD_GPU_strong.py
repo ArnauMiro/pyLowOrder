@@ -1,5 +1,5 @@
-#!/bin/env python
-# 
+#!/usr/bin/env python
+#
 # Test pyLOM multi-gpu using cupy
 # Strong scalability test, the global size of the problem is kept constant
 #
@@ -17,17 +17,18 @@
 #
 #### Add any other tested machine ####
 #
-# Last revision: 28/02/2025
-from __future__ import print_function, division
+# Last revision: 22/12/2026
+import sys
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
 import numpy as np, cupy as cp
 import pyLOM
-import sys
 
 from pyLOM.utils.mpi import MPI_RANK, MPI_SIZE
 
 # Run on GPU. Adjust accordingly to the number of GPUs per node of your machine
-pyLOM.gpu_device(gpu_per_node=4) 
+pyLOM.gpu_device(gpu_per_node=4)
 
 # Define the global matrix size according to the capabilities of your machine
 M = int(np.double(sys.argv[1]))

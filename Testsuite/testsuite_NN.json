@@ -102,6 +102,18 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"MLP_DDP_airfoil": {
+		"name"   : "MLP with DDP airfoil data",
+		"module" : "NN",
+		"file"   : "runs/tsuite_MLP_DDP.py",
+		"data"   : "DATA/AIRFOIL.h5",
+		"var"    : ["cp"],
+		"params" : {},
+		"nprocs" : 2,
+		"reltol" : 5e-2,
+		"reset"  : false,
+		"active" : true
+	},
 	"diffusion": {
 		"name"   : "Diffusion synthetic data",
 		"module" : "NN",

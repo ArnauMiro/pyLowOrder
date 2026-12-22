@@ -2,57 +2,23 @@
 #
 # Example of KAN with xfoil dataset.
 #
-# Last revision: 08/01/2024
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
-import os, numpy as np, torch, matplotlib.pyplot as plt
+import torch
 import pyLOM, pyLOM.NN
 
 device = pyLOM.NN.select_device("cpu") # Force CPU for this example, if left in blank it will automatically select the device
 
 
-def true_vs_pred_plot(y_true, y_pred, path):
-    """
-    Auxiliary function to plot the true vs predicted values
-    """
-    num_plots = y_true.shape[1]
-    plt.figure(figsize=(10, 5 * num_plots))
-    for j in range(num_plots):
-        plt.subplot(num_plots, 1, j + 1)
-        plt.scatter(y_true[:, j], y_pred[:, j], s=1, c="b", alpha=0.5)
-        plt.xlabel("True values")
-        plt.ylabel("Predicted values")
-        plt.title(f"Scatterplot for Component {j+1}")
-        plt.grid(True)
-
-    plt.tight_layout()
-    plt.savefig(path, dpi=300)
-
-def plot_train_test_loss(train_loss, test_loss, path):
-    """
-    Auxiliary function to plot the training and test loss
-    """
-    plt.figure()
-    plt.plot(range(1, len(train_loss) + 1), train_loss, label="Training Loss")
-    if len(test_loss) > 0: # there is no test loss when the model is trained without a validation dataset
-        total_epochs = len(test_loss) # test loss is calculated at the end of each epoch
-        total_iters = len(train_loss) # train loss is calculated at the end of each iteration/batch
-        iters_per_epoch = total_iters // total_epochs
-        plt.plot(np.arange(iters_per_epoch, total_iters+1, step=iters_per_epoch), test_loss, label="Test Loss")
-    plt.xlabel("Iterations")
-    plt.ylabel("Loss")
-    plt.title("Training Loss vs Epoch")
-    plt.yscale("log")
-    plt.legend()
-    plt.grid()
-    plt.savefig(path, dpi=300)
-
 ## Load datasets and set up the results output
-BASEDIR = './DATA'
-CASESTR = 'AIRFOIL'
-RESUDIR = 'KAN_xfoil_dataset'
-pyLOM.NN.create_results_folder(RESUDIR)
+DATAFILE = os.path.join('DATA','AIRFOIL.h5') # set the path to AIRFOIL.h5
+OUTDIR   = os.path.join('out','KAN_xfoil_dataset')
+pyLOM.NN.create_results_folder(OUTDIR)
 
-d = pyLOM.Dataset.load(os.path.join(BASEDIR,f'{CASESTR}.h5'))
+d = pyLOM.Dataset.load(DATAFILE)
 
 input_scaler  = pyLOM.NN.MinMaxScaler()
 output_scaler = pyLOM.NN.MinMaxScaler()
@@ -94,7 +60,7 @@ training_params = {
     },
     "scheduler_step_on_epoch": False,
     "max_norm_grad": 10,
-    "save_logs_path":RESUDIR,
+    "save_logs_path":OUTDIR,
 }
 
 pipeline = pyLOM.NN.Pipeline(
@@ -108,8 +74,8 @@ training_logs = pipeline.run()
 
 
 ## check saving and loading the model
-pipeline.model.save(os.path.join(RESUDIR,"model.pth"))
-model = pyLOM.NN.KAN.load(os.path.join(RESUDIR, "model.pth"))
+pipeline.model.save(os.path.join(OUTDIR,"model.pth"))
+model = pyLOM.NN.KAN.load(os.path.join(OUTDIR, "model.pth"))
 preds = model.predict(td_test, batch_size=250)
 
 scaled_preds = output_scaler.inverse_transform([preds])[0]
@@ -120,8 +86,8 @@ evaluator = pyLOM.NN.RegressionEvaluator()
 evaluator(scaled_y, scaled_preds)
 evaluator.print_metrics()
 
-true_vs_pred_plot(scaled_y, scaled_preds, os.path.join(RESUDIR, 'true_vs_pred.png'))
-plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], os.path.join(RESUDIR, 'train_test_loss.png'))
+pyLOM.NN.plot_true_vs_pred(scaled_y, scaled_preds, os.path.join(OUTDIR, 'true_vs_pred.png'))
+pyLOM.NN.plot_train_test_loss({'KAN': {'train': training_logs['train_loss']}}, save_path=os.path.join(OUTDIR, 'train_test_loss.png'), show=False)
 
 pyLOM.cr_info()
-plt.show()
+pyLOM.show_plots()

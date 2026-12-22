@@ -34,14 +34,15 @@ def vector_sum(v:np.ndarray,start:int=0) -> float:
 	Sum of the entries of a vector.
 
 	Args:
-		v (np.ndarray): Vector (N,).
+		v (np.ndarray): Vector (N,), real or complex.
 		start (int, optional): First position of the vector that is summed (default: ``0``).
 
 	Returns:
-		float: Sum of v[start:].
+		float or complex: Sum of v[start:], complex for a complex vector.
 	'''
 	p = cp if type(v) is cp.ndarray else np
-	return float(p.sum(v[start:])) # python float, as the compiled build
+	out = p.sum(v[start:])
+	return complex(out) if p.iscomplexobj(v) else float(out) # python scalar, as the compiled build
 
 @cr('math.vector_norm')
 def vector_norm(v:np.ndarray,start:int=0) -> float:
@@ -49,7 +50,7 @@ def vector_norm(v:np.ndarray,start:int=0) -> float:
 	L2 norm of a vector.
 
 	Args:
-		v (np.ndarray): Vector (N,).
+		v (np.ndarray): Vector (N,), real or complex.
 		start (int, optional): First position of the vector included in the norm (default: ``0``).
 
 	Returns:
@@ -64,14 +65,15 @@ def vector_mean(v:np.ndarray,start:int=0) -> float:
 	Mean of the entries of a vector.
 
 	Args:
-		v (np.ndarray): Vector (N,).
+		v (np.ndarray): Vector (N,), real or complex.
 		start (int, optional): First position of the vector included in the mean (default: ``0``).
 
 	Returns:
-		float: Mean of v[start:].
+		float or complex: Mean of v[start:], complex for a complex vector.
 	'''
 	p = cp if type(v) is cp.ndarray else np
-	return float(p.mean(v[start:])) # python float, as the compiled build
+	out = p.mean(v[start:])
+	return complex(out) if p.iscomplexobj(v) else float(out) # python scalar, as the compiled build
 
 @cr('math.matmul')
 def matmul(A:np.ndarray,B:np.ndarray) -> np.ndarray:
@@ -179,7 +181,7 @@ def eigen(A:np.ndarray) -> np.ndarray:
 		implements linalg.eig.
 
 	Args:
-		A (np.ndarray): Matrix A (M,M).
+		A (np.ndarray): Matrix A (M,M), real or complex.
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Real part of the eigenvalues (M,), imaginary part of the eigenvalues (M,) and right eigenvectors (M,M), one per column.
@@ -231,6 +233,8 @@ def vandermonde(rreal:np.ndarray, iimag:np.ndarray, m:int, n:int) -> np.ndarray:
 		np.ndarray: Complex Vandermonde matrix (m,n).
 	'''
 	p = cp if type(rreal) is cp.ndarray else np
+	# The eigenvalues come as their real and imaginary parts, as the compiled version
+	if p.iscomplexobj(rreal) or p.iscomplexobj(iimag): raiseError('The real <rreal> and imaginary <iimag> parts must be real arrays!')
 	dtype = p.complex128 if rreal.dtype == p.double else p.complex64
 	# All the powers at once; the exponents in the precision of the eigenvalues
 	mu = (rreal + iimag*1j)[:m,None]
@@ -253,6 +257,8 @@ def vandermondeTime(rreal:np.ndarray, iimag:np.ndarray, m:int, time:np.ndarray) 
 		np.ndarray: Complex Vandermonde matrix (m,N).
 	'''
 	p = cp if type(rreal) is cp.ndarray else np
+	# The eigenvalues come as their real and imaginary parts, as the compiled version
+	if p.iscomplexobj(rreal) or p.iscomplexobj(iimag): raiseError('The real <rreal> and imaginary <iimag> parts must be real arrays!')
 	dtype = p.complex128 if rreal.dtype == p.double else p.complex64
 	# All the instants at once
 	mu = (rreal + iimag*1j)[:m,None]
@@ -278,10 +284,10 @@ def conj(A:np.ndarray) -> np.ndarray:
 	Complex conjugate.
 
 	Args:
-		A (np.ndarray): Number, vector or matrix.
+		A (np.ndarray): Vector or matrix, real or complex.
 
 	Returns:
-		np.ndarray: Conjugate of A, with the shape of A.
+		np.ndarray: Conjugate of A (a copy for a real A), with the shape of A.
 	'''
 	p = cp if type(A) is cp.ndarray else np
 	return p.conj(A)

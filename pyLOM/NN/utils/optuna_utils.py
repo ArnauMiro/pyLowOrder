@@ -2,18 +2,19 @@
 #
 # pyLOM - Python Low Order Modeling.
 #
-# Utilities for seeding, devices and Optuna hyperparameter optimization.
+# Utilities for Optuna hyperparameter optimization.
 #
-# Last rev: 11/12/2026
+# Last rev: 15/12/2026
 
-import os, random, time, numbers, numpy as np, torch
+import numbers, numpy as np
 
-from typing import Optional, Union, Dict, Tuple, List, Any, Sequence
-from torch  import Tensor
+from typing import Dict, Any, Sequence
 
+<<<<<<< HEAD
 from ..              import get_device, _set_device
+=======
+>>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
 from ...utils.errors import raiseError
-from ...utils.parall import pprint
 
 # Add optuna as an optional dependency
 try:
@@ -23,6 +24,7 @@ except Exception:
         r"""Placeholder for optuna's FixedTrial, raises an error when called because optuna is not available."""
         raiseError('Package <optuna> should be installed or fixed to use <trial_params>')
 
+<<<<<<< HEAD
 def set_seed(seed:int=-1) -> None:
     r"""
     Set the random seed for full reproducibility across Python, NumPy, and PyTorch.
@@ -168,6 +170,8 @@ def cleanup_tensors(tensors: Union[Tensor, Dict, None, Tuple, List]) -> None:
         torch.cuda.empty_cache()
 
 
+=======
+>>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
 def get_optimizing_value(name: str, spec: Any, trial):
     r"""
     Suggest a single hyperparameter value from a spec.

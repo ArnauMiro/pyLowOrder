@@ -4,9 +4,8 @@
 # with the full dataset are compared against the same modes computed with
 # the first and the last 75% of the snapshots.
 #
-# Last revision: 09/12/2026
-from __future__ import print_function, division
-
+# Last revision: 15/12/2026
+import os
 import mpi4py
 mpi4py.rc.recv_mprobe = False
 
@@ -14,18 +13,18 @@ import numpy as np
 
 import pyLOM
 
-pyLOM.gpu_device(gpu_per_node=4)
+pyLOM.gpu_device(gpu_per_node=4) # Detect GPU configuration
 
 
 ## Parameters
-DATAFILE = './DATA/CYLINDER.h5'
+DATAFILE = os.path.join('DATA','CYLINDER.h5') # set the path to CYLINDER.h5
 VARIABLE = 'VELOC'
 FRAC     = 0.75 #Fraction of snapshots kept in the reduced datasets
 
 
 ## Data loading
 m = pyLOM.Mesh.load(DATAFILE)
-d = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table).to_gpu([VARIABLE])
+d = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table).to_gpu([VARIABLE]) # Send to GPU if available
 X = d[VARIABLE]
 t = d.get_variable('time')
 N = X.shape[1]

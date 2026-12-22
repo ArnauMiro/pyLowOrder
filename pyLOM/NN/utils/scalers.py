@@ -4,7 +4,7 @@
 #
 # NN scalers.
 #
-# Last rev: 25/11/2026
+# Last rev: 18/12/2026
 
 import os, json, numpy as np, torch
 
@@ -231,6 +231,14 @@ class MinMaxScaler:
         restores the caller's original orientation."""
         return X2d.T if self._column else X2d
 
+    def _restore(self, out):
+        """Undo _orient on the result, returning a C contiguous array or tensor:
+        a plain transpose would give a strided view, which the compiled pyLOM.math
+        functions do not accept."""
+        if not self._column:
+            return out
+        return out.T.contiguous() if isinstance(out, torch.Tensor) else np.ascontiguousarray(out.T)
+
     def _split_into_blocks(self, X2d):
         """
         Split a 2D np.ndarray/torch.Tensor into a list of 2D blocks by self.blocks.
@@ -391,13 +399,13 @@ class MinMaxScaler:
                     _scale_block(block, p, self.feature_range) for block, p in zip(blocks, self.variable_scaling_params)
                 ]
                 out = self._stack_blocks(scaled_blocks, as_tensor=True)
-                return out.T if self._column else out
+                return self._restore(out)
             else:
                 scaled_blocks = [
                     _scale_block(_as_float(block), p, self.feature_range) for block, p in zip(blocks, self.variable_scaling_params)
                 ]
                 out = self._stack_blocks(scaled_blocks, as_tensor=False)
-                return out.T if self._column else out
+                return self._restore(out)
 
         # Case 2: list input
         if len(variables) != len(self.variable_scaling_params):
@@ -454,13 +462,13 @@ class MinMaxScaler:
                     _inv_block(block, p, self.feature_range) for block, p in zip(blocks, self.variable_scaling_params)
                 ]
                 out = self._stack_blocks(inv_blocks, as_tensor=True)
-                return out.T if self._column else out
+                return self._restore(out)
             else:
                 inv_blocks = [
                     _inv_block(_as_float(block), p, self.feature_range) for block, p in zip(blocks, self.variable_scaling_params)
                 ]
                 out = self._stack_blocks(inv_blocks, as_tensor=False)
-                return out.T if self._column else out
+                return self._restore(out)
 
         # list path
         inv_list = []

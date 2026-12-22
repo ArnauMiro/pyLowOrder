@@ -286,7 +286,7 @@ def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,
 	unless the settings give their own ``seed``.
 
 	Args:
-		data (Dataset): R matrix to compress.
+		data (Dataset): R matrix to compress. Each sample is one column of R, one channel per variable. The convolutions halve its length ``nlayers`` times and the decoder doubles it back, so the number of modes must be a multiple of ``2**nlayers``.
 		latent_dim (int): Number of latent vectors.
 		eval_data (Dataset, optional): Held out dataset for the validation loss. ``None`` disables validation. Passing ``data`` here reports the training loss twice and cannot detect overfitting (default: ``None``).
 		nepochs (int, optional): Number of training epochs (default: ``2500``).
@@ -303,7 +303,7 @@ def vae_R(data:Dataset,latent_dim:int,*,eval_data:Dataset=None,nepochs:int=2500,
 		beta_first (int, optional): Epoch where the KL weight starts to grow (default: ``500``).
 		beta_last (int, optional): Epoch where the KL weight reaches ``beta_end`` (default: ``1000``).
 		seed (int, optional): Seed for weight initialization and the reparameterization draw (default: ``None``, unseeded).
-		BASEDIR (str, optional): Folder where the checkpoint (``.pth``) and the configuration (``.json``) are written (default: ``'./'``).
+		BASEDIR (str, optional): Folder where the checkpoint (``.pth``) and the configuration (``.json``) are written. It must exist, it is not created (use ``pyLOM.NN.create_results_folder``) (default: ``'./'``).
 		modelstr (str, optional): File stem of the checkpoint and the configuration, ``latent_dim`` is appended to it (default: ``'gavi_R_latent'``).
 		koopman (dict, optional): Koopman settings (see :class:`KoopmanVariationalAutoencoder`); an empty dict takes all the defaults (default: ``None``, plain VAE).
 		device (str, optional): Device of the model (default: ``None``, the device of ``select_device``, CUDA if available otherwise CPU).

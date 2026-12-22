@@ -2,12 +2,13 @@
 #
 # Example of 2D-AE.
 #
-# Last revision: 09/10/2024
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
-import os, numpy as np
+import numpy as np
 import pyLOM, pyLOM.NN
-
-import matplotlib.pyplot as plt
 
 
 ## Set device
@@ -25,11 +26,9 @@ activations = [pyLOM.NN.tanh(), pyLOM.NN.tanh(), pyLOM.NN.tanh(), pyLOM.NN.tanh(
 
 
 ## Load pyLOM dataset and set up results output
-BASEDIR  = './DATA'
-CASESTR = 'CYLINDER'
-DSETDIR = os.path.join(BASEDIR, '%s.h5' % CASESTR)
-RESUDIR = 'ae_ld_%i' % (lat_dim)
-pyLOM.NN.create_results_folder(RESUDIR)
+DATAFILE = os.path.join('DATA','CYLINDER.h5') # set the path to CYLINDER.h5
+OUTDIR   = os.path.join('out','AE_cylinder_ld_%i' % lat_dim)
+pyLOM.NN.create_results_folder(OUTDIR)
 
 
 ## Mesh size
@@ -40,16 +39,17 @@ nw  = 192
 
 
 ## Create a torch dataset
-m    = pyLOM.Mesh.load(DSETDIR)
-d    = pyLOM.Dataset.load(DSETDIR,ptable=m.partition_table)
+m    = pyLOM.Mesh.load(DATAFILE)
+d    = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table)
 u    = d['VELOX']
 um   = pyLOM.math.temporal_mean(u)
-u_x  = pyLOM.math.subtract_mean(u, um)[:,0]
+u_x  = pyLOM.math.subtract_mean(u, um)
+time = d.get_variable('time')
 td   = pyLOM.NN.Dataset((u_x,), (n0h, n0w), squeeze_last_dim=False)
 td.crop(nh, nw, squeeze_last_dim=False)
 
 
-## Set and train the variational autoencoder
+## Set and train the autoencoder
 encoder    = pyLOM.NN.Encoder2D(nlayers, lat_dim, nh, nw, td.num_channels, channels, kernel_size, padding, activations, nlinear)
 decoder    = pyLOM.NN.Decoder2D(nlayers, lat_dim, nh, nw, td.num_channels, channels, kernel_size, padding, activations, nlinear)
 model      = pyLOM.NN.Autoencoder((nh, nw), td.num_channels, encoder, decoder, device=device)
@@ -64,21 +64,20 @@ pipeline = pyLOM.NN.Pipeline(
        "epochs": 100,
        "lr": 1e-4,
        "callback":early_stop,
-       'BASEDIR':RESUDIR,
+       'BASEDIR':OUTDIR,
    },
-   
 )
 pipeline.run()
 
-   
+
 ## Reconstruct dataset and compute accuracy
 rec = model.reconstruct(td)
 rd  = pyLOM.NN.Dataset((rec,), (nh, nw), squeeze_last_dim=False)
 rd.pad(n0h,n0w)
 td.pad(n0h,n0w)
-d.add_field('urec',1,rd[0,0,:,:].numpy().reshape((n0w*n0h,)))
-d.add_field('utra',1,td[0,0,:,:].numpy().reshape((n0w*n0h,)))
-pyLOM.io.pv_writer(m,d,'reco',basedir=RESUDIR,instants=[0],times=[0.],vars=['urec', 'VELOX', 'utra'],fmt='vtkh5')
+d.add_field('urec',1,rd[:,0,:,:].numpy().reshape((len(time),n0w*n0h)).T)
+d.add_field('utra',1,td[:,0,:,:].numpy().reshape((len(time),n0w*n0h)).T)
+pyLOM.io.pv_writer(m,d,'reco',basedir=OUTDIR,instants=np.arange(time.shape[0],dtype=np.int32),times=time,vars=['urec', 'VELOX', 'utra'],fmt='vtkh5')
 pyLOM.NN.plotSnapshot(m,d,vars=['urec'],instant=0,component=0,cmap='jet',cpos='xy')
 pyLOM.NN.plotSnapshot(m,d,vars=['utra'],instant=0,component=0,cmap='jet',cpos='xy')
 

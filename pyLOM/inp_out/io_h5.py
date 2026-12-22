@@ -720,7 +720,11 @@ def h5_fill_field_datasets(dsetDict,fieldDict,ptable,point,plan=None):
 		if plan is None:
 			# Compute start and end bounds for the variable
 			istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=point)
+<<<<<<< HEAD
 			h5_write_rows(dsetDict[var]['value'],istart,value)
+=======
+			dsetDict[var]['value'][istart:iend] = value # any number of axes, also a field without variables
+>>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
 		else:
 			# Every rank sends its points and writes its range, in rounds;
 			# point p stores its ndim components in rows ndim*p, ..., ndim*p + ndim-1
@@ -1390,10 +1394,12 @@ def h5_load_dset(fname,ptable=None,mpio=True):
 	# The fields hold the rows of the local points
 	npoints = xyz.shape[0]
 	# Figure out how many partitions we have
-	npart   = np.sum(['VAR' in key for key in group.keys()])
+	# (appended parts are numbered from 0, also when there is only one; a plain save
+	# and the resizable append write a single unnumbered group)
+	npart   = int(np.sum([key.startswith('VARIABLES_') for key in group.keys()]))
 	# Read the variables
-	varDict   = h5_load_variables_single(group) if npart == 1 else h5_load_variables_multi(group,npart)
-	fieldDict = h5_load_fields_single(group,npoints,ptable,point) if npart == 1 else h5_load_fields_multi(group,npoints,ptable,point,npart)
+	varDict   = h5_load_variables_single(group) if npart == 0 else h5_load_variables_multi(group,npart)
+	fieldDict = h5_load_fields_single(group,npoints,ptable,point) if npart == 0 else h5_load_fields_multi(group,npoints,ptable,point,npart)
 	file.close()
 	return xyz, order, point, ptable, varDict, fieldDict
 

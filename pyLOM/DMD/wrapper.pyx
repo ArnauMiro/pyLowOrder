@@ -654,7 +654,7 @@ def _drun(double[:,::1] X, double r, int remove_mean, int method, int qpow, int 
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def run(real[:,::1] X, real r, int remove_mean=True, str method='tsqr_svd', int q=3, int seed=-1, real[:] W=None):
+def run(real[:,::1] X, real r, int remove_mean=False, str method='tsqr_svd', int q=3, int seed=-1, real[:] W=None):
 	r'''
 	Dynamic mode decomposition of a snapshot matrix.
 
@@ -667,8 +667,8 @@ def run(real[:,::1] X, real r, int remove_mean=True, str method='tsqr_svd', int 
 
 	Args:
 		X (np.ndarray): Local rows of the snapshot matrix (M,N).
-		r (float): Truncation of the POD basis: the number of modes if r >= 1, the target residual if 0 < r < 1, and the energy fraction abs(r) if r < 0. With method='randomized' it is the number of modes.
-		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
+		r (float): Truncation of the POD basis: the number of modes if r >= 1, the target residual if 0 < r < 1, and the fraction abs(r) of the cumulative sum of the singular values to retain if -1 <= r < 0. With method='randomized' it is the number of modes.
+		remove_mean (bool, optional): Subtract the temporal mean before the decomposition. Kept by default: the mean is then the mode of zero frequency, while removing it reduces DMD to a temporal discrete Fourier transform (Chen, K. K., Tu, J. H. and Rowley, C. W. (2012), Variants of dynamic mode decomposition: boundary condition, Koopman, and Fourier analyses, J. Nonlinear Sci., 22, 887-915, doi: 10.1007/s00332-012-9130-9) (default: ``False``).
 		method (str, optional): SVD algorithm of the POD basis of the first N-1 snapshots, as in POD.run: ``'tsqr_svd'`` (at least N-1 rows on each rank with rows), ``'svd'`` (serial only, any shape, e.g. a wide latent space) or ``'randomized'`` (at least r rows on each rank with rows). Not the same option as the method of runMulti (default: ``'tsqr_svd'``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
 		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method='randomized' (default: ``-1``).
@@ -767,9 +767,10 @@ def _sreconstruction_jovanovic(np.complex64_t[:,::1] Phi, float[::1] muReal, flo
 	'''
 	Computation of the reconstructed flow from the DMD computations
 	'''
-	cdef int m  = Phi.shape[0], n  = t.shape[0], nr = Phi.shape[1]
+	cdef int i, j, m  = Phi.shape[0], n  = t.shape[0], nr = Phi.shape[1]
 	cdef np.complex64_t *Vand
 	cdef np.ndarray[np.complex64_t,ndim=2] Zdmd = np.zeros((m,n),order='C',dtype=np.complex64)
+	cdef np.ndarray[np.float32_t,ndim=2] Zreal = np.empty((m,n),order='C',dtype=np.float32)
 
 	Vand = <np.complex64_t*>malloc(nr*n*sizeof(np.complex64_t))
 
@@ -779,7 +780,12 @@ def _sreconstruction_jovanovic(np.complex64_t[:,::1] Phi, float[::1] muReal, flo
 	
 	free(Vand)
 
-	return Zdmd.real
+	# Copy the real part into a C contiguous array (a .real view is strided)
+	for i in range(m):
+		for j in range(n):
+			Zreal[i,j] = Zdmd[i,j].real
+
+	return Zreal
 
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
@@ -789,9 +795,10 @@ def _dreconstruction_jovanovic(np.complex128_t[:,::1] Phi, double[::1] muReal, d
 	'''
 	Computation of the reconstructed flow from the DMD computations
 	'''
-	cdef int m  = Phi.shape[0], n  = t.shape[0], nr = Phi.shape[1]
+	cdef int i, j, m  = Phi.shape[0], n  = t.shape[0], nr = Phi.shape[1]
 	cdef np.complex128_t *Vand
 	cdef np.ndarray[np.complex128_t,ndim=2] Zdmd = np.zeros((m,n),order='C',dtype=np.complex128)
+	cdef np.ndarray[np.double_t,ndim=2] Zreal = np.empty((m,n),order='C',dtype=np.double)
 
 	Vand = <np.complex128_t*>malloc(nr*n*sizeof(np.complex128_t))
 
@@ -801,7 +808,12 @@ def _dreconstruction_jovanovic(np.complex128_t[:,::1] Phi, double[::1] muReal, d
 	
 	free(Vand)
 
-	return Zdmd.real
+	# Copy the real part into a C contiguous array (a .real view is strided)
+	for i in range(m):
+		for j in range(n):
+			Zreal[i,j] = Zdmd[i,j].real
+
+	return Zreal
 
 @cr('DMD.reconstruction_jovanovic')
 @cython.boundscheck(False) # turn off bounds-checking for entire function

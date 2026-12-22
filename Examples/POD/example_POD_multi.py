@@ -6,9 +6,8 @@
 # different lengths, which share the mesh. The modes are common to
 # all the datasets and each dataset gets its own temporal coefficients.
 #
-# Last revision: 01/12/2026
-from __future__ import print_function, division
-
+# Last revision: 22/12/2026
+import os
 import mpi4py
 mpi4py.rc.recv_mprobe = False
 
@@ -17,9 +16,10 @@ import pyLOM
 
 
 ## Parameters
-DATAFILE = './DATA/jetLES.h5'
+DATAFILE = os.path.join('DATA','jetLES.h5') # set the path to jetLES.h5
 VARIABLE = 'PRESS'
 NMODES   = 10
+OUTDIR   = 'out'
 
 
 ## Data loading
@@ -48,7 +48,8 @@ U, S, _ = pyLOM.POD.truncate(U,S,V[0],r=-0.9)
 V       = [Vi[:S.shape[0]] for Vi in V]
 pyLOM.pprint(0,'Modes kept:',S.shape[0])
 # The temporal coefficients are stored together, one dataset after another
-pyLOM.POD.save('results.h5',U,S,np.hstack(V),d.partition_table,nvars=1,pointData=d.point)
+os.makedirs(OUTDIR,exist_ok=True)
+pyLOM.POD.save(os.path.join(OUTDIR,'POD_multi.h5'),U,S,np.hstack(V),d.partition_table,nvars=1,pointData=d.point)
 
 
 ## Reconstruct each dataset (without its mean) from the common modes
@@ -60,8 +61,8 @@ for ii, (Xi, Vi) in enumerate(zip(Xs,V)):
 
 ## Dump to ParaView
 # Spatial modes
-d.add_field('spatial_modes_P',6,pyLOM.POD.extract_modes(U,1,len(d),modes=[1,2,3,4,5,6]))
-pyLOM.io.pv_writer(m,d,'modes',basedir='out/modes',instants=[0],times=[0.],vars=['spatial_modes_P'],fmt='vtkh5')
+d.add_field('MODES_P',6,pyLOM.POD.extract_modes(U,1,len(d),modes=[1,2,3,4,5,6]))
+pyLOM.io.pv_writer(m,d,'modes',basedir=os.path.join(OUTDIR,'modes'),instants=[0],times=[0.],vars=['MODES_P'],fmt='vtkh5')
 
 
 ## Plot the temporal coefficients of each dataset

@@ -4,7 +4,7 @@
 #
 # Math operations module - truncation.
 #
-# Last rev: 14/12/2026
+# Last rev: 17/12/2026
 from __future__ import print_function, division
 
 import numpy as np
@@ -45,7 +45,7 @@ def local_energy(original, rec):
 	r'''
 	Fraction of the energy captured by a reconstruction, on local data only.
 
-	Computes E = 1 - ||original - rec||^2 / ||original||^2 with the data of this
+	Computes ``E = 1 - sum(|original - rec|^2) / sum(|original|^2)`` with the data of this
 	rank alone (no communication).
 
 	Energy as defined in Eivazi, H., Le Clainche, S., Hoyas, S. and Vinuesa, R.
@@ -62,8 +62,9 @@ def local_energy(original, rec):
 	'''
 	p = cp if type(original) is cp.ndarray else np
 	# Compute local sums
-	local_num = p.sum((original - rec) ** 2)
-	local_den = p.sum(original ** 2)
+	# Squared moduli, so complex data gives |original - rec|^2
+	local_num = p.sum(p.abs(original - rec)**2)
+	local_den = p.sum(p.abs(original)**2)
 
 	# Compute Ek (this will be identical on all ranks)
 	return float(1 - local_num / local_den) # python float, as the compiled build
@@ -73,7 +74,7 @@ def energy(original, rec):
 	r'''
 	Fraction of the energy captured by a reconstruction, over all the ranks.
 
-	Computes E = 1 - ||original - rec||^2 / ||original||^2, with the sums
+	Computes ``E = 1 - sum(|original - rec|^2) / sum(|original|^2)``, with the sums
 	reduced over the MPI ranks, so every rank gets the same value.
 
 	Energy as defined in Eivazi, H., Le Clainche, S., Hoyas, S. and Vinuesa, R.
@@ -90,8 +91,9 @@ def energy(original, rec):
 	'''
 	p = cp if type(original) is cp.ndarray else np
 	# Compute local sums
-	local_num = p.sum((original - rec) ** 2)
-	local_den = p.sum(original ** 2)
+	# Squared moduli, so complex data gives |original - rec|^2
+	local_num = p.sum(p.abs(original - rec)**2)
+	local_den = p.sum(p.abs(original)**2)
 
 	# Use Allreduce to compute global sums and make them available on all ranks
 	global_num = mpi_reduce(local_num,op='sum',all=True)

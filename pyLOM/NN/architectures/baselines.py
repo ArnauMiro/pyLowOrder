@@ -4,7 +4,7 @@
 #
 # Classical interpolation baselines for tabular data.
 #
-# Last rev: 12/12/2026
+# Last rev: 15/12/2026
 #
 # Precision: the interpolators keep the precision of the outputs of the dataset. The inputs
 # and the interpolation are computed in float64, and the predictions are returned in the
@@ -699,7 +699,7 @@ class PODRBFInterpolator(RBFInterpolator):
         degree (int, optional): Degree of the added polynomial, see :class:`RBFInterpolator` (default: ``None``).
         neighbors (int, optional): Number of nearest training cases used for each input, see :class:`RBFInterpolator` (default: ``None``).
         remove_mean (bool, optional): Subtract the mean field before the POD, see :func:`pyLOM.POD.run` (default: ``True``).
-        divide_variance (bool, optional): Also divide by the variance, see :func:`pyLOM.POD.run` (default: ``False``).
+        divide_variance (str, optional): Scaling of each row after removing the mean, ``'none'``, ``'std'`` or ``'var'``, see :func:`pyLOM.POD.run` (default: ``'none'``).
         method (str, optional): SVD algorithm of the POD, see :func:`pyLOM.POD.run`. The interpolators are serial, so it defaults to the LAPACK SVD, which takes any
             shape (default: ``'svd'``).
         r (int, optional): Number of modes of the randomized SVD, see :func:`pyLOM.POD.run` (default: ``1``).
@@ -717,7 +717,7 @@ class PODRBFInterpolator(RBFInterpolator):
         degree:          int = None,
         neighbors:       int = None,
         remove_mean:     bool = True,
-        divide_variance: bool = False,
+        divide_variance: str = 'none',
         method:          str = 'svd',
         r:               int = 1,
         q:               int = 3,
@@ -730,7 +730,7 @@ class PODRBFInterpolator(RBFInterpolator):
         self.n_modes = int(n_modes) if is_int else float(n_modes)
         # Options of POD.run, as plain Python values so that the configuration can be loaded with weights_only=True
         self.remove_mean     = bool(remove_mean)
-        self.divide_variance = bool(divide_variance)
+        self.divide_variance = str(divide_variance)
         self.method          = str(method)
         self.r               = int(r)
         self.q               = int(q)
@@ -767,13 +767,17 @@ class PODRBFInterpolator(RBFInterpolator):
         self.n_modes_used = len(S)
         # POD.run does not return the mean and variance it removes: they are recomputed to rebuild the fields
         self._mean  = temporal_mean(X) if self.remove_mean else 0.
-        self._scale = temporal_variance(X, self._mean) if self.remove_mean and self.divide_variance else 1.
+        # The rows were divided by their standard deviation ('std') or variance ('var'), see POD.run
+        self._scale = 1.
+        if self.remove_mean and self.divide_variance != 'none':
+            var = temporal_variance(X, self._mean)
+            self._scale = np.sqrt(var) if self.divide_variance == 'std' else var
         self._modes = U
         self._rbf   = self._build_rbf(inputs, (S[:, None] * V).T, self.neighbors)
 
     def _predict(self, query: np.ndarray) -> np.ndarray:
         r"""
-        Mean field plus the POD modes weighted by the interpolated coefficients, times the variance if divided (see :meth:`_TabularInterpolator._predict`).
+        Mean field plus the POD modes weighted by the interpolated coefficients, times the standard deviation or the variance if divided (see :meth:`_TabularInterpolator._predict`).
 
         Args:
             query (np.ndarray): Inputs, restricted to the columns that change between training samples, shape ``(m, n_active)``.

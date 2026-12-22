@@ -2,7 +2,7 @@
 #
 # Manifold learning methodologies.
 #
-# Last revision: 11/02/2025
+# Last revision: 15/12/2026
 import numpy as np
 from scipy.sparse.csgraph import shortest_path, connected_components
 from scipy.linalg import eigh
@@ -88,6 +88,11 @@ def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True
     G = G[np.ix_(index, index)]
     N = len(index)
 
+    # The embedding has at most as many dimensions as samples in the component:
+    # checked before the eigendecomposition, which needs dims <= N
+    if dims > N:
+        raiseError(f'Number of dimensions <{dims}> is higher than the number of samples <{N}> of the embedded component')
+
     # Step 4: Construct low-dimensional embeddings using Classical MDS
     H = np.eye(N,dtype=G.dtype) - np.ones((N, N),dtype=G.dtype) / N
     B = -0.5 * H @ (G**2) @ H  # Centering the matrix
@@ -99,21 +104,16 @@ def isomap(X:np.ndarray, dims:int, n_size:int, comp:int = 1 ,verbose:bool = True
     eigenvalues = eigenvalues[idx]
     eigenvectors = eigenvectors[:, idx]
 
-    # Compute embeddings for each specified dimension
-    if dims <= N:
-        coords = eigenvectors[:, :dims] * np.sqrt(eigenvalues[:dims])
-        Y = coords.T
-        
-        # Compute residual variance
-        L2_D = np.linalg.norm(coords[:, None] - coords[None, :], axis=2).flatten()
-        r2 = 1 - np.corrcoef(L2_D, G.flatten())[0, 1]**2
-        R = r2
+    # Compute the embedding
+    coords = eigenvectors[:, :dims] * np.sqrt(eigenvalues[:dims])
+    Y = coords.T
 
-        if verbose:
-            pprint(0,f"Isomap on {N} points with dimensionality {dims} --> residual variance = {R}",flush=True)
-    else:
-        raiseError('Selected number of dimensions is higher than the number of samples')
-        return None, None, None
+    # Compute residual variance
+    L2_D = np.linalg.norm(coords[:, None] - coords[None, :], axis=2).flatten()
+    R    = 1 - np.corrcoef(L2_D, G.flatten())[0, 1]**2
+
+    if verbose:
+        pprint(0,f"Isomap on {N} points with dimensionality {dims} --> residual variance = {R}",flush=True)
 
     return Y, R, E
 

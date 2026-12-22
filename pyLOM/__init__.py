@@ -4,7 +4,11 @@
 #
 # Last rev: 09/07/2021
 
+<<<<<<< HEAD
 __version__ = '3.3.2'
+=======
+__version__ = '3.3.3'
+>>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
 
 # Import essential tools
 from .                import inp_out as io, vmmath as math

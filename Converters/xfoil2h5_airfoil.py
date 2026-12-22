@@ -2,34 +2,36 @@
 #
 # Conversor of TXT file to HDF5 file.
 #
-# Last revision: 25/10/2024
-from __future__ import print_function, division
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
 import numpy as np
 import pyLOM
 
 
 ## Parameters
-TXTFILE = './DATA/dataset_xfoil.txt'
-OUTFILE = './DATA/AIRFOIL.h5'
+TXTFILE = os.path.join('DATA','dataset_xfoil.txt')
+OUTFILE = os.path.join('DATA','AIRFOIL.h5')
 
 
 ## Read dataset
 data = np.loadtxt(
-    TXTFILE, 
-    usecols=range(0,5), 
-    delimiter="\t", 
-    comments="#", 
+    TXTFILE,
+    usecols=range(0,5),
+    delimiter="\t",
+    comments="#",
     dtype=np.float32,
     skiprows=1
 )
-print(data.shape)
+pyLOM.pprint(0,data.shape)
 
 # Obtain unique Reynolds and AoA
 Re_u  = np.unique(data[:, 0])
 AoA_u = np.unique(data[:, 1])
-print('Reynolds (unique):', len(Re_u), Re_u)
-print('AoA (unique):', len(AoA_u), AoA_u)
+pyLOM.pprint(0,'Reynolds (unique):', len(Re_u), Re_u)
+pyLOM.pprint(0,'AoA (unique):', len(AoA_u), AoA_u)
 
 # Obtain Reynolds and AoA
 AoA, Re = [], []
@@ -39,25 +41,25 @@ for RR in Re_u:
     for AA in AoA_u:
         # Find a subdataset for the given AoA
         d2 = d1[d1[:,1] == AA]
-        if len(d2) > 0: 
+        if len(d2) > 0:
             Re.append(RR)
             AoA.append(AA)
 Re, AoA  = np.array(Re), np.array(AoA)
-print('Reynolds:', len(Re))
-print('AoA:', len(AoA))
+pyLOM.pprint(0,'Reynolds:', len(Re))
+pyLOM.pprint(0,'AoA:', len(AoA))
 
 # Obtain the number of points on the airfoil
 npoints = 99 # number of points in the airfoil
 xy = data[:npoints,2:4]
-print('xy: ',xy.shape)
+pyLOM.pprint(0,'xy: ',xy.shape)
 
 # Obtain the CP
 cp = np.ascontiguousarray(data[:,4:5].reshape((npoints,len(AoA)),order='F'))
-print('cp: ',cp.shape)
+pyLOM.pprint(0,'cp: ',cp.shape)
 
 # Create a serial partition table
 ptable = pyLOM.PartitionTable.new(1,npoints,npoints)
-print(ptable)
+pyLOM.pprint(0,ptable)
 
 # Create a pyLOM dataset
 d = pyLOM.Dataset(xyz=xy, ptable=ptable, order=np.arange(xy.shape[0]), point=True,
@@ -70,5 +72,7 @@ d = pyLOM.Dataset(xyz=xy, ptable=ptable, order=np.arange(xy.shape[0]), point=Tru
     # It is important to convert them as C contiguous arrays
     cp      = {'ndim':1,'value':cp},
 )
-print(d)
-d.save(OUTFILE) # Store dataset
+pyLOM.pprint(0,d)
+d.save(OUTFILE,mode='w') # Store dataset, overwrite
+
+pyLOM.cr_info()

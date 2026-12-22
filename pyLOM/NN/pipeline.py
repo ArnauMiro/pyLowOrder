@@ -10,6 +10,7 @@ import numpy as np, copy, torch
 
 from typing         import List, Dict, Any, Tuple
 from .optimizer     import OptunaOptimizer
+from .dataset       import Dataset
 from ..utils.errors import raiseWarning, raiseError
 from ..             import pprint
 
@@ -143,11 +144,20 @@ class Pipeline:
         def _evaluate_model(model, training_params, dataset, evaluators, inputs_scaler, outputs_scaler, verbose=True, kwargs={}):
             y_pred = model.predict(dataset, **training_params)
             x_true, y_true = dataset[:]
+            # A pyLOM dataset (possibly inside subsets) knows the layout of its outputs, such as a whole field
+            # per row, which the scaler alone would read as one variable per column
+            base = dataset
+            while isinstance(base, torch.utils.data.Subset):
+                base = base.dataset
             if inputs_scaler is not None:
                 x_true = inputs_scaler.inverse_transform(x_true)
             if outputs_scaler is not None:
-                y_true = outputs_scaler.inverse_transform(y_true)
-                y_pred = outputs_scaler.inverse_transform(y_pred)
+                if isinstance(base, Dataset):
+                    y_true = base.inverse_scale_outputs(y_true, scaler=outputs_scaler)
+                    y_pred = base.inverse_scale_outputs(y_pred, scaler=outputs_scaler)
+                else:
+                    y_true = outputs_scaler.inverse_transform(y_true)
+                    y_pred = outputs_scaler.inverse_transform(y_pred)
             metrics = {}
             for evaluator in evaluators:
                 metrics.update(evaluator(y_true, y_pred, **kwargs))
@@ -423,7 +433,7 @@ class ClusteredPipeline:
                 self._models["classifier"] = model_classifier
                 self.training_params_dict["classifier"] = training_params_classifier
             
-            pprint(0, "Training the classifier with optimized parameters")
+            pprint(0, "Training the classifier" + (" with optimized parameters" if self.optimizers_dict["classifier"] is not None else ""))
             model_output_classifier = self._models["classifier"].fit(
                 self.train_dataset_dict["classifier"], 
                 eval_dataset=self.valid_dataset_dict["classifier"], 
@@ -453,7 +463,7 @@ class ClusteredPipeline:
                     self._models[f"regressor_{cid}"] = model_c
                     self.training_params_dict[f"regressor_{cid}"] = training_params_c
 
-                pprint(0, "Training a model with optimized parameters")
+                pprint(0, "Training the model" + (" with optimized parameters" if self.optimizers_dict[f"regressor_{cid}"] is not None else ""))
                 model_output_c = self._models[f"regressor_{cid}"].fit(
                     train_dataset=self.train_dataset_dict[f"regressor_{cid}"], 
                     eval_dataset=self.valid_dataset_dict[f"regressor_{cid}"], 
@@ -484,7 +494,7 @@ class ClusteredPipeline:
             scalers (List, optional): Input and output scalers used to scale the data back before computing the metrics, ``None`` or ``[None, None]`` if the data is not scaled (default: ``[None, None]``).
             threshold (float, optional): Probability of cluster 1 above which a binary classifier assigns a sample to it, not used by a multiclass classifier (default: ``0.5``).
             set_to_use (str, optional): Dataset to evaluate, ``"train"``, ``"valid"`` or ``"test"`` (default: ``"test"``).
-            deep (bool, optional): Whether to also evaluate the full model on the true and false positives and negatives of the classifier, binary classifier only (default: ``False``).
+            deep (bool, optional): Whether to also evaluate the full model on the true and false positives and negatives of the classifier, binary classifier only, under the keys ``"full_model_TP"``, ``"full_model_TN"``, ``"full_model_FP"`` and ``"full_model_FN"``; a group without samples is left out (default: ``False``).
             verbose (bool, optional): Whether to print the metrics (default: ``True``).
 
         Returns:
@@ -634,6 +644,7 @@ class ClusteredPipeline:
                 mask_fn = ( (y_true_classifier.flatten() == 1) & (y_pred_classifier.flatten() == 0) )
                 masks = [mask_tp, mask_tn, mask_fp, mask_fn]
                 names = ['True Positive', 'True Negative', 'False Positive', 'False Negative']
+                keys  = ['TP', 'TN', 'FP', 'FN']
 
                 x_true_model = metrics_dict["full_model"][1][0]
                 y_true_model = metrics_dict["full_model"][1][1]
@@ -647,6 +658,11 @@ class ClusteredPipeline:
 
                     if mask_np.size != len(self.evaluation_dataset):
                         raiseError(f"Mask length {mask_np.size} != dataset length {len(self.evaluation_dataset)}")
+                    # A group without samples (e.g. a classifier without false positives) has no metrics
+                    if not mask_np.any():
+                        if verbose:
+                            pprint(0, f"\nConditioned on {names[midx]}: no samples")
+                        continue
 
                     x_true_cond = x_true_model[mask_np]
                     y_true_cond = y_true_model[mask_np]
@@ -659,16 +675,6 @@ class ClusteredPipeline:
                             pprint(0, f"\nConditioned on {names[midx]}:")
                             evaluator.print_metrics()
 
-                    key_suffix = ""
-                    if np.all(mask_np == (mask_tp.detach().cpu().numpy().astype(bool))):
-                        key_suffix = "TP"
-                    elif np.all(mask_np == (mask_tn.detach().cpu().numpy().astype(bool))):
-                        key_suffix = "TN"
-                    elif np.all(mask_np == (mask_fp.detach().cpu().numpy().astype(bool))):
-                        key_suffix = "FP"
-                    elif np.all(mask_np == (mask_fn.detach().cpu().numpy().astype(bool))):
-                        key_suffix = "FN"
-
-                    metrics_dict[f"full_model_{key_suffix}"] = metrics_cond, [x_true_cond, y_true_cond, y_pred_cond]
+                    metrics_dict[f"full_model_{keys[midx]}"] = metrics_cond, [x_true_cond, y_true_cond, y_pred_cond]
 
         return metrics_dict
