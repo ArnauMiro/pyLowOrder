@@ -1,27 +1,31 @@
 #!/usr/bin/env python
 #
-# Example of GPR.
+# Example of GPR: single fidelity on the pressure coefficient of an airfoil, and
+# multi fidelity on the Forrester function.
 #
-# Last revision: 19/02/2025
-from __future__ import print_function, division
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
 import numpy as np
 import matplotlib.pyplot as plt
 import pyLOM, pyLOM.GPR
 
-# Single Fidelity GPR
 
-# TESTDATA
-DATAFILE = './DATA/AIRFOIL.h5'
-d = pyLOM.Dataset.load(DATAFILE)
-
-# Data selection
+## Parameters
+DATAFILE = os.path.join('DATA','AIRFOIL.h5') # set the path to AIRFOIL.h5
 selected_snapshot = 5
+
+
+## Single fidelity GPR
+# Data loading and selection: about 65% of the points, at random, for training
+d = pyLOM.Dataset.load(DATAFILE)
 pressure_snapshot = d["cp"][:, selected_snapshot]
 coordinates = d.xyz
 
-np.random.seed(42)
-masked_pressure = pressure_snapshot*(np.random.rand(len(pressure_snapshot)) < 0.65)
+rng = np.random.default_rng(42)
+masked_pressure = pressure_snapshot*(rng.random(len(pressure_snapshot)) < 0.65)
 nonzero_indices = np.nonzero(masked_pressure)[0]
 filtered_coordinates = coordinates[nonzero_indices]
 
@@ -40,8 +44,7 @@ gpr.fit(x_train, y_train, kernel)
 gpr.display_model()
 result = gpr.predict(x_pred)
 
-
-# PLOT
+# Plot
 plt.figure(figsize=(8,6),dpi=100)
 plt.plot(x_pred[:, 0], result["mean"], color="navy", label="GPR Mean", zorder=3)
 plt.fill_between(
@@ -61,11 +64,10 @@ plt.gca().invert_yaxis()
 plt.xlabel("x/c")
 plt.ylabel("Cp")
 plt.legend()
-plt.show()
 
-# Multi Fidelity GPR
 
-# Forrester Function
+## Multi fidelity GPR
+# Forrester function
 def forrester_high(x):
     """High-fidelity function"""
     return (6 * x - 2) ** 2 * np.sin(12 * x - 4)
@@ -172,5 +174,7 @@ plt.ylabel("$y$")
 plt.legend(loc=2)
 plt.tight_layout()
 
+
+## Show and print timings
 pyLOM.cr_info()
-plt.show()
+pyLOM.show_plots()

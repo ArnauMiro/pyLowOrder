@@ -6,13 +6,11 @@
 # different lengths, which share the mesh. The modes are common to
 # all the datasets and each dataset gets its own temporal coefficients.
 #
-# Last revision: 14/12/2026
-from __future__ import print_function, division
-
+# Last revision: 22/12/2026
+import os
 import mpi4py
 mpi4py.rc.recv_mprobe = False
 
-import os
 import numpy as np
 import pyLOM
 
