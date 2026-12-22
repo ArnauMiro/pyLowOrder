@@ -4,7 +4,7 @@
 #
 # Diffusion architecture for NN Module, based on fluidFlow (optional dependency).
 #
-# Last rev: 24/11/2026
+# Last rev: 22/12/2026
 
 import shutil
 from typing  import Union, Optional
@@ -15,6 +15,7 @@ import torch
 from torch.utils.data import Dataset
 
 from ...utils.errors import raiseError
+from ...utils        import cr
 
 
 # fluidFlow is optional: without it (or if its import fails) the classes below raise an error when used
@@ -124,6 +125,7 @@ class Diffusion:
 
     # ------------------------------------------------------------------
 
+    @cr('Diffusion.fit')
     def fit(
         self,
         dataset: Dataset,
@@ -200,6 +202,7 @@ class Diffusion:
         self.trainer.train()
         return {"train_loss": self.trainer.loss_history, "test_loss": self.trainer.test_loss_history}
 
+    @cr('Diffusion.predict')
     def predict(
         self,
         dataset: Dataset,
@@ -233,6 +236,7 @@ class Diffusion:
     # ------------------------------------------------------------------
     _MILESTONE = "checkpoint"
 
+    @cr('Diffusion.save')
     def save(self, path: str) -> None:
         r"""
         Save a checkpoint to an arbitrary file path.
@@ -256,6 +260,7 @@ class Diffusion:
             if staging_folder.exists():
                 shutil.rmtree(staging_folder)
 
+    @cr('Diffusion.load')
     def load(self, path: str) -> "Diffusion":
         r"""
         Restore a checkpoint from an arbitrary file path.
