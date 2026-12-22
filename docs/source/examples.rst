@@ -56,6 +56,8 @@ Neural network models.
    notebook_examples/NN/example_NN_PINN
    notebook_examples/NN/example_NN_diffusion
    notebook_examples/NN/example_NN_SHRED
+   notebook_examples/NN/example_NN_GAVI
+   notebook_examples/NN/example_NN_GAVI_SHRED
 
 RL examples
 -----------
