@@ -89,3 +89,7 @@ if PARAMS.get('gavi',False):
 	pyLOM.pprint(0,'TSUITE gavi_qr       =',gall(np.array_equal(Qt,Qi)),int(np.array_equal(Bt,Bi)),gmax(pyLOM.math.matmul(Qi,Bi)-Xf)/gmax(Xf),Qk.shape[1],Bk.shape[0],Bk.shape[1])
 	pyLOM.pprint(0,'TSUITE gavi_qr_trunc =',gmax(Qk-Qi[:,:k//2]),float(np.abs(Bk-Bi[:k//2]).max()))
 	pyLOM.pprint(0,'TSUITE gavi_input    =',gall(np.array_equal(X,d.X(*VARIABLES,dtype=DTYPE)))) # GAVI.QR leaves the data as it was
+
+
+pyLOM.cr_info()
+pyLOM.pprint(0,'End of output')
