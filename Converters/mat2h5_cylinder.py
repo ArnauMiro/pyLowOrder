@@ -2,8 +2,10 @@
 #
 # Conversor of MAT file to HDF5 file.
 #
-# Last revision: 14/12/2026
-from __future__ import print_function, division
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
 import numpy as np
 from scipy.io import loadmat
@@ -12,8 +14,8 @@ import pyLOM
 
 
 ## Parameters
-MATFILE = './DATA/CYLINDER_ALL.mat'
-OUTFILE = './DATA/CYLINDER.h5'
+MATFILE = os.path.join('DATA','CYLINDER_ALL.mat')
+OUTFILE = os.path.join('DATA','CYLINDER.h5')
 DT      = 0.2
 DIMSX   = -1., 8.
 DIMSY   = -2., 2.
@@ -25,14 +27,14 @@ mat = loadmat(MATFILE)
 
 ## Create the mesh
 nx, ny = int(mat['ny'].item())+1,int(mat['nx'].item())+1 # wrong in the mat file; .item() as the mat values are 1x1 arrays
-mesh = pyLOM.Mesh.new_struct2D(nx,ny,None,None,DIMSX,DIMSY) 
-print(mesh)
+mesh = pyLOM.Mesh.new_struct2D(nx,ny,None,None,DIMSX,DIMSY)
+pyLOM.pprint(0,mesh)
 
 
 ## Create partition table
 ptable = pyLOM.PartitionTable.new(1,mesh.ncells,mesh.npoints)
 mesh.partition_table = ptable
-print(ptable)
+pyLOM.pprint(0,ptable)
 
 # Build time instants
 time = DT*np.arange(mat['UALL'].shape[1])
@@ -59,7 +61,7 @@ d = pyLOM.Dataset(xyz=mesh.xyzc, ptable=ptable, order=mesh.cellOrder, point=Fals
 	VELOX = {'ndim':1,'value':VELOX},
 	VORTI = {'ndim':1,'value':VORTI},
 )
-print(d)
+pyLOM.pprint(0,d)
 
 mesh.save(OUTFILE,mode='w') # Store the mesh, overwrite
 d.save(OUTFILE)             # Store dataset, append

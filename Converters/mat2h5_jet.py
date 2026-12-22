@@ -2,16 +2,18 @@
 #
 # Conversor of MAT file to HDF5 file.
 #
-# Last revision: 14/12/2026
-from __future__ import print_function, division
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
 import numpy as np, h5py
 import pyLOM
 
 
 ## Parameters
-MATFILE = './DATA/jetLES.mat'
-OUTFILE = './DATA/jetLES.h5'
+MATFILE = os.path.join('DATA','jetLES.mat')
+OUTFILE = os.path.join('DATA','jetLES.h5')
 
 
 ## Load MAT file
@@ -25,14 +27,14 @@ DT  = float(mat['dt'].item()) # the mat values are 1x1 arrays
 nx, ny = int(mat['nx'].item()),int(mat['nr'].item())
 x = np.unique(mat['x'])
 y = np.unique(mat['r'])
-mesh = pyLOM.Mesh.new_struct2D(nx,ny,x,y,None,None) 
-print(mesh)
+mesh = pyLOM.Mesh.new_struct2D(nx,ny,x,y,None,None)
+pyLOM.pprint(0,mesh)
 
 
 ## Create partition table
 ptable = pyLOM.PartitionTable.new(1,mesh.ncells,mesh.npoints)
 mesh.partition_table = ptable
-print(ptable)
+pyLOM.pprint(0,ptable)
 
 
 ## Create dataset for pyLOM
@@ -43,7 +45,7 @@ d = pyLOM.Dataset(xyz=mesh.xyz, ptable=ptable, order=mesh.pointOrder, point=True
 	# It is important to convert them as C contiguous arrays
 	PRESS = {'ndim':1,'value':np.ascontiguousarray(mat['p'].reshape((mesh.npoints, 5000)).astype(np.double))},
 )
-print(d)
+pyLOM.pprint(0,d)
 
 mesh.save(OUTFILE,mode='w') # Store the mesh, overwrite
 d.save(OUTFILE)             # Store dataset, append

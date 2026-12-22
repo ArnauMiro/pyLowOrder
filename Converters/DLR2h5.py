@@ -1,12 +1,14 @@
 #!/usr/bin/env python
 #
-# Conversion from NLR7301 dataset to 
+# Conversion from NLR7301 dataset to
 # pyLOM v3.0 format
 #
 # Last revision: 22/12/2026
-from __future__ import print_function, division
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
-import os, glob, torch, numpy as np
+import glob, torch, numpy as np
 import netCDF4 as NC4
 import matplotlib.pyplot as plt
 
@@ -14,8 +16,8 @@ import pyLOM, pyLOM.NN
 
 
 ## Parameters
-datapath = "./DATA/nlr7301/" # folder with the raw dataset
-outpath  = "./DATA/"         # folder where the converted datasets are saved
+datapath = os.path.join('DATA','nlr7301') # folder with the raw dataset
+outpath  = 'DATA'                         # folder where the converted datasets are saved
 datasets = ['test', 'train', 'val']
 npoints  = 597
 
@@ -25,7 +27,7 @@ def convert_dataset(dset: str, datapath: str, npoints: int, ptable: pyLOM.Partit
     pyLOM.pprint(0,f"[{dset.upper()}] Processing dataset")
     folder   = os.path.join(datapath, dset)
     filelist = glob.glob(os.path.join(folder, '*'))
-    
+
     Mvec   = [float(f.split('_')[-2][1:]) for f in filelist]
     AoAvec = [float(f.split('_')[-1][3:]) for f in filelist]
     case   = [int(f.split('_')[-3][4:]) for f in filelist]
@@ -53,7 +55,7 @@ def convert_dataset(dset: str, datapath: str, npoints: int, ptable: pyLOM.Partit
     )
 
     out_path = os.path.join(outpath, f"{dset.upper()}_converter.h5")
-    d.save(out_path)
+    d.save(out_path,mode='w') # overwrite
     pyLOM.pprint(0,f"[{dset.upper()}] Saved to {out_path}\n")
     return d
 
@@ -128,11 +130,11 @@ g = create_graph(datapath, npoints)
 
 for dset in datasets:
     path = os.path.join(outpath, f"{dset.upper()}_converter.h5")
-    print(f"Appending graph to {path}")
+    pyLOM.pprint(0,f"Appending graph to {path}")
     g.save(path,mode='a')
 
 # Select a snapshot from the dataset and plot the airfoil with CP distribution
-i_case = 0  # First case for demonstration 
+i_case = 0  # First case for demonstration
 xyz = g.xyz
 x = xyz[:, 0]
 z = xyz[:, 1]
@@ -141,4 +143,6 @@ cp = saved_dset.fields['CP']['value'][:, i_case].flatten()
 mach = saved_dset.get_variable('Mach')[i_case]
 aoa = saved_dset.get_variable('AoA')[i_case]
 
-plot_graph_cp(x, z, normals, cp, mach, aoa, savepath=datapath)
+plot_graph_cp(x, z, normals, cp, mach, aoa, savepath=outpath)
+
+pyLOM.cr_info()
