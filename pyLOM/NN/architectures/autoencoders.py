@@ -4,7 +4,7 @@
 #
 # Autoencoder architecture for NN Module
 #
-# Last rev: 08/12/2026
+# Last rev: 22/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -742,12 +742,16 @@ class VariationalAutoencoder(Autoencoder):
         torch.save(self.state_dict(), os.path.join(BASEDIR, '%s.pth' % MODELSTR))
 
     @cr('VAE.reconstruct')
-    def reconstruct(self, dataset):
+    def reconstruct(self, dataset, sample:bool=False):
         r"""
         Reconstruct the dataset using the trained variational autoencoder model. It prints the energy, mean, and fluctuation of the reconstructed dataset.
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to reconstruct.
+            sample (bool, optional): If ``False`` decode the means of the latent variables,
+                so the result is always the same; if ``True`` decode a random sample
+                ``mu + sigma*eps``, as in the training. Note that ``latent_space``
+                samples by default (default: ``False``).
 
         Returns:
             np.ndarray: Reconstructed dataset, shape (inp_chan, N, num_samples).
@@ -765,7 +769,7 @@ class VariationalAutoencoder(Autoencoder):
             ## Energy recovered in reconstruction
             for energy_batch in loader:
                 energy_batch = energy_batch.to(self._device, dtype=self._dtype)
-                x_recon,_,_,_ = self(energy_batch)
+                x_recon = self(energy_batch)[0] if sample else self.decoder(self.encoder(energy_batch)[0])
 
                 for i in range(num_samples):
                     x_recchan = x_recon[i]
@@ -849,7 +853,7 @@ class VariationalAutoencoder(Autoencoder):
             sample (bool, optional): If ``True`` return a reparameterized
                 draw ``mu + sigma*eps``; if ``False`` return the posterior mean ``mu``,
                 which is deterministic and is what downstream surrogates should be
-                trained against (default: ``True``).
+                trained against. Note that ``reconstruct`` uses the means by default (default: ``True``).
 
         Returns:
             torch.Tensor: Latent coordinates, shape (num_samples, latent_dim).
@@ -1113,12 +1117,16 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
         torch.save(self.state_dict(), os.path.join(BASEDIR, 'model_state.pth'))
 
     @cr('VAEfc.reconstruct')
-    def reconstruct(self, dataset):
+    def reconstruct(self, dataset, sample:bool=False):
         r"""
         Reconstruct the dataset using the trained variational autoencoder model. It prints the energy, mean, and fluctuation of the reconstructed dataset.
 
         Args:
             dataset (torch.utils.data.Dataset): Dataset to reconstruct.
+            sample (bool, optional): If ``False`` decode the means of the latent variables,
+                so the result is always the same; if ``True`` decode a random sample
+                ``mu + sigma*eps``, as in the training. Note that ``latent_space``
+                samples by default (default: ``False``).
 
         Returns:
             np.ndarray: Reconstructed dataset, shape (1, in_size, num_samples), as the convolutional autoencoders (channels, points, samples).
@@ -1133,7 +1141,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
             ## Energy recovered in reconstruction
             for energy_batch in loader:
                 energy_batch = energy_batch.to(self._device, dtype=self._dtype)
-                x_recon,_,_,_ = self(energy_batch)
+                x_recon = self(energy_batch)[0] if sample else self.decoder(self.encoder(energy_batch)[0])
 
                 for i in range(num_samples):
                     x_recchan = x_recon[i]
@@ -1163,7 +1171,7 @@ class FullyConnectedVariationalAutoencoder(FullyConnectedAutoencoder):
             sample (bool, optional): If ``True`` return a reparameterized
                 draw ``mu + sigma*eps``; if ``False`` return the posterior mean ``mu``,
                 which is deterministic and is what downstream surrogates should be
-                trained against (default: ``True``).
+                trained against. Note that ``reconstruct`` uses the means by default (default: ``True``).
 
         Returns:
             torch.Tensor: Latent coordinates, shape (num_samples, latent_dim).
