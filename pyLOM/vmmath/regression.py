@@ -40,7 +40,7 @@ def ridge_regression(A,b,lam):
 	r'''
 	Ridge regression: least squares with a Tikhonov penalty.
 
-	Minimizes ||A x - b||^2 + lam ||x||^2 by solving the least squares problem of
+	Minimizes ``||A x - b||^2 + lam ||x||^2`` by solving the least squares problem of
 	A stacked over sqrt(lam) I.
 
 	Args:

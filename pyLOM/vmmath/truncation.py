@@ -45,7 +45,7 @@ def local_energy(original, rec):
 	r'''
 	Fraction of the energy captured by a reconstruction, on local data only.
 
-	Computes E = 1 - sum(|original - rec|^2) / sum(|original|^2) with the data of this
+	Computes ``E = 1 - sum(|original - rec|^2) / sum(|original|^2)`` with the data of this
 	rank alone (no communication).
 
 	Energy as defined in Eivazi, H., Le Clainche, S., Hoyas, S. and Vinuesa, R.
@@ -74,7 +74,7 @@ def energy(original, rec):
 	r'''
 	Fraction of the energy captured by a reconstruction, over all the ranks.
 
-	Computes E = 1 - sum(|original - rec|^2) / sum(|original|^2), with the sums
+	Computes ``E = 1 - sum(|original - rec|^2) / sum(|original|^2)``, with the sums
 	reduced over the MPI ranks, so every rank gets the same value.
 
 	Energy as defined in Eivazi, H., Le Clainche, S., Hoyas, S. and Vinuesa, R.

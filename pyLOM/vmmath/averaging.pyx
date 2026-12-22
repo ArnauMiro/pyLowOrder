@@ -244,7 +244,7 @@ def temporal_variance(real_full[:,::1] X, real_full[::1] X_mean):
 		X_mean (np.ndarray): Temporal mean (m,).
 
 	Returns:
-		np.ndarray: Mean of |X - X_mean|^2 over the snapshots (m,), real also for a complex X.
+		np.ndarray: Mean of ``|X - X_mean|^2`` over the snapshots (m,), real also for a complex X.
 	'''
 	if real_full is np.complex128_t:
 		return _ztemporal_variance(X, X_mean)

@@ -24,7 +24,7 @@ def RMSE(A:np.ndarray,B:np.ndarray,relative:bool=True) -> float:
 		relative (bool, optional): Divide by the norm of A instead of the number of entries (default: ``True``).
 
 	Returns:
-		float: sqrt(sum(|A-B|^2)/sum(|A|^2)) if relative, else the root mean square of |A-B|; the same on every rank.
+		float: ``sqrt(sum(|A-B|^2)/sum(|A|^2))`` if relative, else the root mean square of ``|A-B|``; the same on every rank.
 	'''
 	p = cp if type(A) is cp.ndarray else np
 	# Squared moduli, so complex arrays give |A-B|^2
@@ -62,7 +62,7 @@ def r2(A:np.ndarray,B:np.ndarray) -> float:
 		B (np.ndarray): Local part of the approximation, with the shape of A.
 
 	Returns:
-		float: 1 - sum(|A-B|^2)/sum(|A-mean(A)|^2), the same on every rank.
+		float: ``1 - sum(|A-B|^2)/sum(|A-mean(A)|^2)``, the same on every rank.
 	'''
 	p = cp if type(A) is cp.ndarray else np
 	# Squared moduli, so complex arrays give |A-B|^2 and |A-mean(A)|^2
@@ -84,7 +84,7 @@ def MRE_array(A:np.ndarray, B:np.ndarray, axis:int=1) -> np.ndarray:
 		axis (int, optional): along which axis the MRE will be computed (default: ``1``).
 
 	Returns:
-		np.ndarray: Relative error sqrt(sum(|A-B|^2)/sum(|A|^2)) along the axis, with A the reference: one value per local row for axis 1, one value per column, the same on every rank, for axis 0.
+		np.ndarray: Relative error ``sqrt(sum(|A-B|^2)/sum(|A|^2))`` along the axis, with A the reference: one value per local row for axis 1, one value per column, the same on every rank, for axis 0.
 	'''
 	p = cp if type(A) is cp.ndarray else np
 	# Local sums of squared moduli, so complex arrays give |A-B|^2 and |A|^2

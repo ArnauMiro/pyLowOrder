@@ -49,7 +49,7 @@ def RMSE(realM A, realM B, int relative=True):
 		relative (bool, optional): Divide by the norm of A instead of the number of entries (default: ``True``).
 
 	Returns:
-		float: sqrt(sum(|A-B|^2)/sum(|A|^2)) if relative, else the root mean square of |A-B|; the same on every rank.
+		float: ``sqrt(sum(|A-B|^2)/sum(|A|^2))`` if relative, else the root mean square of ``|A-B|``; the same on every rank.
 	'''
 	cdef int m = A.shape[0], n = A.shape[1] if A.ndim > 1 else 1
 	if realM is np.complex128_t[::1]:
@@ -119,7 +119,7 @@ def r2(realM A, realM B):
 		B (np.ndarray): Local part of the approximation, with the shape of A.
 
 	Returns:
-		float: 1 - sum(|A-B|^2)/sum(|A-mean(A)|^2), the same on every rank.
+		float: ``1 - sum(|A-B|^2)/sum(|A-mean(A)|^2)``, the same on every rank.
 	'''
 	cdef int m = A.shape[0], n = A.shape[1] if A.ndim > 1 else 1
 	if realM is np.complex128_t[::1]:
@@ -201,7 +201,7 @@ def MRE_array(real_full[:,::1] A, real_full[:,::1] B, int axis=1):
 		axis (int, optional): along which axis the MRE will be computed (default: ``1``).
 
 	Returns:
-		np.ndarray: Relative error sqrt(sum(|A-B|^2)/sum(|A|^2)) along the axis, with A the reference: one value per local row for axis 1, one value per column, the same on every rank, for axis 0.
+		np.ndarray: Relative error ``sqrt(sum(|A-B|^2)/sum(|A|^2))`` along the axis, with A the reference: one value per local row for axis 1, one value per column, the same on every rank, for axis 0.
 	'''
 	if real_full is np.complex128_t:
 		return _zMRE_array(A,B,axis)

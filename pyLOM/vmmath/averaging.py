@@ -53,7 +53,7 @@ def temporal_variance(X:np.ndarray, X_mean:np.ndarray) -> np.ndarray:
 		X_mean (np.ndarray): Temporal mean (m,).
 
 	Returns:
-		np.ndarray: Mean of |X - X_mean|^2 over the snapshots (m,), real also for a complex X.
+		np.ndarray: Mean of ``|X - X_mean|^2`` over the snapshots (m,), real also for a complex X.
 	'''
 	p = cp if type(X) is cp.ndarray else np
 	# Use the given mean and return shape (m,), as the compiled version does
