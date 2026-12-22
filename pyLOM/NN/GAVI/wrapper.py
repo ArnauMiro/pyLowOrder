@@ -13,7 +13,7 @@
 # agnostic variational-autoencoders. Journal of Physics: Conference Series, 3230, 012016.
 # https://doi.org/10.1088/1742-6596/3230/1/012016
 #
-# Last rev: 18/12/2026
+# Last rev: 22/12/2026
 #
 # Precision: the data keeps the precision it was given (create_dataset computes the
 # scaling statistics in it) and is converted to the network's own dtype when it enters a
@@ -487,7 +487,9 @@ def dmd_R(vae,data:Dataset,t:np.ndarray,*,method:str='dmd',r:int=None,delays:int
 	The latent sequence is embedded as the model was trained: for a
 	:class:`KoopmanVariationalAutoencoder`, with its ``delays`` and ``center``
 	(a row of ones for ``'affine'``, the temporal mean removed for ``'mean'``).
-	For a plain VAE, ``delays`` and ``center`` choose it.
+	For a plain VAE, ``delays`` and ``center`` choose it. By default the mean is kept, as in
+	``DMD.run`` and as a Koopman VAE does: the row of ones of ``'affine'`` gives it a mode of its
+	own, which a latent space of few variables does not have with ``'none'``.
 
 	Methods:
 
@@ -508,7 +510,7 @@ def dmd_R(vae,data:Dataset,t:np.ndarray,*,method:str='dmd',r:int=None,delays:int
 		method (str, optional): ``'dmd'``, ``'opt'``, ``'bop'`` or ``'koopman'`` (default: ``'dmd'``).
 		r (int, optional): DMD rank; ``None`` keeps every row of the embedded latent matrix (default: ``None``).
 		delays (int, optional): Delays of a plain VAE (default: ``None``, ``1``; for a KoopmanVariationalAutoencoder, its own).
-		center (str, optional): Centering of a plain VAE, ``'mean'``, ``'affine'`` or ``'none'`` (default: ``None``, ``'mean'``; for a KoopmanVariationalAutoencoder, its own).
+		center (str, optional): Centering of a plain VAE, ``'mean'``, ``'affine'`` or ``'none'`` (default: ``None``, ``'affine'``; for a KoopmanVariationalAutoencoder, its own).
 		svd_method (str, optional): SVD algorithm of the DMD, as in ``pyLOM.DMD.run`` (default: ``'svd'``).
 		dmd_kw (dict, optional): More arguments of ``DMD.run``, ``DMD.runOpt`` or ``DMD.runBOP``, e.g. ``eig_constraints`` or ``ntrials`` (default: ``None``).
 		forecast_kw (dict, optional): More arguments of ``DMD.forecastBOP``, e.g. ``ndraws`` or ``seed`` (default: ``None``).
@@ -527,7 +529,7 @@ def dmd_R(vae,data:Dataset,t:np.ndarray,*,method:str='dmd',r:int=None,delays:int
 	else:
 		if method == 'koopman': raiseError('GAVI.dmd_R: method koopman needs a KoopmanVariationalAutoencoder or a KoopmanJEPA')
 		delays = 1 if delays is None else int(delays)
-		center = 'mean' if center is None else center
+		center = 'affine' if center is None else center
 		if center not in ('mean','affine','none'): raiseError(f'GAVI.dmd_R: unknown center <{center}>, use mean, affine or none')
 	t      = np.atleast_1d(np.asarray(t))
 	ldim   = vae.lat_dim
