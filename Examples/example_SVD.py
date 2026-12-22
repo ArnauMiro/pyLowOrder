@@ -1,55 +1,44 @@
 #!/usr/bin/env python
 #
-# Example of SVD utility so that it returns
-# the same output as MATLAB.
+# Example of the singular value decomposition, in serial and in parallel (TSQR SVD).
 #
-# Last revision: 09/07/2021
-from __future__ import print_function, division
+# Last revision: 16/12/2026
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
 import numpy as np
 import pyLOM
 
 
-## Code in serial test
-# Define the matrix and run SVD
+## Matrix A (12x3), the same on every rank
+# The TSQR needs at least as many rows as columns on each rank: this one runs on up to 4 ranks
+A = np.random.default_rng(0).standard_normal((12,3))
+
+
+## Serial SVD on rank 0
 if pyLOM.utils.is_rank_or_serial(0):
-	# Define matrix A 4x2
-	A = np.array([[1,2],[3,4],[5,6],[7,8]],dtype=np.double,order='C')
-
-	# Run SVD from numpy
-	pyLOM.cr_start('SVD numpy',0)
-	U, S, V = np.linalg.svd(A,full_matrices=False)
-	pyLOM.cr_stop('SVD numpy',0)
-	print('Numpy:')
-	print(U.shape,U)
-	print(S.shape,S)
-	print(V.shape,V)
-
-	# Run SVD from pyLOM - serial algorithm
-	U, S, V = pyLOM.math.svd(A)
+	# NumPy
+	Unp, Snp, VTnp = np.linalg.svd(A,full_matrices=False)
+	print('NumPy singular values:',Snp)
+	# pyLOM: the entry of largest modulus of each row of VT is made positive, so the
+	# singular vectors can differ from the NumPy ones by their sign
+	U, S, VT = pyLOM.math.svd(A)
 	print('pyLOM SVD:')
-	print(U.shape,U)
-	print(S.shape,S)
-	print(V.shape,V)
-else:
-	A = None
+	print(U.shape,S.shape,VT.shape)
+	print('Singular values:',S)
+	print('Largest entry of U S VT - A:',np.abs((U*S)@VT - A).max())
 
 
-## TSQR SVD also runs in parallel
-# Scatter A among the processors
-Ai = pyLOM.utils.mpi_scatter(A,root=0,do_split=True)
-
-# Run TSQR SVD in parallel if needed
-Ui, S, V = pyLOM.math.tsqr_svd(Ai)
-
-# Gather Ui to processor 0
-U = pyLOM.utils.mpi_gather(Ui,root=0)
-
+## Parallel TSQR SVD: each rank holds some rows of A
+istart, iend = pyLOM.utils.worksplit(0,A.shape[0],pyLOM.utils.MPI_RANK,nWorkers=pyLOM.utils.MPI_SIZE)
+Ai         = np.ascontiguousarray(A[istart:iend])
+Ui, S, VT  = pyLOM.math.tsqr_svd(Ai) # local rows of U, and S and VT on every rank
+U          = pyLOM.utils.mpi_gather(Ui,root=0)
 if pyLOM.utils.is_rank_or_serial(0):
 	print('pyLOM TSQR SVD:')
-	print(U.shape,U)
-	print(S.shape,S)
-	print(V.shape,V)
+	print(U.shape,S.shape,VT.shape)
+	print('Singular values:',S)
+	print('Largest entry of U S VT - A:',np.abs((U*S)@VT - A).max())
 
 
 pyLOM.cr_info()

@@ -1,10 +1,13 @@
 #!/usr/bin/env python
 #
-# Example of MLP.
+# Example of MLP with optuna.
 #
-# Last revision: 09/10/2024
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
-import os, torch, numpy as np, optuna, matplotlib.pyplot as plt
+import torch, optuna
 import pyLOM, pyLOM.NN
 
 
@@ -32,50 +35,20 @@ def print_dset_stats(name,td):
     x, y = next(iter(torch.utils.data.DataLoader(td, batch_size=len(td))))
     pyLOM.pprint(0,f'name={name} ({len(td)}), x ({x.shape}) = [{x.min(dim=0)},{x.max(dim=0)}], y ({y.shape}) = [{y.min(dim=0)},{y.max(dim=0)}]')
 
-def true_vs_pred_plot(y_true, y_pred, path):
-    num_plots = y_true.shape[1]
-    plt.figure(figsize=(10, 5 * num_plots))
-    for j in range(num_plots):
-        plt.subplot(num_plots, 1, j + 1)
-        plt.scatter(y_true[:, j], y_pred[:, j], s=1, c="b", alpha=0.5)
-        plt.xlabel("True values")
-        plt.ylabel("Predicted values")
-        plt.title(f"Scatterplot for Component {j+1}")
-        plt.grid(True)
-
-    plt.tight_layout()
-    plt.savefig(path, dpi=300)
-
-def plot_train_test_loss(train_loss, test_loss, path):   
-    plt.figure()
-    plt.plot(range(1, len(train_loss) + 1), train_loss, label="Training Loss")
-    total_epochs = len(test_loss) # test loss is calculated at the end of each epoch
-    total_iters = len(train_loss) # train loss is calculated at the end of each iteration/batch
-    iters_per_epoch = total_iters // total_epochs
-    plt.plot(np.arange(iters_per_epoch, total_iters+1, step=iters_per_epoch), test_loss, label="Test Loss")
-    plt.xlabel("Iterations")
-    plt.ylabel("Loss")
-    plt.title("Training Loss vs Epoch")
-    plt.yscale("log")
-    plt.legend()
-    plt.grid()
-    plt.savefig(path, dpi=300)
-
 ## Set device
 device = pyLOM.NN.select_device("cpu") # Force CPU for this example, if left in blank it will automatically select the device
 
 
 ## Load datasets and set up the results output
-BASEDIR = './DATA'
-CASESTR = 'NRL7301'
-RESUDIR = 'MLP_DLR_airfoil'
-pyLOM.NN.create_results_folder(RESUDIR)
+DATADIR = 'DATA' # set the path to the folder with NLR7301_TRAIN.h5, NLR7301_TEST.h5 and NLR7301_VAL.h5
+OUTDIR  = os.path.join('out','optuna_MLP_DLR_airfoil')
+pyLOM.NN.create_results_folder(OUTDIR)
 
 input_scaler     = pyLOM.NN.MinMaxScaler()
 output_scaler     = pyLOM.NN.MinMaxScaler()
-td_train = load_dataset(os.path.join(BASEDIR,f'{CASESTR}_TRAIN.h5'),input_scaler,output_scaler)
-td_test  = load_dataset(os.path.join(BASEDIR,f'{CASESTR}_TEST.h5'),input_scaler,output_scaler)
-td_val   = load_dataset(os.path.join(BASEDIR,f'{CASESTR}_VAL.h5'),input_scaler,output_scaler)
+td_train = load_dataset(os.path.join(DATADIR,'NLR7301_TRAIN.h5'),input_scaler,output_scaler)
+td_test  = load_dataset(os.path.join(DATADIR,'NLR7301_TEST.h5'),input_scaler,output_scaler)
+td_val   = load_dataset(os.path.join(DATADIR,'NLR7301_VAL.h5'),input_scaler,output_scaler)
 
 # if we want to split by flight conditions instead of using the provided split, we can do the following
 dataset = td_train + td_test + td_val
@@ -119,8 +92,8 @@ training_logs = pipeline.run()
 
 
 ## check saving and loading the model
-pipeline.model.save(os.path.join(RESUDIR,"model.pth"))
-model = pyLOM.NN.MLP.load(os.path.join(RESUDIR, "model.pth"))
+pipeline.model.save(os.path.join(OUTDIR,"model.pth"))
+model = pyLOM.NN.MLP.load(os.path.join(OUTDIR, "model.pth"))
 # to predict from a dataset
 preds = model.predict(td_test, batch_size=2048)
 # to predict from a tensor
@@ -135,8 +108,8 @@ evaluator = pyLOM.NN.RegressionEvaluator()
 evaluator(scaled_y, scaled_preds)
 evaluator.print_metrics()
 
-true_vs_pred_plot(scaled_y, scaled_preds, os.path.join(RESUDIR, 'true_vs_pred.png'))
-plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], os.path.join(RESUDIR, 'train_test_loss.png'))
+pyLOM.NN.plot_true_vs_pred(scaled_y, scaled_preds, os.path.join(OUTDIR, 'true_vs_pred.png'))
+pyLOM.NN.plot_train_test_loss({'MLP': {'train': training_logs['train_loss'], 'val': training_logs['test_loss']}}, save_path=os.path.join(OUTDIR, 'train_test_loss.png'), show=False)
 
 pyLOM.cr_info()
-plt.show()
+pyLOM.show_plots()

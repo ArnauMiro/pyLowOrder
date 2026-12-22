@@ -11,7 +11,7 @@ from __future__ import print_function, division
 import numpy as np
 
 from ..utils.gpu import cp
-from .maths      import matmul, matmulp, transpose
+from .maths      import matmul, matmulp, dagger
 from .qr         import tsqr, init_qr_streaming, update_qr_streaming
 from .svd        import svd, tsqr_svd, randomized_svd
 from ..utils     import cr_nvtx as cr, raiseError, mpi_bcast
@@ -54,9 +54,9 @@ def _split(A, X):
 
 def _project(Q, X):
 	'''
-	Projection of every dataset on the orthonormal base Q, B_i = Q^T X_i.
+	Projection of every dataset on the orthonormal base Q, B_i = Q^H X_i.
 	'''
-	Qt = transpose(Q)
+	Qt = dagger(Q) # conjugate transpose, the transpose for real data
 	return [matmulp(Qt,Xi) for Xi in X]
 
 def _common(X, r, q, osampl, seed, qr):
@@ -86,12 +86,12 @@ def _randomized(X, r, q, osampl, seed):
 		Om  = p.asarray(np.random.default_rng(seed+off).random((Xi.shape[1],r+osampl)),dtype=Xi.dtype)
 		Y   = Y + matmul(Xi,Om)
 		off += Xi.shape[1]
-	# Power iterations over every dataset: Y = sum_i X_i X_i^T Q
+	# Power iterations over every dataset: Y = sum_i X_i X_i^H Q
 	for _ in range(q):
 		Q, _ = tsqr(Y)
 		Y    = 0.
 		for Xi in X:
-			Y = Y + matmul(Xi,matmulp(transpose(Xi),Q))
+			Y = Y + matmul(Xi,matmulp(dagger(Xi),Q))
 	Q, _ = tsqr(Y)
 	return Q, _project(Q,X)
 
@@ -124,7 +124,7 @@ def _qr(X, r, method, seed, q, osampl, qr):
 def multi_qr(X, r, method='randomized', seed=-1, **kwargs):
 	r'''
 	Orthonormal base Q of the snapshot matrices in X joined by columns, [X_1 ... X_k],
-	and the projection of each dataset on it, B_i = Q^T X_i, so that X_i = Q B_i.
+	and the projection of each dataset on it, B_i = Q^H X_i, so that X_i = Q B_i.
 
 	Args:
 		X (list): snapshot matrices (M,N_i) with the same rows and dtype, rows split over the processors.
@@ -158,17 +158,17 @@ def _padding(X):
 
 def _gram(X):
 	'''
-	Eigendecomposition of the Gram matrix [X_i^T X_j].
+	Eigendecomposition of the Gram matrix [X_i^H X_j].
 	'''
 	p = cp if type(X[0]) is cp.ndarray else np
 	k = len(X)
 	# The Gram matrix is symmetric: one product (and one allreduce) per pair i <= j
 	G = [[None]*k for _ in range(k)]
 	for ii in range(k):
-		Xt = transpose(X[ii])
+		Xt = dagger(X[ii])
 		for jj in range(ii,k):
 			G[ii][jj] = matmulp(Xt,X[jj])
-			G[jj][ii] = G[ii][jj].T
+			G[jj][ii] = p.conj(G[ii][jj].T) # Hermitian
 	G = p.vstack([p.hstack(row) for row in G])
 	lam, W = p.linalg.eigh(G)
 	# The singular values are the square roots of the eigenvalues, in decreasing order.
@@ -183,10 +183,11 @@ def _gram(X):
 	for Xi in X:
 		U   = U + matmul(Xi,p.ascontiguousarray(W[off:off+Xi.shape[1]]))
 		off += Xi.shape[1]
-	U, VT = U/S, W.T
-	# Same sign convention as svd: the entry of largest magnitude of each row of VT is positive
+	U, VT = U/S, p.conj(W.T) # W^H
+	# Same sign convention as svd: the entry of largest magnitude of each row of VT is made real
+	# and positive (a sign for real data, a phase for complex data) and U takes the inverse factor
 	sg = p.sign(VT[p.arange(VT.shape[0]),p.argmax(p.abs(VT),axis=1)])
-	return p.ascontiguousarray(U*sg[None,:]), S, p.ascontiguousarray(VT*sg[:,None])
+	return p.ascontiguousarray(U*sg[None,:]), S, p.ascontiguousarray(VT*p.conj(sg)[:,None])
 
 @cr('math.multi_svd')
 def multi_svd(X, r, method='randomized', seed=-1, **kwargs):

@@ -1,19 +1,21 @@
 #!/usr/bin/env python
 #
-# Example of POD to reduce dimensionality for SHRED architecture.
+# Example of the training of the SHRED architecture on POD coefficients.
 # This example must be run in serial, preferably on GPUs.
 #
-# Last revision: 25/11/2026
-from __future__ import print_function, division
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
-import os, numpy as np, torch
+import numpy as np, torch
 import pyLOM, pyLOM.NN
 
 pyLOM.style_plots()
 
 
 ## Set device
-device = pyLOM.NN.select_device() # Force CPU for this example, if left in blank it will automatically select the device
+device = pyLOM.NN.select_device() # Automatically select the device
 
 
 ## Input parameters
@@ -22,18 +24,19 @@ sensvar  = 'VELOX'      # Variable from the sensor measurements we'll be working
 podvar   = 'VELOX'      # Variable from the POD we'll be working with
 
 # Output paths
-inscaler = 'out/scalers/config_'
-outscale = 'out/scalers/pod.json'
-shreds   = 'out/shreds/config_'
-os.makedirs('out/scalers/', exist_ok=True)
-os.makedirs('out/shreds/',  exist_ok=True)
+OUTDIR   = os.path.join('out','SHRED') # folder with the results of example 01
+inscaler = os.path.join(OUTDIR,'scalers','config_')
+outscale = os.path.join(OUTDIR,'scalers','pod.json')
+shreds   = os.path.join(OUTDIR,'shreds','config_')
+pyLOM.NN.create_results_folder(os.path.join(OUTDIR,'scalers'),verbose=False)
+pyLOM.NN.create_results_folder(os.path.join(OUTDIR,'shreds'),verbose=False)
 
 # SHRED sensor configurations for uncertainty quantification
 nconfigs = 20
 
 
 ## Import sensor measurements
-sensors   = pyLOM.Dataset.load('sensors.h5')
+sensors   = pyLOM.Dataset.load(os.path.join(OUTDIR,'sensors.h5'))
 mask_trai = sensors.get_variable('training_time')
 mask_vali = sensors.get_variable('validation_time')
 mask_test = sensors.get_variable('test_time')
@@ -51,7 +54,7 @@ ntimeG = time.shape[0]
 
 ## Import POD coefficients and rescale them.
 # Training
-S, pod_trai = pyLOM.POD.load('POD_trai_%s.h5' % podvar, vars=['S','V'])
+S, pod_trai = pyLOM.POD.load(os.path.join(OUTDIR,'POD_trai_%s.h5' % podvar), vars=['S','V'])
 pod_trai    = pod_trai.astype(np.float32)
 pod_scaler  = pyLOM.NN.MinMaxScaler(column=True)
 pod_scaler.fit(pod_trai)
@@ -60,10 +63,10 @@ trai_out    = pod_scaler.transform(pod_trai)
 output_size = trai_out.shape[0]
 Sscale      = S/np.sum(S)
 # Validation
-pod_vali = pyLOM.POD.load('POD_vali_%s.h5' % podvar, vars='V')[0].astype(np.float32)
+pod_vali = pyLOM.POD.load(os.path.join(OUTDIR,'POD_vali_%s.h5' % podvar), vars='V')[0].astype(np.float32)
 vali_out = pod_scaler.transform(pod_vali)
 # Test
-pod_test = pyLOM.POD.load('POD_test_%s.h5' % podvar, vars='V')[0].astype(np.float32)
+pod_test = pyLOM.POD.load(os.path.join(OUTDIR,'POD_test_%s.h5' % podvar), vars='V')[0].astype(np.float32)
 test_out = pod_scaler.transform(pod_test)
 # Full POD
 full_pod = np.zeros((output_size,ntimeG), dtype=pod_trai.dtype)
@@ -72,12 +75,14 @@ full_pod[:,mask_vali] = pod_vali
 full_pod[:,mask_test] = pod_test
 
 
-## Build SHRED architecture
-shred   = pyLOM.NN.SHRED(output_size, device, nsens, nconfigs=nconfigs)
+## Draw the sensors of each configuration
+configs = pyLOM.NN.SHRED(output_size, device, nsens, nconfigs=nconfigs).configs
 
 
 ## Fit all SHRED configurations using the data from the sensors
-for kk, mysensors in enumerate(shred.configs):
+for kk, mysensors in enumerate(configs):
+    # New network, otherwise it would start from the weights of the previous configuration
+    shred  = pyLOM.NN.SHRED(output_size, device, nsens)
     # Get the sensor values for the training, validation and test
     mytrai = sens_trai[mysensors,:]
     myvali = sens_vali[mysensors,:]

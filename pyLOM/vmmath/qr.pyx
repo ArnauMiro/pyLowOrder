@@ -16,8 +16,8 @@ from libc.string   cimport memcpy, memset
 from .cfuncs       cimport real, real_complex, real_full
 from .cfuncs       cimport c_sqr, c_stsqr, c_srandomized_qr, c_slocal_randomized_qr, c_sinit_randomized_qr, c_supdate_randomized_qr
 from .cfuncs       cimport c_dqr, c_dtsqr, c_drandomized_qr, c_dlocal_randomized_qr, c_dinit_randomized_qr, c_dupdate_randomized_qr
-from .cfuncs       cimport c_cqr, c_ctsqr 
-from .cfuncs       cimport c_zqr, c_ztsqr 
+from .cfuncs       cimport c_cqr, c_ctsqr, c_crandomized_qr, c_clocal_randomized_qr, c_cinit_randomized_qr, c_cupdate_randomized_qr
+from .cfuncs       cimport c_zqr, c_ztsqr, c_zrandomized_qr, c_zlocal_randomized_qr, c_zinit_randomized_qr, c_zupdate_randomized_qr
 from ..utils.cr     import cr
 from ..utils.errors import raiseError
 from ..utils.mpi    import mpi_bcast
@@ -276,13 +276,53 @@ def _dlocal_randomized_qr(double[:,::1] A, int r, int q, int seed):
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
 	return Q,B
 
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _clocal_randomized_qr(np.complex64_t[:,::1] A, int r, int q, int seed):
+	'''
+	Parallel Randomized QR factorization using Lapack.
+		Q(m,r)
+		B(n,n)
+	'''
+	cdef int retval
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.complex64_t,ndim=2] Q = np.zeros((m,r),dtype=np.complex64)
+	cdef np.ndarray[np.complex64_t,ndim=2] B = np.zeros((r,n),dtype=np.complex64)
+	# Compute SVD using randomized algorithm
+	retval = c_clocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
+	if not retval == 0: raiseError('Problems computing Randomized SVD!')
+	return Q,B
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _zlocal_randomized_qr(np.complex128_t[:,::1] A, int r, int q, int seed):
+	'''
+	Parallel Randomized QR factorization using Lapack.
+		Q(m,r)
+		B(n,n)
+	'''
+	cdef int retval
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.complex128_t,ndim=2] Q = np.zeros((m,r),dtype=np.complex128)
+	cdef np.ndarray[np.complex128_t,ndim=2] B = np.zeros((r,n),dtype=np.complex128)
+	# Compute SVD using randomized algorithm
+	retval = c_zlocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
+	if not retval == 0: raiseError('Problems computing Randomized SVD!')
+	return Q,B
+
 @cr('math.local_randomized_qr')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def local_randomized_qr(real[:,::1] A, const int r, const int q, const int seed=-1):
+def local_randomized_qr(real_full[:,::1] A, const int r, const int q, const int seed=-1):
 	r'''
 	Randomized QR factorization A ~ Q B of the rows of each rank on their own, without the parallel TSQR.
 
@@ -293,12 +333,16 @@ def local_randomized_qr(real[:,::1] A, const int r, const int q, const int seed=
 		seed (int, optional): Seed of the random sketch; a negative value picks a random seed on each rank, without a broadcast (default: ``-1``).
 
 	Returns:
-		tuple[np.ndarray, np.ndarray]: Local basis Q (Mi,r) and projection B = Q^T A (r,N).
+		tuple[np.ndarray, np.ndarray]: Local basis Q (Mi,r) and projection B = Q^H A (r,N).
 	'''
 	if 0 < A.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {A.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
 	# A local QR is independent on each rank, so it picks its own seed without a broadcast.
 	seed = np.random.default_rng().integers(2**30) if seed < 0 else seed
-	if real is double:
+	if real_full is np.complex128_t:
+		return _zlocal_randomized_qr(A,r,q,seed)
+	elif real_full is np.complex64_t:
+		return _clocal_randomized_qr(A,r,q,seed)
+	elif real_full is double:
 		return _dlocal_randomized_qr(A,r,q,seed)
 	else:
 		return _slocal_randomized_qr(A,r,q,seed)
@@ -343,13 +387,53 @@ def _drandomized_qr(double[:,::1] A, int r, int q, int seed, bint local):
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
 	return Q,B
 
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _crandomized_qr(np.complex64_t[:,::1] A, int r, int q, int seed, bint local):
+	'''
+	Parallel Randomized QR factorization using Lapack.
+		Q(m,r)
+		B(n,n)
+	'''
+	cdef int retval
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.complex64_t,ndim=2] Q = np.zeros((m,r),dtype=np.complex64)
+	cdef np.ndarray[np.complex64_t,ndim=2] B = np.zeros((r,n),dtype=np.complex64)
+	# Compute SVD using randomized algorithm
+	retval = c_clocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed) if local else c_crandomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
+	if not retval == 0: raiseError('Problems computing Randomized SVD!')
+	return Q,B
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _zrandomized_qr(np.complex128_t[:,::1] A, int r, int q, int seed, bint local):
+	'''
+	Parallel Randomized QR factorization using Lapack.
+		Q(m,r)
+		B(n,n)
+	'''
+	cdef int retval
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.complex128_t,ndim=2] Q = np.zeros((m,r),dtype=np.complex128)
+	cdef np.ndarray[np.complex128_t,ndim=2] B = np.zeros((r,n),dtype=np.complex128)
+	# Compute SVD using randomized algorithm
+	retval = c_zlocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed) if local else c_zrandomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
+	if not retval == 0: raiseError('Problems computing Randomized SVD!')
+	return Q,B
+
 @cr('math.randomized_qr')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def randomized_qr(real[:,::1] Ai, const int r, const int q, const int seed=-1, const bint local=False, const bint hybrid=False):
+def randomized_qr(real_full[:,::1] Ai, const int r, const int q, const int seed=-1, const bint local=False, const bint hybrid=False):
 	r'''
 	Randomized QR factorization A ~ Q B.
 
@@ -362,7 +446,7 @@ def randomized_qr(real[:,::1] Ai, const int r, const int q, const int seed=-1, c
 		hybrid (bool, optional): Compute the products on the CPU and the QR on the GPU. Not used in the compiled build, which has no GPU path (default: ``False``).
 
 	Returns:
-		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^T A (r,N).
+		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^H A (r,N).
 	'''
 	if 0 < Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
 	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
@@ -371,7 +455,11 @@ def randomized_qr(real[:,::1] Ai, const int r, const int q, const int seed=-1, c
 	# A local QR is independent on each rank, so it picks its own seed without a broadcast.
 	if seed < 0:
 		seed = np.random.default_rng().integers(2**30) if local else mpi_bcast(np.random.default_rng().integers(2**30))
-	if real is double:
+	if real_full is np.complex128_t:
+		return _zrandomized_qr(Ai,r,q,seed,local)
+	elif real_full is np.complex64_t:
+		return _crandomized_qr(Ai,r,q,seed,local)
+	elif real_full is double:
 		return _drandomized_qr(Ai,r,q,seed,local)
 	else:
 		return _srandomized_qr(Ai,r,q,seed,local)
@@ -416,13 +504,53 @@ def _dinit_qr_streaming(double[:,::1] A, int r, int q, int seed, bint local):
 	if not retval == 0: raiseError('Problems computing Randomized SVD!')
 	return Q,B
 
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _cinit_qr_streaming(np.complex64_t[:,::1] A, int r, int q, int seed, bint local):
+	'''
+	Parallel Randomized QR factorization using Lapack.
+		Q(m,r)
+		B(n,n)
+	'''
+	cdef int retval
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.complex64_t,ndim=2] Q = np.zeros((m,r),dtype=np.complex64)
+	cdef np.ndarray[np.complex64_t,ndim=2] B = np.zeros((r,n),dtype=np.complex64)
+	# Compute SVD using randomized algorithm
+	retval = c_clocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed) if local else c_cinit_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
+	if not retval == 0: raiseError('Problems computing Randomized SVD!')
+	return Q,B
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _zinit_qr_streaming(np.complex128_t[:,::1] A, int r, int q, int seed, bint local):
+	'''
+	Parallel Randomized QR factorization using Lapack.
+		Q(m,r)
+		B(n,n)
+	'''
+	cdef int retval
+	cdef int m = A.shape[0], n = A.shape[1]
+	cdef np.ndarray[np.complex128_t,ndim=2] Q = np.zeros((m,r),dtype=np.complex128)
+	cdef np.ndarray[np.complex128_t,ndim=2] B = np.zeros((r,n),dtype=np.complex128)
+	# Compute SVD using randomized algorithm
+	retval = c_zlocal_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed) if local else c_zinit_randomized_qr(&Q[0,0],&B[0,0],&A[0,0],m,n,r,q,seed)
+	if not retval == 0: raiseError('Problems computing Randomized SVD!')
+	return Q,B
+
 @cr('math.init_qr_streaming')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def init_qr_streaming(real[:,::1] Ai, const int r, const int q, const int seed=-1, const bint local=False, const bint hybrid=False):
+def init_qr_streaming(real_full[:,::1] Ai, const int r, const int q, const int seed=-1, const bint local=False, const bint hybrid=False):
 	r'''
 	First step of a streaming randomized QR factorization.
 
@@ -438,7 +566,7 @@ def init_qr_streaming(real[:,::1] Ai, const int r, const int q, const int seed=-
 		hybrid (bool, optional): Compute the products on the CPU and the QR on the GPU. Not used in the compiled build, which has no GPU path (default: ``False``).
 
 	Returns:
-		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^T A (r,N).
+		tuple[np.ndarray, np.ndarray]: Local rows of the basis Q (Mi,r) and projection B = Q^H A (r,N).
 	'''
 	if 0 < Ai.shape[0] < r: raiseError(f'The randomized QR needs at least r rows on each rank with rows, but this rank has {Ai.shape[0]} rows and r = {r}. Use a smaller r, or fewer ranks.')
 	# seed=-1 picks a random seed. Each rank holds some rows of A and the sketch is Y = A*Omega,
@@ -447,7 +575,11 @@ def init_qr_streaming(real[:,::1] Ai, const int r, const int q, const int seed=-
 	# A local QR is independent on each rank, so it picks its own seed without a broadcast.
 	if seed < 0:
 		seed = np.random.default_rng().integers(2**30) if local else mpi_bcast(np.random.default_rng().integers(2**30))
-	if real is double:
+	if real_full is np.complex128_t:
+		return _zinit_qr_streaming(Ai,r,q,seed,local)
+	elif real_full is np.complex64_t:
+		return _cinit_qr_streaming(Ai,r,q,seed,local)
+	elif real_full is double:
 		return _dinit_qr_streaming(Ai,r,q,seed,local)
 	else:
 		return _sinit_qr_streaming(Ai,r,q,seed,local)
@@ -494,13 +626,55 @@ def _dupdate_qr_streaming(double[:,::1] Q1, double[:,::1] B1, double[:,::1] A, i
 	if not retval == 0: raiseError('Problems updating randomized QR!')
 	return Q2,B2
 
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _cupdate_qr_streaming(np.complex64_t[:,::1] Q1, np.complex64_t[:,::1] B1, np.complex64_t[:,::1] A, int r, int q, int seed):
+	'''
+	Parallel Randomized QR factorization using Lapack.
+		Q(m,r)
+		B(r,n)
+	'''
+	cdef int retval
+	cdef int m  = A.shape[0], n = A.shape[1], n1 = B1.shape[1]
+	cdef int n2 = n1+n
+	cdef np.ndarray[np.complex64_t,ndim=2] Q2 = np.zeros((m,r), dtype=np.complex64)
+	cdef np.ndarray[np.complex64_t,ndim=2] B2 = np.zeros((r,n2),dtype=np.complex64)
+	# Compute SVD using randomized algorithm
+	retval = c_cupdate_randomized_qr(&Q2[0,0],&B2[0,0],&Q1[0,0],&B1[0,0],&A[0,0],m,n,n1,n2,r,q,seed)
+	if not retval == 0: raiseError('Problems updating randomized QR!')
+	return Q2,B2
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _zupdate_qr_streaming(np.complex128_t[:,::1] Q1, np.complex128_t[:,::1] B1, np.complex128_t[:,::1] A, int r, int q, int seed):
+	'''
+	Parallel Randomized QR factorization using Lapack.
+		Q(m,r)
+		B(r,n)
+	'''
+	cdef int retval
+	cdef int m  = A.shape[0], n = A.shape[1], n1 = B1.shape[1]
+	cdef int n2 = n1+n
+	cdef np.ndarray[np.complex128_t,ndim=2] Q2 = np.zeros((m,r), dtype=np.complex128)
+	cdef np.ndarray[np.complex128_t,ndim=2] B2 = np.zeros((r,n2),dtype=np.complex128)
+	# Compute SVD using randomized algorithm
+	retval = c_zupdate_randomized_qr(&Q2[0,0],&B2[0,0],&Q1[0,0],&B1[0,0],&A[0,0],m,n,n1,n2,r,q,seed)
+	if not retval == 0: raiseError('Problems updating randomized QR!')
+	return Q2,B2
+
 @cr('math.qr_iteration')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def update_qr_streaming(real[:,::1] Ai, real[:,::1] Q1, real[:,::1] B1, const int r, const int q, const int seed=-1):
+def update_qr_streaming(real_full[:,::1] Ai, real_full[:,::1] Q1, real_full[:,::1] B1, const int r, const int q, const int seed=-1):
 	r'''
 	Add a new block of data to a streaming randomized QR factorization.
 
@@ -525,7 +699,11 @@ def update_qr_streaming(real[:,::1] Ai, real[:,::1] Q1, real[:,::1] B1, const in
 	# broadcasts it, because every rank must draw the same Omega (see randomized_qr).
 	# The power iterations use the old data through Q1*B1 (see update_randomized_qr in qr.c).
 	cdef int bseed = mpi_bcast(np.random.default_rng().integers(2**30)) if seed < 0 else seed + B1.shape[1]
-	if real is double:
+	if real_full is np.complex128_t:
+		return _zupdate_qr_streaming(Q1,B1,Ai,r,q,bseed)
+	elif real_full is np.complex64_t:
+		return _cupdate_qr_streaming(Q1,B1,Ai,r,q,bseed)
+	elif real_full is double:
 		return _dupdate_qr_streaming(Q1,B1,Ai,r,q,bseed)
 	else:
 		return _supdate_qr_streaming(Q1,B1,Ai,r,q,bseed)

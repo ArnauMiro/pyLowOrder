@@ -1,29 +1,32 @@
 #!/usr/bin/env python
 #
-# Example how to perform regression.
+# Example of the least squares and ridge regressions.
 #
-# Last revision: 10/03/2025
-from __future__ import print_function, division
+# Last revision: 16/12/2026
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
 import numpy as np
 import pyLOM
 
 
-# Generate data
+## Fit a line y = m x + c to some points
 x = np.ascontiguousarray(np.array([0, 1, 2, 3],np.double))
 y = np.ascontiguousarray(np.array([-1, 0.2, 0.9, 2.1],np.double))
-
-# Rewrite for regression
 A = np.ascontiguousarray(np.vstack([x, np.ones(len(x),np.double)]).T)
 
-# PYLOM regression
+
+## Least squares and ridge regression
 m,c = pyLOM.math.least_squares(A,y)
 pyLOM.pprint(0,'pyLOM LSTSQ:',m,c)
-m,c = pyLOM.math.ridge_regresion(A,y,0.01)
+
+m,c = pyLOM.math.ridge_regression(A,y,0.01)
 pyLOM.pprint(0,'pyLOM RIDGE:',m,c)
 
-# Regression with numpy
-m,c = np.linalg.lstsq(A, y)[0]
+
+## NumPy
+m,c = np.linalg.lstsq(A, y, rcond=None)[0]
 pyLOM.pprint(0,'numpy LSTSQ:',m,c)
+
 
 pyLOM.cr_info()

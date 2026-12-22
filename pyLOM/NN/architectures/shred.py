@@ -6,7 +6,7 @@
 #
 # Williams, J. P., Zahn, O., & Kutz, J. N. (2023). Sensing with shallow recurrent decoder networks. arXiv preprint arXiv:2301.12011.
 #
-# Last rev: 08/12/2026
+# Last rev: 22/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -202,6 +202,9 @@ class SHRED(nn.Module):
 			verbose (bool, optional): print the training and validation loss of every epoch (default: ``False``).
 			patience (int, optional): epochs without improvements on the validation loss before stopping the training (default: ``5``).
 			mod_scale (torch.Tensor, optional): scaling of each POD coefficient according to its energy, shape (noutputs,). ``None`` gives the same weight to all of them (default: ``None``).
+
+		Returns:
+			dict: ``train_loss`` and ``test_loss``, lists with the relative error on the training and validation datasets after each epoch, weighted with ``mod_scale``.
 		'''
 		self._validate_dataset(train_dataset, 'training')
 		self._validate_dataset(valid_dataset, 'validation')
@@ -218,7 +221,7 @@ class SHRED(nn.Module):
 		train_loader = DataLoader(TensorDataset(train_in, train_out), shuffle=True, batch_size=batch_size)
 		optimizer    = optim(self.parameters(), lr = lr)
 		scheduler    = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs, eta_min=lr*1e-4)
-		valid_error_list = []
+		train_error_list, valid_error_list = [], []
 		patience_counter = 0
 		best_params = self.state_dict()
 
@@ -238,12 +241,13 @@ class SHRED(nn.Module):
 			scheduler.step()
 			self.eval()
 			with torch.no_grad():
-				train_error = self._mre(train_out, self(train_in), mod_scale)
-				valid_error = self._mre(valid_out, self(valid_in), mod_scale)
+				train_error = self._mre(train_out, self(train_in), mod_scale).item()
+				valid_error = self._mre(valid_out, self(valid_in), mod_scale).item()
+				train_error_list.append(train_error)
 				valid_error_list.append(valid_error)
 			if verbose == True:
 				pprint(0, "Epoch %i : Training loss = %.5e Validation loss = %.5e \r" % (epoch, train_error, valid_error), flush=True)
-			if valid_error == torch.min(torch.tensor(valid_error_list)):
+			if valid_error == np.min(valid_error_list):
 				patience_counter = 0
 				best_params = copy.deepcopy(self.state_dict())
 			else:
@@ -252,9 +256,12 @@ class SHRED(nn.Module):
 				break
 
 		self.load_state_dict(best_params)
-		train_error = self._mre(train_out, self(train_in), mod_scale)
-		valid_error = self._mre(valid_out, self(valid_in), mod_scale)
+		with torch.no_grad():
+			train_error = self._mre(train_out, self(train_in), mod_scale)
+			valid_error = self._mre(valid_out, self(valid_in), mod_scale)
 		pprint(0, "Training done: Training loss = %.2f Validation loss = %.2f \r" % (train_error*100, valid_error*100), flush=True)
+
+		return {'train_loss':train_error_list, 'test_loss':valid_error_list}
 
 	def export(self,path:str,example_input:torch.Tensor,dynamic_batch:bool=True,aot:bool=True) -> str:
 		r'''

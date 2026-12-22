@@ -4,7 +4,7 @@
 #
 # Math operations module - truncation.
 #
-# Last rev: 27/10/2021
+# Last rev: 17/12/2026
 
 cimport cython
 cimport numpy as np
@@ -13,6 +13,7 @@ import numpy as np
 
 from libc.math  cimport fabs
 from .cfuncs    cimport real, c_svector_norm, c_dvector_norm, c_svector_sum, c_dvector_sum, c_senergy, c_denergy, c_slocal_energy, c_dlocal_energy
+from .cfuncs    cimport real_full, c_cenergy, c_zenergy, c_clocal_energy, c_zlocal_energy
 from ..utils.cr  import cr
 
 
@@ -125,17 +126,41 @@ cdef double _denergy(double[:,::1] A, double[:,::1] B):
 	Ek = c_denergy(&A[0,0],&B[0,0],m,n)
 	return Ek
 
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef float _cenergy(np.complex64_t[:,::1] A, np.complex64_t[:,::1] B):
+	'''
+	Reconstruction energy of complex data
+	'''
+	cdef int m = A.shape[0], n = B.shape[1]
+	return c_cenergy(&A[0,0],&B[0,0],m,n)
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef double _zenergy(np.complex128_t[:,::1] A, np.complex128_t[:,::1] B):
+	'''
+	Reconstruction energy of complex data
+	'''
+	cdef int m = A.shape[0], n = B.shape[1]
+	return c_zenergy(&A[0,0],&B[0,0],m,n)
+
 @cr('math.energy')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def energy(real[:,::1] original, real[:,::1] rec):
+def energy(real_full[:,::1] original, real_full[:,::1] rec):
 	r'''
 	Fraction of the energy captured by a reconstruction, over all the ranks.
 
-	Computes E = 1 - ||original - rec||^2 / ||original||^2, with the sums
+	Computes ``E = 1 - sum(|original - rec|^2) / sum(|original|^2)``, with the sums
 	reduced over the MPI ranks, so every rank gets the same value.
 
 	Energy as defined in Eivazi, H., Le Clainche, S., Hoyas, S. and Vinuesa, R.
@@ -150,7 +175,11 @@ def energy(real[:,::1] original, real[:,::1] rec):
 	Returns:
 		float: Energy fraction E.
 	'''
-	if real is double:
+	if real_full is np.complex128_t:
+		return _zenergy(original,rec)
+	elif real_full is np.complex64_t:
+		return _cenergy(original,rec)
+	elif real_full is double:
 		return _denergy(original,rec)
 	else:
 		return _senergy(original,rec)
@@ -183,17 +212,41 @@ cdef double _dlocal_energy(double[:,::1] A, double[:,::1] B):
 	Ek = c_dlocal_energy(&A[0,0],&B[0,0],m,n)
 	return Ek
 
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef float _clocal_energy(np.complex64_t[:,::1] A, np.complex64_t[:,::1] B):
+	'''
+	Reconstruction energy of complex data
+	'''
+	cdef int m = A.shape[0], n = B.shape[1]
+	return c_clocal_energy(&A[0,0],&B[0,0],m,n)
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef double _zlocal_energy(np.complex128_t[:,::1] A, np.complex128_t[:,::1] B):
+	'''
+	Reconstruction energy of complex data
+	'''
+	cdef int m = A.shape[0], n = B.shape[1]
+	return c_zlocal_energy(&A[0,0],&B[0,0],m,n)
+
 @cr('math.local_energy')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def local_energy(real[:,::1] original, real[:,::1] rec):
+def local_energy(real_full[:,::1] original, real_full[:,::1] rec):
 	r'''
 	Fraction of the energy captured by a reconstruction, on local data only.
 
-	Computes E = 1 - ||original - rec||^2 / ||original||^2 with the data of this
+	Computes ``E = 1 - sum(|original - rec|^2) / sum(|original|^2)`` with the data of this
 	rank alone (no communication).
 
 	Energy as defined in Eivazi, H., Le Clainche, S., Hoyas, S. and Vinuesa, R.
@@ -208,7 +261,11 @@ def local_energy(real[:,::1] original, real[:,::1] rec):
 	Returns:
 		float: Energy fraction E.
 	'''
-	if real is double:
+	if real_full is np.complex128_t:
+		return _zlocal_energy(original,rec)
+	elif real_full is np.complex64_t:
+		return _clocal_energy(original,rec)
+	elif real_full is double:
 		return _dlocal_energy(original,rec)
 	else:
 		return _slocal_energy(original,rec)

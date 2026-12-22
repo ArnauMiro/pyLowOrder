@@ -31,3 +31,16 @@ int ctsqr(scomplex_t *Qi, scomplex_t *R, scomplex_t *Ai, const int m, const int 
 // Double complex version
 int zqr(dcomplex_t *Q, dcomplex_t *R, dcomplex_t *A, const int m, const int n);
 int ztsqr(dcomplex_t *Qi, dcomplex_t *R, dcomplex_t *Ai, const int m, const int n);
+// Complex randomized versions
+int cqr_streaming(scomplex_t *Qi, scomplex_t *B, scomplex_t *Y, scomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
+int clocal_qr_streaming(scomplex_t *Qi, scomplex_t *B, scomplex_t *Y, scomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
+int crandomized_qr(scomplex_t *Qi, scomplex_t *B, scomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
+int clocal_randomized_qr(scomplex_t *Qi, scomplex_t *B, scomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
+int cinit_randomized_qr(scomplex_t *Qi, scomplex_t *B, scomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
+int cupdate_randomized_qr(scomplex_t *Q2, scomplex_t *B2, scomplex_t *Q1, scomplex_t *B1, scomplex_t *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed);
+int zqr_streaming(dcomplex_t *Qi, dcomplex_t *B, dcomplex_t *Y, dcomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
+int zlocal_qr_streaming(dcomplex_t *Qi, dcomplex_t *B, dcomplex_t *Y, dcomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
+int zrandomized_qr(dcomplex_t *Qi, dcomplex_t *B, dcomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
+int zlocal_randomized_qr(dcomplex_t *Qi, dcomplex_t *B, dcomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
+int zinit_randomized_qr(dcomplex_t *Qi, dcomplex_t *B, dcomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
+int zupdate_randomized_qr(dcomplex_t *Q2, dcomplex_t *B2, dcomplex_t *Q1, dcomplex_t *B1, dcomplex_t *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed);

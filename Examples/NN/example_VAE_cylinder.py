@@ -2,13 +2,12 @@
 #
 # Example of 2D-VAE.
 #
-# Last revision: 24/09/2024
-from __future__ import print_function, division
-
+# Last revision: 22/12/2026
+import os
 import mpi4py
 mpi4py.rc.recv_mprobe = False
 
-import os, numpy as np
+import numpy as np
 import pyLOM, pyLOM.NN
 
 
@@ -30,11 +29,9 @@ activations = [pyLOM.NN.relu(), pyLOM.NN.relu(), pyLOM.NN.relu(), pyLOM.NN.relu(
 
 
 ## Load pyLOM dataset and set up results output
-BASEDIR = './DATA/'
-CASESTR = 'CYLINDER'
-DSETDIR = os.path.join(BASEDIR,f'{CASESTR}.h5')
-RESUDIR = 'vae_beta_%.2e_ld_%i' % (beta, lat_dim)
-pyLOM.NN.create_results_folder(RESUDIR)
+DATAFILE = os.path.join('DATA','CYLINDER.h5') # set the path to CYLINDER.h5
+OUTDIR   = os.path.join('out','VAE_cylinder_beta_%.2e_ld_%i' % (beta, lat_dim))
+pyLOM.NN.create_results_folder(OUTDIR)
 
 
 ## Mesh size (HARDCODED BUT MUST BE INCLUDED IN PYLOM DATASET)
@@ -45,8 +42,8 @@ nw  = 192
 
 
 ## Create a torch dataset
-m    = pyLOM.Mesh.load(DSETDIR)
-d    = pyLOM.Dataset.load(DSETDIR,ptable=m.partition_table)
+m    = pyLOM.Mesh.load(DATAFILE)
+d    = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table)
 u_x  = d['VELOX']
 u_m  = pyLOM.math.temporal_mean(u_x)
 u_xm = pyLOM.math.subtract_mean(u_x, u_m)
@@ -71,7 +68,7 @@ pipeline = pyLOM.NN.Pipeline(
         "epochs": 100,
         "lr": 1e-4,
         "betasch": betasch,
-        "BASEDIR": RESUDIR
+        "BASEDIR": OUTDIR
     },
 )
 pipeline.run()
@@ -84,7 +81,7 @@ rd.pad(n0h, n0w)
 td.pad(n0h, n0w)
 d.add_field('urec',1,rd[:,0,:,:].numpy().reshape((len(time),n0w*n0h)).T)
 d.add_field('utra',1,td[:,0,:,:].numpy().reshape((len(time),n0w*n0h)).T)
-pyLOM.io.pv_writer(m,d,'reco',basedir=RESUDIR,instants=np.arange(time.shape[0],dtype=np.int32),times=time,vars=['urec', 'VELOX', 'utra'],fmt='vtkh5')
+pyLOM.io.pv_writer(m,d,'reco',basedir=OUTDIR,instants=np.arange(time.shape[0],dtype=np.int32),times=time,vars=['urec', 'VELOX', 'utra'],fmt='vtkh5')
 pyLOM.NN.plotSnapshot(m,d,vars=['urec'],instant=0,component=0,cmap='jet',cpos='xy')
 pyLOM.NN.plotSnapshot(m,d,vars=['utra'],instant=0,component=0,cmap='jet',cpos='xy')
 

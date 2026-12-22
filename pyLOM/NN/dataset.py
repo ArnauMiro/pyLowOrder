@@ -4,7 +4,7 @@
 #
 # NN datasets.
 #
-# Last rev: 17/12/2026
+# Last rev: 18/12/2026
 
 import numpy as np
 import torch
@@ -18,6 +18,7 @@ from typing import List, Optional, Tuple, Union, Callable, Sequence, cast
 from sklearn.neighbors  import NearestNeighbors
 
 from .utils.scalers import ScalerProtocol
+from ..utils.errors     import raiseError
 from .utils.samplers import IndexBatchSampler
 
 from ..utils.cr       import cr
@@ -169,6 +170,15 @@ class Dataset(torch.utils.data.Dataset):
         # --- outputs ---
         if snapshots_by_column:
             variables_out = [variable.T for variable in variables_out]
+        # Each sample must hold one value per point of the mesh; otherwise the reshape would mix
+        # values of different snapshots (e.g. a (snapshots, points) array with snapshots_by_column=True)
+        if tuple(mesh_shape) != (1,):
+            npoints = int(np.prod(mesh_shape))
+            for ivar, variable in enumerate(variables_out):
+                nvalues = int(np.prod(variable.shape[1:])) if variable.ndim > 1 else int(variable.shape[0]) # a 1D array is a single snapshot
+                if nvalues != npoints:
+                    raiseError(f'<Dataset> output variable {ivar} has {nvalues} values per sample but mesh_shape {tuple(mesh_shape)} has {npoints} points: '
+                               f'with snapshots_by_column={snapshots_by_column} the array must be ' + ('(points, snapshots)' if snapshots_by_column else '(snapshots, points)'))
 
         self.variables_out = self._process_variables_out(
             variables_out, self.outputs_scaler, squeeze_last_dim, channels_last
@@ -811,15 +821,18 @@ class Dataset(torch.utils.data.Dataset):
             batch_size = 1
         indices = []
         for i in range(0, len(self), batch_size):
-            batch = self[i:i + batch_size]
+            iend  = min(i + batch_size, len(self)) # the last batch can be shorter
+            batch = self[i:iend]
             if self.variables_in is not None:
                 inputs, outputs = batch
                 function_outputs = function(inputs, outputs, **fn_kwargs)
             else:
                 outputs = batch
                 function_outputs = function(outputs, **fn_kwargs)
-            indices.extend(filter(lambda x: function_outputs[x], range(i, i + batch_size)))
-        
+            # One boolean per sample of the batch; a single one when not batched
+            keep = function_outputs if batched else [function_outputs]
+            indices.extend(idx for idx, ok in zip(range(i, iend), keep) if bool(ok))
+
         return self._create_subset_from_indices(indices, return_views)
 
     def _split_channels(self,out):
@@ -1026,7 +1039,8 @@ class Dataset(torch.utils.data.Dataset):
         Undo the scaling of a tensor of outputs.
 
         Accepts channels first ``(N, C, *mesh_shape)``, channels last
-        ``(N, *mesh_shape, C)`` or no channel axis ``(N, *mesh_shape)``.
+        ``(N, *mesh_shape, C)``, no channel axis ``(N, *mesh_shape)``, or
+        ``(N, C)`` with one column per channel when the mesh is the dummy ``(1,)``.
 
         Args:
             y (np.ndarray or torch.Tensor): Scaled outputs.
@@ -1046,7 +1060,11 @@ class Dataset(torch.utils.data.Dataset):
         ndim_expected_no_channel = len(mshape) + 1
         ndim_expected_with_channel = len(mshape) + 2
 
-        if t.ndim == ndim_expected_no_channel:
+        if tuple(mshape) == (1,) and t.ndim == 2:
+            # (N, C): the dummy mesh axis and the channel axis were squeezed, so each column is a channel
+            inv_list = sc.inverse_transform([t[:, i:i+1] for i in range(t.shape[1])])
+            out = torch.cat([torch.as_tensor(inv).reshape(-1, 1) for inv in inv_list], dim=1)
+        elif t.ndim == ndim_expected_no_channel:
             # (N, *mesh_shape)
             flat_list = [t.reshape(-1, 1)]
             inv_list = sc.inverse_transform(flat_list)

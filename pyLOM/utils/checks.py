@@ -4,7 +4,7 @@
 #
 # Utils - Input checks shared by the modules.
 #
-# Last rev: 03/12/2026
+# Last rev: 15/12/2026
 from __future__ import print_function, division
 
 from .mpi    import MPI_SIZE
@@ -12,6 +12,7 @@ from .errors import raiseError
 
 
 SVD_METHODS = ('tsqr_svd', 'svd', 'randomized')
+VARIANCE_SCALINGS = ('none', 'std', 'var')
 
 
 def check_svd_method(method:str, m:int, n:int, r:int=0, caller:str='SVD'):
@@ -42,3 +43,26 @@ def check_svd_method(method:str, m:int, n:int, r:int=0, caller:str='SVD'):
 		raiseError(f'{caller}: method="tsqr_svd" needs at least as many rows as columns on each rank with rows, but this rank has {m} rows and {n} columns. Use method="svd" for wide matrices, e.g. a latent space, or fewer ranks.')
 	if method == 'randomized' and 0 < m < r:
 		raiseError(f'{caller}: method="randomized" needs at least r rows on each rank with rows, but this rank has {m} rows and r = {r}. Use a smaller r, method="svd" for wide matrices, or fewer ranks.')
+
+
+def check_divide_variance(divide_variance:str, caller:str='POD') -> int:
+	r'''
+	Check the variance scaling of a run and return its code.
+
+	The scalings are ``'none'`` (only the mean is removed), ``'std'`` (each row
+	is divided by its temporal standard deviation, so that every row has unit
+	variance) and ``'var'`` (each row is divided by its temporal variance).
+
+	Args:
+		divide_variance (str): Variance scaling, one of ``'none'``, ``'std'`` or ``'var'``.
+		caller (str, optional): Name shown in the error message (default: ``'POD'``).
+
+	Returns:
+		int: 0 for ``'none'``, 1 for ``'std'`` and 2 for ``'var'``.
+
+	Note:
+		Calls raiseError if the scaling is unknown.
+	'''
+	if not isinstance(divide_variance,str) or divide_variance not in VARIANCE_SCALINGS:
+		raiseError(f'{caller}: unknown divide_variance "{divide_variance}". Available options are {VARIANCE_SCALINGS}.')
+	return VARIANCE_SCALINGS.index(divide_variance)

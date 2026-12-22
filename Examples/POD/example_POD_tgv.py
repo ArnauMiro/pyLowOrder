@@ -1,9 +1,11 @@
 #!/usr/bin/env python
 #
-# Example of POD.
+# Example of POD of the Taylor-Green vortex.
 #
-# Last revision: 19/07/2021
-from __future__ import print_function, division
+# Last revision: 14/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
 import numpy as np
 import pyLOM
@@ -12,8 +14,9 @@ pyLOM.gpu_device(gpu_per_node=4) # Detect GPU configuration
 
 
 ## Parameters
-DATAFILE = './DATA/cube.h5'
+DATAFILE = os.path.join('DATA','cube.h5') # set the path to cube.h5
 VARIABLE = 'VELOX'
+OUTDIR   = 'out'
 
 
 ## Data loading
@@ -24,31 +27,38 @@ t = d.get_variable('time')
 
 
 ## Run POD
-PSI,S,V = pyLOM.POD.run(X,remove_mean=False) # PSI are POD modes
-if pyLOM.utils.is_rank_or_serial(root=0): pyLOM.POD.plotResidual(S)
+PSI,S,V = pyLOM.POD.run(X,remove_mean=True) # PSI are POD modes
 # Truncate according to a residual
-PSI,S,V = pyLOM.POD.truncate(PSI,S,V,r=5e-6)
-pyLOM.POD.save('results.h5',PSI,S,V,d.partition_table,nvars=1,pointData=d.point)
-# Reconstruct the flow
-X_POD = pyLOM.POD.reconstruct(PSI,S,V)
-# Compute RMSE
-rmse = pyLOM.math.RMSE(X_POD,X)
-pyLOM.pprint(0,'RMSE = %e'%rmse)
+PSI,S,V = pyLOM.POD.truncate(PSI,S,V,r=5e-3)
+# Save the results
+os.makedirs(OUTDIR,exist_ok=True)
+pyLOM.POD.save(os.path.join(OUTDIR,'POD_tgv.h5'),PSI,S,V,d.partition_table,nvars=1,pointData=d.point)
+# Reconstruct the flow and add back the temporal mean removed by POD.run
+X_POD  = pyLOM.POD.reconstruct(PSI,S,V)
+X_POD += pyLOM.math.temporal_mean(X)[:,None]
+pyLOM.pprint(0,'RMSE = %e, energy = %f'%(pyLOM.math.RMSE(X_POD,X),pyLOM.math.energy(X,X_POD)))
 
 
 ## Dump to ParaView
 # Spatial modes
-d.add_field('spatial_modes_U',6,pyLOM.POD.extract_modes(PSI,1,len(d),modes=[1,4,6,2,5,3]))
-pyLOM.io.pv_writer(m,d.to_cpu(['spatial_modes_U']),'modes',basedir='out/modes',instants=[0],times=[0.],vars=['spatial_modes_U'],fmt='vtkh5')
-pyLOM.POD.plotSnapshot(m,d.to_cpu(['spatial_modes_U']),vars=['spatial_modes_U'],instant=0,component=0,cmap='jet')
-
-# Temporal evolution
+MODES = [1,2,3,4]
+d.add_field('MODES_U',len(MODES),pyLOM.POD.extract_modes(PSI,1,len(d),modes=MODES))
+pyLOM.io.pv_writer(m,d.to_cpu(['MODES_U']),'modes',basedir=os.path.join(OUTDIR,'modes'),instants=[0],times=[0.],vars=['MODES_U'],fmt='vtkh5')
+# Reconstructed flow
 d.add_field('VELOR',1,X_POD)
-pyLOM.io.pv_writer(m,d.to_cpu(['VELOX','VELOR']),'flow',basedir='out/flow',instants=np.arange(t.shape[0],dtype=np.int32),times=t,vars=['VELOX','VELOR'],fmt='vtkh5')
-pyLOM.POD.plotSnapshot(m,d.to_cpu(['VELOX','VELOR']),vars=['VELOR'],instant=0,component=0,cmap='jet')
+pyLOM.io.pv_writer(m,d.to_cpu([VARIABLE,'VELOR']),'flow',basedir=os.path.join(OUTDIR,'flow'),instants=np.arange(t.shape[0],dtype=np.int32),times=t,vars=[VARIABLE,'VELOR'],fmt='vtkh5')
 
 
-## Plot POD mode
-if pyLOM.utils.is_rank_or_serial(0):
-	# 0 - module, 1,2 - components
-	pyLOM.POD.plotMode(V[:,:-1],t[:-1],modes=[1,2,3,4])
+## Plots
+if pyLOM.utils.is_rank_or_serial(root=0):
+	pyLOM.POD.plotResidual(S)
+	pyLOM.POD.plotMode(V,t,modes=[1,2,3,4])
+# pyvista only plots in serial
+if pyLOM.utils.MPI_SIZE == 1:
+	pyLOM.POD.plotSnapshot(m,d,vars=['MODES_U'],component=0,cmap='seismic')
+	pyLOM.POD.plotSnapshot(m,d,vars=['VELOR'],instant=0,component=0,cmap='jet')
+
+
+## Show and print timings
+pyLOM.cr_info()
+pyLOM.show_plots()

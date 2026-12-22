@@ -4,19 +4,19 @@
 #
 # Python interface for POD.
 #
-# Last rev: 14/12/2026
+# Last rev: 15/12/2026
 from __future__ import print_function
 import numpy as np
 
 from ..utils.gpu    import cp
 from ..vmmath       import vecmat, matmul, temporal_mean, subtract_mean, temporal_variance, norm_variance, svd, tsqr_svd, randomized_svd, compute_truncation_residual
-from ..utils        import check_svd_method
+from ..utils        import check_svd_method, check_divide_variance
 from ..utils.cr     import cr_nvtx as cr, cr_nvtx_block
 
 
 ## POD run method
 @cr('POD.run')
-def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, method:str='tsqr_svd', r:int=1, q:int=3, seed:int=-1, W:np.ndarray=None):
+def run(X:np.ndarray, remove_mean:bool=True, divide_variance:str='none', method:str='tsqr_svd', r:int=1, q:int=3, seed:int=-1, W:np.ndarray=None):
 	r'''
 	Proper orthogonal decomposition of a snapshot matrix.
 
@@ -26,7 +26,7 @@ def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, method:
 	Args:
 		X (np.ndarray): Local rows of the snapshot matrix (M,N).
 		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
-		divide_variance (bool, optional): Also divide by the temporal variance; only used when remove_mean is True (default: ``False``).
+		divide_variance (str, optional): Scaling of each row after removing the mean: ``'none'`` (no scaling), ``'std'`` (divide by its temporal standard deviation, so that every row has unit variance) or ``'var'`` (divide by its temporal variance); only used when remove_mean is True (default: ``'none'``).
 		method (str, optional): SVD algorithm: ``'tsqr_svd'`` (parallel TSQR, at least as many rows as columns on each rank with rows), ``'svd'`` (LAPACK SVD, serial only, any shape, e.g. a wide latent space) or ``'randomized'`` (parallel randomized SVD of r modes, at least r rows on each rank with rows). Not the same option as the method of runMulti, which joins several datasets (default: ``'tsqr_svd'``).
 		r (int, optional): Number of modes of the randomized SVD (default: ``1``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
@@ -38,14 +38,16 @@ def run(X:np.ndarray, remove_mean:bool=True, divide_variance:bool=False, method:
 	'''
 	cnp = cp if type(X) is cp.ndarray else np
 	check_svd_method(method,X.shape[0],X.shape[1],r,caller='POD.run')
+	ivar = check_divide_variance(divide_variance,caller='POD.run')
 	if remove_mean:
 		with cr_nvtx_block('POD.temporal_mean'):
 			# Compute temporal mean
 			X_mean = temporal_mean(X)
 			# Compute and subtract the temporal mean
-			if divide_variance:
+			if ivar > 0:
 				X_var = temporal_variance(X, X_mean)
-				Y     = norm_variance(X, X_mean, X_var)
+				# 'std' divides by the standard deviation, 'var' by the variance
+				Y     = norm_variance(X, X_mean, cnp.sqrt(X_var) if ivar == 1 else X_var)
 			else:
 				Y = subtract_mean(X,X_mean)
 	else:

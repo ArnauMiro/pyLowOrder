@@ -4,7 +4,7 @@
 #
 # Parallel routines
 #
-# Last rev: 14/02/2025
+# Last rev: 17/12/2026
 from __future__ import print_function, division
 
 import mpi4py, numpy as np
@@ -70,28 +70,19 @@ def writesplit(npoints,write_master):
 
 	Args:
 		npoints (int): Number of rows of this rank.
-		write_master (bool): Rank 0 also writes; otherwise the chain starts at rank 1.
+		write_master (bool): Rank 0 also writes; otherwise the chain starts at rank 1 and rank 0 gets no rows.
 
 	Returns:
 		tuple[int, int]: First and last (excluded) row of this rank.
 	'''
-	rstart = 1 if not write_master else 0
-	istart, iend = 0, 0 
-	# Select in which order the processors will write
-	if MPI_RANK == rstart:
-		# send to next where to start writing
-		istart, iend = 0, npoints
-		mpi_send(iend,dest=MPI_RANK+1)
-	elif MPI_RANK == MPI_SIZE-1:
-		# receive from the previous where to start writing
-		istart = mpi_recv(source=MPI_RANK-1) 
-		iend   = istart + npoints
-	else:
-		# receive from the previous where to start writing
-		istart = mpi_recv(source=MPI_RANK-1) 
-		iend   = istart + npoints
-		# send to next where to start writing
-		mpi_send(iend,dest=MPI_RANK+1) 
+	rstart = 0 if write_master else 1
+	# A rank before the chain (rank 0 when it does not write) gets no rows
+	if MPI_RANK < rstart: return 0, 0
+	# The first rank of the chain starts at 0, the others where the previous one ends
+	istart = 0 if MPI_RANK == rstart else mpi_recv(source=MPI_RANK-1)
+	iend   = istart + npoints
+	# Tell the next rank, if any, where to start
+	if MPI_RANK < MPI_SIZE-1: mpi_send(iend,dest=MPI_RANK+1)
 	return istart, iend
 
 def split(array,root=0):

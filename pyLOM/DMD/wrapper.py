@@ -56,7 +56,7 @@ def _order_modes(muReal, muImag, Phi, bJov):
 	return muReal, muImag, Phi, bJov
 
 @cr('DMD.run')
-def run(X, r, remove_mean=True, method='tsqr_svd', q=3, seed=-1, W=None):
+def run(X, r, remove_mean=False, method='tsqr_svd', q=3, seed=-1, W=None):
 	r'''
 	Dynamic mode decomposition of a snapshot matrix.
 
@@ -69,8 +69,8 @@ def run(X, r, remove_mean=True, method='tsqr_svd', q=3, seed=-1, W=None):
 
 	Args:
 		X (np.ndarray): Local rows of the snapshot matrix (M,N).
-		r (float): Truncation of the POD basis: the number of modes if r >= 1, the target residual if 0 < r < 1, and the energy fraction abs(r) if r < 0. With method='randomized' it is the number of modes.
-		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
+		r (float): Truncation of the POD basis: the number of modes if r >= 1, the target residual if 0 < r < 1, and the fraction abs(r) of the cumulative sum of the singular values to retain if -1 <= r < 0. With method='randomized' it is the number of modes.
+		remove_mean (bool, optional): Subtract the temporal mean before the decomposition. Kept by default: the mean is then the mode of zero frequency, while removing it reduces DMD to a temporal discrete Fourier transform (Chen, K. K., Tu, J. H. and Rowley, C. W. (2012), Variants of dynamic mode decomposition: boundary condition, Koopman, and Fourier analyses, J. Nonlinear Sci., 22, 887-915, doi: 10.1007/s00332-012-9130-9) (default: ``False``).
 		method (str, optional): SVD algorithm of the POD basis of the first N-1 snapshots, as in POD.run: ``'tsqr_svd'`` (at least N-1 rows on each rank with rows), ``'svd'`` (serial only, any shape, e.g. a wide latent space) or ``'randomized'`` (at least r rows on each rank with rows). Not the same option as the method of runMulti (default: ``'tsqr_svd'``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
 		seed (int, optional): Seed of the random sketch; -1 picks a random seed. Only used with method='randomized' (default: ``-1``).
@@ -210,4 +210,6 @@ def reconstruction_jovanovic(Phi, muReal, muImag, t, bJov):
 		np.ndarray: Real part of the reconstructed snapshots (M,Nt).
 	'''
 	Vand = vandermondeTime(muReal, muImag, muReal.shape[0], t)
-	return matmul(Phi, matmul(diag(bJov), Vand)).real
+	p = cp if type(Phi) is cp.ndarray else np
+	# A .real view is strided: return a C contiguous array, as the compiled version does
+	return p.ascontiguousarray(matmul(Phi, matmul(diag(bJov), Vand)).real)

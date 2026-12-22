@@ -125,3 +125,117 @@ int dridge_regression(double *out, double *A, double *b, double lam, const int m
 	free(augmented_b);
 	return info;
 }
+
+int cleast_squares(scomplex_t *out, scomplex_t *A, scomplex_t *b, const int m, const int n) {
+	/*
+	Least squares regression
+	(A^H * A)^-1 * A^H * b
+
+	out(n), A(m,n), b(m)
+	*/
+	scomplex_t *aux1, *aux2, *aux3;
+	aux1 = (scomplex_t*)malloc(n*m*sizeof(scomplex_t));
+	aux2 = (scomplex_t*)malloc(n*n*sizeof(scomplex_t));
+	aux3 = (scomplex_t*)malloc(n*sizeof(scomplex_t));
+
+	cdagger(A,aux1,m,n);          // (A^H)        -> aux1(n,m)
+	cmatmul(aux2,aux1,A,n,n,m);   // (A^H * A)    -> aux2(n,n)
+	int info = cinv(aux2,n,n);    // (A^H * A)^-1 -> aux2(n,n)
+	if (!(info==0)) {free(aux1); free(aux2); free(aux3); return info;}
+	cmatmul(aux3,aux1,b,n,1,m);   // A^H * b      -> aux3(n)
+	free(aux1);
+	cmatmul(out,aux2,aux3,n,1,n); // (A^H * A)^-1 * A^H * b -> out(n)
+	free(aux2);
+	free(aux3);
+	return info;
+}
+
+int zleast_squares(dcomplex_t *out, dcomplex_t *A, dcomplex_t *b, const int m, const int n) {
+	/*
+	Least squares regression
+	(A^H * A)^-1 * A^H * b
+
+	out(n), A(m,n), b(m)
+	*/
+	dcomplex_t *aux1, *aux2, *aux3;
+	aux1 = (dcomplex_t*)malloc(n*m*sizeof(dcomplex_t));
+	aux2 = (dcomplex_t*)malloc(n*n*sizeof(dcomplex_t));
+	aux3 = (dcomplex_t*)malloc(n*sizeof(dcomplex_t));
+
+	zdagger(A,aux1,m,n);          // (A^H)        -> aux1(n,m)
+	zmatmul(aux2,aux1,A,n,n,m);   // (A^H * A)    -> aux2(n,n)
+	int info = zinv(aux2,n,n);    // (A^H * A)^-1 -> aux2(n,n)
+	if (!(info==0)) {free(aux1); free(aux2); free(aux3); return info;}
+	zmatmul(aux3,aux1,b,n,1,m);   // A^H * b      -> aux3(n)
+	free(aux1);
+	zmatmul(out,aux2,aux3,n,1,n); // (A^H * A)^-1 * A^H * b -> out(n)
+	free(aux2);
+	free(aux3);
+	return info;
+}
+
+int cridge_regression(scomplex_t *out, scomplex_t *A, scomplex_t *b, float lam, const int m, const int n) {
+	/*
+	Ridge regression
+
+	out(n), A(m,n), b(m)
+	*/
+	int ii;
+	scomplex_t *augmented_A, *augmented_b;
+	augmented_A = (scomplex_t*)malloc((m+n)*n*sizeof(scomplex_t)); //(m+n) x n
+	augmented_b = (scomplex_t*)malloc((m+n)*sizeof(scomplex_t));   //(m+n) x 1
+
+	// Copy A and b to their augmented counterpart
+	memcpy(augmented_A,A,m*n*sizeof(scomplex_t));
+	memcpy(augmented_b,b,m*sizeof(scomplex_t));
+
+	// Fill bottom part of augmented_A with zeros
+	for(ii=m*n;ii<(m+n)*n;++ii)
+		augmented_A[ii] = 0.;
+	// Finish filling augmented matrices
+	lam = sqrtf(lam);
+	for(ii=m;ii<(m+n);++ii) {
+		AC_MAT(augmented_A,n,ii,ii-m) = lam; // Fill diagonal of augmented_A
+		augmented_b[ii] = 0.; // Fill augmented b with zeros
+	}
+
+	// Call least squares regression
+	int info = cleast_squares(out,augmented_A,augmented_b,m+n,n);
+
+	free(augmented_A);
+	free(augmented_b);
+	return info;
+}
+
+int zridge_regression(dcomplex_t *out, dcomplex_t *A, dcomplex_t *b, double lam, const int m, const int n) {
+	/*
+	Ridge regression
+
+	out(n), A(m,n), b(m)
+	*/
+	int ii;
+	dcomplex_t *augmented_A, *augmented_b;
+	augmented_A = (dcomplex_t*)malloc((m+n)*n*sizeof(dcomplex_t)); //(m+n) x n
+	augmented_b = (dcomplex_t*)malloc((m+n)*sizeof(dcomplex_t));   //(m+n) x 1
+
+	// Copy A and b to their augmented counterpart
+	memcpy(augmented_A,A,m*n*sizeof(dcomplex_t));
+	memcpy(augmented_b,b,m*sizeof(dcomplex_t));
+
+	// Fill bottom part of augmented_A with zeros
+	for(ii=m*n;ii<(m+n)*n;++ii)
+		augmented_A[ii] = 0.;
+	// Finish filling augmented matrices
+	lam = sqrt(lam);
+	for(ii=m;ii<(m+n);++ii) {
+		AC_MAT(augmented_A,n,ii,ii-m) = lam; // Fill diagonal of augmented_A
+		augmented_b[ii] = 0.; // Fill augmented b with zeros
+	}
+
+	// Call least squares regression
+	int info = zleast_squares(out,augmented_A,augmented_b,m+n,n);
+
+	free(augmented_A);
+	free(augmented_b);
+	return info;
+}

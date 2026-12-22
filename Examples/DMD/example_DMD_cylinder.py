@@ -1,64 +1,65 @@
 #!/usr/bin/env python
 #
-# Example of DMD.
+# Example of DMD of the flow past a cylinder: the first snapshots train the DMD and the rest are forecast.
 #
-# Last revision: 27/01/2023
-from __future__ import print_function, division
-
+# Last revision: 14/12/2026
+import os
 import mpi4py
 mpi4py.rc.recv_mprobe = False
 
 import numpy as np
 import pyLOM
 
-pyLOM.gpu_device(gpu_per_node=4)
+pyLOM.gpu_device(gpu_per_node=4) # Detect GPU configuration
 
 
 ## Parameters
-DATAFILE = './DATA/CYLINDER.h5'
-VARIABLE = 'VELOX'
+DATAFILE = os.path.join('DATA','CYLINDER.h5') # set the path to CYLINDER.h5
+VARIABLE = 'VELOC'
+NTRAIN   = 100 # training snapshots, the rest are forecast
+OUTDIR   = 'out'
 
 
 ## Data loading
 m  = pyLOM.Mesh.load(DATAFILE)
-d  = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table).to_gpu([VARIABLE])
+d  = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table).to_gpu([VARIABLE]) # Send to GPU if available
 X  = d[VARIABLE]
 t  = d.get_variable('time')
 dt = t[1] - t[0]
-
+# Training snapshots (the columns must be contiguous for the compiled routines)
+Y  = X[:,:NTRAIN].copy()
 
 ## Run DMD
-Y = X[:,:100].copy() # Grab the first 100 and run DMD
-muReal,muImag,Phi,bJov = pyLOM.DMD.run(Y,1e-6,remove_mean=False)
+# The mean is kept: it becomes the mode of zero frequency (removing it reduces DMD to a temporal DFT)
+muReal,muImag,Phi,bJov = pyLOM.DMD.run(Y,1e-3,remove_mean=False)
 # Compute frequency and damping ratio of the modes
-delta, omega = pyLOM.DMD.frequency_damping(muReal,muImag,dt)
-pyLOM.DMD.save('results.h5',muReal,muImag,Phi,bJov,d.partition_table,nvars=1,pointData=d.point)
-# Reconstruction according to Jovanovic 2014
-# Last 50 snapshots are predicted
-# The eigenvalues are raised to the power of the time, so the time goes in steps
-X_DMD = pyLOM.DMD.reconstruction_jovanovic(Phi,muReal,muImag,(t-t[0])/dt,bJov)
-rmse  = pyLOM.math.RMSE(X_DMD.copy(),X.copy())
-pyLOM.pprint(0,'RMSE = %e'%rmse)
-
-
-## DMD plots
-if pyLOM.utils.is_rank_or_serial(0):
-	pyLOM.DMD.ritzSpectrum(muReal,muImag)               # Ritz Spectrum
-	pyLOM.DMD.amplitudeFrequency(omega,bJov,norm=False) # Amplitude vs frequency
-	pyLOM.DMD.dampingFrequency(omega,delta)             # Damping ratio vs frequency
-
+delta,omega = pyLOM.DMD.frequency_damping(muReal,muImag,dt)
+# Save the results
+os.makedirs(OUTDIR,exist_ok=True)
+pyLOM.DMD.save(os.path.join(OUTDIR,'DMD_cylinder.h5'),muReal,muImag,Phi,bJov,d.partition_table,nvars=2,pointData=d.point)
+# Reconstruct the training snapshots and forecast the rest; the time counts steps from the first snapshot
+X_DMD = pyLOM.DMD.forecast(Phi,muReal,muImag,bJov,np.arange(t.shape[0],dtype=np.double))
+pyLOM.pprint(0,'RMSE training = %e, forecast = %e'%(pyLOM.math.RMSE(X_DMD[:,:NTRAIN].copy(),Y),pyLOM.math.RMSE(X_DMD[:,NTRAIN:].copy(),X[:,NTRAIN:].copy())))
 
 ## Dump to ParaView
-# Spatial modes
-d.add_field('U_MODES_REAL',6,pyLOM.DMD.extract_modes(Phi,1,len(d),real=True,modes=[1,4,6,2,5,3]))
-d.add_field('U_MODES_IMAG',6,pyLOM.DMD.extract_modes(Phi,1,len(d),real=False,modes=[1,4,6,2,5,3]))
-pyLOM.io.pv_writer(m,d.to_cpu(['U_MODES_REAL','U_MODES_IMAG']),'modes',basedir='out/modes',instants=[0],times=[0.],vars=['U_MODES_REAL','U_MODES_IMAG'],fmt='vtkh5')
-pyLOM.DMD.plotMode(Phi,omega,m,d,1,pointData=False,modes=[1,2,3,4,5,6,7],cpos='xy')
+# Spatial modes (real and imaginary parts)
+MODES = [1,2,4,6]
+d.add_field('MODES_U_REAL',len(MODES),pyLOM.DMD.extract_modes(Phi,1,len(d),real=True,modes=MODES))
+d.add_field('MODES_U_IMAG',len(MODES),pyLOM.DMD.extract_modes(Phi,1,len(d),real=False,modes=MODES))
+pyLOM.io.pv_writer(m,d.to_cpu(['MODES_U_REAL','MODES_U_IMAG']),'modes',basedir=os.path.join(OUTDIR,'modes'),instants=[0],times=[0.],vars=['MODES_U_REAL','MODES_U_IMAG'],fmt='vtkh5')
+# Data and DMD (reconstruction and forecast) flow
+d.add_field('VELOF',2,X_DMD)
+pyLOM.io.pv_writer(m,d.to_cpu([VARIABLE,'VELOF']),'flow',basedir=os.path.join(OUTDIR,'flow'),instants=np.arange(t.shape[0],dtype=np.int32),times=t,vars=[VARIABLE,'VELOF'],fmt='vtkh5')
 
-# Temporal evolution
-d.add_field('VELXR',1,X_DMD)
-pyLOM.io.pv_writer(m,d.to_cpu(['VELOX','VELXR']),'flow',basedir='out/flow',instants=np.arange(t.shape[0],dtype=np.int32),times=t,vars=['VELOX','VELXR'],fmt='vtkh5')
-pyLOM.DMD.plotSnapshot(m,d.to_cpu(['VELXR']),vars=['VELXR'],instant=0,cmap='jet',cpos='xy')
+## Plots
+if pyLOM.utils.is_rank_or_serial(root=0):
+	pyLOM.DMD.ritzSpectrum(muReal,muImag)               # Ritz spectrum
+	pyLOM.DMD.amplitudeFrequency(omega,bJov,norm=True)  # Amplitude vs frequency
+	pyLOM.DMD.dampingFrequency(omega,delta)             # Damping ratio vs frequency
+# pyvista only plots in serial
+if pyLOM.utils.MPI_SIZE == 1:
+	pyLOM.DMD.plotMode(Phi,omega,m,d,1,pointData=d.point,modes=[2,4],cpos='xy')
+	pyLOM.DMD.plotSnapshot(m,d,vars=['VELOF'],instant=t.shape[0]-1,component=0,cmap='jet',cpos='xy')
 
 
 ## Show and print timings

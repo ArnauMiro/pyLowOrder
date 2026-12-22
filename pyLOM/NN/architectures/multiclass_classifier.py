@@ -236,11 +236,11 @@ class MulticlassClassifier:
             self.eval_dataloader = DataLoader(eval_dataset, **dataloader_params)
 
         X_tr, y_tr = self._dataset_to_numpy(train_dataset)
+        # XGBoost records the loss of every set in eval_set and stops early on the last one, the validation set
+        eval_set = [(X_tr, y_tr)]
         if eval_dataset is not None:
             X_va, y_va = self._dataset_to_numpy(eval_dataset)
-            eval_set = [(X_va, y_va)]
-        else:
-            eval_set = None
+            eval_set.append((X_va, y_va))
 
         sample_weight = (
             self._compute_sample_weights(y_tr, strategy=self.class_weight)
@@ -263,7 +263,7 @@ class MulticlassClassifier:
             enable_categorical    = self.enable_categorical,
             random_state          = self.random_state,
             callbacks             = callbacks,
-            early_stopping_rounds = self.early_stopping_rounds if eval_set is not None else None,
+            early_stopping_rounds = self.early_stopping_rounds if eval_dataset is not None else None,
             n_jobs                = 0,
             verbosity             = 0,
         )
@@ -271,28 +271,20 @@ class MulticlassClassifier:
         self.model.fit(
             X_tr, y_tr,
             sample_weight=sample_weight,
-            eval_set=eval_set if eval_set is not None else None,
+            eval_set=eval_set,
             verbose=False,
         )
 
         self.n_param_like_ = self._count_xgb_leaf_values(include_intercept=False, only_used_trees=True)
 
-        train_losses = []
-        test_losses  = []
-
-        if eval_set is not None and hasattr(self.model, "evals_result"):
-            ev = self.model.evals_result()
-            val_losses = ev.get("validation_0", {}).get("mlogloss", [])
-            test_losses = list(map(float, val_losses))
-            if verbose:
-                if len(test_losses) > 0:
-                    pprint(0, f"\tFinal Val MLLogLoss: {test_losses[-1]:.4e}")
-        else:
-            prob_tr = self.model.predict_proba(X_tr)
-            tr_ll = log_loss(y_tr, prob_tr)
-            train_losses.append(tr_ll)
-            if verbose:
-                pprint(0, f"\tTrain MLLogLoss: {tr_ll:.4e}")
+        # Loss of each boosting round on the training set and, if given, on the validation set
+        ev = self.model.evals_result()
+        train_losses = list(map(float, ev.get("validation_0", {}).get("mlogloss", [])))
+        test_losses  = list(map(float, ev.get("validation_1", {}).get("mlogloss", [])))
+        if verbose:
+            pprint(0, f"\tFinal Train MLLogLoss: {train_losses[-1]:.4e}")
+            if eval_dataset is not None:
+                pprint(0, f"\tFinal Val MLLogLoss: {test_losses[-1]:.4e}")
 
         results = {
             "train_loss": np.array(train_losses, dtype=np.float64),

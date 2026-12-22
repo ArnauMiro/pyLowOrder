@@ -4,7 +4,7 @@
 #
 # DMD plotting utilities.
 #
-# Last rev: 27/10/2021
+# Last rev: 14/12/2026
 from __future__ import print_function, division
 
 import numpy as np
@@ -51,8 +51,8 @@ def plotMode(L:np.ndarray, P:np.ndarray, freqs:np.ndarray, mesh:Mesh, dset:Datas
 	screenshot = kwargs.pop('screenshot',None)
 	off_screen = kwargs.pop('off_screen',False)
 	for imode, mode in enumerate(modes):
-		if screenshot is not None: kwargs['screenshot'] = screenshot % imode
-		plotLayout(mesh,dset,1,ncols,imode,vars=vars,title=title % (mode-1, np.abs(freqs[mode-1])),off_screen=off_screen,**kwargs)
+		if screenshot is not None: kwargs['screenshot'] = screenshot % mode
+		plotLayout(mesh,dset,1,ncols,imode,vars=vars,title=title % (mode, np.abs(freqs[mode-1])),off_screen=off_screen,**kwargs)
 	# Remove from dataset
 	for v in vars: dset.delete(v)
 

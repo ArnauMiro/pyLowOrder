@@ -1,12 +1,20 @@
+#!/usr/bin/env python
+#
+# Example of a diffusion model (flow matching with FluidFlow) on 2D fields of an analytic function of two parameters.
+#
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
+
+import numpy as np, torch
+import pyLOM, pyLOM.NN
+
+from torch.utils.data           import TensorDataset
 from generate_synthetic_2d_data import AnalyticalFunctionDataset
 
-import os, numpy as np
-import torch
-from torch.utils.data import TensorDataset
 
-from pyLOM.NN import Diffusion, DiT, RegressionEvaluator
-import pyLOM
-
+## Generate the data
 data_resolution = (16, 16)
 generator = AnalyticalFunctionDataset(nx=data_resolution[0], ny=data_resolution[1], x_range=(0, 2*np.pi), y_range=(0, 2*np.pi))
 
@@ -28,7 +36,9 @@ solutions_test = (solutions_test - train_mean) / train_std
 train_data = TensorDataset(solutions_train, torch.from_numpy(parameters_random[:n_train]).float())
 test_data = TensorDataset(solutions_test, torch.from_numpy(parameters_random[n_train:]).float())
 
-model = DiT(
+
+## Build the model
+model = pyLOM.NN.DiT(
     depth=4,
     hidden_size=128,
     patch_size=1,
@@ -43,24 +53,27 @@ model = DiT(
     mlp_ratio=2.5,
 )
 
-results_folder = 'synthetic_data_experiment'
+OUTDIR = os.path.join('out','diffusion_synth')
+pyLOM.NN.create_results_folder(OUTDIR)
 
-diffusion = Diffusion(
+diffusion = pyLOM.NN.Diffusion(
     model,
     input_size=data_resolution,
     cond_scale=2.0,
     sampling_method="euler",
     num_sampling_steps=400,
-    results_folder=results_folder,
-    use_cpu=True, 
+    results_folder=OUTDIR,
+    use_cpu=True,
 )
 
+
+## Train the model
 diffusion.fit(
     train_data,
     dataset_test=test_data, # small_val_dataset is to avoid timeout when training on 2 GPUs
     train_batch_size=64,
     train_lr=2e-4,
-    train_num_steps=100,  # total training steps
+    train_num_steps=100,  # total training steps, only to show the workflow: it needs about 20000 to converge (use a GPU)
     gradient_accumulate_every=1,  # gradient accumulation steps
     ema_decay=0.995,  # exponential moving average decay
     # amp=True,     # turn on mixed precision
@@ -72,12 +85,14 @@ diffusion.fit(
     split_batches=True
 )
 
-diffusion.save(os.path.join(results_folder, "final_model.pt"))
 
-diffusion.load(os.path.join(results_folder, "final_model.pt"))
+## Save and load the model, and draw a sample for each test case
+diffusion.save(os.path.join(OUTDIR, "final_model.pt"))
+diffusion = diffusion.load(os.path.join(OUTDIR, "final_model.pt"))
+samples   = diffusion.predict(test_data, batch_size=16)
 
-samples = diffusion.predict(test_data, batch_size=16)
-
-evaluator = RegressionEvaluator()
-eval_metrics = evaluator(samples, solutions_test.numpy())
+evaluator = pyLOM.NN.RegressionEvaluator()
+evaluator(solutions_test.numpy().reshape(-1, 1), samples.reshape(-1, 1))
 evaluator.print_metrics()
+
+pyLOM.cr_info()

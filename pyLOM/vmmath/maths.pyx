@@ -26,17 +26,12 @@ from libc.math     cimport sqrt, atan2
 from .cfuncs       cimport real, real_complex, real_full
 from .cfuncs       cimport c_stranspose, c_svector_sum, c_svector_norm, c_svector_mean, c_svector_abs, c_smatmul, c_smatmulp, c_svecmat, c_svecmatT, c_sinv, c_scholesky, c_ssort, c_sargsort, c_sflip, c_sdiag, c_sdiag2
 from .cfuncs       cimport c_dtranspose, c_dvector_sum, c_dvector_norm, c_dvector_mean, c_dvector_abs, c_dmatmul, c_dmatmulp, c_dvecmat, c_dvecmatT, c_dinv, c_dcholesky, c_dsort, c_dargsort, c_dflip, c_ddiag, c_ddiag2
-from .cfuncs       cimport c_ctranspose, c_cmatmul, c_cmatmulp, c_cvecmat, c_cvecmatT, c_cvector_abs, c_cinv, c_ceigen, c_ccholesky, c_cvandermonde, c_cvandermonde_time, c_csort, c_cargsort, c_cflip, c_cconj, c_cdagger, c_cdiag, c_cdiag2
-from .cfuncs       cimport c_ztranspose, c_zmatmul, c_zmatmulp, c_zvecmat, c_zvecmatT, c_zvector_abs, c_zinv, c_zeigen, c_zcholesky, c_zvandermonde, c_zvandermonde_time, c_zsort, c_zargsort, c_zflip, c_zconj, c_zdagger, c_zdiag, c_zdiag2
+from .cfuncs       cimport c_ctranspose, c_cvector_sum, c_cvector_norm, c_cvector_mean, c_cmatmul, c_cmatmulp, c_cvecmat, c_cvecmatT, c_cvector_abs, c_cinv, c_ceigen, c_ceigen_cplx, c_ccholesky, c_cvandermonde, c_cvandermonde_time, c_csort, c_cargsort, c_cflip, c_cconj, c_cdagger, c_cdiag, c_cdiag2
+from .cfuncs       cimport c_ztranspose, c_zvector_sum, c_zvector_norm, c_zvector_mean, c_zmatmul, c_zmatmulp, c_zvecmat, c_zvecmatT, c_zvector_abs, c_zinv, c_zeigen, c_zeigen_cplx, c_zcholesky, c_zvandermonde, c_zvandermonde_time, c_zsort, c_zargsort, c_zflip, c_zconj, c_zdagger, c_zdiag, c_zdiag2
 
 from ..utils.cr     import cr
 from ..utils.errors import raiseError
 
-ctypedef fused complexM:
-	np.complex64_t[::1]
-	np.complex128_t[::1]
-	np.complex64_t[:,::1]
-	np.complex128_t[:,::1]
 ctypedef fused fullM:
 	float[::1]
 	double[::1]
@@ -158,24 +153,52 @@ cdef double _dvector_sum(double[::1] v, int start=0):
 	norm = c_dvector_sum(&v[0],start,n)
 	return norm
 
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.complex64_t _cvector_sum(np.complex64_t[::1] v, int start=0):
+	'''
+	Sum of a complex vector
+	'''
+	cdef int n = v.shape[0]
+	return c_cvector_sum(&v[0],start,n)
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.complex128_t _zvector_sum(np.complex128_t[::1] v, int start=0):
+	'''
+	Sum of a complex vector
+	'''
+	cdef int n = v.shape[0]
+	return c_zvector_sum(&v[0],start,n)
+
 @cr('math.vector_sum')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def vector_sum(real[::1] v, int start=0):
+def vector_sum(real_full[::1] v, int start=0):
 	r'''
 	Sum of the entries of a vector.
 
 	Args:
-		v (np.ndarray): Vector (N,).
+		v (np.ndarray): Vector (N,), real or complex.
 		start (int, optional): First position of the vector that is summed (default: ``0``).
 
 	Returns:
-		float: Sum of v[start:].
+		float or complex: Sum of v[start:], complex for a complex vector.
 	'''
-	if real is double:
+	if real_full is np.complex128_t:
+		return _zvector_sum(v,start)
+	elif real_full is np.complex64_t:
+		return _cvector_sum(v,start)
+	elif real_full is double:
 		return _dvector_sum(v,start)
 	else:
 		return _svector_sum(v,start)
@@ -208,24 +231,52 @@ cdef double _dvector_norm(double[::1] v, int start=0):
 	norm = c_dvector_norm(&v[0],start,n)
 	return norm
 
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef float _cvector_norm(np.complex64_t[::1] v, int start=0):
+	'''
+	Norm of a complex vector
+	'''
+	cdef int n = v.shape[0]
+	return c_cvector_norm(&v[0],start,n)
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef double _zvector_norm(np.complex128_t[::1] v, int start=0):
+	'''
+	Norm of a complex vector
+	'''
+	cdef int n = v.shape[0]
+	return c_zvector_norm(&v[0],start,n)
+
 @cr('math.vector_norm')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def vector_norm(real[::1] v, int start=0):
+def vector_norm(real_full[::1] v, int start=0):
 	r'''
 	L2 norm of a vector.
 
 	Args:
-		v (np.ndarray): Vector (N,).
+		v (np.ndarray): Vector (N,), real or complex.
 		start (int, optional): First position of the vector included in the norm (default: ``0``).
 
 	Returns:
 		float: L2 norm of v[start:].
 	'''
-	if real is double:
+	if real_full is np.complex128_t:
+		return _zvector_norm(v,start)
+	elif real_full is np.complex64_t:
+		return _cvector_norm(v,start)
+	elif real_full is double:
 		return _dvector_norm(v,start)
 	else:
 		return _svector_norm(v,start)
@@ -258,24 +309,52 @@ cdef double _dvector_mean(double[::1] v, int start=0):
 	norm = c_dvector_mean(&v[0],start,n)
 	return norm
 
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.complex64_t _cvector_mean(np.complex64_t[::1] v, int start=0):
+	'''
+	Mean of a complex vector
+	'''
+	cdef int n = v.shape[0]
+	return c_cvector_mean(&v[0],start,n)
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+cdef np.complex128_t _zvector_mean(np.complex128_t[::1] v, int start=0):
+	'''
+	Mean of a complex vector
+	'''
+	cdef int n = v.shape[0]
+	return c_zvector_mean(&v[0],start,n)
+
 @cr('math.vector_mean')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def vector_mean(real[::1] v, int start=0):
+def vector_mean(real_full[::1] v, int start=0):
 	r'''
 	Mean of the entries of a vector.
 
 	Args:
-		v (np.ndarray): Vector (N,).
+		v (np.ndarray): Vector (N,), real or complex.
 		start (int, optional): First position of the vector included in the mean (default: ``0``).
 
 	Returns:
-		float: Mean of v[start:].
+		float or complex: Mean of v[start:], complex for a complex vector.
 	'''
-	if real is double:
+	if real_full is np.complex128_t:
+		return _zvector_mean(v,start)
+	elif real_full is np.complex64_t:
+		return _cvector_mean(v,start)
+	elif real_full is double:
 		return _dvector_mean(v,start)
 	else:
 		return _svector_mean(v,start)
@@ -681,7 +760,7 @@ def argsort(real_full[::1] v):
 		_dargsort(v,index)
 	else:
 		_sargsort(v,index)
-	return index
+	return index.astype(np.int64) # as numpy and the Python version
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
@@ -729,13 +808,51 @@ def _zeigen(double[:,::1] A):
 	if not retval == 0: raiseError('Problems computing eigenvalues!')
 	return real,imag,vecs
 
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _ceigen_cplx(np.complex64_t[:,::1] A):
+	'''
+	Eigenvalues and eigenvectors of a complex matrix using Lapack.
+	'''
+	cdef int m = A.shape[0], n = A.shape[1], retval
+	cdef np.ndarray[np.float32_t,ndim=1]   real = np.zeros((n,),dtype=np.float32)
+	cdef np.ndarray[np.float32_t,ndim=1]   imag = np.zeros((n,),dtype=np.float32)
+	cdef np.ndarray[np.complex64_t,ndim=2] vecs = np.zeros((n,n),dtype=np.complex64)
+	# LAPACK overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
+	retval = c_ceigen_cplx(&real[0],&imag[0],&vecs[0,0],&A[0,0],m,n)
+	if not retval == 0: raiseError('Problems computing eigenvalues!')
+	return real,imag,vecs
+
+@cython.initializedcheck(False)
+@cython.boundscheck(False) # turn off bounds-checking for entire function
+@cython.wraparound(False)  # turn off negative index wrapping for entire function
+@cython.nonecheck(False)
+@cython.cdivision(True)    # turn off zero division check
+def _zeigen_cplx(np.complex128_t[:,::1] A):
+	'''
+	Eigenvalues and eigenvectors of a complex matrix using Lapack.
+	'''
+	cdef int m = A.shape[0], n = A.shape[1], retval
+	cdef np.ndarray[np.double_t,ndim=1]     real = np.zeros((n,),dtype=np.double)
+	cdef np.ndarray[np.double_t,ndim=1]     imag = np.zeros((n,),dtype=np.double)
+	cdef np.ndarray[np.complex128_t,ndim=2] vecs = np.zeros((n,n),dtype=np.complex128)
+	# LAPACK overwrites the matrix: work on a copy, as the Python version leaves A untouched
+	A = A.copy()
+	retval = c_zeigen_cplx(&real[0],&imag[0],&vecs[0,0],&A[0,0],m,n)
+	if not retval == 0: raiseError('Problems computing eigenvalues!')
+	return real,imag,vecs
+
 @cr('math.eigen')
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def eigen(real[:,::1] A):
+def eigen(real_full[:,::1] A):
 	r'''
 	Eigenvalues and right eigenvectors of a square matrix.
 
@@ -748,12 +865,16 @@ def eigen(real[:,::1] A):
 		implements linalg.eig.
 
 	Args:
-		A (np.ndarray): Matrix A (M,M).
+		A (np.ndarray): Matrix A (M,M), real or complex.
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray]: Real part of the eigenvalues (M,), imaginary part of the eigenvalues (M,) and right eigenvectors (M,M), one per column.
 	'''
-	if real is double:
+	if real_full is np.complex128_t:
+		return _zeigen_cplx(A)
+	elif real_full is np.complex64_t:
+		return _ceigen_cplx(A)
+	elif real_full is double:
 		return _zeigen(A)
 	else:
 		return _ceigen(A)
@@ -1210,25 +1331,28 @@ cdef np.ndarray[np.complex128_t,ndim=2] _zconj(np.complex128_t[:,::1] A):
 @cython.wraparound(False)  # turn off negative index wrapping for entire function
 @cython.nonecheck(False)
 @cython.cdivision(True)    # turn off zero division check
-def conj(complexM A):
+def conj(fullM A):
 	r'''
 	Complex conjugate.
 
 	Args:
-		A (np.ndarray): Number, vector or matrix.
+		A (np.ndarray): Vector or matrix, real or complex.
 
 	Returns:
-		np.ndarray: Conjugate of A, with the shape of A.
+		np.ndarray: Conjugate of A (a copy for a real A), with the shape of A.
 	'''
 	# A vector is conjugated as a single row (1,N) and returned as a vector (N)
-	if complexM is np.complex128_t[:,::1]:
+	if fullM is np.complex128_t[:,::1]:
 		return _zconj(A)
-	elif complexM is np.complex64_t[:,::1]:
+	elif fullM is np.complex64_t[:,::1]:
 		return _cconj(A)
-	elif complexM is np.complex128_t[::1]:
+	elif fullM is np.complex128_t[::1]:
 		return _zconj(np.asarray(A).reshape(1,-1)).reshape(-1)
-	else:
+	elif fullM is np.complex64_t[::1]:
 		return _cconj(np.asarray(A).reshape(1,-1)).reshape(-1)
+	else:
+		# A real array is its own conjugate: return a copy, as numpy
+		return np.array(A,copy=True)
 
 @cython.initializedcheck(False)
 @cython.boundscheck(False) # turn off bounds-checking for entire function

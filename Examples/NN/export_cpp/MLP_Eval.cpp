@@ -15,14 +15,14 @@
             > cmake -S Examples/NN/export_cpp -B build_cpp -DCMAKE_PREFIX_PATH=$PWD/libtorch
             > cmake --build build_cpp
         4. Run, passing the results folder of step 1:
-            > ./build_cpp/MLP_Eval MLP_export_xfoil
+            > ./build_cpp/MLP_Eval out/MLP_export_xfoil
 
     The package runs on the device the model was exported on (CPU in this example).
     For CUDA, export the model on the GPU, download the CUDA libtorch and move the
     input tensor to torch::kCUDA before running the model.
 
     Authors: Arnau Miro
-    Last rev: 08/12/2026
+    Last rev: 22/12/2026
 */
 #include <cmath>
 #include <cstdio>
@@ -87,7 +87,7 @@ static Matrix to_matrix(const torch::Tensor &t) {
 
 
 int main(int argc,char **argv) {
-    const std::string resudir = (argc > 1) ? argv[1] : "MLP_export_xfoil";
+    const std::string resudir = (argc > 1) ? argv[1] : "out/MLP_export_xfoil";
     c10::InferenceMode mode; // No autograd during inference
 
     // Load the exported model and the scalers saved by pyLOM

@@ -7,8 +7,12 @@
 # uses to evaluate the model in C++ and compare it with Python.
 # Run it from the folder that holds DATA, then follow the steps in MLP_Eval.cpp.
 #
-# Last rev: 11/12/2026
-import os, numpy as np, torch
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
+
+import numpy as np, torch
 import pyLOM, pyLOM.NN
 
 # The exported package runs on the device of the model: CPU here, as MLP_Eval.cpp
@@ -16,15 +20,14 @@ device = pyLOM.NN.select_device("cpu")
 
 
 ## Parameters
-BASEDIR = './DATA'
-CASESTR = 'AIRFOIL'
-RESUDIR = 'MLP_export_xfoil'
-NREF    = 8 # Number of test points written for the comparison in C++
-pyLOM.NN.create_results_folder(RESUDIR)
+DATAFILE = os.path.join('DATA','AIRFOIL.h5') # set the path to AIRFOIL.h5
+OUTDIR   = os.path.join('out','MLP_export_xfoil')
+NREF     = 8 # Number of test points written for the comparison in C++
+pyLOM.NN.create_results_folder(OUTDIR)
 
 
 ## Load dataset and save the scalers, which C++ needs to scale the inputs and outputs
-d = pyLOM.Dataset.load(os.path.join(BASEDIR,f'{CASESTR}.h5'))
+d = pyLOM.Dataset.load(DATAFILE)
 
 input_scaler  = pyLOM.NN.MinMaxScaler()
 output_scaler = pyLOM.NN.MinMaxScaler()
@@ -37,8 +40,8 @@ dataset = pyLOM.NN.Dataset(
     snapshots_by_column=True
 )
 td_train, td_test = dataset.get_splits_by_parameters([0.8, 0.2])
-input_scaler.save(os.path.join(RESUDIR,'inputs_scaler.json'))
-output_scaler.save(os.path.join(RESUDIR,'outputs_scaler.json'))
+input_scaler.save(os.path.join(OUTDIR,'inputs_scaler.json'))
+output_scaler.save(os.path.join(OUTDIR,'outputs_scaler.json'))
 
 
 ## Define and train the model
@@ -74,7 +77,7 @@ pipeline.run()
 
 
 ## Export the model (AOTInductor package, the batch size may change at inference)
-model.export(os.path.join(RESUDIR,'model.pt2'))
+model.export(os.path.join(OUTDIR,'model.pt2'))
 pyLOM.pprint(0,'Model exported!')
 
 
@@ -85,7 +88,7 @@ with torch.no_grad():
     y_ref = model(x_ref.to(device)).cpu().numpy()
 X  = input_scaler.inverse_transform(x_ref.numpy())
 cp = output_scaler.inverse_transform([y_ref])[0]
-np.savetxt(os.path.join(RESUDIR,'reference.txt'),np.hstack([X,cp]),fmt='%.9e',header='x y Re AoA cp')
+np.savetxt(os.path.join(OUTDIR,'reference.txt'),np.hstack([X,cp]),fmt='%.9e',header='x y Re AoA cp')
 pyLOM.pprint(0,'Reference points:\n',np.hstack([X,cp]))
 
 pyLOM.cr_info()

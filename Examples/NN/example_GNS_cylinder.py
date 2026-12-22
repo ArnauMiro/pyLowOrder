@@ -1,24 +1,19 @@
 #!/usr/bin/env python
 #
-# Example of GNS for a cylinder dataset.
-# 
-# Parallel to example_MLP_xfoil_dataset.py / example_KAN_xfoil_dataset.py,
-# using cylinder train/test graph-ready files and the config-driven GNS interface.
-# 
-# Preprocessing assumptions
-# -------------------------
-# 1) Dataset split is expected to be done beforehand with:
-#    `Converters/tsuite_train_test_split.py`
-#    producing `CYLINDER_TRAIN.h5` and `CYLINDER_TEST.h5`.
-# 
-# 2) Graph handling in this example:
-#    - The graph is read from group `/GRAPH` inside `CYLINDER_TRAIN.h5`.
-#    - If `/GRAPH` does not exist there, the script creates the graph online
-#      from `CYLINDER.h5` using `Graph.from_pyLOM_mesh(...)`, stores it inside
-#      `CYLINDER_TRAIN.h5`, then continues.
+# Example of GNS for a cylinder dataset, with the config-driven GNS interface.
 #
-# Last revision: 23/04/2026
-import numpy as np
+# The configuration is in configs/example_GNS_cylinder_config.yaml:
+#   - datasets: the data file, and the fractions and the seed of the random split
+#     of its snapshots in training, validation and test.
+#   - model: graph_path is the file where this script saves the graph of the mesh,
+#     which the model reads. It is built on every run.
+#
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
+
+import numpy as np, torch
 import matplotlib.pyplot as plt
 
 from dataclasses import asdict
@@ -30,7 +25,7 @@ device = pyLOM.NN.select_device("cpu") # Force CPU for this example, if left in 
 
 
 # Load configuration
-cfg_path = '.configs/example_GNS_cylinder_config.yaml'
+cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),'configs','example_GNS_cylinder_config.yaml')
 cfg      = pyLOM.NN.load_yaml(cfg_path)
 
 exp_cfg       = cfg["experiment"]
@@ -40,26 +35,20 @@ model_section = cfg["model"]
 train_section = cfg["training"]
 
 # Resolve input/output paths
-train_ds_path = dset_cfg["train_ds"]
-test_ds_path  = dset_cfg["test_ds"]
-val_ds_path   = dset_cfg["val_ds"]
+dataset_path = Path(dset_cfg["dataset"])
+graph_path   = Path(model_section["graph_path"])
+results_path = Path(exp_cfg["results_path"])
+pyLOM.NN.create_results_folder(str(results_path))
+pyLOM.NN.create_results_folder(str(graph_path.parent),verbose=False)
 
-# For this example, graph provenance lives inside TRAIN dataset (/GRAPH group).
-graph_path   = train_ds_path
-results_path = exp_cfg["results_path"]
-required_dataset_paths = [train_ds_path, test_ds_path]
-if val_ds_path is not None:
-    required_dataset_paths.append(val_ds_path)
-
-# Build graph online (didactic path), overwrite /GRAPH in TRAIN file, then read it from HDF5.
-source_dataset = train_ds_path.with_name("CYLINDER.h5")
-pyLOM.pprint(0, f"Building graph from mesh in: {source_dataset}")
-mesh  = pyLOM.Mesh.load(str(source_dataset), mpio=False)
+# Build the graph from the mesh and save it in its own file
+pyLOM.pprint(0, f"Building graph from mesh in: {dataset_path}")
+mesh  = pyLOM.Mesh.load(str(dataset_path), mpio=False)
 graph = pyLOM.NN.Graph.from_pyLOM_mesh(mesh=mesh,device=device)
-graph.save(str(train_ds_path), mode="a")
-pyLOM.pprint(0, f"Graph stored in /GRAPH inside: {train_ds_path}")
+graph.save(str(graph_path), mode="w")
+pyLOM.pprint(0, f"Graph stored in: {graph_path}")
 
-# Build datasets
+# Build the dataset, one sample per snapshot, and split its snapshots
 mesh_shape = tuple(data_cfg["mesh_shape"]) if data_cfg.get("mesh_shape") is not None else (int(mesh.ncellsG),)
 
 inputs_scaler = None
@@ -102,19 +91,20 @@ ds_kwargs = {
     "channels_last": True,
 }
 
-td_train = pyLOM.Dataset.load(str(train_ds_path), **ds_kwargs)
-td_test  = pyLOM.Dataset.load(str(test_ds_path), **ds_kwargs)
-td_val   = pyLOM.Dataset.load(str(val_ds_path), **ds_kwargs) if val_ds_path is not None else None
+dataset   = pyLOM.NN.Dataset.load(str(dataset_path), **ds_kwargs)
+generator = torch.Generator().manual_seed(int(dset_cfg["seed"]))
+td_train, td_val, td_test = dataset.get_splits(dset_cfg["splits"], generator=generator)
+pyLOM.pprint(0, f"Snapshots: {len(td_train)} training, {len(td_val)} validation, {len(td_test)} test")
 
 # Build model and training config
 model_cfg = pyLOM.NN.dataclass_from_dict(pyLOM.NN.GNSModelConfig, model_section["config"], strict=True)
 train_cfg = pyLOM.NN.dataclass_from_dict(pyLOM.NN.GNSTrainingConfig, train_section, strict=True)
 
-model = pyLOM.NN.GNS.from_graph_path(config=model_cfg, graph_path=graph_path)
+model = pyLOM.NN.GNS.from_graph_path(config=model_cfg, graph_path=str(graph_path))
 
 pipeline = pyLOM.NN.Pipeline(
     train_dataset=td_train,
-    valid_dataset=td_val if td_val is not None else td_test,
+    valid_dataset=td_val,
     test_dataset=td_test,
     model=model,
     training_params={"config": train_cfg},
@@ -122,10 +112,10 @@ pipeline = pyLOM.NN.Pipeline(
 logs = pipeline.run()
 
 # Evaluate
-y_pred = pipeline.model.predict(td_test)
+y_pred = pipeline.model.predict(td_test, batch_size=train_cfg.dataloader.batch_size, node_batch_size=train_cfg.subgraph_loader.batch_size)
 y_true = td_test[:][1]
-y_true = td_test.inverse_scale_outputs(y_true)
-y_pred = td_test.inverse_scale_outputs(y_pred)
+y_true = dataset.inverse_scale_outputs(y_true)
+y_pred = dataset.inverse_scale_outputs(y_pred)
 
 y_true_np = np.asarray(y_true, dtype=np.float64)
 y_pred_np = np.asarray(y_pred, dtype=np.float64)

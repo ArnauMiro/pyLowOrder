@@ -4,7 +4,7 @@
 #
 # Dataset class, reader and reduction routines.
 #
-# Last rev: 30/07/2021
+# Last rev: 17/12/2026
 from __future__ import print_function, division
 
 import os, numpy as np
@@ -38,7 +38,7 @@ class Dataset(object):
 
 		Args:
 			xyz (np.ndarray, optional): Local point (or cell center) coordinates (npoints,ndim) (default: ``None``).
-			ptable (PartitionTable, optional): Partition table of the data (default: ``None``).
+			ptable (PartitionTable, optional): Partition table of the data (default: ``None``, one partition with all the points).
 			vars (dict, optional): Variables, ``{'name': {'idim': int, 'value': np.ndarray}}``; idim is the axis of the fields, after the points, that the variable spans (default: ``None``, no variables).
 			order (np.ndarray, optional): Global index of each local point; 0 to npoints-1 when None (default: ``None``).
 			point (bool, optional): Whether the data is on points (True) or cells (False) (default: ``True``).
@@ -47,9 +47,9 @@ class Dataset(object):
 		self._xyz      = xyz
 		self._vardict  = {} if vars is None else vars # a {} default would be shared by every Dataset
 		self._fieldict = kwargs
-		self._ptable   = ptable
+		self._ptable   = PartitionTable.new(1,xyz.shape[0],xyz.shape[0]) if ptable is None else ptable # serial, one partition
 		self._order    = np.arange(xyz.shape[0]) if order is None else order
-		self._point    = point
+		self._point    = bool(point) # the h5 files store it as an integer
 
 	def __len__(self):
 		r'''
@@ -68,7 +68,7 @@ class Dataset(object):
 			var    = self.vars[key]['value']
 			nanstr = ' (has NaNs) ' if np.any(np.isnan(var)) else ' '
 			s     += '  > ' + key + nanstr + ' - max = ' + str(np.nanmax(var)) + ', min = ' + str(np.nanmin(var)) + '\n'
-		s += 'and %d fields with %d points:\n' % (len(self.fieldnames),len(self))
+		s += 'and %d fields with %d %s:\n' % (len(self.fieldnames),len(self),'points' if self.point else 'cells')
 		for key in self.fieldnames:
 			field  = self.fields[key]['value']
 			nanstr = ' (has NaNs) ' if np.any(np.isnan(field)) else ' '
@@ -416,6 +416,61 @@ class Dataset(object):
 				X[ifield:nfields*npoints:nfields] = v['value'][idim:v['ndim']*npoints:v['ndim']].astype(dtype)
 				ifield += 1
 		return X
+
+	def point_weights(self,ndim=1,dtype=np.double):
+		r'''
+		Weight 1/k of each row of a field, with k the number of ranks that hold the point.
+
+		Point data repeats the points on the boundaries between partitions on every rank
+		that holds them; pass these weights as W to the reduced order models (times any
+		other weight) to count every point once. All ones for cell data and in serial. The
+		points are identified by their global index (ordering), so a dataset built in
+		parallel needs the order argument. Collective: every rank must call it.
+
+		Args:
+			ndim (int, optional): Rows per point, the components of the field (default: ``1``).
+			dtype (np.dtype, optional): Data type of the weights, that of the data (default: ``np.double``).
+
+		Returns:
+			np.ndarray: Weight of each local row (npoints*ndim,).
+		'''
+		if not self.point: return np.ones((len(self)*ndim,),dtype=dtype)
+		return self.partition_table.shared_points(self.ordering,ndim)[0].astype(dtype)
+
+	def owned_points(self,ndim=1):
+		r'''
+		Rows of a field owned by this rank: a point repeated on several ranks is owned by the lowest one.
+
+		Keeping the owned rows counts every point once in the error metrics, the gathers
+		and the reduced order models. All true for cell data and in serial. Collective:
+		every rank must call it.
+
+		Args:
+			ndim (int, optional): Rows per point, the components of the field (default: ``1``).
+
+		Returns:
+			np.ndarray: Whether this rank owns each local row (npoints*ndim,).
+		'''
+		if not self.point: return np.ones((len(self)*ndim,),dtype=bool)
+		return self.partition_table.shared_points(self.ordering,ndim)[1]
+
+	def unmask_points(self,values,ndim=1):
+		r'''
+		Rows of all the local points from the rows of the owned points: the inverse of keeping the owned rows.
+
+		Each repeated point gets the rows of the rank that owns it, for example to turn
+		modes computed on the owned rows into a field of the dataset. Returns the values
+		as they are for cell data. Collective: every rank must call it.
+
+		Args:
+			values (np.ndarray): Rows of the owned points, in local order (nowned*ndim,...).
+			ndim (int, optional): Rows per point, the components of the field (default: ``1``).
+
+		Returns:
+			np.ndarray: Rows of all the local points (npoints*ndim,...).
+		'''
+		if not self.point: return values
+		return self.partition_table.unmask_points(values,self.ordering,ndim)
 
 	@cr('Dataset.save')
 	def save(self,fname,**kwargs):

@@ -14,6 +14,7 @@
 
 from abc import ABC, abstractmethod
 
+import math
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
@@ -184,7 +185,7 @@ class PINN(ABC):
             **kwargs: Additional keyword arguments.
 
         Returns:
-            dict: The training logs.
+            dict: The training logs: ``loss_from_pde``, ``loss_from_data_and_bc`` and ``total_loss`` at every optimizer step and, with ``eval_dataset``, ``test_loss`` at the end of every epoch with ``test_loss_step``, the number of optimizer steps done when it was computed.
 
         """
         logs = (
@@ -203,6 +204,8 @@ class PINN(ABC):
             test_data_loader = self._get_dataloader(eval_dataset, batch_size)
             if "test_loss" not in logs:
                 logs["test_loss"] = []
+            if "test_loss_step" not in logs:
+                logs["test_loss_step"] = []
 
         optimizer = optimizer_class(self.model.parameters(), **optimizer_params)
         if lr_scheduler_class is not None:
@@ -255,6 +258,7 @@ class PINN(ABC):
                     losses = self.compute_loss(x_batch, y_batch, boundary_conditions)
                     test_loss += sum(losses).item()
                 logs["test_loss"].append(test_loss / len(test_data_loader))
+                logs["test_loss_step"].append(len(logs["total_loss"])) # an L-BFGS epoch has many steps
                 self.model.train()
 
         return logs
@@ -301,10 +305,16 @@ class PINN(ABC):
         plt.plot(logs["loss_from_data_and_bc"], label="Data Conditions and BC Loss")
         plt.plot(logs["total_loss"], label="Total Loss")
         if "test_loss" in logs and len(logs["test_loss"]) != 0:
-            total_epochs = len(logs["test_loss"]) 
-            total_iters = len(logs["total_loss"]) 
-            iters_per_epoch = total_iters // total_epochs
-            plt.plot(np.arange(iters_per_epoch + total_iters % total_epochs, total_iters+1, step=iters_per_epoch), logs["test_loss"], label="Test Loss")
+            steps = logs.get("test_loss_step", [])
+            if len(steps) == len(logs["test_loss"]):
+                # each test loss at the last optimizer step before it
+                plt.plot(np.asarray(steps) - 1, logs["test_loss"], label="Test Loss")
+            else:
+                # logs without test_loss_step: assume the same number of steps per epoch
+                total_epochs = len(logs["test_loss"])
+                total_iters = len(logs["total_loss"])
+                iters_per_epoch = total_iters // total_epochs
+                plt.plot(np.arange(iters_per_epoch + total_iters % total_epochs, total_iters+1, step=iters_per_epoch), logs["test_loss"], label="Test Loss")
         plt.xlabel("Iteration")
         plt.ylabel("Loss")
         plt.yscale("log")
@@ -442,11 +452,11 @@ class BurgersPINN(PINN):
     Args:
         neural_net (torch.nn.Module): The neural network model.
         device (str): The device to run the model on (e.g., 'cpu', 'cuda').
-        viscosity (float, optional): The viscosity coefficient (default: ``0.01``).
+        viscosity (float, optional): The viscosity coefficient :math:`\nu` (default: ``0.01/pi``, the case of Raissi et al. 2019 with a shock at :math:`x = 0`).
     """
     _PARAMS = ('viscosity',)
 
-    def __init__(self, neural_net, device, viscosity=0.01):
+    def __init__(self, neural_net, device, viscosity=0.01/math.pi):
         super().__init__(neural_net, device)
         self.viscosity = viscosity
 
@@ -467,7 +477,7 @@ class BurgersPINN(PINN):
         u_x = torch.autograd.grad(u, x, grad_outputs=torch.ones_like(u), create_graph=True)[0]
         u_xx = torch.autograd.grad(u_x, x, grad_outputs=torch.ones_like(u_x), create_graph=True)[0]
 
-        f = u_t + u * u_x - (self.viscosity / torch.pi) * u_xx
+        f = u_t + u * u_x - self.viscosity * u_xx
 
         return (f ** 2).mean()
 

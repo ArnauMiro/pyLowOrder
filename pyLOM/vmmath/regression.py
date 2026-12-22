@@ -10,7 +10,7 @@ from __future__ import print_function, division
 import numpy as np
 
 from ..utils.gpu import cp
-from .maths      import transpose, matmul, inv
+from .maths      import dagger, matmul, inv
 from ..utils     import cr_nvtx as cr
 
 
@@ -20,31 +20,31 @@ def least_squares(A,b):
 	r'''
 	Least squares solution of A x = b from the normal equations.
 
-	Computes x = (A^T A)^-1 A^T b.
+	Computes x = (A^H A)^-1 A^H b, with A^H the conjugate transpose (A^T for a real A).
 
 	Args:
-		A (np.ndarray): Matrix A (M,N), with full column rank.
+		A (np.ndarray): Matrix A (M,N), real or complex, with full column rank.
 		b (np.ndarray): Right hand side (M,).
 
 	Returns:
 		np.ndarray: Solution x (N,).
 	'''
-	A_t = transpose(A)
+	A_t = dagger(A) # conjugate transpose, the transpose for a real A
 	normal_matrix = matmul(A_t, A)
 	inv_normal_matrix = inv(normal_matrix)
 	A_t_b = matmul(A_t, b)
 	return matmul(inv_normal_matrix, A_t_b)
 	
-@cr('math.ridge_regresion')
-def ridge_regresion(A,b,lam):
+@cr('math.ridge_regression')
+def ridge_regression(A,b,lam):
 	r'''
 	Ridge regression: least squares with a Tikhonov penalty.
 
-	Minimizes ||A x - b||^2 + lam ||x||^2 by solving the least squares problem of
+	Minimizes ``||A x - b||^2 + lam ||x||^2`` by solving the least squares problem of
 	A stacked over sqrt(lam) I.
 
 	Args:
-		A (np.ndarray): Matrix A (M,N).
+		A (np.ndarray): Matrix A (M,N), real or complex.
 		b (np.ndarray): Right hand side (M,).
 		lam (float): Regularization weight.
 

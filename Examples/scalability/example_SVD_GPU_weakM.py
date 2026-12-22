@@ -1,5 +1,5 @@
-#!/bin/env python
-# 
+#!/usr/bin/env python
+#
 # Test pyLOM multi-gpu using cupy
 # Efficiency test, all GPUs have the same size matrix
 #
@@ -16,12 +16,13 @@
 ######## M = 2e6, N = 1000
 #
 #### Add any other tested machine ####
-# Last revision: 26/02/2025
-from __future__ import print_function, division
+# Last revision: 22/12/2026
+import sys
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
 import numpy as np, cupy as cp
 import pyLOM
-import sys
 
 from pyLOM.utils.mpi import MPI_SIZE
 

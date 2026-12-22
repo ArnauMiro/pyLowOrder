@@ -4,7 +4,7 @@
 #
 # POD general utilities.
 #
-# Last rev: 29/10/2021
+# Last rev: 15/12/2026
 from __future__ import print_function, division
 
 import numpy as np
@@ -80,7 +80,7 @@ def load(fname:str,vars:list=['U','S','V'],nmod:int=-1,ptable:PartitionTable=Non
 	return io.h5_load_POD(fname,vars,nmod,ptable)
 
 @cr('POD.cluster')
-def coherent_modes(V:np.ndarray, time:np.ndarray, divide_variance:bool=False, ncomp:int=1, confidence:bool=0.8):
+def coherent_modes(V:np.ndarray, time:np.ndarray, divide_variance:str='none', ncomp:int=1, confidence:bool=0.8):
 	r'''
 	Split the POD modes into coherent and non coherent ones.
 
@@ -94,7 +94,7 @@ def coherent_modes(V:np.ndarray, time:np.ndarray, divide_variance:bool=False, nc
 	Args:
 		V (np.ndarray): Temporal coefficients (K,N).
 		time (np.ndarray): Instants of the snapshots (N,).
-		divide_variance (bool, optional): Divide the spectra by their variance in the PCA (default: ``False``).
+		divide_variance (str, optional): Scaling of the spectra in the PCA, as in :func:`pyLOM.PCA.run`: ``'none'``, ``'std'`` or ``'var'`` (default: ``'none'``).
 		ncomp (int, optional): Number of PCA components in the T2 score (default: ``1``).
 		confidence (float, optional): Confidence level of the T2 limit (default: ``0.8``).
 

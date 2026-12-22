@@ -5,9 +5,12 @@
 #   2) Read mesh (group MESH) as pyLOM.Mesh
 #   3) Build Graph from mesh
 #   4) Print basic graph stats
-#   5) Save graph as CYLINDER_GRAPH.h5 in the same folder
+#   5) Save the mesh and the graph as CYLINDER_GRAPH.h5 in the output folder
 #
-# Last revision: 23/04/2026
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
 import pyLOM, pyLOM.NN
 
@@ -15,8 +18,10 @@ device = pyLOM.NN.select_device("cpu") # Force CPU for this example, if left in 
 
 
 ## Parameters
-DATAFILE  = './DATA/CYLINDER.h5'
-GRAPHFILE = './DATA/CYLINDER_GRAPH.h5'
+DATAFILE  = os.path.join('DATA','CYLINDER.h5') # set the path to CYLINDER.h5
+OUTDIR    = 'out'
+GRAPHFILE = os.path.join(OUTDIR,'CYLINDER_GRAPH.h5')
+pyLOM.NN.create_results_folder(OUTDIR)
 
 # Load mesh
 mesh = pyLOM.Mesh.load(DATAFILE)
@@ -33,4 +38,6 @@ pyLOM.pprint(0,f"Edge features: {list(graph.edge_features_dict.keys())}")
 
 mesh.save(GRAPHFILE,mode="w")
 graph.save(GRAPHFILE,mode="a")
-print(f"Saved graph: {GRAPHFILE}")
+pyLOM.pprint(0,f"Saved graph: {GRAPHFILE}")
+
+pyLOM.cr_info()
