@@ -4,7 +4,7 @@
 # Run SHRED on the cylinder dataset: random sensors, POD of the training
 # snapshots, a short fit of two sensor configurations, and a save/load round trip.
 #
-# Last revision: 25/11/2026
+# Last revision: 22/12/2026
 import sys, os, numpy as np, torch
 import pyLOM, pyLOM.NN
 
@@ -36,9 +36,12 @@ sens_test = sensors.mask_field(VARIABLES[0], teidx)
 
 
 ## POD of the training snapshots, validation and test projected on its modes
-PSI,S,V = pyLOM.POD.run(d.mask_field(VARIABLES[0], tridx),remove_mean=True,method='randomized',r=8,q=3,seed=SEED)
+X_trai  = d.mask_field(VARIABLES[0], tridx)
+X_mean  = pyLOM.math.temporal_mean(X_trai) # training mean, also removed from the validation and test snapshots
+PSI,S,V = pyLOM.POD.run(X_trai,remove_mean=True,method='randomized',r=8,q=3,seed=SEED)
 def project(X):
-	return pyLOM.math.matmul(pyLOM.math.diag(1/S), pyLOM.math.matmulp(pyLOM.math.transpose(PSI), X))
+	Xf = pyLOM.math.subtract_mean(X, X_mean)
+	return pyLOM.math.matmul(pyLOM.math.diag(1/S), pyLOM.math.matmulp(pyLOM.math.transpose(PSI), Xf))
 pod_trai = V.astype(np.float32)
 pod_vali = project(d.mask_field(VARIABLES[0], vaidx)).astype(np.float32)
 pod_test = project(d.mask_field(VARIABLES[0], teidx)).astype(np.float32)

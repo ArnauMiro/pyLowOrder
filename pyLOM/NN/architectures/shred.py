@@ -6,7 +6,7 @@
 #
 # Williams, J. P., Zahn, O., & Kutz, J. N. (2023). Sensing with shallow recurrent decoder networks. arXiv preprint arXiv:2301.12011.
 #
-# Last rev: 08/12/2026
+# Last rev: 22/12/2026
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its
@@ -252,8 +252,9 @@ class SHRED(nn.Module):
 				break
 
 		self.load_state_dict(best_params)
-		train_error = self._mre(train_out, self(train_in), mod_scale)
-		valid_error = self._mre(valid_out, self(valid_in), mod_scale)
+		with torch.no_grad():
+			train_error = self._mre(train_out, self(train_in), mod_scale)
+			valid_error = self._mre(valid_out, self(valid_in), mod_scale)
 		pprint(0, "Training done: Training loss = %.2f Validation loss = %.2f \r" % (train_error*100, valid_error*100), flush=True)
 
 	def export(self,path:str,example_input:torch.Tensor,dynamic_batch:bool=True,aot:bool=True) -> str:

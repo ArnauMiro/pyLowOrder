@@ -3,7 +3,7 @@
 # Example of POD to reduce dimensionality for SHRED architecture.
 # This example can be run in parallel with any number of processors.
 #
-# Last revision: 04/02/2026
+# Last revision: 22/12/2026
 from __future__ import print_function, division
 
 import mpi4py
@@ -56,17 +56,18 @@ dsens.save('sensors.h5', nopartition=True, mode='w')
 for var in VARLIST:
     ## Fetch training dataset and compute POD
     Xtrai   = d.mask_field(var, tridx)
+    mean    = pyLOM.math.temporal_mean(Xtrai) # training mean, also removed from the validation and test snapshots
     PSI,S,V = pyLOM.POD.run(Xtrai,remove_mean=True,method='randomized',r=8,q=3)
     ## Save POD modes for training of each variable
     pyLOM.POD.save('POD_trai_%s.h5'%var,PSI,S,V,d.partition_table,nvars=1,pointData=d.point)
     ## Fetch validation dataset and project POD modes
-    Xvali   = d.mask_field(var, vaidx)
+    Xvali   = pyLOM.math.subtract_mean(d.mask_field(var, vaidx), mean)
     proj    = pyLOM.math.matmulp(pyLOM.math.transpose(PSI), Xvali)
     Vvali   = pyLOM.math.matmul(pyLOM.math.diag(1/S), proj)
     ## Save POD projection of validation data of each variable
     pyLOM.POD.save('POD_vali_%s.h5'%var,None,None,Vvali,d.partition_table,nvars=1,pointData=d.point)
     ## Fetch test dataset and project POD modes
-    Xtest   = d.mask_field(var, teidx)
+    Xtest   = pyLOM.math.subtract_mean(d.mask_field(var, teidx), mean)
     proj    = pyLOM.math.matmulp(pyLOM.math.transpose(PSI), Xtest)
     Vtest   = pyLOM.math.matmul(pyLOM.math.diag(1/S), proj)
     ## Save POD projection of validation data of each variable

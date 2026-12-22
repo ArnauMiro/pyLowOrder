@@ -3,7 +3,7 @@
 # Example of POD to reduce dimensionality for SHRED architecture.
 # This example must be run in serial, preferably on GPUs.
 #
-# Last revision: 25/11/2026
+# Last revision: 22/12/2026
 from __future__ import print_function, division
 
 import os, numpy as np, torch
@@ -72,12 +72,14 @@ full_pod[:,mask_vali] = pod_vali
 full_pod[:,mask_test] = pod_test
 
 
-## Build SHRED architecture
-shred   = pyLOM.NN.SHRED(output_size, device, nsens, nconfigs=nconfigs)
+## Draw the sensors of each configuration
+configs = pyLOM.NN.SHRED(output_size, device, nsens, nconfigs=nconfigs).configs
 
 
 ## Fit all SHRED configurations using the data from the sensors
-for kk, mysensors in enumerate(shred.configs):
+for kk, mysensors in enumerate(configs):
+    # New network, otherwise it would start from the weights of the previous configuration
+    shred  = pyLOM.NN.SHRED(output_size, device, nsens)
     # Get the sensor values for the training, validation and test
     mytrai = sens_trai[mysensors,:]
     myvali = sens_vali[mysensors,:]

@@ -3,7 +3,7 @@
 # Example of POD to reduce dimensionality for SHRED architecture.
 # This example must be run in serial, preferably on GPUs.
 #
-# Last revision: 25/11/2026
+# Last revision: 22/12/2026
 from __future__ import print_function, division
 
 import numpy as np, torch
@@ -88,9 +88,10 @@ for kk in range(nconfigs):
     # Load the POD scaler of that SHRED to transform POD data
     podscale = pyLOM.NN.MinMaxScaler(column=True)
     podscale = podscale.load(saved['podscale_path'])
-    outres[:,:,kk] = podscale.inverse_transform(output)
+    pred = podscale.inverse_transform(output)
+    outres[:,:,kk] = pred
     # Compute mean relative error
-    MRE[:,kk] = pyLOM.math.MRE_array(full_pod, outres[:,:,kk])
+    MRE[:,kk] = pyLOM.math.MRE_array(full_pod, pred)
 
 
 ## Compute reconstruction statistics
