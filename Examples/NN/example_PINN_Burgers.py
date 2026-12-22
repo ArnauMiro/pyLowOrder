@@ -107,20 +107,22 @@ burgers_pinn.plot_training_logs(model_logs)
 plt.savefig(os.path.join(RESUDIR, 'adam_train_test_loss.png'))
 
 # Train the model with L-BFGS to improve the results
+# With the strong Wolfe line search the first step is usually 1: a much smaller one stalls L-BFGS
 lbfgs_params = {
-    'lr': 0.01,
-    'max_iter': 12000,
-    'max_eval': 10000,
-    'history_size': 200,
-    'tolerance_grad': 1e-12,
-    'tolerance_change': 0.5 * np.finfo(float).eps,
+    'lr': 1.0,
+    'max_iter': 15000,
+    'max_eval': 20000,
+    'history_size': 50,
+    'tolerance_grad': 1e-9,
+    'tolerance_change': 1e-12,
     'line_search_fn': 'strong_wolfe'
 }
 training_params = {
     'optimizer_class': torch.optim.LBFGS,
     'optimizer_params': lbfgs_params,
     'loaded_logs': model_logs,
-    'epochs': 1,
+    'epochs': 1, # L-BFGS runs all its iterations in one epoch
+    'update_logs_steps': 0, # otherwise it prints every iteration
     'boundary_conditions': [initial_bc, boundary_bc],
 }
 
