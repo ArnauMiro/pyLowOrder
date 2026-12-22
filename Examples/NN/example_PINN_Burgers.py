@@ -1,3 +1,5 @@
+#!/usr/bin/env python
+#
 # Example of PINN on Burgers equation.
 # The PDE is:
 #   u_t + u * u_x - (0.01/pi) * u_xx = 0, x in [-1, 1], t in [0, 1]
@@ -5,17 +7,19 @@
 #   u(0, x) = -sin(pi * x), x in [-1, 1]
 # and boundary conditions:
 #   u(t, -1) = u(t, 1) = 0, t in [0, 1]
+#
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
-
-import os, numpy as np
-import matplotlib.pyplot as plt
-import torch
+import numpy as np, torch, matplotlib.pyplot as plt
 import pyLOM, pyLOM.NN
 
 
 device = 'cpu'
-RESUDIR = 'PINN_Burgers'
-pyLOM.NN.create_results_folder(RESUDIR)
+OUTDIR = os.path.join('out','PINN_Burgers')
+pyLOM.NN.create_results_folder(OUTDIR)
 
 # Define the domain and the amount of points to sample
 POINTS_ON_X = 256
@@ -25,7 +29,7 @@ t = np.linspace(0, 1, POINTS_ON_T)
 x = np.linspace(-1, 1, POINTS_ON_X)
 T, X = np.meshgrid(t, x)
 
-idx = np.random.choice(X.flatten().shape[0], num_train_simulations, replace=False)
+idx = np.random.default_rng(42).choice(X.size, num_train_simulations, replace=False)
 TX = np.concatenate([T.reshape(-1, 1), X.reshape(-1, 1)], axis=1)
 TX = torch.tensor(TX).float()
 train_TX = TX[idx]
@@ -104,7 +108,7 @@ pipeline_adam = pyLOM.NN.Pipeline(
 )
 model_logs = pipeline_adam.run()
 burgers_pinn.plot_training_logs(model_logs)
-plt.savefig(os.path.join(RESUDIR, 'adam_train_test_loss.png'))
+plt.savefig(os.path.join(OUTDIR, 'adam_train_test_loss.png'))
 
 # Train the model with L-BFGS to improve the results
 # With the strong Wolfe line search the first step is usually 1: a much smaller one stalls L-BFGS
@@ -135,15 +139,13 @@ pipeline_lbfgs = pyLOM.NN.Pipeline(
 )
 model_logs = pipeline_lbfgs.run()
 burgers_pinn.plot_training_logs(model_logs)
-plt.savefig(os.path.join(RESUDIR, 'lbfgs_train_test_loss.png'))
+plt.savefig(os.path.join(OUTDIR, 'lbfgs_train_test_loss.png'))
 pyLOM.pprint(0, f"Residual: {model_logs['test_loss'][-1]}")
 
-print("Saving model")
-burgers_pinn.save(os.path.join(RESUDIR, 'burgers_pinn.pt'))
-print("Model saved")
-burgers_pinn_loaded = pyLOM.NN.BurgersPINN.load(os.path.join(RESUDIR, 'burgers_pinn.pt'), device=device)
-
-print("Model loaded")
+burgers_pinn.save(os.path.join(OUTDIR, 'burgers_pinn.pt'))
+pyLOM.pprint(0, 'Model saved')
+burgers_pinn_loaded = pyLOM.NN.BurgersPINN.load(os.path.join(OUTDIR, 'burgers_pinn.pt'), device=device)
+pyLOM.pprint(0, 'Model loaded')
 
 # Predict and plot the results
 u = burgers_pinn.predict(test_dataset).reshape(POINTS_ON_X, POINTS_ON_T)
@@ -154,8 +156,7 @@ plt.title('Predicted')
 plt.xlabel('t')
 plt.ylabel('x')
 plt.colorbar()
-plt.savefig(os.path.join(RESUDIR, 'predicted.png'))
-plt.show()
+plt.savefig(os.path.join(OUTDIR, 'predicted.png'))
 
 num_time_snapshots = 3
 x = torch.linspace(-1, 1, 256).reshape(-1, 1)
@@ -169,7 +170,7 @@ for i in range(num_time_snapshots):
     axs[i].plot(x, u_instant_t, '.', label='Predicted')
     axs[i].legend()
 
-plt.savefig(os.path.join(RESUDIR, 'time_snapshots.png'))
-plt.show()
+plt.savefig(os.path.join(OUTDIR, 'time_snapshots.png'))
 
 pyLOM.cr_info()
+pyLOM.show_plots()

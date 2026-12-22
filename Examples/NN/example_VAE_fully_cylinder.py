@@ -2,13 +2,12 @@
 #
 # Example of 2D-fully connected VAE.
 #
-# Last revision: 07/11/2025
-from __future__ import print_function, division
-
+# Last revision: 22/12/2026
+import os
 import mpi4py
 mpi4py.rc.recv_mprobe = False
 
-import os, numpy as np
+import numpy as np
 import pyLOM, pyLOM.NN
 
 
@@ -27,11 +26,9 @@ activations            = [pyLOM.NN.elu()]*len(hidden_layer_sizes_enc)
 
 
 ## Load pyLOM dataset and set up results output
-BASEDIR = './DATA/'
-CASESTR = 'CYLINDER'
-DSETDIR = os.path.join(BASEDIR,f'{CASESTR}.h5')
-RESUDIR = 'vae_beta_%.2e_ld_%i' % (beta, lat_dim)
-pyLOM.NN.create_results_folder(RESUDIR)
+DATAFILE = os.path.join('DATA','CYLINDER.h5') # set the path to CYLINDER.h5
+OUTDIR   = os.path.join('out','VAE_fully_cylinder_beta_%.2e_ld_%i' % (beta, lat_dim))
+pyLOM.NN.create_results_folder(OUTDIR)
 
 
 ## Mesh size (HARDCODED BUT MUST BE INCLUDED IN PYLOM DATASET)
@@ -41,8 +38,8 @@ in_size = n0w*n0h
 
 
 ## Create a torch dataset
-m    = pyLOM.Mesh.load(DSETDIR)
-d    = pyLOM.Dataset.load(DSETDIR,ptable=m.partition_table)
+m    = pyLOM.Mesh.load(DATAFILE)
+d    = pyLOM.Dataset.load(DATAFILE,ptable=m.partition_table)
 u_x  = d['VELOX']
 u_m  = pyLOM.math.temporal_mean(u_x)
 u_xm = pyLOM.math.subtract_mean(u_x, u_m)
@@ -66,7 +63,7 @@ pipeline = pyLOM.NN.Pipeline(
         "epochs": 10,
         "lr": 1e-4,
         "betasch": betasch,
-        "BASEDIR": RESUDIR
+        "BASEDIR": OUTDIR
     },
 )
 pipeline.run()
@@ -76,12 +73,12 @@ rec = model.reconstruct(td)
 
 
 ## Fine-tuning process
-RESUDIR_FT = os.path.join(RESUDIR, f"ft_vae_beta_{beta}_{lat_dim}")
-pyLOM.NN.create_results_folder(RESUDIR_FT)
+OUTDIR_FT = os.path.join(OUTDIR, f"ft_vae_beta_{beta}_{lat_dim}")
+pyLOM.NN.create_results_folder(OUTDIR_FT)
 
 td_ft   = pyLOM.NN.Dataset((u_xm,), (in_size,), squeeze_last_dim=False)
 
-z = model.latent_space(td_ft).cpu().numpy()
+z = model.latent_space(td_ft, sample=False).cpu().numpy() # means of the latent variables, without the sampling noise
 z_noisy = z + 10*np.random.rand(z.shape[0], z.shape[1], z.shape[2])  # Add noise to simulate regression prediction
 
 dataset_train = np.concatenate((z_noisy, td_ft), axis=-1)
@@ -92,12 +89,11 @@ dataloader_params = {
             "pin_memory": True,
         }
 
-model.fine_tune(train_dataset=dataset_train, eval_dataset=dataset_train, epochs=10, shape_=td_ft.shape, BASEDIR=RESUDIR_FT, **dataloader_params)
+model.fine_tune(train_dataset=dataset_train, eval_dataset=dataset_train, epochs=10, shape_=td_ft.shape, BASEDIR=OUTDIR_FT, **dataloader_params)
 
-ls = model.latent_space(td)
+ls = model.latent_space(td, sample=False) # as in reconstruct, to compare them
 rec_ft = model.decode(ls)
 
-pyLOM.pprint(0, np.abs(td[0].numpy()-rec[:, :, 0]).mean())
-pyLOM.pprint(0, np.abs(td[0].numpy()-rec_ft[:, :, 0]).mean())
+pyLOM.pprint(0, 'Mean absolute error of the first snapshot: %.3e, after fine-tuning: %.3e' % (np.abs(td[0].numpy()-rec[:, :, 0]).mean(),np.abs(td[0].numpy()-rec_ft[:, :, 0]).mean()))
 
 pyLOM.cr_info()

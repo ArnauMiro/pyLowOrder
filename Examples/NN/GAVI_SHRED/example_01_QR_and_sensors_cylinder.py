@@ -16,7 +16,7 @@ import pyLOM, pyLOM.NN
 DATAFILE = os.path.join('DATA','CYLINDER.h5') # set the path to CYLINDER.h5
 VARLIST  = ['VELOX','VELOY']                  # Components of the velocity, in the order they are interleaved in VELOC
 SENSVAR  = 'VELOX'                            # Variable measured by the sensors
-OUTDIR   = 'out'
+OUTDIR   = os.path.join('out','GAVI_SHRED')
 SEED     = 42                                 # Seed of the split, the sensors and the QR, -1 for a random one
 
 

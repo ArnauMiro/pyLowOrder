@@ -17,7 +17,7 @@ device = pyLOM.NN.select_device() # Automatically select the device
 ## Parameters
 VARLIST    = ['VELOX','VELOY'] # Variables of the autoencoder
 SENSVAR    = 'VELOX'           # Variable measured by the sensors
-OUTDIR     = 'out'
+OUTDIR     = os.path.join('out','GAVI_SHRED')
 latent_dim = 2                 # Number of latent variables
 nconfigs   = 10                # Number of groups of sensors
 

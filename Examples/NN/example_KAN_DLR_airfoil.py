@@ -1,10 +1,13 @@
 #!/usr/bin/env python
 #
-# Example of Kan.
+# Example of KAN with the NLR7301 airfoil dataset.
 #
-# Last revision: 08/01/2024
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
-import os, torch, numpy as np, matplotlib.pyplot as plt
+import numpy as np, torch, matplotlib.pyplot as plt
 import pyLOM, pyLOM.NN
 
 seed = 19
@@ -71,16 +74,15 @@ device = pyLOM.NN.select_device("cpu") # Force CPU for this example, if left in 
 
 
 ## Load datasets and set up the results output
-BASEDIR = './DATA'
-CASESTR = 'NLR7301'
-RESUDIR = 'KAN_DLR_airfoil'
-pyLOM.NN.create_results_folder(RESUDIR)
+DATADIR = 'DATA' # set the path to the folder with NLR7301_TRAIN.h5, NLR7301_TEST.h5 and NLR7301_VAL.h5
+OUTDIR  = os.path.join('out','KAN_DLR_airfoil')
+pyLOM.NN.create_results_folder(OUTDIR)
 
 input_scaler  = pyLOM.NN.MinMaxScaler()
 output_scaler = pyLOM.NN.MinMaxScaler()
-td_train = load_dataset(os.path.join(BASEDIR,f'{CASESTR}_TRAIN.h5'),input_scaler,output_scaler)
-td_test  = load_dataset(os.path.join(BASEDIR,f'{CASESTR}_TEST.h5'),input_scaler,output_scaler)
-td_val   = load_dataset(os.path.join(BASEDIR,f'{CASESTR}_VAL.h5'),input_scaler,output_scaler)
+td_train = load_dataset(os.path.join(DATADIR,'NLR7301_TRAIN.h5'),input_scaler,output_scaler)
+td_test  = load_dataset(os.path.join(DATADIR,'NLR7301_TEST.h5'),input_scaler,output_scaler)
+td_val   = load_dataset(os.path.join(DATADIR,'NLR7301_VAL.h5'),input_scaler,output_scaler)
 
 # if we want to split by flight conditions instead of using the provided split, we can do the following
 dataset = td_train + td_test + td_val
@@ -116,7 +118,7 @@ training_params = {
     },
     "scheduler_step_on_epoch": False,
     "max_norm_grad": 0.5,
-    "save_logs_path":RESUDIR,
+    "save_logs_path":OUTDIR,
 }
 
 pipeline = pyLOM.NN.Pipeline(
@@ -131,8 +133,8 @@ training_logs = pipeline.run()
 
 
 ## check saving and loading the model
-pipeline.model.save(os.path.join(RESUDIR,"model.pth"))
-model = pyLOM.NN.KAN.load(os.path.join(RESUDIR, "model.pth"))
+pipeline.model.save(os.path.join(OUTDIR,"model.pth"))
+model = pyLOM.NN.KAN.load(os.path.join(OUTDIR, "model.pth"))
 # to predict from a dataset
 preds = model.predict(td_test, batch_size=256)
 # to predict from a tensor
@@ -147,8 +149,8 @@ evaluator = pyLOM.NN.RegressionEvaluator()
 evaluator(scaled_y, scaled_preds)
 evaluator.print_metrics()
 
-true_vs_pred_plot(scaled_y, scaled_preds, os.path.join(RESUDIR, 'true_vs_pred.png'))
-plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], os.path.join(RESUDIR, 'train_test_loss.png'))
+true_vs_pred_plot(scaled_y, scaled_preds, os.path.join(OUTDIR, 'true_vs_pred.png'))
+plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], os.path.join(OUTDIR, 'train_test_loss.png'))
 
 pyLOM.cr_info()
-plt.show()
+pyLOM.show_plots()

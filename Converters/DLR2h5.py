@@ -3,7 +3,7 @@
 # Conversion from NLR7301 dataset to 
 # pyLOM v3.0 format
 #
-# Last revision: 27/09/2024
+# Last revision: 22/12/2026
 from __future__ import print_function, division
 
 import os, glob, torch, numpy as np
@@ -32,7 +32,7 @@ def convert_dataset(dset: str, datapath: str, npoints: int, ptable: pyLOM.Partit
     xyz = np.zeros((npoints, 2), np.double)
     X   = np.zeros((npoints, len(Mvec)), np.double)
 
-    for ii, (c, M, AoA) in enumerate(zip(case, Mvec, AoAvec), total=len(Mvec), desc=f"[{dset}]"):
+    for ii, (c, M, AoA) in enumerate(zip(case, Mvec, AoAvec)):
         fname = os.path.join(folder, f"Snap_Case{c:04d}_M{M:.5f}_AoA{AoA:.5f}")
         with NC4.Dataset(fname) as ncfile:
             xyz[:, 0] = ncfile.variables['x'][:npoints]

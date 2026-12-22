@@ -1,6 +1,6 @@
 experiment:
   name: "gns_dlr_airfoil"
-  results_path: "./GNS_DLR_airfoil"
+  results_path: "./out/GNS_DLR_airfoil"
   show_plots: true
 
 datasets:

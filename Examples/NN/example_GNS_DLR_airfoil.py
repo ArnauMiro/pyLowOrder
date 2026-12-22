@@ -18,14 +18,18 @@
 # The converter stores a `GRAPH` group in each file. This script reads the graph
 # from `TRAIN_converter.h5`.
 #
-# Last revision: 30/04/2026
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
+
 import numpy as np
 import matplotlib.pyplot as plt
 
 from dataclasses import asdict
 from pathlib import Path
 
-import pyLOM, pyLOM.NN
+import pyLOM, pyLOM.NN, pyLOM.utils
 
 device = pyLOM.NN.select_device("cpu") # Force CPU for this example, if left in blank it will automatically select the device
 
@@ -42,7 +46,7 @@ def _build_scaler(enabled: bool, scaler_type: str):
         return pyLOM.NN.StandardScaler()
     if st == "robust":
         return pyLOM.NN.RobustScaler()
-    pyLOM.raiseError(f"Unsupported scaler_type='{scaler_type}'. Use: none|minmax|standard|robust")
+    pyLOM.utils.raiseError(f"Unsupported scaler_type='{scaler_type}'. Use: none|minmax|standard|robust")
 
 def _save_loss_plot(path: Path) -> None:
     fig, _, _ = pyLOM.NN.plot_train_test_loss(
@@ -56,7 +60,7 @@ def _save_loss_plot(path: Path) -> None:
 
 
 # Load configuration
-cfg_path = '.configs/example_GNS_DLR_airfoil_config.yaml'
+cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),'configs','example_GNS_DLR_airfoil_config.yaml')
 cfg      = pyLOM.NN.load_yaml(cfg_path)
 
 exp_cfg       = cfg["experiment"]
@@ -71,14 +75,15 @@ test_ds_path  = dset_cfg["test_ds"]
 val_ds_path   = dset_cfg.get("val_ds")
 
 graph_path   = train_ds_path
-results_path = exp_cfg["results_path"]
+results_path = Path(exp_cfg["results_path"])
+pyLOM.NN.create_results_folder(str(results_path))
 required_dataset_paths = [train_ds_path, test_ds_path, graph_path]
 if val_ds_path is not None:
     required_dataset_paths.append(val_ds_path)
 
 # Build datasets
 d = pyLOM.Dataset.load(train_ds_path,mpio=False)
-mesh_shape = d.xyz.shape[0]
+mesh_shape = (d.xyz.shape[0],)
 
 inputs_scaler  = _build_scaler(bool(data_cfg.get("scale_inputs", False)),  data_cfg.get("input_scaler_type", "none"))
 outputs_scaler = _build_scaler(bool(data_cfg.get("scale_outputs", False)), data_cfg.get("output_scaler_type", "none"))
@@ -86,14 +91,18 @@ outputs_scaler = _build_scaler(bool(data_cfg.get("scale_outputs", False)), data_
 ds_kwargs = {
     "field_names": list(data_cfg["field_names"]),
     "variables_names": list(data_cfg.get("variables_names", [])),
+    "add_variables": bool(data_cfg.get("add_variables", True)),
     "mesh_shape": mesh_shape,
     "inputs_scaler": inputs_scaler,
     "outputs_scaler": outputs_scaler,
+    "add_mesh_coordinates": bool(data_cfg.get("add_mesh_coordinates", False)),
+    "squeeze_last_dim": False,
+    "channels_last": True,
 }
 
-td_train = pyLOM.Dataset.load(str(train_ds_path), **ds_kwargs)
-td_test  = pyLOM.Dataset.load(str(test_ds_path), **ds_kwargs)
-td_val   = pyLOM.Dataset.load(str(val_ds_path), **ds_kwargs) if val_ds_path is not None else None
+td_train = pyLOM.NN.Dataset.load(str(train_ds_path), **ds_kwargs)
+td_test  = pyLOM.NN.Dataset.load(str(test_ds_path), **ds_kwargs)
+td_val   = pyLOM.NN.Dataset.load(str(val_ds_path), **ds_kwargs) if val_ds_path is not None else None
 
 # Build model and training config
 model_cfg = pyLOM.NN.dataclass_from_dict(pyLOM.NN.GNSModelConfig, model_section["config"], strict=True)

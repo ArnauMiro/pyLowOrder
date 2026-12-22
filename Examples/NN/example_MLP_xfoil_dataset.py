@@ -1,10 +1,13 @@
 #!/usr/bin/env python
 #
-# Example of MLP.
+# Example of MLP with xfoil dataset.
 #
-# Last revision: 11/12/2026
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
-import os, numpy as np, torch, matplotlib.pyplot as plt
+import numpy as np, torch, matplotlib.pyplot as plt
 import pyLOM, pyLOM.NN
 
 device = pyLOM.NN.select_device("cpu") # Force CPU for this example, if left in blank it will automatically select the device
@@ -47,12 +50,11 @@ def plot_train_test_loss(train_loss, test_loss, path):
     plt.savefig(path, dpi=300)
 
 ## Load datasets and set up the results output
-BASEDIR = './DATA'
-CASESTR = 'AIRFOIL'
-RESUDIR = 'MLP_xfoil_dataset'
-pyLOM.NN.create_results_folder(RESUDIR)
+DATAFILE = os.path.join('DATA','AIRFOIL.h5') # set the path to AIRFOIL.h5
+OUTDIR   = os.path.join('out','MLP_xfoil_dataset')
+pyLOM.NN.create_results_folder(OUTDIR)
 
-d  = pyLOM.Dataset.load(os.path.join(BASEDIR,f'{CASESTR}.h5'))
+d  = pyLOM.Dataset.load(DATAFILE)
 
 input_scaler = pyLOM.NN.MinMaxScaler()
 output_scaler = pyLOM.NN.MinMaxScaler()
@@ -98,8 +100,8 @@ training_logs = pipeline.run()
 
 
 ## check saving and loading the model
-pipeline.model.save(os.path.join(RESUDIR,"model.pth"))
-model = pyLOM.NN.MLP.load(os.path.join(RESUDIR, "model.pth"))
+pipeline.model.save(os.path.join(OUTDIR,"model.pth"))
+model = pyLOM.NN.MLP.load(os.path.join(OUTDIR, "model.pth"))
 preds = model.predict(td_test, batch_size=250)
 
 scaled_preds = output_scaler.inverse_transform([preds])[0]
@@ -110,8 +112,8 @@ evaluator = pyLOM.NN.RegressionEvaluator()
 evaluator(scaled_y, scaled_preds)
 evaluator.print_metrics()
 
-true_vs_pred_plot(scaled_y, scaled_preds, os.path.join(RESUDIR, 'true_vs_pred.png'))
-plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], os.path.join(RESUDIR, 'train_test_loss.png'))
+true_vs_pred_plot(scaled_y, scaled_preds, os.path.join(OUTDIR, 'true_vs_pred.png'))
+plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], os.path.join(OUTDIR, 'train_test_loss.png'))
 
 pyLOM.cr_info()
-plt.show()
+pyLOM.show_plots()

@@ -13,7 +13,7 @@ import pyLOM, pyLOM.NN
 
 
 ## Parameters
-OUTDIR   = 'out'
+OUTDIR   = os.path.join('out','GAVI_SHRED')
 DATAFILE = os.path.join(OUTDIR,'CYLINDER.h5') # written by example 01, with the training, validation and test masks
 VARLIST  = ['VELOX','VELOY']
 

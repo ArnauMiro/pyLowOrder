@@ -8,9 +8,12 @@
 # Every process runs the whole script with the whole datasets; in each epoch, each one trains on a different part of
 # the training set and the gradients are averaged over all of them. With a single process it is a serial training.
 #
-# Last revision: 16/12/2026
+# Last revision: 22/12/2026
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
-import os, time, numpy as np, torch, matplotlib
+import time, numpy as np, torch, matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pyLOM, pyLOM.NN
@@ -65,16 +68,15 @@ def plot_train_test_loss(train_loss, test_loss, path):
 
 
 ## Load datasets and set up the results output
-BASEDIR = './DATA'
-CASESTR = 'NLR7301'
-RESUDIR = 'MLP_DDP_DLR_airfoil'
-pyLOM.NN.create_results_folder(RESUDIR)
+DATADIR = 'DATA' # set the path to the folder with NLR7301_TRAIN.h5 and NLR7301_TEST.h5
+OUTDIR  = os.path.join('out','MLP_DDP_DLR_airfoil')
+pyLOM.NN.create_results_folder(OUTDIR)
 
 # Each process fits its own scalers with the whole datasets, so all of them get the same ones
 input_scaler  = pyLOM.NN.MinMaxScaler()
 output_scaler = pyLOM.NN.MinMaxScaler()
-td_train = load_dataset(os.path.join(BASEDIR,f'{CASESTR}_TRAIN.h5'),input_scaler,output_scaler)
-td_test  = load_dataset(os.path.join(BASEDIR,f'{CASESTR}_TEST.h5'),input_scaler,output_scaler)
+td_train = load_dataset(os.path.join(DATADIR,'NLR7301_TRAIN.h5'),input_scaler,output_scaler)
+td_test  = load_dataset(os.path.join(DATADIR,'NLR7301_TEST.h5'),input_scaler,output_scaler)
 pyLOM.pprint(0, f'{MPI_SIZE} processes; train {len(td_train)} samples, test {len(td_test)} samples', flush=True)
 
 # The same seed in all the processes: the same initial weights (DDP also copies those of rank 0 to the others)
@@ -109,9 +111,9 @@ elapsed = time.perf_counter() - start
 pyLOM.pprint(0, f'Training: {elapsed:.1f} s, {elapsed / training_params["epochs"]:.3f} s per epoch with {MPI_SIZE} processes', flush=True)
 
 # Only rank 0 writes the file; the other processes wait for it before loading the model
-model.save(os.path.join(RESUDIR,"model.pth"))
+model.save(os.path.join(OUTDIR,"model.pth"))
 mpi_barrier()
-model = pyLOM.NN.MLP.load(os.path.join(RESUDIR, "model.pth"), verbose=False)
+model = pyLOM.NN.MLP.load(os.path.join(OUTDIR, "model.pth"), verbose=False)
 
 # Every process holds the whole model: the predictions are the same in all of them, and rank 0 reports them
 preds = model.predict(td_test, batch_size=2048)
@@ -121,7 +123,7 @@ if MPI_RANK == 0:
     evaluator = pyLOM.NN.RegressionEvaluator()
     evaluator(scaled_y, scaled_preds)
     evaluator.print_metrics()
-    true_vs_pred_plot(scaled_y, scaled_preds, os.path.join(RESUDIR, 'true_vs_pred.png'))
-    plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], os.path.join(RESUDIR, 'train_test_loss.png'))
+    true_vs_pred_plot(scaled_y, scaled_preds, os.path.join(OUTDIR, 'true_vs_pred.png'))
+    plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], os.path.join(OUTDIR, 'train_test_loss.png'))
 
 pyLOM.cr_info()

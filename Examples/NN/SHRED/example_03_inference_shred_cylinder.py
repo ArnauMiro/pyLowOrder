@@ -1,10 +1,12 @@
 #!/usr/bin/env python
 #
-# Example of POD to reduce dimensionality for SHRED architecture.
+# Example of the inference of the SHRED architecture: POD coefficients from the sensors.
 # This example must be run in serial, preferably on GPUs.
 #
 # Last revision: 22/12/2026
-from __future__ import print_function, division
+import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
 
 import numpy as np, torch
 import pyLOM, pyLOM.NN
@@ -13,14 +15,15 @@ pyLOM.style_plots()
 
 
 ## Set device
-device = pyLOM.NN.select_device() # Force CPU for this example, if left in blank it will automatically select the device
+device = pyLOM.NN.select_device() # Automatically select the device
 
 
 ## Input parameters
 # Data paths
 sensvar = 'VELOX'              # Variable from the sensor measurements we'll be working with
 podvar  = 'VELOX'              # Variable from the POD we'll be working with
-shreds  = 'out/shreds/config_' # Where the SHREDS models are saved
+OUTDIR  = os.path.join('out','SHRED')         # Folder with the results of examples 01 and 02
+shreds  = os.path.join(OUTDIR,'shreds','config_') # Where the SHREDS models are saved
 
 # Select which sensor configurations have to be postprocessed
 nconfigs  = 20
@@ -28,7 +31,7 @@ configIDs = np.arange(nconfigs, dtype=int)
 
 
 ## Import sensor measurements
-sensors   = pyLOM.Dataset.load('sensors.h5')
+sensors   = pyLOM.Dataset.load(os.path.join(OUTDIR,'sensors.h5'))
 mask_trai = sensors.get_variable('training_time')
 mask_vali = sensors.get_variable('validation_time')
 mask_test = sensors.get_variable('test_time')
@@ -45,14 +48,14 @@ ntimeG = time.shape[0]
 
 ## Import POD coefficients and rescale them.
 # Training
-S, pod_trai = pyLOM.POD.load('POD_trai_%s.h5' % podvar, vars=['S','V'])
+S, pod_trai = pyLOM.POD.load(os.path.join(OUTDIR,'POD_trai_%s.h5' % podvar), vars=['S','V'])
 pod_trai    = pod_trai.astype(np.float32)
 Sscale      = S/np.sum(S)
 output_size = pod_trai.shape[0]
 # Validation
-pod_vali = pyLOM.POD.load('POD_vali_%s.h5' % podvar, vars='V')[0].astype(np.float32)
+pod_vali = pyLOM.POD.load(os.path.join(OUTDIR,'POD_vali_%s.h5' % podvar), vars='V')[0].astype(np.float32)
 # Test
-pod_test = pyLOM.POD.load('POD_test_%s.h5' % podvar, vars='V')[0].astype(np.float32)
+pod_test = pyLOM.POD.load(os.path.join(OUTDIR,'POD_test_%s.h5' % podvar), vars='V')[0].astype(np.float32)
 # Full POD
 full_pod = np.zeros((output_size,ntimeG), dtype=np.float32)
 full_pod[:,mask_trai] = pod_trai
@@ -99,24 +102,24 @@ meanout = np.mean(outres, axis=2)
 stdout  = np.std(outres, axis=2)
 meanMRE = np.mean(MRE, axis=1)
 stdMRE  = np.std(MRE, axis=1)
-print('The mean MRE of the %i configurations is %.2f' % (nconfigs, np.mean(meanMRE)))
+pyLOM.pprint(0,'The mean MRE of the %i configurations is %.2f' % (nconfigs, np.mean(meanMRE)))
 
 
 ## Save the mean output between configurations as the POD coefficients for reconstruction
-pyLOM.POD.save('POD_predicted_%s.h5'% podvar,None,None,meanout,sensors.partition_table,nvars=1)
+pyLOM.POD.save(os.path.join(OUTDIR,'POD_predicted_%s.h5' % podvar),None,None,meanout,sensors.partition_table,nvars=1)
 
 
 ## Plot error bars
 #Non-scaled
 fig, _ = pyLOM.NN.plotModalErrorBars(meanMRE)
-fig.savefig('errorbars.pdf', dpi=300, bbox_inches='tight')
+fig.savefig(os.path.join(OUTDIR,'errorbars.pdf'), dpi=300, bbox_inches='tight')
 #Scaled
 fig, _ = pyLOM.NN.plotModalErrorBars(Sscale*meanMRE)
-fig.savefig('errorbars_scaled.pdf', dpi=300, bbox_inches='tight')
+fig.savefig(os.path.join(OUTDIR,'errorbars_scaled.pdf'), dpi=300, bbox_inches='tight')
 
 ## Plot POD modes reconstruction
 fig, _ = pyLOM.NN.plotTimeSeries(time, full_pod, meanout, stdout)
-fig.savefig('output_modes.pdf', dpi=600)
+fig.savefig(os.path.join(OUTDIR,'output_modes.pdf'), dpi=600)
 
 
 pyLOM.cr_info()

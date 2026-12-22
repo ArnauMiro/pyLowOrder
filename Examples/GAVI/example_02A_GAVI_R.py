@@ -7,9 +7,12 @@
 # Computers & Fluids, 302, 106797. https://doi.org/10.1016/j.compfluid.2025.106797
 #
 # Last revision: 22/12/2026
-import pyLOM.NN
 import os
+import mpi4py
+mpi4py.rc.recv_mprobe = False
+
 import numpy as np
+import pyLOM, pyLOM.NN
 
 ## Set device
 device = pyLOM.NN.select_device() # Automatically select the device
@@ -19,16 +22,15 @@ device = pyLOM.NN.select_device() # Automatically select the device
 latent_dim = 6
 
 # Load data
-BASEDIR = 'gavi_reconstruct_R/'
-pyLOM.NN.create_results_folder(BASEDIR,verbose=False) # vae_R does not create it
-Rx = pyLOM.NN.GAVI.load('QR_velox.h5', vars=['B'])[0]
-Ry = pyLOM.NN.GAVI.load('QR_veloy.h5', vars=['B'])[0]
+OUTDIR = os.path.join('out','GAVI') # folder with the results of example 01
+Rx = pyLOM.NN.GAVI.load(os.path.join(OUTDIR,'QR_velox.h5'), vars=['B'])[0]
+Ry = pyLOM.NN.GAVI.load(os.path.join(OUTDIR,'QR_veloy.h5'), vars=['B'])[0]
 
 # Create NN dataset
 data,_ = pyLOM.NN.GAVI.create_dataset((Rx,Ry), scale='max')
 
 # Create and train the autoencoder
-vae    = pyLOM.NN.GAVI.vae_R(data, latent_dim, nepochs=1000, BASEDIR=BASEDIR)
+vae    = pyLOM.NN.GAVI.vae_R(data, latent_dim, nepochs=1000, BASEDIR=OUTDIR)
 
 # Postprocess trained autoencoder with the means of the latent variables (sample=False),
 # the default would be a random sample
@@ -43,6 +45,6 @@ energyY = pyLOM.NN.GAVI.energy(data,rectra,1)
 pyLOM.pprint(0,"Recovered energy Y: {:.2f}%".format(energyY*100),flush=True)
 
 # Save latent space
-np.save(os.path.join(BASEDIR, "latent_%i.npy" % latent_dim), latent.cpu().numpy())
+np.save(os.path.join(OUTDIR, "latent_%i.npy" % latent_dim), latent.cpu().numpy())
 
 pyLOM.cr_info()
