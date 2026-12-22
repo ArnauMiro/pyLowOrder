@@ -14,7 +14,8 @@ import pyLOM, pyLOM.NN
 
 
 ## Parameters
-datapath = "./DATA/nlr7301/"
+datapath = "./DATA/nlr7301/" # folder with the raw dataset
+outpath  = "./DATA/"         # folder where the converted datasets are saved
 datasets = ['test', 'train', 'val']
 npoints  = 597
 
@@ -51,7 +52,7 @@ def convert_dataset(dset: str, datapath: str, npoints: int, ptable: pyLOM.Partit
         CP={'ndim': 1, 'value': X},
     )
 
-    out_path = os.path.join(datapath, f"{dset.upper()}_converter.h5")
+    out_path = os.path.join(outpath, f"{dset.upper()}_converter.h5")
     d.save(out_path)
     pyLOM.pprint(0,f"[{dset.upper()}] Saved to {out_path}\n")
     return d
@@ -126,7 +127,7 @@ for dset in datasets:
 g = create_graph(datapath, npoints)
 
 for dset in datasets:
-    path = os.path.join(datapath, f"{dset.upper()}_converter.h5")
+    path = os.path.join(outpath, f"{dset.upper()}_converter.h5")
     print(f"Appending graph to {path}")
     g.save(path,mode='a')
 

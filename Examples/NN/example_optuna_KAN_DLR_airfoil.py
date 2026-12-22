@@ -7,7 +7,7 @@ import os
 import mpi4py
 mpi4py.rc.recv_mprobe = False
 
-import numpy as np, torch, optuna, matplotlib.pyplot as plt
+import torch, optuna
 import pyLOM, pyLOM.NN
 
 seed = 19
@@ -33,35 +33,6 @@ def print_dset_stats(name,td):
     '''
     x, y = next(iter(torch.utils.data.DataLoader(td, batch_size=len(td))))
     pyLOM.pprint(0,f'name={name} ({len(td)}), x ({x.shape}) = [{x.min(dim=0)},{x.max(dim=0)}], y ({y.shape}) = [{y.min(dim=0)},{y.max(dim=0)}]')
-
-def true_vs_pred_plot(y_true, y_pred, path):
-    num_plots = y_true.shape[1]
-    plt.figure(figsize=(10, 5 * num_plots))
-    for j in range(num_plots):
-        plt.subplot(num_plots, 1, j + 1)
-        plt.scatter(y_true[:, j], y_pred[:, j], s=1, c="b", alpha=0.5)
-        plt.xlabel("True values")
-        plt.ylabel("Predicted values")
-        plt.title(f"Scatterplot for Component {j+1}")
-        plt.grid(True)
-
-    plt.tight_layout()
-    plt.savefig(path, dpi=300)
-
-def plot_train_test_loss(train_loss, test_loss, path):   
-    plt.figure()
-    plt.plot(range(1, len(train_loss) + 1), train_loss, label="Training Loss")
-    total_epochs = len(test_loss) # test loss is calculated at the end of each epoch
-    total_iters = len(train_loss) # train loss is calculated at the end of each iteration/batch
-    iters_per_epoch = total_iters // total_epochs
-    plt.plot(np.arange(iters_per_epoch, total_iters+1, step=iters_per_epoch), test_loss, label="Test Loss")
-    plt.xlabel("Iterations")
-    plt.ylabel("Loss")
-    plt.title("Training Loss vs Epoch")
-    plt.yscale("log")
-    plt.legend()
-    plt.grid()
-    plt.savefig(path, dpi=300)
 
 ## Set device
 device = pyLOM.NN.select_device("cpu") # Force CPU for this example, if left in blank it will automatically select the device
@@ -147,8 +118,8 @@ evaluator = pyLOM.NN.RegressionEvaluator()
 evaluator(scaled_y, scaled_preds)
 evaluator.print_metrics()
 
-true_vs_pred_plot(scaled_y, scaled_preds, os.path.join(OUTDIR, 'true_vs_pred.png'))
-plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], os.path.join(OUTDIR, 'train_test_loss.png'))
+pyLOM.NN.plot_true_vs_pred(scaled_y, scaled_preds, os.path.join(OUTDIR, 'true_vs_pred.png'))
+pyLOM.NN.plot_train_test_loss({'KAN': {'train': training_logs['train_loss'], 'val': training_logs['test_loss']}}, save_path=os.path.join(OUTDIR, 'train_test_loss.png'), show=False)
 
 pyLOM.cr_info()
 pyLOM.show_plots()

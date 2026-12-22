@@ -15,7 +15,6 @@ mpi4py.rc.recv_mprobe = False
 
 import time, numpy as np, torch, matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import pyLOM, pyLOM.NN
 from pyLOM.utils import MPI_RANK, MPI_SIZE, mpi_barrier, mpi_gather
 
@@ -34,38 +33,6 @@ def load_dataset(fname,inputs_scaler,outputs_scaler):
         inputs_scaler=inputs_scaler,
         outputs_scaler=outputs_scaler,
     )
-
-def true_vs_pred_plot(y_true, y_pred, path):
-    """
-    Auxiliary function to plot the true vs predicted values
-    """
-    num_plots = y_true.shape[1]
-    plt.figure(figsize=(10, 5 * num_plots))
-    for j in range(num_plots):
-        plt.subplot(num_plots, 1, j + 1)
-        plt.scatter(y_true[:, j], y_pred[:, j], s=1, c="b", alpha=0.5)
-        plt.xlabel("True values")
-        plt.ylabel("Predicted values")
-        plt.title(f"Scatterplot for Component {j+1}")
-        plt.grid(True)
-    plt.tight_layout()
-    plt.savefig(path, dpi=300)
-
-def plot_train_test_loss(train_loss, test_loss, path):
-    """
-    Auxiliary function to plot the training and test loss of each epoch
-    """
-    plt.figure()
-    epochs = np.arange(1, len(train_loss) + 1)
-    plt.plot(epochs, train_loss, label="Training Loss")
-    plt.plot(epochs, test_loss, label="Test Loss")
-    plt.xlabel("Epochs")
-    plt.ylabel("Loss")
-    plt.yscale("log")
-    plt.legend()
-    plt.grid()
-    plt.savefig(path, dpi=300)
-
 
 ## Load datasets and set up the results output
 DATADIR = 'DATA' # set the path to the folder with NLR7301_TRAIN.h5 and NLR7301_TEST.h5
@@ -123,7 +90,7 @@ if MPI_RANK == 0:
     evaluator = pyLOM.NN.RegressionEvaluator()
     evaluator(scaled_y, scaled_preds)
     evaluator.print_metrics()
-    true_vs_pred_plot(scaled_y, scaled_preds, os.path.join(OUTDIR, 'true_vs_pred.png'))
-    plot_train_test_loss(training_logs['train_loss'], training_logs['test_loss'], os.path.join(OUTDIR, 'train_test_loss.png'))
+    pyLOM.NN.plot_true_vs_pred(scaled_y, scaled_preds, os.path.join(OUTDIR, 'true_vs_pred.png'))
+    pyLOM.NN.plot_train_test_loss({'MLP': {'train': training_logs['train_loss'], 'val': training_logs['test_loss']}}, save_path=os.path.join(OUTDIR, 'train_test_loss.png'), show=False)
 
 pyLOM.cr_info()
