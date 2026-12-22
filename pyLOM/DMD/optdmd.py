@@ -54,7 +54,7 @@
 #   - Time is counted from the first snapshot and the eigenvalues are returned
 #     as discrete eigenvalues exp(alpha dt), as DMD.run does.
 #
-# Last rev: 10/12/2026
+# Last rev: 22/12/2026
 from __future__ import print_function
 
 import numpy as np, scipy.linalg
@@ -482,7 +482,7 @@ def _outputs(alpha,w,b,dt,U,X):
 
 ## Public functions
 @cr('DMD.runOpt')
-def runOpt(X,r,dt=1.,t=None,remove_mean=True,proj=True,method='tsqr_svd',q=3,seed=-1,eig_constraints=(),real_eig_limit=None,init_alpha=None,varpro=None):
+def runOpt(X,r,dt=1.,t=None,remove_mean=False,proj=True,method='tsqr_svd',q=3,seed=-1,eig_constraints=(),real_eig_limit=None,init_alpha=None,varpro=None):
 	r'''
 	Optimized dynamic mode decomposition (optDMD) of a snapshot matrix.
 
@@ -509,7 +509,7 @@ def runOpt(X,r,dt=1.,t=None,remove_mean=True,proj=True,method='tsqr_svd',q=3,see
 		r (float): Rank: the number of modes if r >= 1, the target residual if 0 < r < 1, and the energy fraction abs(r) if r < 0, as in DMD.run. With method='randomized' it is the number of modes.
 		dt (float, optional): Reference time step of the discrete eigenvalues; the time step of the snapshots when t is None (default: ``1.``).
 		t (np.ndarray, optional): Instants of the snapshots (N,), strictly increasing; None for equispaced snapshots dt apart (default: ``None``).
-		remove_mean (bool, optional): Subtract the temporal mean before the decomposition (default: ``True``).
+		remove_mean (bool, optional): Subtract the temporal mean before the decomposition. Kept by default, as in DMD.run: the mean is then the mode of zero frequency and takes one of the r modes (default: ``False``).
 		proj (bool, optional): Fit the data projected onto the POD basis (True) or every row of the data (False, serial only) (default: ``True``).
 		method (str, optional): SVD algorithm of the POD basis, as in POD.run: ``'tsqr_svd'``, ``'svd'`` (serial only) or ``'randomized'`` (default: ``'tsqr_svd'``).
 		q (int, optional): Number of power iterations of the randomized SVD (default: ``3``).
@@ -542,7 +542,7 @@ def runOpt(X,r,dt=1.,t=None,remove_mean=True,proj=True,method='tsqr_svd',q=3,see
 	return _outputs(alpha,w,b,dt,U,X)
 
 @cr('DMD.runBOP')
-def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=True,proj=True,method='tsqr_svd',q=3,seed=-1,eig_constraints=(),real_eig_limit=None,init_alpha=None,eig_sort='auto',remove_bad_bags=False,bag_warning=100,bag_maxfail=200,varpro=None):
+def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=False,proj=True,method='tsqr_svd',q=3,seed=-1,eig_constraints=(),real_eig_limit=None,init_alpha=None,eig_sort='auto',remove_bad_bags=False,bag_warning=100,bag_maxfail=200,varpro=None):
 	r'''
 	Bagging, optimized dynamic mode decomposition (BOP-DMD) of a snapshot matrix.
 
@@ -568,7 +568,7 @@ def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=True,proj=Tru
 		t (np.ndarray, optional): Instants of the snapshots (N,) (default: ``None``).
 		ntrials (int, optional): Number of bagging trials kept in the statistics (default: ``100``).
 		trial_size (int or float, optional): Snapshots per trial: their number if an integer >= 1, or a fraction of N if between 0 and 1 (default: ``0.6``).
-		remove_mean (bool, optional): Subtract the temporal mean (default: ``True``).
+		remove_mean (bool, optional): Subtract the temporal mean; kept by default, as in runOpt (default: ``False``).
 		proj (bool, optional): Projected (True) or full (False, serial) fit (default: ``True``).
 		method (str, optional): SVD algorithm of the POD basis (default: ``'tsqr_svd'``).
 		q (int, optional): Power iterations of the randomized SVD (default: ``3``).

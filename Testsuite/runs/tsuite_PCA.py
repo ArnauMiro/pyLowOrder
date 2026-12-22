@@ -2,7 +2,7 @@
 #
 # PYLOM Testsuite POD
 #
-# Last revision: 14/12/2026
+# Last revision: 22/12/2026
 from __future__ import print_function, division
 
 import sys, os, json, numpy as np
@@ -29,10 +29,14 @@ if PARAMS.get('weights',False):
 
 ## Run POD
 comp,scores = pyLOM.PCA.run(X,W=W,**PARAMS['run']) # PSI are POD modes
+# Keep the first 8 components: the next ones have too little energy for single precision,
+# and the last one is only roundoff (the data without the mean have one rank less than snapshots),
+# so they change with the compiler and the CPU
+comp,scores = comp[:,:8],scores[:,:8]
 if W is not None:
-	# The components are W-orthonormal: C^T W C = I (first 10 components)
-	K    = min(comp.shape[1],10)
-	Ck   = np.ascontiguousarray(comp[:,:K])
+	# The components are W-orthonormal: C^T W C = I
+	K    = comp.shape[1]
+	Ck   = np.ascontiguousarray(comp)
 	orth = np.abs(pyLOM.math.matmulp(pyLOM.math.transpose(Ck),np.ascontiguousarray(W[:,None]*Ck))-np.eye(K,dtype=DTYPE)).max()
 
 ## Testsuite output
