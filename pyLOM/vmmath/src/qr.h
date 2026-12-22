@@ -35,9 +35,7 @@ int ctsqr_inplace(scomplex_t *Ai, scomplex_t *R, const int m, const int n, const
 // Double complex version
 int zqr(dcomplex_t *Q, dcomplex_t *R, dcomplex_t *A, const int m, const int n);
 int ztsqr(dcomplex_t *Qi, dcomplex_t *R, dcomplex_t *Ai, const int m, const int n);
-<<<<<<< HEAD
 int ztsqr_inplace(dcomplex_t *Ai, dcomplex_t *R, const int m, const int n, const int block_rows);
-=======
 // Complex randomized versions
 int cqr_streaming(scomplex_t *Qi, scomplex_t *B, scomplex_t *Y, scomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
 int clocal_qr_streaming(scomplex_t *Qi, scomplex_t *B, scomplex_t *Y, scomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
@@ -51,4 +49,3 @@ int zrandomized_qr(dcomplex_t *Qi, dcomplex_t *B, dcomplex_t *Ai, const int m, c
 int zlocal_randomized_qr(dcomplex_t *Qi, dcomplex_t *B, dcomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
 int zinit_randomized_qr(dcomplex_t *Qi, dcomplex_t *B, dcomplex_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed);
 int zupdate_randomized_qr(dcomplex_t *Q2, dcomplex_t *B2, dcomplex_t *Q1, dcomplex_t *B1, dcomplex_t *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed);
->>>>>>> 2efd052885f4fba64c1b660282df8685a7546041

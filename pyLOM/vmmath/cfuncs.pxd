@@ -142,13 +142,7 @@ cdef extern from "qr.h" nogil:
 	# Single complex precision
 	cdef int c_cqr                   "cqr"(np.complex64_t *Q, np.complex64_t *R, np.complex64_t *A, const int m, const int n)
 	cdef int c_ctsqr                 "ctsqr"(np.complex64_t *Qi, np.complex64_t *R, np.complex64_t *Ai, const int m, const int n)
-<<<<<<< HEAD
 	cdef int c_ctsqr_inplace         "ctsqr_inplace"(np.complex64_t *Ai, np.complex64_t *R, const int m, const int n, const int block_rows)
-	# Double complex precision
-	cdef int c_zqr                   "zqr"(np.complex128_t *Q,  np.complex128_t *R, np.complex128_t *A,  const int m, const int n)
-	cdef int c_ztsqr                 "ztsqr"(np.complex128_t *Qi, np.complex128_t *R, np.complex128_t *Ai, const int m, const int n)
-	cdef int c_ztsqr_inplace         "ztsqr_inplace"(np.complex128_t *Ai, np.complex128_t *R, const int m, const int n, const int block_rows)
-=======
 	cdef int c_crandomized_qr        "crandomized_qr"(np.complex64_t *Qi, np.complex64_t *B, np.complex64_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
 	cdef int c_clocal_randomized_qr  "clocal_randomized_qr"(np.complex64_t *Qi, np.complex64_t *B, np.complex64_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
 	cdef int c_cinit_randomized_qr   "cinit_randomized_qr"(np.complex64_t *Qi, np.complex64_t *B, np.complex64_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
@@ -156,11 +150,11 @@ cdef extern from "qr.h" nogil:
 	# Double complex precision
 	cdef int c_zqr                   "zqr"(np.complex128_t *Q,  np.complex128_t *R, np.complex128_t *A,  const int m, const int n)
 	cdef int c_ztsqr                 "ztsqr"(np.complex128_t *Qi, np.complex128_t *R, np.complex128_t *Ai, const int m, const int n)
+	cdef int c_ztsqr_inplace         "ztsqr_inplace"(np.complex128_t *Ai, np.complex128_t *R, const int m, const int n, const int block_rows)
 	cdef int c_zrandomized_qr        "zrandomized_qr"(np.complex128_t *Qi, np.complex128_t *B, np.complex128_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
 	cdef int c_zlocal_randomized_qr  "zlocal_randomized_qr"(np.complex128_t *Qi, np.complex128_t *B, np.complex128_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
 	cdef int c_zinit_randomized_qr   "zinit_randomized_qr"(np.complex128_t *Qi, np.complex128_t *B, np.complex128_t *Ai, const int m, const int n, const int r, const int q, unsigned int seed)
 	cdef int c_zupdate_randomized_qr "zupdate_randomized_qr"(np.complex128_t *Q2, np.complex128_t *B2, np.complex128_t *Q1, np.complex128_t *B1, np.complex128_t *Ai, const int m, const int n, const int n1, const int n2, const int r, const int q, unsigned int seed)
->>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
 cdef extern from "svd.h" nogil:
 	# Single precision
 	cdef int c_ssvd                  "ssvd"(float *U, float *S, float *V, float *Y, const int m, const int n)

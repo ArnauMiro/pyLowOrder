@@ -720,11 +720,7 @@ def h5_fill_field_datasets(dsetDict,fieldDict,ptable,point,plan=None):
 		if plan is None:
 			# Compute start and end bounds for the variable
 			istart, iend = ptable.partition_bounds(MPI_RANK,ndim=ndim,points=point)
-<<<<<<< HEAD
-			h5_write_rows(dsetDict[var]['value'],istart,value)
-=======
-			dsetDict[var]['value'][istart:iend] = value # any number of axes, also a field without variables
->>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
+			h5_write_rows(dsetDict[var]['value'],istart,value) # any number of axes, also a field without variables
 		else:
 			# Every rank sends its points and writes its range, in rounds;
 			# point p stores its ndim components in rows ndim*p, ..., ndim*p + ndim-1

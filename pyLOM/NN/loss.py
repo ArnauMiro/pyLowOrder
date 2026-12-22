@@ -4,11 +4,7 @@
 #
 # NN loss functions.
 #
-<<<<<<< HEAD
-# Last rev: 18/12/2026
-=======
-# Last rev: 14/12/2026
->>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
+# Last rev: 22/12/2026
 
 import torch 
 

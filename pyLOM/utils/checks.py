@@ -4,11 +4,7 @@
 #
 # Utils - Input checks shared by the modules.
 #
-<<<<<<< HEAD
-# Last rev: 18/12/2026
-=======
-# Last rev: 15/12/2026
->>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
+# Last rev: 22/12/2026
 from __future__ import print_function, division
 
 from .mpi    import MPI_SIZE
@@ -16,11 +12,8 @@ from .errors import raiseError
 
 
 SVD_METHODS = ('tsqr_svd', 'svd', 'randomized')
-<<<<<<< HEAD
 QR_METHODS  = ('randomized', 'tsqr', 'tsqr_inplace')
-=======
 VARIANCE_SCALINGS = ('none', 'std', 'var')
->>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
 
 
 def check_svd_method(method:str, m:int, n:int, r:int=0, caller:str='SVD'):
@@ -53,7 +46,6 @@ def check_svd_method(method:str, m:int, n:int, r:int=0, caller:str='SVD'):
 		raiseError(f'{caller}: method="randomized" needs at least r rows on each rank with rows, but this rank has {m} rows and r = {r}. Use a smaller r, method="svd" for wide matrices, or fewer ranks.')
 
 
-<<<<<<< HEAD
 def check_qr_method(method:str, m:int, n:int, k:int=0, caller:str='QR'):
 	r'''
 	Check the QR method of a run and the shape of the local block.
@@ -80,7 +72,8 @@ def check_qr_method(method:str, m:int, n:int, k:int=0, caller:str='QR'):
 		raiseError(f'{caller}: method="{method}" needs at least as many rows as columns on each rank with rows, but this rank has {m} rows and {n} columns. Use method="randomized", or fewer ranks.')
 	if method in ('tsqr','tsqr_inplace') and k > n:
 		raiseError(f'{caller}: method="{method}" gives at most {n} modes (the number of columns), but k = {k}.')
-=======
+
+
 def check_divide_variance(divide_variance:str, caller:str='POD') -> int:
 	r'''
 	Check the variance scaling of a run and return its code.
@@ -102,4 +95,3 @@ def check_divide_variance(divide_variance:str, caller:str='POD') -> int:
 	if not isinstance(divide_variance,str) or divide_variance not in VARIANCE_SCALINGS:
 		raiseError(f'{caller}: unknown divide_variance "{divide_variance}". Available options are {VARIANCE_SCALINGS}.')
 	return VARIANCE_SCALINGS.index(divide_variance)
->>>>>>> 2efd052885f4fba64c1b660282df8685a7546041

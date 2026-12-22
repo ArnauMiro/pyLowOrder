@@ -6,11 +6,7 @@
 #
 # Williams, J. P., Zahn, O., & Kutz, J. N. (2023). Sensing with shallow recurrent decoder networks. arXiv preprint arXiv:2301.12011.
 #
-<<<<<<< HEAD
-# Last rev: 10/12/2026
-=======
 # Last rev: 22/12/2026
->>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
 #
 # Precision: a Dataset keeps the precision it was given, and the data is converted to
 # the model's own dtype when it enters the model. The model's dtype is the dtype of its

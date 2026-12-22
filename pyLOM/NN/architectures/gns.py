@@ -4,11 +4,7 @@
 #
 # Message passing graph neural network architecture for NN Module
 #
-<<<<<<< HEAD
-# Last rev: 11/12/2026
-=======
-# Last rev: 17/12/2026
->>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
+# Last rev: 22/12/2026
 #
 # Precision: the Graph keeps the precision of its mesh and is converted to the model's own
 # dtype when it is set; input and target batches are converted when they enter the model

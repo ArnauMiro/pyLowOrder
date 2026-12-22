@@ -14,18 +14,11 @@ import numpy as np
 from libc.stdlib   cimport malloc, free
 from libc.string   cimport memcpy, memset
 from .cfuncs       cimport real, real_complex, real_full
-<<<<<<< HEAD
 from .cfuncs       cimport c_tsqr_inplace_nblocks
 from .cfuncs       cimport c_sqr, c_stsqr, c_stsqr_inplace, c_srandomized_qr, c_slocal_randomized_qr, c_sinit_randomized_qr, c_supdate_randomized_qr
 from .cfuncs       cimport c_dqr, c_dtsqr, c_dtsqr_inplace, c_drandomized_qr, c_dlocal_randomized_qr, c_dinit_randomized_qr, c_dupdate_randomized_qr
-from .cfuncs       cimport c_cqr, c_ctsqr, c_ctsqr_inplace
-from .cfuncs       cimport c_zqr, c_ztsqr, c_ztsqr_inplace
-=======
-from .cfuncs       cimport c_sqr, c_stsqr, c_srandomized_qr, c_slocal_randomized_qr, c_sinit_randomized_qr, c_supdate_randomized_qr
-from .cfuncs       cimport c_dqr, c_dtsqr, c_drandomized_qr, c_dlocal_randomized_qr, c_dinit_randomized_qr, c_dupdate_randomized_qr
-from .cfuncs       cimport c_cqr, c_ctsqr, c_crandomized_qr, c_clocal_randomized_qr, c_cinit_randomized_qr, c_cupdate_randomized_qr
-from .cfuncs       cimport c_zqr, c_ztsqr, c_zrandomized_qr, c_zlocal_randomized_qr, c_zinit_randomized_qr, c_zupdate_randomized_qr
->>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
+from .cfuncs       cimport c_cqr, c_ctsqr, c_ctsqr_inplace, c_crandomized_qr, c_clocal_randomized_qr, c_cinit_randomized_qr, c_cupdate_randomized_qr
+from .cfuncs       cimport c_zqr, c_ztsqr, c_ztsqr_inplace, c_zrandomized_qr, c_zlocal_randomized_qr, c_zinit_randomized_qr, c_zupdate_randomized_qr
 from ..utils.cr     import cr
 from ..utils.errors import raiseError
 from ..utils.mpi    import mpi_bcast

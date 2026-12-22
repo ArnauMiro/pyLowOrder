@@ -4,14 +4,14 @@
 #
 # Setup of the torch runs: random seeds, precision, devices, memory and results folders.
 #
-# Last rev: 16/12/2026
+# Last rev: 22/12/2026
 
 import os, random, time, numpy as np, torch
 
 from typing import Union, Dict, Tuple, List
 from torch  import Tensor
 
-from ..              import DEVICE
+from ..              import _set_device
 from ...utils.parall import pprint
 
 
@@ -60,17 +60,23 @@ def set_tf32(enabled: bool = True) -> None:
     torch.backends.cudnn.allow_tf32 = enabled
 
 
-def select_device(device: str = DEVICE):
+def select_device(device: str = None):
     r"""
-    Select the device to be used for the training.
+    Select the device of every pyLOM.NN routine.
+
+    The device becomes the default of every model, dataset and GAVI routine created or
+    called afterwards (and ``pyLOM.NN.DEVICE``); a ``device`` given to a routine still
+    takes precedence. Select it before building models and datasets.
 
     Args:
-        device (str, optional): Device to be used (default: ``DEVICE``, CUDA if available, otherwise CPU).
+        device (str, optional): Device to be used, e.g. ``'cpu'``, ``'cuda'`` or ``'cuda:1'`` (default: ``None``, CUDA if available, otherwise CPU).
 
     Returns:
-        str: The device, checked by building a torch.device with it.
+        str: The selected device.
     """
+    if device is None: device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.device(device)
+    _set_device(device)
     return device
 
 

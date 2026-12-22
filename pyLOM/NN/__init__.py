@@ -4,11 +4,7 @@
 #
 # NN Module
 #
-<<<<<<< HEAD
-# Last rev: 18/12/2026
-=======
-# Last rev: 15/12/2026
->>>>>>> 2efd052885f4fba64c1b660282df8685a7546041
+# Last rev: 22/12/2026
 
 # Suppress prints from tensorflow
 import os, torch
