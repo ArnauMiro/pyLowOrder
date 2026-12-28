@@ -5,12 +5,14 @@
 # pyLOM.math.tsqr_inplace against pyLOM.math.tsqr on the same data. With one block
 # of rows per rank (the default for this data) Q and R must be bitwise those of
 # tsqr; with several blocks (block_rows) they must agree to rounding. Q must be
-# written over the input array. With "master", rank 0 holds no rows, as in Alya;
+# written over the input array. The rounding errors depend on the CPU and on the
+# libraries, so they are compared with a limit in units of the machine precision and
+# only the outcome goes to the reference. With "master", rank 0 holds no rows, as in Alya;
 # with "gavi", the QR methods of pyLOM.NN.GAVI.QR are checked as well. Every
 # printed value is global (the same on every rank), so the output does not depend
 # on the number of ranks.
 #
-# Last revision: 18/12/2026
+# Last revision: 28/12/2026
 from __future__ import print_function, division
 
 import sys, os, json, numpy as np
@@ -69,7 +71,12 @@ recon2 = gmax(pyLOM.math.matmul(Q2,R2) - X)/gmax(X)
 dR     = np.abs(np.diag(R0)).astype(np.float64)
 dQs    = gmax((Q2-Q0)*(dR/dR[0])[None,:].astype(Q0.dtype))
 pyLOM.pprint(0,'TSUITE blocks        =',int(nb2 > 1),gall(Q2 is A))
-pyLOM.pprint(0,'TSUITE blocks_err    =',dQs,float(np.abs(R2-R0).max()/np.abs(R0).max()),orth,recon0,recon2)
+# Each error must be below its limit, about ten times the largest value seen over several CPUs,
+# numbers of ranks and both precisions (40, 9, 6, 1228 and 294 times the machine precision)
+errs   = np.array([dQs,float(np.abs(R2-R0).max()/np.abs(R0).max()),orth,recon0,recon2])/np.finfo(DTYPE).eps
+limits = [500,100,100,10000,3000]
+pyLOM.pprint(0,'Errors / machine precision: Q, R, orthogonality, tsqr, tsqr_inplace:',*['%.1f (limit %d)' % (e,l) for e,l in zip(errs,limits)])
+pyLOM.pprint(0,'TSUITE blocks_ok     =',*[int(e < l) for e,l in zip(errs,limits)])
 pyLOM.pprint(0,'TSUITE R             =',float(R2.min()),float(R2.max()),float(R2.mean()))
 # Q of the well determined columns, |R_jj| >= 1e-2 |R_00|
 good   = dR >= 1e-2*dR[0]

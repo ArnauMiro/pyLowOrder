@@ -22,6 +22,28 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"UTILS": {
+		"name"   : "Utils: MPI routines, timers and memory",
+		"module" : "STANDARDS",
+		"file"   : "runs/tsuite_utils.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
+	"UTILS1": {
+		"name"   : "Utils: MPI routines, timers and memory (parallel)",
+		"module" : "STANDARDS",
+		"file"   : "runs/tsuite_utils.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
 	"MASTER_Cylinder": {
 		"name"   : "Empty partition (master) Cylinder 2D",
 		"module" : "STANDARDS",

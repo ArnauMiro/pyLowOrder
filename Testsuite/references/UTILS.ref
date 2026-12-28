@@ -1,0 +1,16 @@
+TSUITE reduce_array  = 1 1 1
+TSUITE reduce_scalar = 1 1 1
+TSUITE reduce_nan    = 1 1
+TSUITE reduce_nanfun = 1 1 1
+TSUITE reduce_arg    = 1 1
+TSUITE reduce_root   = 1
+TSUITE scatter       = 1 1 1 1 1
+TSUITE worksplit     = 1 1 1 1
+TSUITE writesplit    = 1 1
+TSUITE cr_info       = 1 1 1 1
+TSUITE cr_running    = 1 1
+TSUITE cr_state      = 1 1 1
+TSUITE mem_info      = 1 1 1 1
+TSUITE mem_running   = 1 1
+TSUITE mem_state     = 1 1 1
+TSUITE mem_array     = 1

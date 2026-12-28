@@ -1,0 +1,16 @@
+Rank 0: TSUITE reduce_array  = 1 1 1
+Rank 0: TSUITE reduce_scalar = 1 1 1
+Rank 0: TSUITE reduce_nan    = 1 1
+Rank 0: TSUITE reduce_nanfun = 1 1 1
+Rank 0: TSUITE reduce_arg    = 1 1
+Rank 0: TSUITE reduce_root   = 1
+Rank 0: TSUITE scatter       = 1 1 1 1 1
+Rank 0: TSUITE worksplit     = 1 1 1 1
+Rank 0: TSUITE writesplit    = 1 1
+Rank 0: TSUITE cr_info       = 1 1 1 1
+Rank 0: TSUITE cr_running    = 1 1
+Rank 0: TSUITE cr_state      = 1 1 1
+Rank 0: TSUITE mem_info      = 1 1 1 1
+Rank 0: TSUITE mem_running   = 1 1
+Rank 0: TSUITE mem_state     = 1 1 1
+Rank 0: TSUITE mem_array     = 1
