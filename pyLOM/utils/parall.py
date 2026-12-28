@@ -4,7 +4,7 @@
 #
 # Parallel routines
 #
-# Last rev: 17/12/2026
+# Last rev: 28/12/2026
 from __future__ import print_function, division
 
 import mpi4py, numpy as np
@@ -90,13 +90,13 @@ def split(array,root=0):
 	Split an array by rows, one block per rank, with worksplit.
 
 	Args:
-		array (np.ndarray): Array to split; only read on root.
+		array (np.ndarray): Array to split, of one dimension or more; only read on root.
 		root (int, optional): Rank that splits (default: ``0``).
 
 	Returns:
 		list: Blocks of rows on root, None on the other ranks.
 	'''
-	return np.vsplit(array,[worksplit(0,array.shape[0],i)[1] for i in range(MPI_SIZE-1)]) if MPI_RANK==root else None
+	return np.split(array,[worksplit(0,array.shape[0],i)[1] for i in range(MPI_SIZE-1)]) if MPI_RANK==root else None
 
 def is_rank_or_serial(root=0):
 	r'''

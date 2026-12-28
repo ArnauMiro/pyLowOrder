@@ -4,7 +4,7 @@
 #
 # Utils - Chrono modules for performance.
 #
-# Last rev: 24/11/2026
+# Last rev: 28/12/2026
 from __future__ import print_function, division
 
 import numpy as np, copy, functools
@@ -194,7 +194,7 @@ class channel(object):
 	@property
 	def tavg(self):
 		r'''float: Average time of one call.'''
-		return self._tsum/(1.* self._nop)
+		return self._tsum/self._nop if self._nop > 0 else 0.
 	@property
 	def tsum(self):
 		r'''float: Total time.'''
@@ -337,10 +337,10 @@ def cr_info(rank=-1):
 	Print the timing channels, sorted by total time.
 
 	Args:
-		rank (int, optional): Rank that prints only its own channels; with a negative value the channels of all the ranks are combined and printed on rank 0 (default: ``-1``).
+		rank (int, optional): Rank that prints only its own channels, the others print nothing; with a negative value the channels of all the ranks are combined and printed on rank 0 (default: ``-1``).
 	'''
-	if rank >= 0 and rank == MPI_RANK:
-		_info_serial()
+	if rank >= 0:
+		if rank == MPI_RANK: _info_serial()
 	else:
 		_info_parallel()
 

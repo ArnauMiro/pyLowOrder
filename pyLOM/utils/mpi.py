@@ -4,7 +4,7 @@
 #
 # Parallel MPI routines
 #
-# Last rev: 17/12/2026
+# Last rev: 28/12/2026
 from __future__ import print_function, division
 
 import mpi4py, numpy as np
@@ -33,13 +33,16 @@ mpi_create_op = MPI.Op.Create
 mpi_wtime     = MPI.Wtime
 mpi_file_open = MPI.File.Open
 
+# Element by element: MPI.MAX and MPI.MIN fail on arrays with the pickled reduce
+mpi_max    = mpi_create_op(lambda v1,v2,dtype : np.maximum(v1,v2),commute=True)
+mpi_min    = mpi_create_op(lambda v1,v2,dtype : np.minimum(v1,v2),commute=True)
 # Element by element, ignoring NaN: the result is NaN only where all the values are NaN
 mpi_nanmin = mpi_create_op(lambda v1,v2,dtype : np.fmin(v1,v2),commute=True)
 mpi_nanmax = mpi_create_op(lambda v1,v2,dtype : np.fmax(v1,v2),commute=True)
 mpi_nansum = mpi_create_op(lambda v1,v2,dtype : np.where(np.isnan(v1),v2,np.where(np.isnan(v2),v1,v1+v2)),commute=True)
 
 # Reduction operations by name
-MPI_OPS = {'sum':MPI.SUM,'max':MPI.MAX,'min':MPI.MIN,'nansum':mpi_nansum,'nanmax':mpi_nanmax,'nanmin':mpi_nanmin,'argmin':MPI.MINLOC,'argmax':MPI.MAXLOC}
+MPI_OPS = {'sum':MPI.SUM,'max':mpi_max,'min':mpi_min,'nansum':mpi_nansum,'nanmax':mpi_nanmax,'nanmin':mpi_nanmin,'argmin':MPI.MINLOC,'argmax':MPI.MAXLOC}
 
 
 def mpi_barrier():
@@ -279,7 +282,7 @@ def mpi_reduce(sendbuff,root=0,op='sum',all=False):
 	Args:
 		sendbuff (object): Local value or array.
 		root (int, optional): Rank that receives (default: ``0``).
-		op (str or MPI.Op, optional): Operation: ``'sum'``, ``'max'``, ``'min'``, ``'nansum'``, ``'nanmax'``, ``'nanmin'`` (element by element, ignoring NaN), ``'argmax'``, ``'argmin'`` (on (value, rank) pairs) or an MPI operation (default: ``'sum'``).
+		op (str or MPI.Op, optional): Operation: ``'sum'``, ``'max'``, ``'min'`` (element by element, NaN if any value is NaN), ``'nansum'``, ``'nanmax'``, ``'nanmin'`` (element by element, ignoring NaN), ``'argmax'``, ``'argmin'`` (on (value, rank) pairs) or an MPI operation (default: ``'sum'``).
 		all (bool, optional): Give the result to every rank (default: ``False``).
 
 	Returns:
