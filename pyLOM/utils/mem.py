@@ -4,16 +4,16 @@
 #
 # Memory module for performance profiling.
 #
-# Last rev: 11/04/2023
+# Last rev: 28/12/2026
 from __future__ import print_function, division
 
-import sys, numpy as np, copy, functools, subprocess
+import os, numpy as np, copy, functools
 
 from .mpi    import MPI, MPI_RANK, MPI_SIZE, mpi_reduce
 from .errors import raiseError
 
 
-PLATFORM = sys.platform
+STATUS_FILE = '/proc/self/status' # Memory of this process, only on Linux
 
 #: Memory channels by name.
 CHANNEL_DICT = {}
@@ -28,7 +28,7 @@ CONVERSION = {
 
 class channel(object):
 	r'''
-	Memory channel: number of calls and minimum, maximum and total change of free memory.
+	Memory channel: number of calls and minimum, maximum and total increase of the memory used by the process.
 
 	Attributes:
 		_name (str): Name of the channel.
@@ -36,7 +36,7 @@ class channel(object):
 		_mmin (float): Minimum change of one call.
 		_msum (float): Total change.
 		_nop (int): Number of calls.
-		_mini (float): Free memory when the running call started; 0 when the channel is stopped.
+		_mini (float): Memory used when the running call started; 0 when the channel is stopped.
 	'''
 	def __init__(self, name, mmax, mmin, msum, nop, mini):
 		r'''
@@ -48,7 +48,7 @@ class channel(object):
 			mmin (float): Minimum change of one call.
 			msum (float): Total change.
 			nop (int): Number of calls.
-			mini (float): Free memory when the running call started; 0 when the channel is stopped.
+			mini (float): Memory used when the running call started; 0 when the channel is stopped.
 		'''
 		self._name = name # Name of the channel
 		self._mmax = mmax # Maximum of the channel
@@ -115,7 +115,7 @@ class channel(object):
 		Start a call.
 
 		Args:
-			mini (float): Free memory at the start.
+			mini (float): Memory used at the start.
 		'''
 		self._mini = mini
 
@@ -152,10 +152,10 @@ class channel(object):
 
 	def elapsed(self,value):
 		r'''
-		Change of free memory since the running call started, clipped at zero.
+		Increase of the memory used since the running call started, clipped at zero.
 
 		Args:
-			value (float): Current free memory.
+			value (float): Memory used now.
 
 		Returns:
 			float: Change since the start, or 0 if negative.
@@ -203,7 +203,7 @@ class channel(object):
 	@property
 	def mavg(self):
 		r'''float: Average change of one call.'''
-		return self._msum/(1.* self._nop)
+		return self._msum/self._nop if self._nop > 0 else 0.
 	@property
 	def msum(self):
 		r'''float: Total change.'''
@@ -276,10 +276,13 @@ def _findch_create(ch_name):
 
 def _getvalue(units=''):
 	'''
-	Returns the used memory on an arbitrary instant but fixed.
+	Resident memory used by this process, in kB (Linux only, 0 elsewhere).
 	'''
-	cmd = "cat /proc/meminfo | grep MemFree | cut -d ':' -f 2 | awk '{$1=$1};1' | cut -d ' ' -f 1"
-	return int( subprocess.check_output(cmd,shell=True) ) if PLATFORM.lower() == 'linux' else 0
+	if not os.path.exists(STATUS_FILE): return 0
+	with open(STATUS_FILE,'r') as file:
+		for line in file:
+			if line.startswith('VmRSS'): return int(line.split()[1])
+	return 0
 
 def _reduce_mem(m1,m2,dtype):
 	r'''
@@ -367,17 +370,17 @@ def mem_info(rank=-1,units='kB'):
 	Print the memory channels, sorted by total change.
 
 	Args:
-		rank (int, optional): Rank that prints only its own channels; with a negative value the channels of all the ranks are combined and printed on rank 0 (default: ``-1``).
+		rank (int, optional): Rank that prints only its own channels, the others print nothing; with a negative value the channels of all the ranks are combined and printed on rank 0 (default: ``-1``).
 		units (str, optional): Units of the output, a key of CONVERSION (default: ``'kB'``).
 	'''
-	if rank >= 0 and rank == MPI_RANK:
-		_info_serial(units)
+	if rank >= 0:
+		if rank == MPI_RANK: _info_serial(units)
 	else:
 		_info_parallel(units)
 
 def mem_start(ch_name,suff):
 	r'''
-	Start measuring a channel, creating it if needed; reads the free memory of the system (Linux only).
+	Start measuring a channel, creating it if needed; reads the memory used by this process (Linux only).
 
 	Args:
 		ch_name (str): Name of the channel.
@@ -391,7 +394,7 @@ def mem_start(ch_name,suff):
 
 def mem_stop(ch_name,suff):
 	r'''
-	Stop measuring a channel and add the change of free memory to it.
+	Stop measuring a channel and add the increase of the memory used to it.
 
 	Args:
 		ch_name (str): Name of the channel.
@@ -411,7 +414,7 @@ def mem_stop(ch_name,suff):
 
 def mem_value(ch_name,suff):
 	r'''
-	Change of free memory since a running channel started; the channel keeps running.
+	Increase of the memory used since a running channel started; the channel keeps running.
 
 	Args:
 		ch_name (str): Name of the channel.
@@ -427,7 +430,10 @@ def mem_value(ch_name,suff):
 
 def mem(ch_name,suff=0):
 	r'''
-	Decorator that measures the change of free memory of every call of a function in a channel.
+	Decorator that measures the increase of the memory used by the process in every call of a function in a channel.
+
+	It is the memory still held when the function returns, not the peak inside it. The
+	channel is stopped even if the function raises.
 
 	Args:
 		ch_name (str): Name of the channel.
@@ -440,8 +446,9 @@ def mem(ch_name,suff=0):
 		@functools.wraps(func)
 		def wrapper(*args,**kwargs):
 			mem_start(ch_name,suff)
-			out = func(*args,**kwargs)
-			mem_stop(ch_name,suff)
-			return out
+			try:
+				return func(*args,**kwargs)
+			finally:
+				mem_stop(ch_name,suff)
 		return wrapper
 	return decorator
