@@ -10,10 +10,13 @@
 # With uneven, the training snapshots are taken at random instants.
 # case 'latent': the wide 2 x 151 latent signal of tsuite_DMD_latent with
 # noise, time delay embedding d = 2 and the full (unprojected) fit. Serial only.
+# With init 'dmd' the fit starts from the exact DMD eigenvalues: it must reach the
+# result of the default start, and find the eigenvalues of coarse data without noise
+# in one iteration, which the default start does not.
 # Every run saves the results (and the BOP-DMD statistics) and loads them back.
 # All the outputs are independent of the sign or phase of the modes.
 #
-# Last revision: 10/12/2026
+# Last revision: 29/12/2026
 from __future__ import print_function, division
 
 import sys, os, json, numpy as np
@@ -38,6 +41,7 @@ NTRIALS   = PARAMS.get('ntrials',30)
 BADBAGS   = PARAMS.get('remove_bad_bags',False)         # keep only the trials that converge
 TOL       = PARAMS.get('tol',1e-6)                      # tolerance of the variable projection
 DRAW      = PARAMS.get('draw','paper')                  # how forecastBOP draws the eigenvalues
+INIT      = PARAMS.get('init','trapz')                  # start of the fit, 'trapz' or 'dmd'
 SEED      = PARAMS.get('seed',1234)
 os.makedirs(OUTDIR,exist_ok=True)
 
@@ -91,7 +95,7 @@ X_mean = pyLOM.math.temporal_mean(X) if RMEAN else None
 
 
 ## Optimized DMD or BOP-DMD
-kw = dict(dt=dt,t=ttr,remove_mean=RMEAN,proj=proj,eig_constraints=CONS,real_eig_limit=LIMIT,varpro=dict(tol=TOL))
+kw = dict(dt=dt,t=ttr,remove_mean=RMEAN,proj=proj,eig_constraints=CONS,real_eig_limit=LIMIT,varpro=dict(tol=TOL),init=INIT)
 if KIND == 'bop':
 	muReal,muImag,Phi,bJov,stats = pyLOM.DMD.runBOP(X,RANK,ntrials=NTRIALS,trial_size=0.6,seed=SEED,remove_bad_bags=BADBAGS,**kw)
 else:
@@ -135,6 +139,11 @@ if KIND == 'bop':
 	pyLOM.pprint(0,'TSUITE fmean  =',grelerr(mean,Zc[:,ntr:ntr+mean.shape[1]]),*gstats(mean))
 	pyLOM.pprint(0,'TSUITE fstd   =',*gstats(np.sqrt(var)))
 	pyLOM.pprint(0,'TSUITE fload  =',max(gmaxdiff(mean2,mean),gmaxdiff(var2,var)))
+if INIT == 'dmd':
+	# One of every 10 snapshots without noise, one iteration
+	muR, muI = pyLOM.DMD.runOpt(np.ascontiguousarray(Zc[:,:ntr:10]),4,dt=10*dt,init=INIT,varpro=dict(maxiter=1))[:2]
+	exact    = np.exp(10*dt*np.array([g1+1j,g1-1j,-0.2+3.7j,-0.2-3.7j]))
+	pyLOM.pprint(0,'TSUITE init   =',int(np.abs(exact[:,None]-(muR+1j*muI)[None,:]).min(axis=1).max() < 1e-6))
 pyLOM.pprint(0,'TSUITE bits   =',*[np.finfo(a.dtype).bits for a in (muReal,Phi,bJov,delta,X_DMD)])
 
 

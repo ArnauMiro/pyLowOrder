@@ -51,10 +51,13 @@
 #     column, is applied as an outer product instead of a sparse matrix.
 #   - The BOP-DMD forecast can draw the real and imaginary parts of the
 #     eigenvalues (as in the paper) or only the real part (as PyDMD does).
+#   - The fit can also start from the eigenvalues of exact DMD (init='dmd').
+#   - A fit that starts at its solution counts as converged (PyDMD reports that
+#     no step reduces the error).
 #   - Time is counted from the first snapshot and the eigenvalues are returned
 #     as discrete eigenvalues exp(alpha dt), as DMD.run does.
 #
-# Last rev: 22/12/2026
+# Last rev: 29/12/2026
 from __future__ import print_function
 
 import numpy as np, scipy.linalg
@@ -66,6 +69,7 @@ from ..utils     import cr_nvtx as cr, cr_nvtx_block, check_svd_method, raiseErr
 
 
 EIG_CONSTRAINTS = ('conjugate_pairs','stable','imag','limited')
+INITS           = ('trapz','dmd')
 EIG_SORTS       = ('auto','real','imag','abs')
 DRAWS           = ('paper','pydmd')
 VARPRO_DEFAULTS = dict(
@@ -353,6 +357,8 @@ def _variable_projection(H,t,init_alpha,cons,real_eig_limit,opts):
 				residual_0, objective_0, error_0 = compute_error(B_0,alpha_0)
 				if error_0 < error: break
 			if error_0 >= error:
+				# No better step exists when the initial guess is already the solution
+				if error < tol: return B, alpha, True, 'converged'
 				if verbose: print(f'DMD.runOpt: no step length found at iteration {itr+1}, error {error}. Consider increasing maxlam or lamup.',flush=True)
 				return B, alpha, converged, 'nostep'
 			alpha, B = alpha_0, B_0
@@ -374,19 +380,34 @@ def _variable_projection(H,t,init_alpha,cons,real_eig_limit,opts):
 	if verbose: print(f'DMD.runOpt: tolerance not reached after maxiter = {maxiter} iterations, error {error}.',flush=True)
 	return B, alpha, converged, 'maxiter'
 
-def _initialize_alpha(Z,t,r):
+def _projected_eigenvalues(Y1,Y2,r):
 	r'''
-	Initial continuous time eigenvalues from the trapezoidal rule (Askham and Kutz 2018, Algorithm 4).
-	Z holds the snapshots as columns (K,N).
+	Eigenvalues of the operator that maps Y1 to Y2, projected onto the first r POD modes of Y1.
 	'''
-	Z1, Z2 = Z[:,:-1], Z[:,1:]
-	Y  = 0.5*(Z1 + Z2)
-	dZ = (Z2 - Z1)/(t[1:] - t[:-1])
-	U, s, Vh = np.linalg.svd(Y,full_matrices=False)
+	U, s, Vh = np.linalg.svd(Y1,full_matrices=False)
 	k  = min(r,s.shape[0])
 	U, s, V  = U[:,:k], s[:k], Vh[:k].conj().T
-	Atilde = np.linalg.multi_dot([U.conj().T,dZ,V])/s
+	Atilde = np.linalg.multi_dot([U.conj().T,Y2,V])/s
 	return np.linalg.eig(Atilde)[0]
+
+def _initialize_alpha(Z,t,r,init,init_alpha,caller):
+	r'''
+	Initial continuous time eigenvalues: init_alpha if given; otherwise from the trapezoidal rule
+	(Askham and Kutz 2018, Algorithm 4) for ``'trapz'``, or from exact DMD, log(mu)/dt, for ``'dmd'``.
+	Z holds the snapshots as columns (K,N).
+	'''
+	h = np.diff(t)
+	if init_alpha is not None:
+		alpha = np.asarray(gpu_to_cpu(init_alpha),dtype=np.complex128).ravel()
+	elif init == 'dmd':
+		if np.ptp(h) > 1e-3*h.mean(): raiseError(f"{caller}: init='dmd' needs equispaced snapshots; use init='trapz' or init_alpha.")
+		mu    = _projected_eigenvalues(Z[:,:-1],Z[:,1:],r).astype(np.complex128)
+		mu[np.abs(mu) < np.finfo(float).eps] = np.finfo(float).eps # The logarithm of zero is not finite
+		alpha = np.log(mu)/h.mean()
+	else:
+		alpha = _projected_eigenvalues(0.5*(Z[:,:-1] + Z[:,1:]),(Z[:,1:] - Z[:,:-1])/h,r)
+	if alpha.shape[0] != r: raiseError(f'{caller}: the initial guess has {alpha.shape[0]} eigenvalues and the rank is {r}.')
+	return alpha
 
 def _single_trial(H,t,init_alpha,cons,real_eig_limit,opts):
 	r'''
@@ -482,7 +503,7 @@ def _outputs(alpha,w,b,dt,U,X):
 
 ## Public functions
 @cr('DMD.runOpt')
-def runOpt(X,r,dt=1.,t=None,remove_mean=False,proj=True,method='tsqr_svd',q=3,seed=-1,eig_constraints=(),real_eig_limit=None,init_alpha=None,varpro=None):
+def runOpt(X,r,dt=1.,t=None,remove_mean=False,proj=True,method='tsqr_svd',q=3,seed=-1,eig_constraints=(),real_eig_limit=None,init_alpha=None,varpro=None,init='trapz'):
 	r'''
 	Optimized dynamic mode decomposition (optDMD) of a snapshot matrix.
 
@@ -516,22 +537,23 @@ def runOpt(X,r,dt=1.,t=None,remove_mean=False,proj=True,method='tsqr_svd',q=3,se
 		seed (int, optional): Seed of the randomized SVD; -1 picks a random seed (default: ``-1``).
 		eig_constraints (tuple or callable, optional): Constraints on the continuous time eigenvalues alpha, applied at every iteration: any of ``'conjugate_pairs'``, ``'stable'`` (real parts not positive), ``'imag'`` (purely imaginary, neutral modes) and ``'limited'`` (abs of the real parts up to real_eig_limit). ``'stable'``, ``'imag'`` and ``'limited'`` exclude each other. A function that maps a (r,) complex array to a (r,) complex array is also accepted (default: ``()``, no constraints).
 		real_eig_limit (float, optional): Limit of the real parts for ``'limited'`` (default: ``None``).
-		init_alpha (np.ndarray, optional): Initial guess of the continuous time eigenvalues (r,); None uses the trapezoidal rule of the paper (default: ``None``).
+		init_alpha (np.ndarray, optional): Initial guess of the continuous time eigenvalues (r,); None computes it as init says (default: ``None``).
 		varpro (dict, optional): Options of the variable projection; see VARPRO_DEFAULTS for the names and default values (default: ``None``).
+		init (str, optional): Where the fit starts when init_alpha is None: ``'trapz'``, the trapezoidal rule of the paper, or ``'dmd'``, the eigenvalues of exact DMD, for equispaced snapshots only (default: ``'trapz'``).
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: Real part of the eigenvalues muReal (K,), imaginary part muImag (K,), local rows of the modes Phi (M,K) and amplitudes bJov (K,), sorted as in DMD.run.
 	'''
 	cons = _check_constraints(eig_constraints,real_eig_limit,'DMD.runOpt')
 	opts = _check_varpro(varpro,'DMD.runOpt')
+	if init not in INITS: raiseError(f'DMD.runOpt: unknown init "{init}". Available values are {INITS}.')
 	if method == 'randomized': seed = _resolve_seed(seed)
 	U, Z, nr, tt = _prepare(X,r,dt,t,remove_mean,proj,method,q,seed,'DMD.runOpt')
 
 	with cr_nvtx_block('DMD.runOpt.varpro'):
 		res = None
 		if MPI_RANK == 0:
-			alpha0 = _initialize_alpha(Z,tt,nr) if init_alpha is None else np.asarray(gpu_to_cpu(init_alpha),dtype=np.complex128).ravel()
-			if alpha0.shape[0] != nr: raiseError(f'DMD.runOpt: init_alpha has {alpha0.shape[0]} eigenvalues and the rank is {nr}.')
+			alpha0 = _initialize_alpha(Z,tt,nr,init,init_alpha,'DMD.runOpt')
 			w, alpha, b, converged, status = _single_trial(Z.T,tt,alpha0,cons,real_eig_limit,opts)
 			if status in _FAILED: raiseWarning(f'DMD.runOpt: {_FAILED[status]}')
 			idx = _order_index(alpha,b)
@@ -542,7 +564,7 @@ def runOpt(X,r,dt=1.,t=None,remove_mean=False,proj=True,method='tsqr_svd',q=3,se
 	return _outputs(alpha,w,b,dt,U,X)
 
 @cr('DMD.runBOP')
-def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=False,proj=True,method='tsqr_svd',q=3,seed=-1,eig_constraints=(),real_eig_limit=None,init_alpha=None,eig_sort='auto',remove_bad_bags=False,bag_warning=100,bag_maxfail=200,varpro=None):
+def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=False,proj=True,method='tsqr_svd',q=3,seed=-1,eig_constraints=(),real_eig_limit=None,init_alpha=None,eig_sort='auto',remove_bad_bags=False,bag_warning=100,bag_maxfail=200,varpro=None,init='trapz'):
 	r'''
 	Bagging, optimized dynamic mode decomposition (BOP-DMD) of a snapshot matrix.
 
@@ -575,12 +597,13 @@ def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=False,proj=Tr
 		seed (int, optional): Seed of the trials and of the randomized SVD; -1 picks a random seed, returned in the statistics (default: ``-1``).
 		eig_constraints (tuple or callable, optional): Eigenvalue constraints, as in runOpt (default: ``()``).
 		real_eig_limit (float, optional): Limit of the real parts for ``'limited'`` (default: ``None``).
-		init_alpha (np.ndarray, optional): Initial guess of the first fit (default: ``None``).
+		init_alpha (np.ndarray, optional): Initial guess of the first fit, as in runOpt (default: ``None``).
 		eig_sort (str, optional): How the eigenvalues of each trial are matched before averaging: ``'real'``, ``'imag'``, ``'abs'``, or ``'auto'``, which picks the one with the largest spread in the first trial (default: ``'auto'``).
 		remove_bad_bags (bool, optional): Leave out the trials that do not reach the tolerance (default: ``False``).
 		bag_warning (int, optional): Consecutive failed trials that print a warning when remove_bad_bags is set; negative for none (default: ``100``).
 		bag_maxfail (int, optional): Consecutive failed trials that stop the run when remove_bad_bags is set; negative for no limit (default: ``200``).
 		varpro (dict, optional): Options of the variable projection, as in runOpt (default: ``None``).
+		init (str, optional): Where the first fit starts when init_alpha is None, ``'trapz'`` or ``'dmd'``, as in runOpt (default: ``'trapz'``).
 
 	Returns:
 		tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, dict]: Mean eigenvalues muReal (K,) and muImag (K,), local rows of the mean modes Phi (M,K), mean amplitudes bJov (K,), and a dict with the statistics: ``alpha`` (mean continuous time eigenvalues, (K,)), ``alpha_std`` (standard deviation of the complex eigenvalues, as PyDMD), ``alphaReal_std`` and ``alphaImag_std`` (standard deviations of their real and imaginary parts), ``b_std`` (K,), ``Phi_std`` (local rows, (M,K)), ``alpha_trials`` and ``b_trials`` (continuous time eigenvalues and amplitudes of every kept trial, (ntrials,K), in the order of the modes, for histograms and confidence regions), ``dt``, ``ntrials``, ``nconverged`` (kept trials that reached the tolerance) and ``seed``.
@@ -588,6 +611,7 @@ def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=False,proj=Tr
 	caller = 'DMD.runBOP'
 	cons = _check_constraints(eig_constraints,real_eig_limit,caller)
 	opts = _check_varpro(varpro,caller)
+	if init not in INITS: raiseError(f'{caller}: unknown init "{init}". Available values are {INITS}.')
 	if eig_sort not in EIG_SORTS: raiseError(f'{caller}: unknown eig_sort "{eig_sort}". Available values are {EIG_SORTS}.')
 	if not isinstance(ntrials,(int,np.integer)) or ntrials < 1: raiseError(f'{caller}: ntrials = {ntrials} must be a positive integer; use runOpt for a single fit.')
 	seed = _resolve_seed(seed)
@@ -606,8 +630,7 @@ def runBOP(X,r,dt=1.,t=None,ntrials=100,trial_size=0.6,remove_mean=False,proj=Tr
 		# First fit on rank 0: its eigenvalues start every trial
 		e0 = None
 		if MPI_RANK == 0:
-			alpha0 = _initialize_alpha(Z,tt,nr) if init_alpha is None else np.asarray(gpu_to_cpu(init_alpha),dtype=np.complex128).ravel()
-			if alpha0.shape[0] != nr: raiseError(f'{caller}: init_alpha has {alpha0.shape[0]} eigenvalues and the rank is {nr}.')
+			alpha0 = _initialize_alpha(Z,tt,nr,init,init_alpha,caller)
 			_, e0, _, _, status = _single_trial(H,tt,alpha0,cons,real_eig_limit,opts)
 			if status in _FAILED: raiseWarning(f'{caller}: first fit, {_FAILED[status]}')
 		if MPI_SIZE > 1: e0 = mpi_bcast(e0)

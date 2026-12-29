@@ -746,6 +746,28 @@
 		"reset"  : false,
 		"active" : true
 	},
+	"DMD_opt_init1": {
+		"name"   : "optDMD synthetic waves (exact DMD start, parallel)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"waves","kind":"opt","init":"dmd"},
+		"nprocs" : 4,
+		"reset"  : false,
+		"active" : true
+	},
+	"DMD_bop_init": {
+		"name"   : "BOP-DMD synthetic waves (exact DMD start)",
+		"module" : "DMD",
+		"file"   : "runs/tsuite_DMD_opt.py",
+		"data"   : "Synthetic",
+		"var"    : [],
+		"params" : {"case":"waves","kind":"bop","init":"dmd"},
+		"nprocs" : 1,
+		"reset"  : false,
+		"active" : true
+	},
 	"DMD_bop_bad1": {
 		"name"   : "BOP-DMD synthetic waves (remove bad bags, 3 ranks)",
 		"module" : "DMD",
